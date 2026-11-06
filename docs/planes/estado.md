@@ -1,6 +1,6 @@
 # Estado del proyecto (handoff)
 
-> Actualizado al cierre de la ronda 34. Manda `AGENTS.md` y `docs/implementacion-v1/`.
+> Actualizado al cierre de la ronda 37. Manda `AGENTS.md` y `docs/implementacion-v1/`.
 
 ## Cómo retomar
 
@@ -30,8 +30,13 @@ Los pgTAP de guardias están escritos y los corre el CI.
 | **F2 · T38** | ✅ Reportes: `report_summary` (cobrado por medio, emitido, pendiente, vencido, altas, bajas, asistencias, activos), `/reportes` con rangos y `export_members`/`export_payments` en CSV (BOM, `;`, coma decimal), auditados y con tope de 10/día. |
 | **F2 · T39** | ✅ Avisos: campanita con contador en los dos layouts, plantilla `gym_join_request.v1` que faltaba, test de que toda plantilla usada en SQL existe y worker que marca `skipped` (solo el id en el log) cuando falta `RESEND_API_KEY` o las claves VAPID. |
 | **F2 · T40** | ✅ Plan GymBrOS: `/plan-gymbros` con plan, barra de socios (aviso desde el 90%), planes, facturas y pagos; banner de suspendido en todo el panel y botones de alta/cobro deshabilitados. `my_gym_access` es la única RPC nueva. |
-| **F2 · T41–T45** | ⬜ Admin parte 2 (acciones sobre gimnasios, facturación SaaS, planes, usuarios, dashboard). |
-| **Pre-piloto · T50–T56** | ⬜ Acceso de emergencia, E2E, seguridad, accesibilidad, rendimiento, staging, documentación. |
+| **F2 · T41** | ✅ Acciones sobre un gimnasio: plan, prueba, precio especial y estado, cada una con motivo y código TOTP nuevo. |
+| **F2 · T42** | ✅ Facturación SaaS: emitir, cobrar (idempotente), anular y CAE, con filtros, CSV y la vista `saas_invoice_balances` (que además arregla la ficha del gimnasio). |
+| **F2 · T43** | ✅ `/planes`: límites, precio y funciones por plan (`admin_update_saas_plan`, `admin_set_plan_feature`). |
+| **F2 · T44** | ✅ `/usuarios`: búsqueda exacta por email o índice ciego del teléfono y notas de soporte cifradas. |
+| **F2 · T45** | ✅ `/` con `admin_overview` y `/operacion` con `admin_job_runs` y `admin_delivery_stats`; test de que ninguna `admin_*` lee el dinero de los socios. |
+| **Pre-piloto · T50** | ✅ Acceso de emergencia: abrir/cerrar con motivo, tope de 60 minutos, aviso a los dueños y teléfono revelado solo con acceso vigente (auditado). |
+| **Pre-piloto · T51–T56** | ⬜ E2E con Playwright, seguridad, accesibilidad, rendimiento, staging y documentación. **Bloqueados en parte**: E2E y `db reset` piden Docker (H-02); staging pide infra (H-01). |
 
 ## Números al día
 
