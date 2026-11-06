@@ -11,6 +11,9 @@ export async function createClient() {
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
     {
+      // HttpOnly queda en false porque el cliente del navegador (MFA y push) lee
+      // la sesión de la cookie; la CSP con nonce es la que cubre el XSS.
+      cookieOptions: { secure: process.env.NODE_ENV === 'production' },
       cookies: {
         getAll() {
           return cookieStore.getAll();

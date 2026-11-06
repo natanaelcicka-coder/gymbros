@@ -17,10 +17,13 @@
     "db:test": "supabase test db",
     "db:types": "supabase gen types typescript --local > packages/db/src/database.types.ts",
     "db:types:local": "node tools/db/gen-types.mjs",
-    "db:check": "node tools/db/check.mjs"
+    "db:check": "node tools/db/check.mjs",
+    "rotate-keys": "node --conditions=react-server tools/keys/rotate.ts"
   },
   "devDependencies": {
+    "@gymbros/crypto": "workspace:*",
     "@electric-sql/pglite": "0.5.15",
+    "@supabase/supabase-js": "^2.119.0",
     "prettier": "^3.6.2",
     "supabase": "^3.0.0",
     "turbo": "^2.11.0",

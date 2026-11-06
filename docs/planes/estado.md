@@ -1,6 +1,6 @@
 # Estado del proyecto (handoff)
 
-> Actualizado al cierre de la ronda 37. Manda `AGENTS.md` y `docs/implementacion-v1/`.
+> Actualizado al cierre de la ronda 38. Manda `AGENTS.md` y `docs/implementacion-v1/`.
 
 ## Cómo retomar
 
@@ -8,7 +8,7 @@
 cd "D:\Claude Code\GymBrOS\app\gymbros"
 pnpm install
 pnpm lint && pnpm typecheck && pnpm test && pnpm build
-node tools/db/check.mjs        # 180 escenarios de base en PGlite (sin Docker)
+node tools/db/check.mjs        # 278 escenarios de base en PGlite (sin Docker)
 ```
 
 Sin Docker no se puede correr `supabase db reset` / `supabase test db` (H-02 pendiente).
@@ -36,11 +36,13 @@ Los pgTAP de guardias están escritos y los corre el CI.
 | **F2 · T44** | ✅ `/usuarios`: búsqueda exacta por email o índice ciego del teléfono y notas de soporte cifradas. |
 | **F2 · T45** | ✅ `/` con `admin_overview` y `/operacion` con `admin_job_runs` y `admin_delivery_stats`; test de que ninguna `admin_*` lee el dinero de los socios. |
 | **Pre-piloto · T50** | ✅ Acceso de emergencia: abrir/cerrar con motivo, tope de 60 minutos, aviso a los dueños y teléfono revelado solo con acceso vigente (auditado). |
-| **Pre-piloto · T51–T56** | ⬜ E2E con Playwright, seguridad, accesibilidad, rendimiento, staging y documentación. **Bloqueados en parte**: E2E y `db reset` piden Docker (H-02); staging pide infra (H-01). |
+| **Pre-piloto · T52** | ✅ Revisión de seguridad en `docs/seguridad/revision-pre-piloto.md`: CSP sin `unsafe-eval`, rate limits, logs sin datos personales, cookies con `Secure` en producción y `pnpm audit` que corta en alto. `HttpOnly` queda en false (lo explicamos ahí). |
+| **Pre-piloto · T56** | ✅ `docs/operacion/`: rotación de claves (`pnpm rotate-keys`, reanudable), backup/restore, incidentes, alta de equipo y facturación SaaS. El script no se probó contra una base real. |
+| **Pre-piloto · T51/T53/T54/T55** | ⬜ E2E, accesibilidad, rendimiento y staging. **Bloqueados**: Docker (H-02) para E2E y `db reset`; infra y dominio (H-01) para staging. |
 
 ## Números al día
 
-- **219 escenarios** de base en verde, 61 tests unitarios, 2 apps compilando.
+- **278 escenarios** de base en verde, 61 tests unitarios, 2 apps compilando.
 - **68 RPC**; tipos generados con `pnpm db:types:local` (no requiere Docker).
 - 15 aserciones pgTAP de guardias en `supabase/tests/00_guardias.test.sql`.
 
@@ -60,3 +62,4 @@ Los pgTAP de guardias están escritos y los corre el CI.
 - **Docker Desktop** (H-02): Supabase local y pgTAP.
 - Claves reales: `FIELD_ENC_KEYS`, `BLIND_INDEX_KEY`, `CRON_SECRET`, `RESEND_API_KEY`, VAPID, Sentry.
 - Textos legales definitivos (`/legal/*` son provisorios: **no** aceptarlos en un piloto).
+

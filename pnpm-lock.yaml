@@ -11,6 +11,12 @@ importers:
       '@electric-sql/pglite':
         specifier: 0.5.15
         version: 0.5.15
+      '@gymbros/crypto':
+        specifier: workspace:*
+        version: link:packages/crypto
+      '@supabase/supabase-js':
+        specifier: ^2.119.0
+        version: 2.119.0
       prettier:
         specifier: ^3.6.2
         version: 3.9.10
