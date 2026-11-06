@@ -851,6 +851,44 @@ ok((await err(() => as(U.ownerA, 'aal2', `select public.change_staff_role($1,$2,
 await as(U.ownerA, 'aal2', `select public.revoke_staff($1,$2)`, [gA, staffRow]);
 ok((await db.query(`select status from public.gym_staff where id=$1`, [staffRow])).rows[0].status === 'revoked', 'dueño revoca el acceso');
 
+// T16 · Socios: búsqueda, ficha, contacto, archivo
+await db.query(`update public.gym_staff set role='trainer', status='active', revoked_at=null where gym_id=$1 and user_id=$2`, [gA, invited]);
+const found = (await as(U.recA, 'aal2', `select public.search_gym_members($1,'Juan',null) r`, [gA])).rows[0].r;
+ok(found.length === 1 && found[0].display_name === 'Juan Pérez', 'busca por nombre');
+ok(found[0].balance_due !== null && found[0].phone_hint === '1234', 'la recepción ve deuda y el hint del teléfono');
+const byPhone = (await as(U.recA, 'aal2', `select public.search_gym_members($1,null,$2) r`, [gA, H('a')])).rows[0].r;
+ok(byPhone.length === 1 && byPhone[0].gym_member_id === m1id, 'busca por índice ciego del teléfono');
+ok((await as(U.ownerB, 'aal2', `select public.search_gym_members($1,null,$2) r`, [gB, H('a')])).rows[0].r.length === 0, 'el índice ciego no cruza gimnasios');
+ok((await err(() => as(U.ownerB, 'aal2', `select public.search_gym_members($1,'Juan',null)`, [gA])))?.includes('FORBIDDEN'), 'B no busca en A');
+const forTrainer = (await as(invited, 'aal2', `select public.search_gym_members($1,'Juan',null) r`, [gA])).rows[0].r;
+ok(forTrainer.length === 1 && forTrainer[0].balance_due === null, 'el entrenador ve la lista sin plata');
+
+const memberOwner = (await as(U.ownerA, 'aal2', `select public.get_gym_member($1,$2) r`, [gA, m1id])).rows[0].r;
+ok(memberOwner.payments.length >= 1 && memberOwner.invoices.length >= 1, 'la ficha trae cuotas y pagos');
+ok('medical_expires_on' in memberOwner, 'el dueño ve el vencimiento del apto');
+const memberTrainer = (await as(invited, 'aal2', `select public.get_gym_member($1,$2) r`, [gA, m1id])).rows[0].r;
+ok(!('invoices' in memberTrainer) && !('payments' in memberTrainer), 'el entrenador no ve cuotas ni pagos');
+ok(memberTrainer.checkins.length === 1, 'el entrenador sí ve los check-ins');
+
+await as(U.recA, 'aal2', `select public.update_gym_member_name($1,$2,'Juan Pérez Gómez')`, [gA, m1id]);
+ok((await db.query(`select display_name from public.gym_members where id=$1`, [m1id])).rows[0].display_name === 'Juan Pérez Gómez', 'renombra la ficha');
+ok((await err(() => as(U.ownerB, 'aal2', `select public.update_gym_member_name($1,$2,'Robado')`, [gA, m1id])))?.includes('FORBIDDEN'), 'B no renombra fichas de A');
+ok((await err(() => as(U.recA, 'aal2', `select public.update_gym_member_name($1,$2,'')`, [gA, m1id])))?.includes('INVALID_INPUT'), 'nombre vacío');
+
+const dupPhone = (await as(U.recA, 'aal2', `select public.set_gym_member_phone($1,$2,'v1:k:n:c:t',$3,'1234') r`, [gA, r11.gym_member_id, H('a')])).rows[0].r;
+ok(dupPhone.status === 'duplicate' && dupPhone.candidates.length === 1, 'avisa el teléfono duplicado');
+const forced = (await as(U.recA, 'aal2', `select public.set_gym_member_phone($1,$2,'v1:k:n:c:t',$3,'1234',true) r`, [gA, r11.gym_member_id, H('a')])).rows[0].r;
+ok(forced.status === 'updated', 'se puede forzar el duplicado');
+await as(U.recA, 'aal2', `select public.set_gym_member_phone($1,$2,null,null,null)`, [gA, r11.gym_member_id]);
+ok((await db.query(`select phone_hint from public.gym_members where id=$1`, [r11.gym_member_id])).rows[0].phone_hint === null, 'null en los tres borra el teléfono');
+ok((await err(() => as(U.recA, 'aal2', `select public.set_gym_member_phone($1,$2,'v1:k:n:c:t',null,'1234')`, [gA, r11.gym_member_id])))?.includes('INVALID_INPUT'), 'cifrado sin hmac se rechaza');
+
+ok((await err(() => as(U.recA, 'aal2', `select public.archive_gym_member($1,$2,'no viene más')`, [gA, m1id])))?.includes('HAS_ACTIVE_MEMBERSHIP'), 'no se archiva con membresía activa');
+await as(U.recA, 'aal2', `select public.archive_gym_member($1,$2,'duplicado')`, [gA, r11.gym_member_id]);
+ok((await db.query(`select status from public.gym_members where id=$1`, [r11.gym_member_id])).rows[0].status === 'archived', 'archiva la ficha');
+await as(U.recA, 'aal2', `select public.unarchive_gym_member($1,$2)`, [gA, r11.gym_member_id]);
+ok((await db.query(`select status from public.gym_members where id=$1`, [r11.gym_member_id])).rows[0].status === 'active', 'desarchiva la ficha');
+
 console.log(`\n${pass} OK, ${fail} fallas`);
 process.exit(fail ? 1 : 0);
 

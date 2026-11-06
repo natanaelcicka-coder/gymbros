@@ -1,0 +1,220 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { formatDate, formatMoney } from '@gymbros/core';
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@gymbros/ui';
+import { AccessBadge } from '@/components/access-badge';
+import { createClient } from '@/lib/supabase/server';
+import { getWorkspaces } from '@/server/workspaces';
+import { ArchiveMember } from './archive-member';
+import { RevealPhone } from './reveal-phone';
+
+export const metadata: Metadata = { title: 'Ficha del socio' };
+
+type Member = {
+  gym_member_id: string;
+  display_name: string;
+  status: string;
+  linked: boolean;
+  phone_hint: string | null;
+  email_hint: string | null;
+  access_status: string;
+  medical_valid: boolean;
+  medical_expires_on?: string | null;
+  viewer_role: string;
+  credit?: string;
+  memberships?: { membership_id: string; plan_name: string; status: string; start_date: string }[];
+  invoices?: {
+    invoice_id: string;
+    period_start: string;
+    due_date: string;
+    amount: string;
+    balance: string;
+    status: string;
+  }[];
+  payments?: { id: string; amount: string; method: string; paid_at: string; voided: boolean }[];
+  checkins: { created_at: string; method: string }[];
+};
+
+const METHOD: Record<string, string> = {
+  cash: 'Efectivo',
+  transfer: 'Transferencia',
+  mercadopago_gym: 'Mercado Pago del gimnasio',
+  card: 'Tarjeta',
+  other: 'Otro',
+};
+
+export default async function MemberPage({ params }: { params: Promise<{ slug: string; id: string }> }) {
+  const { slug, id } = await params;
+  const workspace = await getWorkspaces();
+  const gym = workspace?.staff.find((s) => s.slug === slug);
+  if (!gym) notFound();
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc('get_gym_member', { p_gym_id: gym.gym_id, p_member_id: id });
+  if (error || !data) notFound();
+  const member = data as unknown as Member;
+  const canEdit = member.viewer_role === 'owner' || member.viewer_role === 'reception';
+
+  return (
+    <div className="grid gap-6">
+      <div className="grid gap-1">
+        <Link className="text-sm underline" href={`/panel/${slug}/socios`}>
+          ← Socios
+        </Link>
+        <h1 className="text-2xl font-semibold">{member.display_name}</h1>
+        <div className="flex flex-wrap items-center gap-3">
+          <AccessBadge status={member.access_status} />
+          <span className="text-sm text-muted-foreground">
+            {member.status === 'active' ? 'Ficha activa' : 'Archivada'}
+          </span>
+          <span className="text-sm text-muted-foreground">{member.linked ? 'Tiene la app' : 'Sin cuenta'}</span>
+        </div>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Contacto</CardTitle>
+        </CardHeader>
+        <CardContent className="grid gap-3 text-sm">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-muted-foreground">Teléfono:</span>
+            {member.phone_hint ? (
+              <span className="font-mono">•••• {member.phone_hint}</span>
+            ) : (
+              <span className="text-muted-foreground">sin cargar</span>
+            )}
+            {canEdit && member.phone_hint && <RevealPhone gymId={gym.gym_id} memberId={member.gym_member_id} />}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-muted-foreground">Email:</span>
+            <span>{member.email_hint ?? 'sin cargar'}</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-muted-foreground">Apto físico:</span>
+            <span>{member.medical_valid ? 'vigente' : 'vencido o sin cargar'}</span>
+            {member.medical_expires_on && (
+              <span className="text-muted-foreground">vence {formatDate(member.medical_expires_on)}</span>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+
+      {member.memberships && member.memberships.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Planes</CardTitle>
+          </CardHeader>
+          <CardContent className="grid gap-2 text-sm">
+            {member.memberships.map((ms) => (
+              <div key={ms.membership_id} className="flex flex-wrap items-center gap-2">
+                <span className="font-medium">{ms.plan_name}</span>
+                <span className="text-muted-foreground">
+                  {ms.status === 'active' ? 'activo' : 'dado de baja'} · desde {formatDate(ms.start_date)}
+                </span>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      )}
+
+      {member.invoices && member.invoices.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Cuotas</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Período</TableHead>
+                  <TableHead>Vence</TableHead>
+                  <TableHead>Monto</TableHead>
+                  <TableHead>Saldo</TableHead>
+                  <TableHead>Estado</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {member.invoices.map((invoice) => (
+                  <TableRow key={invoice.invoice_id}>
+                    <TableCell>{formatDate(invoice.period_start)}</TableCell>
+                    <TableCell>{formatDate(invoice.due_date)}</TableCell>
+                    <TableCell>{formatMoney(invoice.amount)}</TableCell>
+                    <TableCell>{formatMoney(invoice.balance)}</TableCell>
+                    <TableCell>{invoice.status}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+            {member.credit && Number(member.credit) > 0 && (
+              <p className="mt-2 text-sm">Saldo a favor: {formatMoney(member.credit)}</p>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
+      {member.payments && member.payments.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Pagos</CardTitle>
+          </CardHeader>
+          <CardContent className="grid gap-1 text-sm">
+            {member.payments.map((payment) => (
+              <div key={payment.id} className="flex flex-wrap items-center gap-2">
+                <span>{formatDate(payment.paid_at)}</span>
+                <span>{formatMoney(payment.amount)}</span>
+                <span className="text-muted-foreground">{METHOD[payment.method] ?? payment.method}</span>
+                {payment.voided && <span className="text-sm text-destructive">anulado</span>}
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      )}
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Últimos ingresos</CardTitle>
+        </CardHeader>
+        <CardContent className="grid gap-1 text-sm">
+          {member.checkins.length === 0 ? (
+            <p className="text-muted-foreground">Todavía no hizo check-in.</p>
+          ) : (
+            member.checkins.map((checkin) => (
+              <div key={checkin.created_at} className="flex gap-2">
+                <span>{new Date(checkin.created_at).toLocaleString('es-AR')}</span>
+                <span className="text-muted-foreground">{checkin.method === 'qr' ? 'QR' : 'manual'}</span>
+              </div>
+            ))
+          )}
+        </CardContent>
+      </Card>
+
+      {canEdit && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Ficha</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ArchiveMember
+              gymId={gym.gym_id}
+              slug={slug}
+              memberId={member.gym_member_id}
+              archived={member.status === 'archived'}
+            />
+          </CardContent>
+        </Card>
+      )}
+    </div>
+  );
+}

@@ -7,7 +7,7 @@ const ROLE_LABEL: Record<string, string> = { owner: 'Dueño', reception: 'Recepc
 // Las pantallas que todavía no existen se muestran apagadas: el menú refleja el rol desde el día uno.
 const NAV: { href: string; label: string; roles: string[]; ready?: boolean }[] = [
   { href: '', label: 'Inicio', roles: ['owner', 'reception', 'trainer'], ready: true },
-  { href: '/socios', label: 'Socios', roles: ['owner', 'reception', 'trainer'] },
+  { href: '/socios', label: 'Socios', roles: ['owner', 'reception', 'trainer'], ready: true },
   { href: '/cobros', label: 'Cobros', roles: ['owner', 'reception'] },
   { href: '/planes', label: 'Planes', roles: ['owner'] },
   { href: '/checkin', label: 'Check-in', roles: ['owner', 'reception', 'trainer'] },

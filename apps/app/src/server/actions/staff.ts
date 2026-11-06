@@ -73,13 +73,11 @@ export async function acceptInviteAction(_prev: StaffState, formData: FormData):
 }
 
 export async function revokeInviteAction(_prev: StaffState, formData: FormData): Promise<StaffState> {
-  const parsed = z
-    .object({ gymId: z.uuid(), slug: z.string(), inviteId: z.uuid() })
-    .safeParse({
-      gymId: field(formData, 'gymId'),
-      slug: field(formData, 'slug'),
-      inviteId: field(formData, 'inviteId'),
-    });
+  const parsed = z.object({ gymId: z.uuid(), slug: z.string(), inviteId: z.uuid() }).safeParse({
+    gymId: field(formData, 'gymId'),
+    slug: field(formData, 'slug'),
+    inviteId: field(formData, 'inviteId'),
+  });
   if (!parsed.success) return { error: 'No pudimos identificar la invitación.' };
 
   const supabase = await createClient();

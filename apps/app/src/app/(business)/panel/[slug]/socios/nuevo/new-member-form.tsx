@@ -1,0 +1,67 @@
+'use client';
+
+import Link from 'next/link';
+import { useActionState } from 'react';
+import { Button, Input, Label } from '@gymbros/ui';
+import { createMemberAction, type MemberFormState } from '@/server/actions/members';
+
+const initial: MemberFormState = {};
+
+export function NewMemberForm({ gymId, slug }: { gymId: string; slug: string }) {
+  const [state, action, pending] = useActionState(createMemberAction, initial);
+
+  return (
+    <form action={action} className="grid max-w-md gap-3">
+      <input type="hidden" name="gymId" value={gymId} />
+      <input type="hidden" name="slug" value={slug} />
+
+      <div className="grid gap-1.5">
+        <Label htmlFor="displayName">Nombre y apellido</Label>
+        <Input id="displayName" name="displayName" required maxLength={120} autoComplete="off" />
+      </div>
+      <div className="grid gap-1.5">
+        <Label htmlFor="phone">Teléfono</Label>
+        <Input id="phone" name="phone" type="tel" inputMode="tel" autoComplete="off" placeholder="11 5555 5555" />
+      </div>
+      <div className="grid gap-1.5">
+        <Label htmlFor="email">Email</Label>
+        <Input id="email" name="email" type="email" inputMode="email" autoComplete="off" />
+        <p className="text-xs text-muted-foreground">Con teléfono o email alcanza; sirve para detectar duplicados.</p>
+      </div>
+
+      {state.error && (
+        <p role="alert" className="text-sm text-destructive">
+          {state.error}
+        </p>
+      )}
+
+      {state.duplicate && state.duplicate.length > 0 && (
+        <div className="grid gap-2 rounded-lg border p-3">
+          <p className="text-sm font-medium">Ya hay una ficha con ese contacto:</p>
+          <ul className="grid gap-1 text-sm">
+            {state.duplicate.map((candidate) => (
+              <li key={candidate.gym_member_id}>
+                <Link className="underline" href={`/panel/${slug}/socios/${candidate.gym_member_id}`}>
+                  {candidate.display_name}
+                </Link>
+                {candidate.phone_hint && (
+                  <span className="ml-2 text-muted-foreground">•••• {candidate.phone_hint}</span>
+                )}
+              </li>
+            ))}
+          </ul>
+          <p className="text-xs text-muted-foreground">
+            ¿Es la misma persona? Abrí su ficha. Si es otra persona, creá la ficha igual.
+          </p>
+          <Button type="submit" name="allowDuplicate" value="on" variant="outline" disabled={pending}>
+            Crear igual
+          </Button>
+        </div>
+      )}
+
+      <Button type="submit" disabled={pending}>
+        {pending ? 'Guardando…' : 'Cargar socio'}
+      </Button>
+    </form>
+  );
+}

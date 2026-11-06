@@ -1520,6 +1520,14 @@ export type Database = {
         };
         Returns: Json;
       };
+      archive_gym_member: {
+        Args: {
+          p_gym_id: string;
+          p_member_id: string;
+          p_reason: string;
+        };
+        Returns: Json;
+      };
       change_staff_role: {
         Args: {
           p_gym_id: string;
@@ -1589,6 +1597,13 @@ export type Database = {
         };
         Returns: string;
       };
+      get_gym_member: {
+        Args: {
+          p_gym_id: string;
+          p_member_id: string;
+        };
+        Returns: Json;
+      };
       invite_staff: {
         Args: {
           p_gym_id: string;
@@ -1650,6 +1665,39 @@ export type Database = {
         };
         Returns: Json;
       };
+      search_gym_members: {
+        Args: {
+          p_gym_id: string;
+          p_query: string;
+          p_phone_hmac: string;
+          p_status?: string;
+          p_limit?: number;
+          p_offset?: number;
+        };
+        Returns: Json;
+      };
+      set_gym_member_email: {
+        Args: {
+          p_gym_id: string;
+          p_member_id: string;
+          p_enc: string;
+          p_hmac: string;
+          p_hint: string;
+          p_allow_duplicate?: boolean;
+        };
+        Returns: Json;
+      };
+      set_gym_member_phone: {
+        Args: {
+          p_gym_id: string;
+          p_member_id: string;
+          p_enc: string;
+          p_hmac: string;
+          p_hint: string;
+          p_allow_duplicate?: boolean;
+        };
+        Returns: Json;
+      };
       set_my_phone: {
         Args: {
           p_encrypted: string;
@@ -1673,6 +1721,13 @@ export type Database = {
         };
         Returns: Json;
       };
+      unarchive_gym_member: {
+        Args: {
+          p_gym_id: string;
+          p_member_id: string;
+        };
+        Returns: Json;
+      };
       update_branch: {
         Args: {
           p_branch_id: string;
@@ -1687,6 +1742,14 @@ export type Database = {
           p_gym_id: string;
           p_name: string;
           p_payment_instructions: string;
+        };
+        Returns: Json;
+      };
+      update_gym_member_name: {
+        Args: {
+          p_gym_id: string;
+          p_member_id: string;
+          p_display_name: string;
         };
         Returns: Json;
       };
