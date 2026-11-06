@@ -2,7 +2,7 @@
 -- Los 58 escenarios de comportamiento están en tools/db/check.mjs (PGlite):
 -- se portan a pgTAP cuando haya Docker (H-02) y `supabase test db` pueda correr.
 begin;
-select plan(12);
+select plan(15);
 
 -- 9. Toda tabla de public tiene RLS activa.
 select is(
@@ -51,5 +51,30 @@ select ok(
           where n.nspname = 'private' and p.proname = 'has_gym_role' and p.prosrc like '%is_aal2%'),
   'has_gym_role pasa por is_aal2');
 
+-- 8b. Toda función admin_* pasa por assert_platform_role y exige aal2 (T23).
+select is(
+  (select count(*)::int from pg_proc p
+   join pg_namespace n on n.oid = p.pronamespace
+   where n.nspname = 'public' and p.proname like 'admin\_%'
+     and p.prosrc not like '%assert_platform_role%'),
+  0, 'toda admin_* valida el rol de plataforma');
+
+select is(
+  (select count(*)::int from pg_proc p
+   join pg_namespace n on n.oid = p.pronamespace
+   where n.nspname = 'public' and p.proname like 'admin\_%'
+     and p.prosrc not like '%is_aal2%'),
+  0, 'toda admin_* exige aal2');
+
+-- 4b. anon no puede ejecutar ninguna función admin_*.
+select is(
+  (select count(*)::int from pg_proc p
+   join pg_namespace n on n.oid = p.pronamespace
+   where n.nspname = 'public' and p.proname like 'admin\_%'
+     and has_function_privilege('anon', p.oid, 'EXECUTE')),
+  0, 'anon no ejecuta admin_*');
+
 select * from finish();
 rollback;
+
+
