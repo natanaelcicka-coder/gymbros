@@ -1,0 +1,1660 @@
+// GENERADO por tools/db/gen-types.mjs a partir de supabase/migrations. No editar a mano.
+// Para regenerarlo: pnpm db:types:local   (o pnpm db:types, con Supabase local)
+
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[];
+
+export type Database = {
+  public: {
+    Tables: {
+      admin_access_grants: {
+        Row: {
+          id: string;
+          staff_user_id: string;
+          gym_id: string | null;
+          target_user_id: string | null;
+          data_scope: string;
+          reason: string;
+          approved_by: string;
+          starts_at: string;
+          expires_at: string;
+          closed_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          staff_user_id?: string;
+          gym_id?: string | null;
+          target_user_id?: string | null;
+          data_scope?: string;
+          reason?: string;
+          approved_by?: string;
+          starts_at?: string;
+          expires_at?: string;
+          closed_at?: string | null;
+        };
+        Update: {
+          id?: string;
+          staff_user_id?: string;
+          gym_id?: string | null;
+          target_user_id?: string | null;
+          data_scope?: string;
+          reason?: string;
+          approved_by?: string;
+          starts_at?: string;
+          expires_at?: string;
+          closed_at?: string | null;
+        };
+        Relationships: [];
+      };
+      audit_logs: {
+        Row: {
+          id: number;
+          occurred_at: string;
+          actor_id: string | null;
+          actor_kind: string;
+          action: string;
+          gym_id: string | null;
+          target_type: string | null;
+          target_id: string | null;
+          reason: string | null;
+          metadata: Json;
+        };
+        Insert: {
+          id?: number;
+          occurred_at?: string;
+          actor_id?: string | null;
+          actor_kind?: string;
+          action?: string;
+          gym_id?: string | null;
+          target_type?: string | null;
+          target_id?: string | null;
+          reason?: string | null;
+          metadata?: Json;
+        };
+        Update: {
+          id?: number;
+          occurred_at?: string;
+          actor_id?: string | null;
+          actor_kind?: string;
+          action?: string;
+          gym_id?: string | null;
+          target_type?: string | null;
+          target_id?: string | null;
+          reason?: string | null;
+          metadata?: Json;
+        };
+        Relationships: [];
+      };
+      checkin_tokens: {
+        Row: {
+          id: string;
+          gym_id: string;
+          branch_id: string;
+          token_sha256: string;
+          expires_at: string;
+          created_by: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          gym_id?: string;
+          branch_id?: string;
+          token_sha256?: string;
+          expires_at?: string;
+          created_by?: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          gym_id?: string;
+          branch_id?: string;
+          token_sha256?: string;
+          expires_at?: string;
+          created_by?: string;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      checkins: {
+        Row: {
+          id: string;
+          gym_id: string;
+          branch_id: string;
+          gym_member_id: string;
+          method: string;
+          access_status: string;
+          created_by: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          gym_id?: string;
+          branch_id?: string;
+          gym_member_id?: string;
+          method?: string;
+          access_status?: string;
+          created_by?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          gym_id?: string;
+          branch_id?: string;
+          gym_member_id?: string;
+          method?: string;
+          access_status?: string;
+          created_by?: string | null;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      gym_branches: {
+        Row: {
+          id: string;
+          gym_id: string;
+          name: string;
+          address: string | null;
+          active: boolean;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          gym_id?: string;
+          name?: string;
+          address?: string | null;
+          active?: boolean;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          gym_id?: string;
+          name?: string;
+          address?: string | null;
+          active?: boolean;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      gym_join_links: {
+        Row: {
+          id: string;
+          gym_id: string;
+          token_sha256: string;
+          active: boolean;
+          created_by: string;
+          created_at: string;
+          revoked_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          gym_id?: string;
+          token_sha256?: string;
+          active?: boolean;
+          created_by?: string;
+          created_at?: string;
+          revoked_at?: string | null;
+        };
+        Update: {
+          id?: string;
+          gym_id?: string;
+          token_sha256?: string;
+          active?: boolean;
+          created_by?: string;
+          created_at?: string;
+          revoked_at?: string | null;
+        };
+        Relationships: [];
+      };
+      gym_join_requests: {
+        Row: {
+          id: string;
+          gym_id: string;
+          user_id: string;
+          display_name: string;
+          phone_encrypted: string | null;
+          phone_hmac: string | null;
+          phone_hint: string | null;
+          status: string;
+          gym_member_id: string | null;
+          resolved_by: string | null;
+          resolved_at: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          gym_id?: string;
+          user_id?: string;
+          display_name?: string;
+          phone_encrypted?: string | null;
+          phone_hmac?: string | null;
+          phone_hint?: string | null;
+          status?: string;
+          gym_member_id?: string | null;
+          resolved_by?: string | null;
+          resolved_at?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          gym_id?: string;
+          user_id?: string;
+          display_name?: string;
+          phone_encrypted?: string | null;
+          phone_hmac?: string | null;
+          phone_hint?: string | null;
+          status?: string;
+          gym_member_id?: string | null;
+          resolved_by?: string | null;
+          resolved_at?: string | null;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      gym_member_invites: {
+        Row: {
+          id: string;
+          gym_id: string;
+          gym_member_id: string;
+          token_sha256: string;
+          expires_at: string;
+          accepted_at: string | null;
+          accepted_by: string | null;
+          revoked_at: string | null;
+          created_by: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          gym_id?: string;
+          gym_member_id?: string;
+          token_sha256?: string;
+          expires_at?: string;
+          accepted_at?: string | null;
+          accepted_by?: string | null;
+          revoked_at?: string | null;
+          created_by?: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          gym_id?: string;
+          gym_member_id?: string;
+          token_sha256?: string;
+          expires_at?: string;
+          accepted_at?: string | null;
+          accepted_by?: string | null;
+          revoked_at?: string | null;
+          created_by?: string;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      gym_members: {
+        Row: {
+          id: string;
+          gym_id: string;
+          user_id: string | null;
+          display_name: string;
+          phone_encrypted: string | null;
+          phone_hmac: string | null;
+          phone_hint: string | null;
+          email_encrypted: string | null;
+          email_hmac: string | null;
+          email_hint: string | null;
+          status: string;
+          source: string;
+          created_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          gym_id?: string;
+          user_id?: string | null;
+          display_name?: string;
+          phone_encrypted?: string | null;
+          phone_hmac?: string | null;
+          phone_hint?: string | null;
+          email_encrypted?: string | null;
+          email_hmac?: string | null;
+          email_hint?: string | null;
+          status?: string;
+          source?: string;
+          created_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          gym_id?: string;
+          user_id?: string | null;
+          display_name?: string;
+          phone_encrypted?: string | null;
+          phone_hmac?: string | null;
+          phone_hint?: string | null;
+          email_encrypted?: string | null;
+          email_hmac?: string | null;
+          email_hint?: string | null;
+          status?: string;
+          source?: string;
+          created_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      gym_plan_prices: {
+        Row: {
+          id: string;
+          gym_id: string;
+          plan_id: string;
+          amount: Json;
+          currency: string;
+          valid_from: string;
+          created_by: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          gym_id?: string;
+          plan_id?: string;
+          amount?: Json;
+          currency?: string;
+          valid_from?: string;
+          created_by?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          gym_id?: string;
+          plan_id?: string;
+          amount?: Json;
+          currency?: string;
+          valid_from?: string;
+          created_by?: string | null;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      gym_plans: {
+        Row: {
+          id: string;
+          gym_id: string;
+          name: string;
+          description: string | null;
+          period_unit: string;
+          period_count: number;
+          billing_anchor: string;
+          fixed_day: number | null;
+          active: boolean;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          gym_id?: string;
+          name?: string;
+          description?: string | null;
+          period_unit?: string;
+          period_count?: number;
+          billing_anchor?: string;
+          fixed_day?: number | null;
+          active?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          gym_id?: string;
+          name?: string;
+          description?: string | null;
+          period_unit?: string;
+          period_count?: number;
+          billing_anchor?: string;
+          fixed_day?: number | null;
+          active?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      gym_saas_subscriptions: {
+        Row: {
+          gym_id: string;
+          plan_code: string;
+          status: string;
+          trial_ends_on: string | null;
+          current_period_start: string | null;
+          current_period_end: string | null;
+          grace_until: string | null;
+          price_override: Json | null;
+          updated_at: string;
+        };
+        Insert: {
+          gym_id?: string;
+          plan_code?: string;
+          status?: string;
+          trial_ends_on?: string | null;
+          current_period_start?: string | null;
+          current_period_end?: string | null;
+          grace_until?: string | null;
+          price_override?: Json | null;
+          updated_at?: string;
+        };
+        Update: {
+          gym_id?: string;
+          plan_code?: string;
+          status?: string;
+          trial_ends_on?: string | null;
+          current_period_start?: string | null;
+          current_period_end?: string | null;
+          grace_until?: string | null;
+          price_override?: Json | null;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      gym_settings: {
+        Row: {
+          gym_id: string;
+          grace_days: number;
+          due_soon_days: number;
+          invoice_lead_days: number;
+          late_fee_type: string;
+          late_fee_value: Json;
+          late_fee_after_days: number;
+          inactivity_alert_days: number;
+          updated_at: string;
+        };
+        Insert: {
+          gym_id?: string;
+          grace_days?: number;
+          due_soon_days?: number;
+          invoice_lead_days?: number;
+          late_fee_type?: string;
+          late_fee_value?: Json;
+          late_fee_after_days?: number;
+          inactivity_alert_days?: number;
+          updated_at?: string;
+        };
+        Update: {
+          gym_id?: string;
+          grace_days?: number;
+          due_soon_days?: number;
+          invoice_lead_days?: number;
+          late_fee_type?: string;
+          late_fee_value?: Json;
+          late_fee_after_days?: number;
+          inactivity_alert_days?: number;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      gym_staff: {
+        Row: {
+          id: string;
+          gym_id: string;
+          user_id: string;
+          role: string;
+          status: string;
+          created_at: string;
+          revoked_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          gym_id?: string;
+          user_id?: string;
+          role?: string;
+          status?: string;
+          created_at?: string;
+          revoked_at?: string | null;
+        };
+        Update: {
+          id?: string;
+          gym_id?: string;
+          user_id?: string;
+          role?: string;
+          status?: string;
+          created_at?: string;
+          revoked_at?: string | null;
+        };
+        Relationships: [];
+      };
+      gym_staff_invites: {
+        Row: {
+          id: string;
+          gym_id: string;
+          role: string;
+          email_sha256: string;
+          email_hint: string;
+          token_sha256: string;
+          expires_at: string;
+          accepted_at: string | null;
+          accepted_by: string | null;
+          revoked_at: string | null;
+          created_by: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          gym_id?: string;
+          role?: string;
+          email_sha256?: string;
+          email_hint?: string;
+          token_sha256?: string;
+          expires_at?: string;
+          accepted_at?: string | null;
+          accepted_by?: string | null;
+          revoked_at?: string | null;
+          created_by?: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          gym_id?: string;
+          role?: string;
+          email_sha256?: string;
+          email_hint?: string;
+          token_sha256?: string;
+          expires_at?: string;
+          accepted_at?: string | null;
+          accepted_by?: string | null;
+          revoked_at?: string | null;
+          created_by?: string;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      gym_status_events: {
+        Row: {
+          id: string;
+          gym_id: string;
+          from_status: string | null;
+          to_status: string;
+          reason: string;
+          actor_id: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          gym_id?: string;
+          from_status?: string | null;
+          to_status?: string;
+          reason?: string;
+          actor_id?: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          gym_id?: string;
+          from_status?: string | null;
+          to_status?: string;
+          reason?: string;
+          actor_id?: string;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      gyms: {
+        Row: {
+          id: string;
+          organization_id: string;
+          name: string;
+          slug: string;
+          timezone: string;
+          currency: string;
+          status: string;
+          payment_instructions: string | null;
+          created_by: string;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          organization_id?: string;
+          name?: string;
+          slug?: string;
+          timezone?: string;
+          currency?: string;
+          status?: string;
+          payment_instructions?: string | null;
+          created_by?: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          organization_id?: string;
+          name?: string;
+          slug?: string;
+          timezone?: string;
+          currency?: string;
+          status?: string;
+          payment_instructions?: string | null;
+          created_by?: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      invoice_adjustments: {
+        Row: {
+          id: string;
+          gym_id: string;
+          invoice_id: string;
+          kind: string;
+          amount: Json;
+          reason: string | null;
+          created_by: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          gym_id?: string;
+          invoice_id?: string;
+          kind?: string;
+          amount?: Json;
+          reason?: string | null;
+          created_by?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          gym_id?: string;
+          invoice_id?: string;
+          kind?: string;
+          amount?: Json;
+          reason?: string | null;
+          created_by?: string | null;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      invoices: {
+        Row: {
+          id: string;
+          gym_id: string;
+          gym_member_id: string;
+          membership_id: string;
+          period_index: number;
+          period_start: string;
+          period_end: string;
+          due_date: string;
+          amount: Json;
+          currency: string;
+          plan_price_id: string;
+          voided_at: string | null;
+          voided_by: string | null;
+          void_reason: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          gym_id?: string;
+          gym_member_id?: string;
+          membership_id?: string;
+          period_index?: number;
+          period_start?: string;
+          period_end?: string;
+          due_date?: string;
+          amount?: Json;
+          currency?: string;
+          plan_price_id?: string;
+          voided_at?: string | null;
+          voided_by?: string | null;
+          void_reason?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          gym_id?: string;
+          gym_member_id?: string;
+          membership_id?: string;
+          period_index?: number;
+          period_start?: string;
+          period_end?: string;
+          due_date?: string;
+          amount?: Json;
+          currency?: string;
+          plan_price_id?: string;
+          voided_at?: string | null;
+          voided_by?: string | null;
+          void_reason?: string | null;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      job_runs: {
+        Row: {
+          id: number;
+          job: string;
+          started_at: string;
+          finished_at: string | null;
+          ok: boolean | null;
+          processed: number;
+          errors: number;
+          detail: string | null;
+        };
+        Insert: {
+          id?: number;
+          job?: string;
+          started_at?: string;
+          finished_at?: string | null;
+          ok?: boolean | null;
+          processed?: number;
+          errors?: number;
+          detail?: string | null;
+        };
+        Update: {
+          id?: number;
+          job?: string;
+          started_at?: string;
+          finished_at?: string | null;
+          ok?: boolean | null;
+          processed?: number;
+          errors?: number;
+          detail?: string | null;
+        };
+        Relationships: [];
+      };
+      medical_clearances: {
+        Row: {
+          id: string;
+          gym_id: string;
+          gym_member_id: string;
+          issued_on: string | null;
+          expires_on: string;
+          file_path: string | null;
+          uploaded_by: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          gym_id?: string;
+          gym_member_id?: string;
+          issued_on?: string | null;
+          expires_on?: string;
+          file_path?: string | null;
+          uploaded_by?: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          gym_id?: string;
+          gym_member_id?: string;
+          issued_on?: string | null;
+          expires_on?: string;
+          file_path?: string | null;
+          uploaded_by?: string;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      memberships: {
+        Row: {
+          id: string;
+          gym_id: string;
+          gym_member_id: string;
+          plan_id: string;
+          status: string;
+          start_date: string;
+          anchor_date: string;
+          periods_emitted: number;
+          paused_from: string | null;
+          paused_until: string | null;
+          cancel_effective_date: string | null;
+          cancel_reason: string | null;
+          cancelled_by: string | null;
+          ended_at: string | null;
+          created_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          gym_id?: string;
+          gym_member_id?: string;
+          plan_id?: string;
+          status?: string;
+          start_date?: string;
+          anchor_date?: string;
+          periods_emitted?: number;
+          paused_from?: string | null;
+          paused_until?: string | null;
+          cancel_effective_date?: string | null;
+          cancel_reason?: string | null;
+          cancelled_by?: string | null;
+          ended_at?: string | null;
+          created_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          gym_id?: string;
+          gym_member_id?: string;
+          plan_id?: string;
+          status?: string;
+          start_date?: string;
+          anchor_date?: string;
+          periods_emitted?: number;
+          paused_from?: string | null;
+          paused_until?: string | null;
+          cancel_effective_date?: string | null;
+          cancel_reason?: string | null;
+          cancelled_by?: string | null;
+          ended_at?: string | null;
+          created_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      notification_deliveries: {
+        Row: {
+          id: string;
+          gym_id: string | null;
+          user_id: string | null;
+          gym_member_id: string | null;
+          channel: string;
+          template: string;
+          payload: Json;
+          status: string;
+          attempts: number;
+          last_error: string | null;
+          provider_message_id: string | null;
+          dedupe_key: string;
+          not_before: string;
+          locked_until: string | null;
+          sent_at: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          gym_id?: string | null;
+          user_id?: string | null;
+          gym_member_id?: string | null;
+          channel?: string;
+          template?: string;
+          payload?: Json;
+          status?: string;
+          attempts?: number;
+          last_error?: string | null;
+          provider_message_id?: string | null;
+          dedupe_key?: string;
+          not_before?: string;
+          locked_until?: string | null;
+          sent_at?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          gym_id?: string | null;
+          user_id?: string | null;
+          gym_member_id?: string | null;
+          channel?: string;
+          template?: string;
+          payload?: Json;
+          status?: string;
+          attempts?: number;
+          last_error?: string | null;
+          provider_message_id?: string | null;
+          dedupe_key?: string;
+          not_before?: string;
+          locked_until?: string | null;
+          sent_at?: string | null;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      notification_preferences: {
+        Row: {
+          user_id: string;
+          email_enabled: boolean;
+          push_enabled: boolean;
+          updated_at: string;
+        };
+        Insert: {
+          user_id?: string;
+          email_enabled?: boolean;
+          push_enabled?: boolean;
+          updated_at?: string;
+        };
+        Update: {
+          user_id?: string;
+          email_enabled?: boolean;
+          push_enabled?: boolean;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      notifications: {
+        Row: {
+          id: string;
+          user_id: string;
+          gym_id: string | null;
+          template: string;
+          payload: Json;
+          dedupe_key: string;
+          read_at: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id?: string;
+          gym_id?: string | null;
+          template?: string;
+          payload?: Json;
+          dedupe_key?: string;
+          read_at?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          gym_id?: string | null;
+          template?: string;
+          payload?: Json;
+          dedupe_key?: string;
+          read_at?: string | null;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      organizations: {
+        Row: {
+          id: string;
+          name: string;
+          created_by: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          name?: string;
+          created_by?: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          name?: string;
+          created_by?: string;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      payment_allocations: {
+        Row: {
+          id: string;
+          gym_id: string;
+          payment_id: string;
+          invoice_id: string;
+          amount: Json;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          gym_id?: string;
+          payment_id?: string;
+          invoice_id?: string;
+          amount?: Json;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          gym_id?: string;
+          payment_id?: string;
+          invoice_id?: string;
+          amount?: Json;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      payment_voids: {
+        Row: {
+          payment_id: string;
+          gym_id: string;
+          reason: string;
+          voided_by: string;
+          created_at: string;
+        };
+        Insert: {
+          payment_id?: string;
+          gym_id?: string;
+          reason?: string;
+          voided_by?: string;
+          created_at?: string;
+        };
+        Update: {
+          payment_id?: string;
+          gym_id?: string;
+          reason?: string;
+          voided_by?: string;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      payments: {
+        Row: {
+          id: string;
+          gym_id: string;
+          gym_member_id: string;
+          amount: Json;
+          currency: string;
+          method: string;
+          paid_at: string;
+          reference: string | null;
+          notes: string | null;
+          registered_by: string;
+          idempotency_key: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          gym_id?: string;
+          gym_member_id?: string;
+          amount?: Json;
+          currency?: string;
+          method?: string;
+          paid_at?: string;
+          reference?: string | null;
+          notes?: string | null;
+          registered_by?: string;
+          idempotency_key?: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          gym_id?: string;
+          gym_member_id?: string;
+          amount?: Json;
+          currency?: string;
+          method?: string;
+          paid_at?: string;
+          reference?: string | null;
+          notes?: string | null;
+          registered_by?: string;
+          idempotency_key?: string;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      platform_staff: {
+        Row: {
+          user_id: string;
+          role: string;
+          active: boolean;
+          created_by: string | null;
+          created_at: string;
+        };
+        Insert: {
+          user_id?: string;
+          role?: string;
+          active?: boolean;
+          created_by?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          user_id?: string;
+          role?: string;
+          active?: boolean;
+          created_by?: string | null;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      profiles: {
+        Row: {
+          user_id: string;
+          display_name: string;
+          adult_declared_at: string | null;
+          terms_version: string | null;
+          terms_accepted_at: string | null;
+          privacy_version: string | null;
+          privacy_accepted_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          user_id?: string;
+          display_name?: string;
+          adult_declared_at?: string | null;
+          terms_version?: string | null;
+          terms_accepted_at?: string | null;
+          privacy_version?: string | null;
+          privacy_accepted_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          user_id?: string;
+          display_name?: string;
+          adult_declared_at?: string | null;
+          terms_version?: string | null;
+          terms_accepted_at?: string | null;
+          privacy_version?: string | null;
+          privacy_accepted_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      push_subscriptions: {
+        Row: {
+          id: string;
+          user_id: string;
+          endpoint: string;
+          p256dh: string;
+          auth_secret: string;
+          created_at: string;
+          last_used_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          user_id?: string;
+          endpoint?: string;
+          p256dh?: string;
+          auth_secret?: string;
+          created_at?: string;
+          last_used_at?: string | null;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          endpoint?: string;
+          p256dh?: string;
+          auth_secret?: string;
+          created_at?: string;
+          last_used_at?: string | null;
+        };
+        Relationships: [];
+      };
+      rate_limits: {
+        Row: {
+          bucket: string;
+          window_start: string;
+          hits: number;
+        };
+        Insert: {
+          bucket?: string;
+          window_start?: string;
+          hits?: number;
+        };
+        Update: {
+          bucket?: string;
+          window_start?: string;
+          hits?: number;
+        };
+        Relationships: [];
+      };
+      saas_invoices: {
+        Row: {
+          id: string;
+          gym_id: string;
+          plan_code: string;
+          period_start: string;
+          period_end: string;
+          due_date: string;
+          amount: Json;
+          currency: string;
+          voided_at: string | null;
+          void_reason: string | null;
+          arca_cae: string | null;
+          issued_by: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          gym_id?: string;
+          plan_code?: string;
+          period_start?: string;
+          period_end?: string;
+          due_date?: string;
+          amount?: Json;
+          currency?: string;
+          voided_at?: string | null;
+          void_reason?: string | null;
+          arca_cae?: string | null;
+          issued_by?: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          gym_id?: string;
+          plan_code?: string;
+          period_start?: string;
+          period_end?: string;
+          due_date?: string;
+          amount?: Json;
+          currency?: string;
+          voided_at?: string | null;
+          void_reason?: string | null;
+          arca_cae?: string | null;
+          issued_by?: string;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      saas_payments: {
+        Row: {
+          id: string;
+          saas_invoice_id: string;
+          gym_id: string;
+          amount: Json;
+          method: string;
+          paid_at: string;
+          reference: string | null;
+          registered_by: string;
+          idempotency_key: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          saas_invoice_id?: string;
+          gym_id?: string;
+          amount?: Json;
+          method?: string;
+          paid_at?: string;
+          reference?: string | null;
+          registered_by?: string;
+          idempotency_key?: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          saas_invoice_id?: string;
+          gym_id?: string;
+          amount?: Json;
+          method?: string;
+          paid_at?: string;
+          reference?: string | null;
+          registered_by?: string;
+          idempotency_key?: string;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      saas_plan_features: {
+        Row: {
+          plan_code: string;
+          feature: string;
+          enabled: boolean;
+        };
+        Insert: {
+          plan_code?: string;
+          feature?: string;
+          enabled?: boolean;
+        };
+        Update: {
+          plan_code?: string;
+          feature?: string;
+          enabled?: boolean;
+        };
+        Relationships: [];
+      };
+      saas_plans: {
+        Row: {
+          code: string;
+          name: string;
+          max_active_members: number | null;
+          max_staff: number | null;
+          max_branches: number | null;
+          monthly_price: Json;
+          currency: string;
+          active: boolean;
+          sort_order: number;
+        };
+        Insert: {
+          code?: string;
+          name?: string;
+          max_active_members?: number | null;
+          max_staff?: number | null;
+          max_branches?: number | null;
+          monthly_price?: Json;
+          currency?: string;
+          active?: boolean;
+          sort_order?: number;
+        };
+        Update: {
+          code?: string;
+          name?: string;
+          max_active_members?: number | null;
+          max_staff?: number | null;
+          max_branches?: number | null;
+          monthly_price?: Json;
+          currency?: string;
+          active?: boolean;
+          sort_order?: number;
+        };
+        Relationships: [];
+      };
+      support_notes: {
+        Row: {
+          id: string;
+          gym_id: string | null;
+          user_id: string | null;
+          staff_user_id: string;
+          body_encrypted: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          gym_id?: string | null;
+          user_id?: string | null;
+          staff_user_id?: string;
+          body_encrypted?: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          gym_id?: string | null;
+          user_id?: string | null;
+          staff_user_id?: string;
+          body_encrypted?: string;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      usage_snapshots: {
+        Row: {
+          gym_id: string;
+          snapshot_date: string;
+          active_members: number;
+          staff_count: number;
+          branch_count: number;
+          checkins_7d: number;
+        };
+        Insert: {
+          gym_id?: string;
+          snapshot_date?: string;
+          active_members?: number;
+          staff_count?: number;
+          branch_count?: number;
+          checkins_7d?: number;
+        };
+        Update: {
+          gym_id?: string;
+          snapshot_date?: string;
+          active_members?: number;
+          staff_count?: number;
+          branch_count?: number;
+          checkins_7d?: number;
+        };
+        Relationships: [];
+      };
+      user_contacts: {
+        Row: {
+          id: string;
+          user_id: string;
+          kind: string;
+          value_encrypted: string;
+          value_hmac: string;
+          value_hint: string;
+          verified_at: string | null;
+          verification_method: string | null;
+          verified_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id?: string;
+          kind?: string;
+          value_encrypted?: string;
+          value_hmac?: string;
+          value_hint?: string;
+          verified_at?: string | null;
+          verification_method?: string | null;
+          verified_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          kind?: string;
+          value_encrypted?: string;
+          value_hmac?: string;
+          value_hint?: string;
+          verified_at?: string | null;
+          verification_method?: string | null;
+          verified_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+    };
+    Views: {
+      invoice_balances: {
+        Row: {
+          invoice_id: string | null;
+          gym_id: string | null;
+          gym_member_id: string | null;
+          membership_id: string | null;
+          period_start: string | null;
+          period_end: string | null;
+          due_date: string | null;
+          currency: string | null;
+          amount: Json | null;
+          adjustments: Json | null;
+          paid: Json | null;
+          balance: Json | null;
+          status: string | null;
+        };
+        Insert: {
+          invoice_id?: string | null;
+          gym_id?: string | null;
+          gym_member_id?: string | null;
+          membership_id?: string | null;
+          period_start?: string | null;
+          period_end?: string | null;
+          due_date?: string | null;
+          currency?: string | null;
+          amount?: Json | null;
+          adjustments?: Json | null;
+          paid?: Json | null;
+          balance?: Json | null;
+          status?: string | null;
+        };
+        Update: {
+          invoice_id?: string | null;
+          gym_id?: string | null;
+          gym_member_id?: string | null;
+          membership_id?: string | null;
+          period_start?: string | null;
+          period_end?: string | null;
+          due_date?: string | null;
+          currency?: string | null;
+          amount?: Json | null;
+          adjustments?: Json | null;
+          paid?: Json | null;
+          balance?: Json | null;
+          status?: string | null;
+        };
+        Relationships: [];
+      };
+      member_credits: {
+        Row: {
+          gym_id: string | null;
+          gym_member_id: string | null;
+          credit: Json | null;
+        };
+        Insert: {
+          gym_id?: string | null;
+          gym_member_id?: string | null;
+          credit?: Json | null;
+        };
+        Update: {
+          gym_id?: string | null;
+          gym_member_id?: string | null;
+          credit?: Json | null;
+        };
+        Relationships: [];
+      };
+    };
+    Functions: {
+      accept_member_invite: {
+        Args: {
+          p_token: string;
+        };
+        Returns: Json;
+      };
+      admin_list_gyms: {
+        Args: {
+          p_search?: string;
+          p_limit?: number;
+          p_offset?: number;
+        };
+        Returns: Json[];
+      };
+      admin_set_gym_status: {
+        Args: {
+          p_gym_id: string;
+          p_status: string;
+          p_reason: string;
+        };
+        Returns: Json;
+      };
+      checkin_by_qr: {
+        Args: {
+          p_token: string;
+        };
+        Returns: Json;
+      };
+      checkin_manual: {
+        Args: {
+          p_gym_id: string;
+          p_gym_member_id: string;
+          p_branch_id: string;
+        };
+        Returns: Json;
+      };
+      create_gym: {
+        Args: {
+          p_name: string;
+          p_slug: string;
+          p_branch_name: string;
+          p_timezone?: string;
+        };
+        Returns: string;
+      };
+      create_gym_member: {
+        Args: {
+          p_gym_id: string;
+          p_display_name: string;
+          p_phone_encrypted?: string;
+          p_phone_hmac?: string;
+          p_phone_hint?: string;
+          p_email_encrypted?: string;
+          p_email_hmac?: string;
+          p_email_hint?: string;
+          p_allow_duplicate?: boolean;
+        };
+        Returns: Json;
+      };
+      create_member_invite: {
+        Args: {
+          p_gym_id: string;
+          p_gym_member_id: string;
+        };
+        Returns: string;
+      };
+      create_membership: {
+        Args: {
+          p_gym_id: string;
+          p_gym_member_id: string;
+          p_plan_id: string;
+          p_start_date: string;
+        };
+        Returns: string;
+      };
+      issue_checkin_token: {
+        Args: {
+          p_branch_id: string;
+        };
+        Returns: Json;
+      };
+      my_workspaces: {
+        Args: never;
+        Returns: Json;
+      };
+      recent_checkins: {
+        Args: {
+          p_branch_id: string;
+          p_since: string;
+        };
+        Returns: Json[];
+      };
+      register_payment: {
+        Args: {
+          p_gym_id: string;
+          p_gym_member_id: string;
+          p_amount: number;
+          p_method: string;
+          p_paid_at: string;
+          p_idempotency_key: string;
+          p_reference?: string;
+          p_notes?: string;
+        };
+        Returns: string;
+      };
+      reveal_member_contact: {
+        Args: {
+          p_gym_id: string;
+          p_gym_member_id: string;
+          p_kind: string;
+        };
+        Returns: string;
+      };
+      set_my_phone: {
+        Args: {
+          p_encrypted: string;
+          p_hmac: string;
+          p_hint: string;
+        };
+        Returns: Json;
+      };
+      svc_claim_deliveries: {
+        Args: {
+          p_limit?: number;
+        };
+        Returns: Database["public"]["Tables"]["notification_deliveries"]["Row"][];
+      };
+      svc_complete_delivery: {
+        Args: {
+          p_id: string;
+          p_status: string;
+          p_provider_message_id?: string;
+          p_error?: string;
+        };
+        Returns: Json;
+      };
+      upsert_my_profile: {
+        Args: {
+          p_display_name: string;
+          p_adult_declared: boolean;
+          p_terms_version: string;
+          p_privacy_version: string;
+        };
+        Returns: Json;
+      };
+      void_payment: {
+        Args: {
+          p_gym_id: string;
+          p_payment_id: string;
+          p_reason: string;
+        };
+        Returns: Json;
+      };
+    };
+    Enums: {};
+    CompositeTypes: {
+      [_ in never]: never;
+    };
+  };
+};

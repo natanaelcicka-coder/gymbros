@@ -1,0 +1,796 @@
+// Prueba de las migraciones en PGlite (Postgres 17 en WASM): los 58 escenarios del
+// paquete de instrucciones + las guardias de seguridad. NO reemplaza a pgTAP sobre
+// Supabase local (que necesita Docker): lo complementa donde no hay Docker.
+// Uso: pnpm db:check
+import { PGlite } from "@electric-sql/pglite";
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const ROOT = fileURLToPath(new URL("../..", import.meta.url));
+const MIGRATIONS = join(ROOT, "supabase", "migrations");
+const files = readdirSync(MIGRATIONS)
+  .filter((f) => f.endsWith(".sql"))
+  // 0009 usa pg_cron, pg_net y el Vault: no existen en PGlite.
+  .filter((f) => !f.includes("cron_storage"))
+  .sort();
+
+const db = new PGlite();
+await db.exec(
+  readFileSync(
+    join(
+      ROOT,
+      "docs",
+      "implementacion-v1",
+      "sql",
+      "prueba-rapida",
+      "stubs.sql",
+    ),
+    "utf8",
+  ),
+);
+for (const f of files) {
+  try {
+    await db.exec(readFileSync(join(MIGRATIONS, f), "utf8"));
+    console.log("OK  ", f);
+  } catch (e) {
+    console.log("FAIL", f, e.message);
+    process.exit(1);
+  }
+}
+await db.exec(readFileSync(join(ROOT, "supabase", "seed.sql"), "utf8"));
+console.log("OK   seed.sql");
+let pass = 0,
+  fail = 0;
+const ok = (c, msg) => {
+  if (c) {
+    pass++;
+  } else {
+    fail++;
+    console.log("  ✗", msg);
+  }
+};
+
+const U = {
+  ownerA: "00000000-0000-0000-0000-00000000000a",
+  ownerB: "00000000-0000-0000-0000-00000000000b",
+  recA: "00000000-0000-0000-0000-0000000000ca",
+  athlete: "00000000-0000-0000-0000-0000000000e1",
+  admin: "00000000-0000-0000-0000-0000000000ad",
+  stranger: "00000000-0000-0000-0000-0000000000ff",
+};
+for (const [k, id] of Object.entries(U))
+  await db.query(
+    `insert into auth.users(id,email,email_confirmed_at) values ($1,$2,now())`,
+    [id, k + "@x.com"],
+  );
+
+// Ejecuta como un usuario (rol authenticated + claims)
+async function as(user, aal, sql, params = []) {
+  return db.transaction(async (tx) => {
+    await tx.query(`select set_config('request.jwt.claims', $1, true)`, [
+      JSON.stringify({ sub: user, aal, role: "authenticated" }),
+    ]);
+    await tx.query(`set local role authenticated`);
+    return tx.query(sql, params);
+  });
+}
+async function err(fn) {
+  try {
+    await fn();
+    return null;
+  } catch (e) {
+    return e.message;
+  }
+}
+const H = (c) => c.repeat(64);
+
+// Perfiles
+for (const u of [U.ownerA, U.ownerB, U.recA, U.athlete, U.admin])
+  await as(
+    u,
+    "aal1",
+    `select public.upsert_my_profile('Nombre', true, 't1', 'p1')`,
+  );
+ok(
+  (
+    await err(() =>
+      as(
+        U.stranger,
+        "aal1",
+        `select public.upsert_my_profile('X', false, 't1','p1')`,
+      ),
+    )
+  )?.includes("ADULT_REQUIRED"),
+  "adulto requerido",
+);
+
+// Gimnasio sin MFA → MFA_REQUIRED
+ok(
+  (
+    await err(() =>
+      as(
+        U.ownerA,
+        "aal1",
+        `select public.create_gym('Gym A','gym-a','Central')`,
+      ),
+    )
+  )?.includes("MFA_REQUIRED"),
+  "create_gym exige MFA",
+);
+const gA = (
+  await as(
+    U.ownerA,
+    "aal2",
+    `select public.create_gym('Gym A','gym-a','Central') as id`,
+  )
+).rows[0].id;
+const gB = (
+  await as(
+    U.ownerB,
+    "aal2",
+    `select public.create_gym('Gym B','gym-b','Central') as id`,
+  )
+).rows[0].id;
+ok(
+  (
+    await err(() =>
+      as(U.ownerA, "aal2", `select public.create_gym('Gym A2','gym-a2','X')`),
+    )
+  )?.includes("FREE_PLAN_ALREADY_USED"),
+  "un Free por dueño",
+);
+ok(
+  (
+    await err(() =>
+      as(U.ownerB, "aal2", `select public.create_gym('Gym C','gym-a','X')`),
+    )
+  )?.match(/SLUG_TAKEN|FREE_PLAN/),
+  "slug repetido",
+);
+
+const branchA = (
+  await db.query(`select id from public.gym_branches where gym_id=$1`, [gA])
+).rows[0].id;
+const branchB = (
+  await db.query(`select id from public.gym_branches where gym_id=$1`, [gB])
+).rows[0].id;
+await db.query(
+  `insert into public.gym_staff(gym_id,user_id,role) values ($1,$2,'reception')`,
+  [gA, U.recA],
+);
+
+// Socios
+const m1 = (
+  await as(
+    U.recA,
+    "aal2",
+    `select public.create_gym_member($1,'Juan Pérez','v1:k:n:c:t',$2,'1234') as r`,
+    [gA, H("a")],
+  )
+).rows[0].r;
+ok(m1.status === "created", "alta socio");
+const dup = (
+  await as(
+    U.recA,
+    "aal2",
+    `select public.create_gym_member($1,'Juan P','v1:k:n:c:t',$2,'1234') as r`,
+    [gA, H("a")],
+  )
+).rows[0].r;
+ok(
+  dup.status === "duplicate" && dup.candidates.length === 1,
+  "detecta duplicado por teléfono",
+);
+const m1id = m1.gym_member_id;
+
+// Aislamiento entre gimnasios
+ok(
+  (
+    await as(
+      U.ownerB,
+      "aal2",
+      `select count(*)::int n from public.gym_members where gym_id=$1`,
+      [gA],
+    )
+  ).rows[0].n === 0,
+  "B no ve socios de A",
+);
+ok(
+  (
+    await err(() =>
+      as(
+        U.ownerB,
+        "aal2",
+        `select public.create_gym_member($1,'X','v1:k:n:c:t',$2,'1')`,
+        [gA, H("b")],
+      ),
+    )
+  )?.includes("FORBIDDEN"),
+  "B no crea socios en A",
+);
+ok(
+  (
+    await err(() =>
+      as(
+        U.recA,
+        "aal1",
+        `select public.create_gym_member($1,'X','v1:k:n:c:t',$2,'12')`,
+        [gA, H("c")],
+      ),
+    )
+  )?.includes("MFA_REQUIRED"),
+  "recepción sin MFA",
+);
+ok(
+  (await as(U.recA, "aal1", `select count(*)::int n from public.gym_members`))
+    .rows[0].n === 0,
+  "sin MFA no ve socios",
+);
+ok(
+  (
+    await err(() =>
+      as(
+        U.recA,
+        "aal2",
+        `insert into public.payments(gym_id,gym_member_id,amount,currency,method,paid_at,registered_by,idempotency_key) values ($1,$2,1,'ARS','cash',now(),$3,gen_random_uuid())`,
+        [gA, m1id, U.recA],
+      ),
+    )
+  )?.includes("permission denied"),
+  "insert directo prohibido",
+);
+ok(
+  (
+    await err(() =>
+      as(U.athlete, "aal1", `select public.svc_claim_deliveries(10)`),
+    )
+  )?.includes("permission denied"),
+  "svc_ prohibido a usuarios",
+);
+ok(
+  (
+    await err(() => as(U.athlete, "aal1", `select private.job_cleanup()`))
+  )?.includes("permission denied"),
+  "job_ prohibido a usuarios",
+);
+
+// Plan del gimnasio (insert directo como postgres: la RPC de planes la escribe DeepSeek)
+const today = (await db.query(`select private.gym_today($1) d`, [gA])).rows[0]
+  .d;
+const plan = (
+  await db.query(
+    `insert into public.gym_plans(gym_id,name,period_unit,period_count) values ($1,'Mensual','month',1) returning id`,
+    [gA],
+  )
+).rows[0].id;
+await db.query(
+  `insert into public.gym_plan_prices(gym_id,plan_id,amount,valid_from) values ($1,$2,30000,current_date - 60)`,
+  [gA, plan],
+);
+
+const ms = (
+  await as(
+    U.recA,
+    "aal2",
+    `select public.create_membership($1,$2,$3,current_date) as id`,
+    [gA, m1id, plan],
+  )
+).rows[0].id;
+let inv = (
+  await db.query(
+    `select * from public.invoice_balances where membership_id=$1 order by period_start`,
+    [ms],
+  )
+).rows;
+ok(
+  inv.length >= 1 && Number(inv[0].balance) === 30000,
+  "cuota emitida al alta: " + JSON.stringify(inv.map((i) => i.balance)),
+);
+ok(
+  (
+    await err(() =>
+      as(
+        U.recA,
+        "aal2",
+        `select public.create_membership($1,$2,$3,current_date)`,
+        [gA, m1id, plan],
+      ),
+    )
+  )?.includes("ALREADY_EXISTS"),
+  "membresía duplicada",
+);
+ok(
+  (
+    await as(U.recA, "aal2", `select private.member_access_status($1) s`, [
+      m1id,
+    ])
+  ).rows[0].s === "yellow",
+  "semáforo amarillo con cuota del día",
+);
+
+// Pagos: parcial + idempotencia + total + anulación + saldo a favor
+const k1 = "11111111-1111-1111-1111-111111111111";
+const p1 = (
+  await as(
+    U.recA,
+    "aal2",
+    `select public.register_payment($1,$2,10000,'cash',now(),$3) id`,
+    [gA, m1id, k1],
+  )
+).rows[0].id;
+const p1b = (
+  await as(
+    U.recA,
+    "aal2",
+    `select public.register_payment($1,$2,10000,'cash',now(),$3) id`,
+    [gA, m1id, k1],
+  )
+).rows[0].id;
+ok(p1 === p1b, "idempotencia: mismo id");
+ok(
+  (await db.query(`select count(*)::int n from public.payments`)).rows[0].n ===
+    1,
+  "idempotencia: un solo pago",
+);
+inv = (
+  await db.query(
+    `select * from public.invoice_balances where membership_id=$1`,
+    [ms],
+  )
+).rows;
+ok(
+  inv[0].status === "partial" && Number(inv[0].balance) === 20000,
+  "pago parcial",
+);
+const p2 = (
+  await as(
+    U.recA,
+    "aal2",
+    `select public.register_payment($1,$2,25000,'transfer',now(),gen_random_uuid()) id`,
+    [gA, m1id],
+  )
+).rows[0].id;
+inv = (
+  await db.query(
+    `select * from public.invoice_balances where membership_id=$1`,
+    [ms],
+  )
+).rows;
+ok(inv[0].status === "paid", "cuota pagada");
+ok(
+  Number(
+    (
+      await db.query(
+        `select credit from public.member_credits where gym_member_id=$1`,
+        [m1id],
+      )
+    ).rows[0].credit,
+  ) === 5000,
+  "saldo a favor 5000",
+);
+ok(
+  (
+    await as(U.recA, "aal2", `select private.member_access_status($1) s`, [
+      m1id,
+    ])
+  ).rows[0].s === "green",
+  "semáforo verde",
+);
+await as(
+  U.recA,
+  "aal2",
+  `select public.void_payment($1,$2,'cargado por error')`,
+  [gA, p2],
+);
+inv = (
+  await db.query(
+    `select * from public.invoice_balances where membership_id=$1`,
+    [ms],
+  )
+).rows;
+ok(
+  inv[0].status === "partial" && Number(inv[0].balance) === 20000,
+  "anulación reabre la cuota",
+);
+ok(
+  (
+    await err(() =>
+      as(U.recA, "aal2", `select public.void_payment($1,$2,'otra vez')`, [
+        gA,
+        p2,
+      ]),
+    )
+  )?.includes("ALREADY_VOIDED"),
+  "no se anula dos veces",
+);
+ok(
+  (
+    await err(() =>
+      db.query(`update public.payments set amount=1 where id=$1`, [p1]),
+    )
+  )?.includes("IMMUTABLE_ROW"),
+  "pago inmutable",
+);
+ok(
+  (
+    await err(() =>
+      db.query(`update public.invoices set amount=1 where membership_id=$1`, [
+        ms,
+      ]),
+    )
+  )?.includes("IMMUTABLE_ROW"),
+  "cuota inmutable",
+);
+ok(
+  (
+    await err(() =>
+      as(
+        U.ownerB,
+        "aal2",
+        `select public.register_payment($1,$2,1,'cash',now(),gen_random_uuid())`,
+        [gA, m1id],
+      ),
+    )
+  )?.includes("FORBIDDEN"),
+  "B no registra pagos en A",
+);
+ok(
+  (
+    await err(() =>
+      as(
+        U.recA,
+        "aal2",
+        `select public.register_payment($1,$2,10.555,'cash',now(),gen_random_uuid())`,
+        [gA, m1id],
+      ),
+    )
+  )?.includes("INVALID_INPUT"),
+  "monto con 3 decimales",
+);
+
+// Límite del plan Free (10)
+for (let i = 0; i < 9; i++) {
+  const r = (
+    await as(
+      U.recA,
+      "aal2",
+      `select public.create_gym_member($1,$2,'v1:k:n:c:t',$3,'12') as r`,
+      [gA, "S" + i, (i.toString(16) + "f").repeat(32)],
+    )
+  ).rows[0].r;
+  await as(
+    U.recA,
+    "aal2",
+    `select public.create_membership($1,$2,$3,current_date)`,
+    [gA, r.gym_member_id, plan],
+  );
+}
+const r11 = (
+  await as(
+    U.recA,
+    "aal2",
+    `select public.create_gym_member($1,'Once','v1:k:n:c:t',$2,'12') as r`,
+    [gA, H("e")],
+  )
+).rows[0].r;
+ok(
+  (
+    await err(() =>
+      as(
+        U.recA,
+        "aal2",
+        `select public.create_membership($1,$2,$3,current_date)`,
+        [gA, r11.gym_member_id, plan],
+      ),
+    )
+  )?.includes("PLAN_LIMIT_REACHED"),
+  "límite Free 10",
+);
+
+// Invitación + vínculo + check-in
+const tok = (
+  await as(U.recA, "aal2", `select public.create_member_invite($1,$2) t`, [
+    gA,
+    m1id,
+  ])
+).rows[0].t;
+await as(
+  U.athlete,
+  "aal1",
+  `select public.set_my_phone('v1:k:n:c:t',$1,'5678')`,
+  [H("d")],
+);
+const acc = (
+  await as(U.athlete, "aal1", `select public.accept_member_invite($1) r`, [tok])
+).rows[0].r;
+ok(acc.gym_member_id === m1id, "invitación aceptada");
+ok(
+  (
+    await err(() =>
+      as(U.athlete, "aal1", `select public.accept_member_invite($1)`, [tok]),
+    )
+  )?.includes("TOKEN_INVALID"),
+  "token de un solo uso",
+);
+ok(
+  (await as(U.athlete, "aal1", `select count(*)::int n from public.invoices`))
+    .rows[0].n === 1,
+  "socio ve solo su cuota",
+);
+ok(
+  (
+    await as(
+      U.athlete,
+      "aal1",
+      `select count(*)::int n from public.gym_members`,
+    )
+  ).rows[0].n === 1,
+  "socio ve solo su ficha",
+);
+ok(
+  (await as(U.athlete, "aal1", `select count(*)::int n from public.gyms`))
+    .rows[0].n === 1,
+  "socio ve solo su gimnasio",
+);
+const qr = (
+  await as(U.recA, "aal2", `select public.issue_checkin_token($1) r`, [branchA])
+).rows[0].r;
+const ci = (
+  await as(U.athlete, "aal1", `select public.checkin_by_qr($1) r`, [qr.token])
+).rows[0].r;
+ok(
+  ci.status === "yellow" && ci.repeated === false,
+  "check-in QR: " + JSON.stringify(ci),
+);
+const ci2 = (
+  await as(U.athlete, "aal1", `select public.checkin_by_qr($1) r`, [qr.token])
+).rows[0].r;
+ok(ci2.repeated === true, "doble escaneo no duplica");
+ok(
+  (
+    await err(() =>
+      as(U.ownerB, "aal1", `select public.checkin_by_qr($1)`, [qr.token]),
+    )
+  )?.includes("NOT_A_MEMBER"),
+  "no socio no hace check-in",
+);
+ok(
+  (
+    await err(() =>
+      as(U.athlete, "aal1", `select public.checkin_by_qr($1)`, [
+        "0".repeat(64),
+      ]),
+    )
+  )?.includes("TOKEN_INVALID"),
+  "token falso",
+);
+ok(
+  (
+    await err(() =>
+      as(U.ownerB, "aal2", `select public.issue_checkin_token($1)`, [branchA]),
+    )
+  )?.includes("FORBIDDEN"),
+  "B no emite QR de A",
+);
+ok(
+  (
+    await as(
+      U.recA,
+      "aal2",
+      `select count(*)::int n from public.recent_checkins($1, now() - interval '1 hour')`,
+      [branchA],
+    )
+  ).rows[0].n === 1,
+  "tablet ve el check-in",
+);
+
+// Revelar teléfono: auditado
+await as(U.recA, "aal2", `select public.reveal_member_contact($1,$2,'phone')`, [
+  gA,
+  m1id,
+]);
+ok(
+  (
+    await db.query(
+      `select count(*)::int n from public.audit_logs where action='member.contact_revealed'`,
+    )
+  ).rows[0].n === 1,
+  "revelar teléfono queda auditado",
+);
+ok(
+  (
+    await db.query(
+      `select count(*)::int n from public.audit_logs where metadata ? 'amount'`,
+    )
+  ).rows[0].n === 0,
+  "auditoría sin montos",
+);
+
+// Tareas
+await db.query(
+  `update public.gym_settings set late_fee_type='percent', late_fee_value=10, late_fee_after_days=0, invoice_lead_days=31`,
+);
+await db.query(`select private.job_emit_invoices()`);
+await db.query(`select private.job_emit_invoices()`);
+const nInv = (
+  await db.query(
+    `select count(*)::int n from public.invoices where membership_id=$1`,
+    [ms],
+  )
+).rows[0].n;
+ok(nInv === 2, "emisión idempotente con lead 31 días: " + nInv);
+// Simular cuota vencida: membresía que arrancó hace 20 días
+const m2 = (
+  await as(
+    U.recA,
+    "aal2",
+    `select public.create_gym_member($1,'Vencido','v1:k:n:c:t',$2,'99') as r`,
+    [gB.length ? gA : gA, H("9")],
+  )
+).rows[0].r;
+ok(m2.status === "created", "socio vencido creado");
+await db.query(
+  `update public.gym_saas_subscriptions set plan_code='max' where gym_id=$1`,
+  [gA],
+);
+const ms2 = (
+  await as(
+    U.recA,
+    "aal2",
+    `select public.create_membership($1,$2,$3,current_date - 20) id`,
+    [gA, m2.gym_member_id, plan],
+  )
+).rows[0].id;
+await db.query(`select private.job_apply_late_fees()`);
+await db.query(`select private.job_apply_late_fees()`);
+const lf = (
+  await db.query(
+    `select count(*)::int n, sum(amount) s from public.invoice_adjustments where kind='late_fee' and invoice_id in (select id from public.invoices where membership_id=$1)`,
+    [ms2],
+  )
+).rows[0];
+ok(
+  lf.n === 1 && Number(lf.s) === 3000,
+  "recargo 10% una sola vez: " + JSON.stringify(lf),
+);
+ok(
+  (
+    await as(U.recA, "aal2", `select private.member_access_status($1) s`, [
+      m2.gym_member_id,
+    ])
+  ).rows[0].s === "red",
+  "semáforo rojo (vencida > gracia)",
+);
+await db.query(`select private.job_due_reminders()`);
+await db.query(`select private.job_usage_snapshots()`);
+await db.query(`select private.job_weekly_owner_summary()`);
+await db.query(`select private.job_end_memberships()`);
+await db.query(`select private.job_cleanup()`);
+ok(
+  (
+    await db.query(
+      `select count(*)::int n from public.job_runs where ok is not true`,
+    )
+  ).rows[0].n === 0,
+  "tareas sin errores",
+);
+ok(
+  (
+    await db.query(
+      `select count(*)::int n from public.notification_deliveries where template='owner_weekly_summary.v1'`,
+    )
+  ).rows[0].n === 2,
+  "resumen semanal a 2 dueños",
+);
+
+// Worker de avisos como service_role
+const claimed = await db.transaction(async (tx) => {
+  await tx.query("set local role service_role");
+  return tx.query(`select * from public.svc_claim_deliveries(100)`);
+});
+ok(claimed.rows.length >= 2, "worker toma avisos: " + claimed.rows.length);
+await db.transaction(async (tx) => {
+  await tx.query("set local role service_role");
+  await tx.query(
+    `select public.svc_complete_delivery($1,'failed',null,'boom')`,
+    [claimed.rows[0].id],
+  );
+});
+ok(
+  (
+    await db.query(
+      `select status from public.notification_deliveries where id=$1`,
+      [claimed.rows[0].id],
+    )
+  ).rows[0].status === "pending",
+  "falla → reintento",
+);
+
+// Admin
+ok(
+  (
+    await err(() =>
+      as(U.admin, "aal2", `select * from public.admin_list_gyms()`),
+    )
+  )?.includes("FORBIDDEN"),
+  "admin sin rol",
+);
+await db.query(
+  `insert into public.platform_staff(user_id, role) values ($1,'superadmin')`,
+  [U.admin],
+);
+ok(
+  (
+    await err(() =>
+      as(U.admin, "aal1", `select * from public.admin_list_gyms()`),
+    )
+  )?.includes("MFA_REQUIRED"),
+  "admin sin MFA",
+);
+ok(
+  (
+    await as(
+      U.admin,
+      "aal2",
+      `select count(*)::int n from public.admin_list_gyms()`,
+    )
+  ).rows[0].n === 2,
+  "admin lista gimnasios",
+);
+ok(
+  (await as(U.admin, "aal2", `select count(*)::int n from public.payments`))
+    .rows[0].n === 0,
+  "admin NO ve pagos de socios",
+);
+await as(
+  U.admin,
+  "aal2",
+  `select public.admin_set_gym_status($1,'suspended','Falta de pago SaaS')`,
+  [gB],
+);
+ok(
+  (
+    await err(() =>
+      as(
+        U.ownerB,
+        "aal2",
+        `select public.create_gym_member($1,'X','v1:k:n:c:t',$2,'12')`,
+        [gB, H("1")],
+      ),
+    )
+  )?.includes("GYM_NOT_WRITABLE"),
+  "suspendido = solo lectura",
+);
+
+// Guardia: ninguna función admin_* toca tablas del circuito socio→gimnasio
+const bad = (
+  await db.query(`select p.proname from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+  where n.nspname='public' and p.proname like 'admin\\_%'
+  and p.prosrc ~* '(public\\.(payments|payment_voids|payment_allocations|invoices|invoice_adjustments|invoice_balances|member_credits|gym_plan_prices))\\M'`)
+).rows;
+ok(
+  bad.length === 0,
+  "admin_* sin tablas de cobros a socios: " + JSON.stringify(bad),
+);
+
+// Toda tabla de public con RLS activa
+const noRls = (
+  await db.query(
+    `select relname from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind='r' and not c.relrowsecurity`,
+  )
+).rows;
+ok(noRls.length === 0, "RLS en todas las tablas: " + JSON.stringify(noRls));
+// Ninguna función security definer sin search_path fijo
+const noPath = (
+  await db.query(
+    `select p.proname from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname in ('public','private') and p.prosecdef and not exists (select 1 from unnest(coalesce(p.proconfig,'{}')) c where c like 'search_path=%')`,
+  )
+).rows;
+ok(
+  noPath.length === 0,
+  "security definer con search_path: " + JSON.stringify(noPath),
+);
+
+console.log(`\n${pass} OK, ${fail} fallas`);
+process.exit(fail ? 1 : 0);

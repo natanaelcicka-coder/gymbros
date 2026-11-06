@@ -1,0 +1,91 @@
+import { randomBytes } from "node:crypto";
+import { beforeEach, describe, expect, it } from "vitest";
+import {
+  _resetKeyRing,
+  blindIndex,
+  decryptField,
+  decryptFile,
+  encryptField,
+  encryptFile,
+  needsRotation,
+  normalizeEmail,
+  normalizePhone,
+  protectPhone,
+} from "./index";
+
+const k1 = randomBytes(32).toString("base64");
+const k2 = randomBytes(32).toString("base64");
+const idx = randomBytes(32).toString("base64");
+
+function setEnv(active: string, keys: Record<string, string>) {
+  process.env.FIELD_ENC_KEYS = JSON.stringify(keys);
+  process.env.FIELD_ENC_ACTIVE_KEY = active;
+  process.env.BLIND_INDEX_KEY = idx;
+  _resetKeyRing();
+}
+
+describe("crypto", () => {
+  beforeEach(() => setEnv("k1", { k1 }));
+
+  it("cifra y descifra; cada cifrado es distinto (nonce aleatorio)", () => {
+    const a = encryptField("+5491112345678", "phone");
+    const b = encryptField("+5491112345678", "phone");
+    expect(a).not.toBe(b);
+    expect(a.startsWith("v1:k1:")).toBe(true);
+    expect(decryptField(a, "phone")).toBe("+5491112345678");
+  });
+
+  it("rechaza un valor alterado", () => {
+    const parts = encryptField("hola", "phone").split(":");
+    parts[3] = Buffer.from("chau").toString("base64url");
+    expect(() => decryptField(parts.join(":"), "phone")).toThrow();
+  });
+
+  it("rechaza descifrar con otro propósito (no se puede mover un cifrado de columna)", () => {
+    expect(() => decryptField(encryptField("x", "phone"), "email")).toThrow();
+  });
+
+  it("rota: cifra con la activa y descifra con las viejas", () => {
+    const old = encryptField("dato", "email");
+    setEnv("k2", { k1, k2 });
+    expect(decryptField(old, "email")).toBe("dato");
+    expect(needsRotation(old)).toBe(true);
+    expect(needsRotation(encryptField("dato", "email"))).toBe(false);
+  });
+
+  it("índice ciego estable, 64 hex", () => {
+    expect(blindIndex("a")).toBe(blindIndex("a"));
+    expect(blindIndex("a")).toMatch(/^[0-9a-f]{64}$/);
+    expect(blindIndex("a")).not.toBe(blindIndex("b"));
+  });
+
+  it("archivos", () => {
+    const data = randomBytes(5000);
+    expect(decryptFile(encryptFile(data)).equals(data)).toBe(true);
+  });
+
+  it("teléfono argentino: mismo índice con y sin 9 / con 15", () => {
+    const a = normalizePhone("+54 9 11 2345-6789");
+    const b = normalizePhone("11 15 2345-6789");
+    const c = normalizePhone("+54 11 2345-6789");
+    expect(a.e164).toBe("+5491123456789");
+    expect(a.indexKey).toBe(c.indexKey);
+    expect(b.indexKey).toBe(a.indexKey);
+    expect(a.hint).toBe("6789");
+    expect(() => normalizePhone("123")).toThrow();
+  });
+
+  it("email: minúsculas, sin tocar puntos ni +", () => {
+    expect(normalizeEmail("  Juan.Perez+gym@Gmail.com ").email).toBe(
+      "juan.perez+gym@gmail.com",
+    );
+    expect(() => normalizeEmail("no-es-email")).toThrow();
+  });
+
+  it("protectPhone devuelve lo que la base acepta", () => {
+    const p = protectPhone("11 2345-6789");
+    expect(p.encrypted).toMatch(/^v1:/);
+    expect(p.hmac).toMatch(/^[0-9a-f]{64}$/);
+    expect(p.hint).toMatch(/^[0-9]{4}$/);
+  });
+});

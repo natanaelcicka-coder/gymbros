@@ -1,0 +1,35 @@
+# Gitleaks: además de las reglas de fábrica, los secretos propios de GymBrOS (AGENTS.md §2.9).
+title = "GymBrOS"
+
+[[rules]]
+id = "gymbros-supabase-secret-key"
+description = "Secret key de Supabase"
+regex = '''sb_secret_[A-Za-z0-9_\-]{20,}'''
+
+[[rules]]
+id = "gymbros-supabase-publishable-key"
+description = "Publishable key de Supabase (no es secreta, pero no se hardcodea)"
+regex = '''sb_publishable_[A-Za-z0-9_\-]{20,}'''
+
+[[rules]]
+id = "gymbros-field-enc-keys"
+description = "FIELD_ENC_KEYS con una clave cargada"
+regex = '''FIELD_ENC_KEYS\s*=\s*\{[^}]*"[A-Za-z0-9+/]{20,}={0,2}"'''
+
+[[rules]]
+id = "gymbros-blind-index-key"
+description = "BLIND_INDEX_KEY con valor"
+regex = '''BLIND_INDEX_KEY\s*=\s*[A-Za-z0-9+/]{20,}={0,2}'''
+
+[[rules]]
+id = "gymbros-vapid-private"
+description = "VAPID private key con valor"
+regex = '''VAPID_PRIVATE_KEY\s*=\s*[A-Za-z0-9_\-]{20,}'''
+
+[allowlist]
+description = "Los .env.example y las migraciones no tienen secretos reales."
+paths = [
+  '''(^|/)\.env\.example$''',
+  '''(^|/)docs/implementacion-v1/''',
+  '''(^|/)node_modules/''',
+]

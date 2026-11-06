@@ -1,0 +1,93 @@
+/* Tokens de GymBrOS. Verde oscuro por defecto; modo oscuro con la clase .dark. */
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+:root {
+  --background: #f7f8f7;
+  --foreground: #0d1f16;
+  --card: #ffffff;
+  --card-foreground: #0d1f16;
+  --popover: #ffffff;
+  --popover-foreground: #0d1f16;
+  --primary: #14532d;
+  --primary-foreground: #f2fbf5;
+  --secondary: #e3ece5;
+  --secondary-foreground: #0d1f16;
+  --muted: #eef1ef;
+  --muted-foreground: #55665c;
+  --accent: #d7e8dc;
+  --accent-foreground: #0d1f16;
+  --destructive: #b42318;
+  --destructive-foreground: #fff5f4;
+  --border: #d6ded9;
+  --input: #d6ded9;
+  --ring: #14532d;
+  --success: #15803d;
+  --warning: #b45309;
+  --radius: 0.625rem;
+}
+
+.dark {
+  --background: #0a1510;
+  --foreground: #e8f2ec;
+  --card: #10201a;
+  --card-foreground: #e8f2ec;
+  --popover: #10201a;
+  --popover-foreground: #e8f2ec;
+  --primary: #4ade80;
+  --primary-foreground: #052e16;
+  --secondary: #17352a;
+  --secondary-foreground: #e8f2ec;
+  --muted: #14251e;
+  --muted-foreground: #9db3a7;
+  --accent: #1b3b2d;
+  --accent-foreground: #e8f2ec;
+  --destructive: #f97066;
+  --destructive-foreground: #2a0a08;
+  --border: #24402f;
+  --input: #24402f;
+  --ring: #4ade80;
+  --success: #4ade80;
+  --warning: #fbbf24;
+}
+
+* {
+  border-color: var(--border);
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family:
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+}

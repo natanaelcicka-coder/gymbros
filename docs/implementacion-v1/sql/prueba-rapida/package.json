@@ -1,0 +1,12 @@
+{
+  "name": "gymbros-sql-prueba-rapida",
+  "private": true,
+  "type": "module",
+  "description": "Prueba rápida de las migraciones SQL de referencia en PGlite (Postgres en WASM). No reemplaza a pgTAP sobre Supabase local.",
+  "scripts": {
+    "test": "node test.mjs"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "0.5.15"
+  }
+}

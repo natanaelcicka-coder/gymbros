@@ -1,0 +1,139 @@
+# 05 · Pantallas, rutas y flujos
+
+> Tono: **español rioplatense, voseo, claro y corto**. Sin tecnicismos para el usuario ("verificación en dos pasos", no "TOTP").
+> Diseño: shadcn/ui + Tailwind v4, tema verde oscuro provisorio (`packages/ui`) hasta que haya marca. **Mobile-first** para el deportista; **tablet y escritorio** para el panel; **pantalla completa** para el kiosco.
+> Estados obligatorios en cada pantalla con datos: **cargando** (skeleton), **vacío** (con la acción siguiente), **error** (mensaje de `toUserError` + reintentar).
+
+---
+
+## 1. Mapa de rutas
+
+### GymBrOS App (`apps/app`)
+
+| Ruta                                                      | Quién                                                      | Contenido                                                                                              |
+| --------------------------------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `/`                                                       | público                                                    | Portada mínima: qué es, "Ingresar", "Soy dueño de un gimnasio" (→ `/signup?next=/panel/nuevo`)         |
+| `/login` · `/signup` · `/forgot-password`                 | público                                                    | Email y contraseña + "Continuar con Google"                                                            |
+| `/auth/callback` · `/auth/confirm` · `/auth/reset`        | público                                                    | Route Handlers / nueva contraseña                                                                      |
+| `/legal/terminos` · `/legal/privacidad`                   | público                                                    | Textos del abogado (provisorios con aviso "Borrador")                                                  |
+| `/onboarding`                                             | logueado                                                   | Nombre, mayor de 18, términos, teléfono                                                                |
+| `/seguridad/mfa`                                          | logueado                                                   | Activar o verificar la verificación en dos pasos                                                       |
+| `/inicio`                                                 | deportista                                                 | Sus gimnasios con semáforo y próxima cuota. Vacío: "Pedile a tu gimnasio el link o el QR para sumarte" |
+| `/g/[slug]`                                               | deportista                                                 | Membresías, próxima cuota, historial, **Cómo pagar**                                                   |
+| `/cuotas`                                                 | deportista                                                 | Todas sus cuotas, de todos sus gimnasios                                                               |
+| `/avisos`                                                 | todos                                                      | Bandeja de avisos                                                                                      |
+| `/perfil`                                                 | todos                                                      | Nombre, teléfono, avisos (push y email), seguridad, sesiones                                           |
+| `/i/[token]`                                              | deportista                                                 | Aceptar la invitación personal                                                                         |
+| `/j/[token]`                                              | deportista                                                 | Pedir ingreso a un gimnasio (QR genérico)                                                              |
+| `/c/[token]`                                              | deportista                                                 | Resultado del check-in                                                                                 |
+| `/equipo/aceptar/[token]`                                 | staff                                                      | Aceptar la invitación al equipo                                                                        |
+| `/panel`                                                  | staff                                                      | Elegir gimnasio (o redirige si hay uno solo)                                                           |
+| `/panel/nuevo`                                            | logueado + MFA                                             | Crear gimnasio                                                                                         |
+| `/panel/[slug]`                                           | staff                                                      | **Hoy** (inicio del panel)                                                                             |
+| `/panel/[slug]/socios` · `/nuevo` · `/importar` · `/[id]` | dueño, recepción (entrenador: solo lista y ficha reducida) | Socios                                                                                                 |
+| `/panel/[slug]/cobros/registrar`                          | dueño, recepción                                           | Registrar cobro                                                                                        |
+| `/panel/[slug]/morosos` · `/en-riesgo`                    | dueño, recepción                                           | Listas para actuar                                                                                     |
+| `/panel/[slug]/checkin`                                   | dueño, recepción                                           | Kiosco con el QR rotativo                                                                              |
+| `/panel/[slug]/solicitudes`                               | dueño, recepción                                           | Solicitudes de ingreso + QR del gimnasio                                                               |
+| `/panel/[slug]/planes`                                    | dueño                                                      | Planes, precios y aumentos                                                                             |
+| `/panel/[slug]/reportes`                                  | dueño                                                      | Números del período + exportar                                                                         |
+| `/panel/[slug]/equipo`                                    | dueño                                                      | Staff e invitaciones                                                                                   |
+| `/panel/[slug]/configuracion`                             | dueño                                                      | Datos, cómo pagan los socios, recargos, sucursales                                                     |
+| `/panel/[slug]/plan-gymbros`                              | dueño                                                      | Plan SaaS, uso y facturas de GymBrOS                                                                   |
+
+### GymBrOS Admin (`apps/admin`)
+
+`/login` · `/mfa` · `/` (dashboard) · `/gimnasios` · `/gimnasios/[id]` · `/facturacion` · `/planes` · `/usuarios` · `/auditoria` · `/emergencia` · `/operacion` · `/equipo`
+
+Todas con `noindex`, sin scripts de terceros y con la barra superior en **color distinto** a la app (por ejemplo, rojo oscuro) y la leyenda "ADMIN", para no confundirlas nunca.
+
+---
+
+## 2. Flujos principales
+
+### 2.1 Primer ingreso del dueño
+
+`/` → "Soy dueño" → `/signup` → email de confirmación → `/onboarding` → `/seguridad/mfa` ("Para proteger los datos de tus socios, el panel pide un código de tu celular al entrar. Instalá Google Authenticator o similar y escaneá este código") → `/panel/nuevo` → `/panel/[slug]` con **Primeros pasos**:
+
+1. Crear tu primer plan.
+2. Cargar socios (de a uno o con planilla).
+3. Contar cómo te pagan (alias o CBU).
+4. Poner el QR de check-in en una tablet.
+
+Cada paso se tilda solo cuando está hecho.
+
+### 2.2 Recepción: llega un socio a pagar (≤ 4 toques)
+
+Panel → buscador siempre visible arriba ("Buscar socio por nombre o teléfono") → resultado con semáforo y deuda → **Cobrar** → monto sugerido (la deuda total) → medio (botones grandes: Efectivo, Transferencia, Mercado Pago del gimnasio, Tarjeta, Otro) → **Confirmar cobro** → "Listo. Cobro registrado" + comprobante + "Registrar otro".
+
+### 2.3 Check-in
+
+Tablet en la recepción con `/panel/[slug]/checkin` → el socio escanea el QR con la cámara del celular → se abre `/c/<token>`:
+
+- **Verde** "¡Bienvenido, Juan!" (ícono ✓, "Al día");
+- **Amarillo** "Tu cuota vence el 10/12" (ícono !, "Vence pronto");
+- **Rojo** "Tenés una cuota vencida. Pasá por la recepción" (ícono ✕).
+
+La tablet muestra lo mismo en grande durante 6 segundos. Si el socio no tiene app, la recepción busca su nombre y toca **Check-in manual**.
+
+### 2.4 El socio se suma a la app
+
+- **Con invitación personal:** la recepción toca "Invitar a la app" en la ficha → QR en pantalla (o link por email) → el socio lo escanea → se registra → "Vas a vincularte a Gym X como Juan Pérez" → **Aceptar** → `/g/gym-x`.
+- **Con el QR del gimnasio** (cartel en la pared): `/j/<token>` → se registra → "Pedir ingreso a Gym X" (+ casilla "Compartir mi teléfono") → la recepción lo aprueba en `/solicitudes`, vinculándolo a su ficha si ya existía.
+
+### 2.5 Aumento de precios
+
+`/planes` → **Programar aumento** → elegir planes → 8% → desde el 01/12 → redondear a $100 → vista previa (tabla antes y después) → **Confirmar y avisar a los socios** → los socios con esos planes reciben email, push y aviso en la app.
+
+### 2.6 Socio moroso
+
+`/morosos` → lista ordenada por días de atraso → **Copiar aviso** → el texto queda en el portapapeles para pegarlo en WhatsApp o donde use el gimnasio:
+
+> "Hola Juan, te escribimos de Gym X. Tenés la cuota vencida desde el 05/11. Podés pagar por transferencia al alias GYMX.PAGOS o en la recepción. ¡Gracias!"
+
+Al lado, **Cobrar** abre el flujo 2.2.
+
+---
+
+## 3. Inicio del panel ("Hoy")
+
+Tarjetas (sin gráficos):
+
+- Ingresos de hoy (check-ins);
+- Cobrado hoy (dueño y recepción);
+- Cuotas que vencen hoy;
+- Socios con cuota vencida;
+- Aptos que vencen en 30 días;
+- Solicitudes pendientes.
+
+Debajo: los últimos 10 check-ins y los últimos 10 cobros. El entrenador solo ve los check-ins.
+
+---
+
+## 4. Textos clave (usar tal cual)
+
+| Lugar                | Texto                                                                                                                                                      |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Login, error         | "Email o contraseña incorrectos."                                                                                                                          |
+| Recuperar            | "Si el email está registrado, te mandamos un link para crear una contraseña nueva."                                                                        |
+| Onboarding, teléfono | "Tu teléfono es obligatorio. El gimnasio lo usa para contactarte; nunca lo compartimos con otros gimnasios."                                               |
+| Mayor de edad        | "Soy mayor de 18 años." · Ayuda: "Por ahora la app es para mayores de edad. Si sos menor, el gimnasio te registra igual desde la recepción."               |
+| MFA                  | "Verificación en dos pasos" · "Escribí el código de 6 números que muestra tu app de autenticación."                                                        |
+| Límite del plan      | "Llegaste al límite de {n} socios activos del plan {plan}. Los socios que ya tenés siguen funcionando normal. Para sumar más, pasate al plan {siguiente}." |
+| Gimnasio suspendido  | "Tu gimnasio está suspendido en GymBrOS. Podés ver y exportar tus datos, pero no cargar cambios. Escribinos a {email}."                                    |
+| Ver teléfono         | "Ver completo" (y debajo, chico: "Queda registrado quién lo vio")                                                                                          |
+| Comprobante          | "Comprobante interno de GymBrOS. No es una factura."                                                                                                       |
+| Push en iPhone       | "Para recibir avisos en iPhone, primero instalá la app: tocá Compartir y después 'Agregar a inicio'."                                                      |
+| Semáforo             | Verde "Al día" · Amarillo "Vence pronto" · Rojo "Vencida o sin plan"                                                                                       |
+
+---
+
+## 5. Reglas de interfaz
+
+- **Montos:** `$ 15.000,50` (formato es-AR). En los campos de monto se acepta "15000", "15.000" o "15000,50"; se normaliza con `toAmountString` en el servidor.
+- **Fechas:** `dd/mm/aaaa`; las relativas solo como apoyo ("hace 3 días").
+- **Teléfono enmascarado:** `+54 9 •••• ••56 78`, con los últimos 4 dígitos de `phone_hint`.
+- **Confirmaciones:** acciones irreversibles (anular, dar de baja, suspender) con un diálogo que repite qué va a pasar y pide el motivo cuando corresponde.
+- **Tablet de recepción:** objetivos táctiles de 44 px o más; el buscador con foco al entrar; el teclado numérico (`inputMode="decimal"`) en los montos.
+- **Accesibilidad:** labels en todos los campos, foco visible, contraste AA, el semáforo nunca solo por color y `aria-live="polite"` en el kiosco y en los resultados de cobro.
+- **Rendimiento:** listas paginadas (30 por página); búsqueda con debounce de 300 ms; nada de cargar todos los socios en el cliente.

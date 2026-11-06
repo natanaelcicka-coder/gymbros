@@ -1,0 +1,55 @@
+-- Guardias estructurales de la base (03 §6, tests 4, 5, 8 y 9).
+-- Los 58 escenarios de comportamiento están en tools/db/check.mjs (PGlite):
+-- se portan a pgTAP cuando haya Docker (H-02) y `supabase test db` pueda correr.
+begin;
+select plan(12);
+
+-- 9. Toda tabla de public tiene RLS activa.
+select is(
+  (select count(*)::int from pg_class c
+   join pg_namespace n on n.oid = c.relnamespace
+   where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity),
+  0, 'todas las tablas de public tienen RLS');
+
+-- 9. Toda security definer tiene search_path fijo.
+select is(
+  (select count(*)::int from pg_proc p
+   join pg_namespace n on n.oid = p.pronamespace
+   where n.nspname in ('public', 'private') and p.prosecdef
+     and not exists (select 1 from unnest(coalesce(p.proconfig, '{}')) c where c like 'search_path=%')),
+  0, 'toda security definer fija search_path');
+
+-- 4. authenticated no puede escribir directo en las tablas de negocio.
+select ok(not has_table_privilege('authenticated', 'public.gym_members', 'INSERT'), 'sin INSERT en gym_members');
+select ok(not has_table_privilege('authenticated', 'public.gym_members', 'UPDATE'), 'sin UPDATE en gym_members');
+select ok(not has_table_privilege('authenticated', 'public.gym_members', 'DELETE'), 'sin DELETE en gym_members');
+select ok(not has_table_privilege('authenticated', 'public.payments', 'INSERT'), 'sin INSERT en payments');
+select ok(not has_table_privilege('authenticated', 'public.invoices', 'UPDATE'), 'sin UPDATE en invoices');
+select ok(not has_table_privilege('authenticated', 'public.audit_logs', 'DELETE'), 'sin DELETE en audit_logs');
+
+-- 5. Las funciones de servicio y las tareas programadas no las ejecuta un usuario.
+select ok(not has_function_privilege('authenticated', 'public.svc_claim_deliveries(integer)', 'EXECUTE'),
+  'authenticated no ejecuta svc_*');
+select ok(not has_function_privilege('authenticated', 'private.job_emit_invoices()', 'EXECUTE'),
+  'authenticated no ejecuta private.job_*');
+
+-- 8. Ninguna función admin_* toca tablas del dinero de los socios.
+select is(
+  (select count(*)::int from pg_proc p
+   join pg_namespace n on n.oid = p.pronamespace
+   where n.nspname = 'public' and p.proname like 'admin\_%'
+     and p.prosrc ~* '(public\.(payments|payment_voids|payment_allocations|invoices|invoice_adjustments|invoice_balances|member_credits|gym_plan_prices))\M'),
+  0, 'admin_* no lee el dinero de los socios');
+
+-- 3. El MFA se exige en la base: private.is_aal2() mira el claim aal, y has_gym_role lo usa.
+select ok(
+  exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+          where n.nspname = 'private' and p.proname = 'is_aal2' and p.prosrc like '%aal2%'),
+  'is_aal2 exige el claim aal2');
+select ok(
+  exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+          where n.nspname = 'private' and p.proname = 'has_gym_role' and p.prosrc like '%is_aal2%'),
+  'has_gym_role pasa por is_aal2');
+
+select * from finish();
+rollback;

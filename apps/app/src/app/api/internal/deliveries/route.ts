@@ -1,0 +1,178 @@
+// Worker de avisos. Lo llama pg_cron (vía pg_net) cada minuto con
+// Authorization: Bearer <CRON_SECRET>. Toma un lote de notification_deliveries,
+// los envía por email (Resend) o push (Web Push) y marca el resultado.
+import "server-only";
+import { timingSafeEqual } from "node:crypto";
+import { NextResponse } from "next/server";
+import { Resend } from "resend";
+import { sendNotification, WebPushError } from "web-push";
+import { decryptField } from "@gymbros/crypto";
+import { renderEmail } from "@gymbros/core/notifications";
+import { createSecretClient } from "@/server/privileged/supabase-secret";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+export const maxDuration = 60;
+
+type Db = ReturnType<typeof createSecretClient>;
+type Delivery = {
+  id: string;
+  gym_id: string | null;
+  user_id: string | null;
+  gym_member_id: string | null;
+  channel: string;
+  template: string;
+  payload: unknown;
+};
+type Result = { status: "sent" | "skipped"; providerId?: string };
+
+function authorized(req: Request) {
+  const expected = Buffer.from(`Bearer ${process.env.CRON_SECRET ?? ""}`);
+  const got = Buffer.from(req.headers.get("authorization") ?? "");
+  return (
+    !!process.env.CRON_SECRET &&
+    expected.length === got.length &&
+    timingSafeEqual(expected, got)
+  );
+}
+
+async function wantsChannel(
+  db: Db,
+  userId: string | null,
+  channel: "email" | "push",
+) {
+  if (!userId) return true; // socio sin cuenta: solo email, sin preferencias guardadas
+  const { data } = await db
+    .from("notification_preferences")
+    .select("email_enabled, push_enabled")
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (!data) return true;
+  return channel === "email" ? data.email_enabled : data.push_enabled;
+}
+
+async function recipientEmail(db: Db, d: Delivery): Promise<string | null> {
+  if (d.user_id) {
+    const { data } = await db.auth.admin.getUserById(d.user_id);
+    return data.user?.email ?? null;
+  }
+  if (d.gym_member_id && d.gym_id) {
+    const { data } = await db
+      .from("gym_members")
+      .select("email_encrypted")
+      .eq("id", d.gym_member_id)
+      .eq("gym_id", d.gym_id)
+      .maybeSingle();
+    return data?.email_encrypted
+      ? decryptField(data.email_encrypted, "email")
+      : null;
+  }
+  return null;
+}
+
+async function deliverEmail(db: Db, d: Delivery): Promise<Result> {
+  if (!(await wantsChannel(db, d.user_id, "email")))
+    return { status: "skipped" };
+  const to = await recipientEmail(db, d);
+  if (!to) return { status: "skipped" };
+  const msg = renderEmail(d.template, d.payload); // { subject, text, html } — sin datos de salud
+  const resend = new Resend(process.env.RESEND_API_KEY);
+  const { data, error } = await resend.emails.send(
+    {
+      from: process.env.EMAIL_FROM!,
+      to,
+      subject: msg.subject,
+      text: msg.text,
+      html: msg.html,
+    },
+    { idempotencyKey: `delivery-${d.id}` },
+  );
+  if (error) throw new Error(`resend: ${error.name}`);
+  return { status: "sent", providerId: data?.id };
+}
+
+async function deliverPush(db: Db, d: Delivery): Promise<Result> {
+  if (!d.user_id || !(await wantsChannel(db, d.user_id, "push")))
+    return { status: "skipped" };
+  const { data: subs } = await db
+    .from("push_subscriptions")
+    .select("id, endpoint, p256dh, auth_secret")
+    .eq("user_id", d.user_id);
+  if (!subs?.length) return { status: "skipped" };
+
+  // El push NUNCA lleva contenido sensible: el detalle se ve en la app.
+  const payload = JSON.stringify({
+    title: "GymBrOS",
+    body: "Tenés un aviso nuevo",
+    url: "/avisos",
+  });
+  let sent = 0;
+  for (const s of subs) {
+    try {
+      await sendNotification(
+        {
+          endpoint: s.endpoint,
+          keys: { p256dh: s.p256dh, auth: s.auth_secret },
+        },
+        payload,
+        {
+          TTL: 60 * 60 * 24,
+          vapidDetails: {
+            subject: process.env.VAPID_SUBJECT!,
+            publicKey: process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY!,
+            privateKey: process.env.VAPID_PRIVATE_KEY!,
+          },
+        },
+      );
+      sent++;
+    } catch (e) {
+      // 404/410: la suscripción ya no existe → se borra
+      if (
+        e instanceof WebPushError &&
+        (e.statusCode === 404 || e.statusCode === 410)
+      ) {
+        await db.from("push_subscriptions").delete().eq("id", s.id);
+      } else {
+        throw e;
+      }
+    }
+  }
+  return { status: sent > 0 ? "sent" : "skipped" };
+}
+
+export async function POST(req: Request) {
+  if (!authorized(req))
+    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+
+  const db = createSecretClient();
+  const { data: batch, error } = await db.rpc("svc_claim_deliveries", {
+    p_limit: 50,
+  });
+  if (error)
+    return NextResponse.json({ error: "claim_failed" }, { status: 500 });
+
+  let ok = 0;
+  for (const d of (batch ?? []) as Delivery[]) {
+    try {
+      const r =
+        d.channel === "email"
+          ? await deliverEmail(db, d)
+          : await deliverPush(db, d);
+      await db.rpc("svc_complete_delivery", {
+        p_id: d.id,
+        p_status: r.status,
+        p_provider_message_id: r.providerId,
+      });
+      ok++;
+    } catch (e) {
+      // Sin datos personales en el error guardado
+      const msg = e instanceof Error ? e.message.slice(0, 200) : "error";
+      await db.rpc("svc_complete_delivery", {
+        p_id: d.id,
+        p_status: "failed",
+        p_error: msg,
+      });
+    }
+  }
+  return NextResponse.json({ claimed: batch?.length ?? 0, ok });
+}

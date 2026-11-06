@@ -1,0 +1,52 @@
+// Traduce los códigos de error de las RPC (private.fail('CODIGO')) a mensajes en español.
+// Nunca mostrar el mensaje crudo de Postgres al usuario.
+export const ERROR_MESSAGES: Record<string, string> = {
+  UNAUTHENTICATED: "Tu sesión venció. Volvé a ingresar.",
+  FORBIDDEN: "No tenés permiso para hacer esto.",
+  MFA_REQUIRED:
+    "Para entrar al panel del gimnasio tenés que activar la verificación en dos pasos.",
+  INVALID_INPUT: "Revisá los datos ingresados.",
+  NOT_FOUND: "No encontramos lo que buscás.",
+  ALREADY_EXISTS: "Ya existe.",
+  ALREADY_LINKED: "Ya estás vinculado a este gimnasio.",
+  ALREADY_VOIDED: "Ese pago ya estaba anulado.",
+  PLAN_LIMIT_REACHED:
+    "Llegaste al límite de socios de tu plan. Pasate al plan siguiente para sumar más.",
+  GYM_NOT_WRITABLE:
+    "El gimnasio está suspendido. Podés ver los datos, pero no hacer cambios.",
+  FREE_PLAN_ALREADY_USED:
+    "Ya tenés un gimnasio en el plan Free. Escribinos para sumar otro.",
+  SLUG_TAKEN: "Esa dirección ya está en uso. Probá con otra.",
+  PROFILE_REQUIRED: "Completá tu perfil para continuar.",
+  ADULT_REQUIRED: "Por ahora la app es solo para mayores de 18 años.",
+  TOKEN_INVALID: "El código o el link no es válido o ya venció.",
+  NOT_A_MEMBER:
+    "No figurás como socio de este gimnasio. Consultá en la recepción.",
+  RATE_LIMITED: "Demasiados intentos. Esperá un momento y probá de nuevo.",
+  NO_PRICE: "El plan no tiene un precio vigente para esa fecha.",
+  IMMUTABLE_ROW: "Este registro no se puede modificar.",
+  INVOICE_HAS_PAYMENTS: "La cuota tiene pagos. Anulá los pagos primero.",
+  DISCOUNT_EXCEEDS_BALANCE: "El descuento supera el saldo de la cuota.",
+  PHONE_TAKEN: "Ese teléfono ya está verificado en otra cuenta.",
+  HAS_ACTIVE_MEMBERSHIP:
+    "El socio tiene planes activos. Dalos de baja antes de archivarlo.",
+  LAST_OWNER: "El gimnasio tiene que tener al menos un dueño.",
+  STAFF_LIMIT_REACHED: "Llegaste al límite de personas del equipo de tu plan.",
+  BRANCH_LIMIT_REACHED: "Llegaste al límite de sucursales de tu plan.",
+  FEATURE_NOT_IN_PLAN: "Tu plan no incluye esta función.",
+  EMAIL_MISMATCH:
+    "Esta invitación es para otro email. Ingresá con la cuenta a la que te invitaron.",
+};
+
+const FALLBACK = "Algo salió mal. Probá de nuevo en un momento.";
+
+/** Recibe el error de supabase-js (.rpc) y devuelve { code, message } para la UI. */
+export function toUserError(
+  error: { message?: string; code?: string } | null | undefined,
+) {
+  const code = error?.message?.trim() ?? "";
+  if (error?.code === "P0001" && code in ERROR_MESSAGES) {
+    return { code, message: ERROR_MESSAGES[code]! };
+  }
+  return { code: "UNKNOWN", message: FALLBACK };
+}

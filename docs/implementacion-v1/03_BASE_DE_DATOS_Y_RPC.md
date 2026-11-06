@@ -1,0 +1,236 @@
+# 03 · Base de datos y contrato de las RPC
+
+> Las migraciones `sql/0001` a `sql/0009` y `sql/seed.sql` **ya están escritas y probadas** (58 escenarios en `sql/prueba-rapida`: aislamiento entre gimnasios, MFA, idempotencia de pagos, imputación FIFO, anulación, límite del plan, check-in, recargos, tareas, Admin sin dinero de socios).
+> El agente **las copia** a `supabase/migrations/` con prefijo de fecha y **escribe las RPC que faltan** siguiendo este contrato y el patrón de `0007_rpc_referencia.sql`.
+
+---
+
+## 1. Cómo copiar las migraciones
+
+```
+supabase/migrations/20261110000001_base.sql                 ← sql/0001_base.sql
+supabase/migrations/20261110000002_identidad_gimnasios.sql  ← sql/0002_…
+supabase/migrations/20261110000003_socios_planes_cuotas.sql
+supabase/migrations/20261110000004_checkin_apto_avisos.sql
+supabase/migrations/20261110000005_saas_admin.sql
+supabase/migrations/20261110000006_rls.sql
+supabase/migrations/20261110000007_rpc_referencia.sql
+supabase/migrations/20261110000008_tareas_programadas.sql
+supabase/migrations/20261110000009_cron_storage.sql         ← requiere pg_cron, pg_net y el Vault (tarea humana H-07)
+supabase/seed.sql                                           ← sql/seed.sql
+```
+
+En **local**, `0009` se aplica igual: Supabase local trae pg_cron, pg_net y Vault. Como el Vault local no tiene `app_url`, el despacho programado falla sin efecto (el error queda en `cron.job_run_details`). En local, el worker se llama a mano con `curl` (ver `06_PRUEBAS`). En staging y producción, primero el dueño activa las extensiones y carga el Vault (tarea humana H-07).
+
+Las RPC nuevas van en migraciones nuevas: `20261111000001_rpc_gimnasio.sql`, `…_rpc_socios.sql`, etc. **Cada una termina con `call private.apply_grants();`**.
+
+---
+
+## 2. Mapa del modelo
+
+```
+auth.users ─┬─ profiles (1:1)              user_contacts (teléfono cifrado + índice ciego)
+            │
+organizations ─ gyms ─┬─ gym_settings (1:1)      gym_saas_subscriptions (1:1) ─ saas_plans ─ saas_plan_features
+                      ├─ gym_branches            saas_invoices ─ saas_payments            usage_snapshots
+                      ├─ gym_staff (owner | reception | trainer)      gym_staff_invites
+                      ├─ gym_members (ficha; user_id opcional) ─┬─ gym_member_invites
+                      │                                         ├─ memberships ─ invoices ─┬─ invoice_adjustments
+                      │                                         │                          └─ payment_allocations ─ payments ─ payment_voids
+                      │                                         ├─ checkins ← checkin_tokens
+                      │                                         └─ medical_clearances (archivo cifrado en Storage "medical")
+                      ├─ gym_plans ─ gym_plan_prices (versionados)
+                      └─ gym_join_links ─ gym_join_requests
+avisos: notifications (bandeja) · notification_deliveries (outbox email/push) · push_subscriptions · notification_preferences
+plataforma: platform_staff · admin_access_grants · gym_status_events · support_notes · audit_logs · job_runs · rate_limits
+vistas: invoice_balances (saldo y estado de cada cuota) · member_credits (saldo a favor)
+```
+
+**Ideas clave:**
+
+- `gym_members` es la **ficha del socio en un gimnasio**. Puede existir sin cuenta: el gimnasio la carga o la importa, y se vincula cuando la persona acepta la invitación.
+- Una persona tiene **un solo vínculo por gimnasio**: `unique (gym_id, user_id)`.
+- Toda tabla de gimnasio tiene `unique (gym_id, id)` y **FKs compuestas** `(gym_id, x_id)`. Así la base **impide** que una cuota de un gimnasio apunte a un socio de otro.
+- **Dinero inmutable:** cuotas, pagos, ajustes, imputaciones y anulaciones no se editan ni se borran (hay triggers). Las correcciones son filas nuevas.
+- **Saldo** = monto de la cuota + ajustes − imputaciones de pagos no anulados. Lo calcula la vista `invoice_balances`.
+- **Imputación FIFO:** `private.apply_member_credit()` aplica el saldo a favor a la cuota más vieja. Corre después de registrar un pago, de anular otro y de emitir cuotas.
+- **Períodos sin corrimiento:** el inicio del período n es `anchor + n × período`. Un plan con alta el 31/01 vence el 28/02, el 31/03, el 30/04…
+- **Planes con día fijo** (`billing_anchor = 'fixed_day'`, del 1 al 28): todos vencen ese día. El primer período es el que contiene la fecha de alta y se cobra completo. `// atajo: sin prorrateo en la v1; el gimnasio aplica un descuento si quiere.`
+- **Pausa:** los períodos que **empiezan** dentro de la pausa no se emiten.
+- **Socios activos** (para el plan SaaS) = fichas con al menos una membresía `active`.
+
+---
+
+## 3. Catálogo de errores
+
+Toda RPC falla con `private.fail('CODIGO', 'detalle opcional')`. La app traduce el código con `src/lib/errors.ts`. **Códigos válidos** (agregá uno nuevo en los dos lugares):
+
+`UNAUTHENTICATED` · `FORBIDDEN` · `MFA_REQUIRED` · `INVALID_INPUT` · `NOT_FOUND` · `ALREADY_EXISTS` · `ALREADY_LINKED` · `ALREADY_VOIDED` · `PLAN_LIMIT_REACHED` · `GYM_NOT_WRITABLE` · `FREE_PLAN_ALREADY_USED` · `SLUG_TAKEN` · `PROFILE_REQUIRED` · `ADULT_REQUIRED` · `TOKEN_INVALID` · `NOT_A_MEMBER` · `RATE_LIMITED` · `NO_PRICE` · `IMMUTABLE_ROW` · `INVOICE_HAS_PAYMENTS` · `DISCOUNT_EXCEEDS_BALANCE` · `PHONE_TAKEN` · `HAS_ACTIVE_MEMBERSHIP` · `LAST_OWNER` · `STAFF_LIMIT_REACHED` · `BRANCH_LIMIT_REACHED` · `FEATURE_NOT_IN_PLAN` · `EMAIL_MISMATCH`
+
+---
+
+## 4. RPC ya escritas (en `0007`)
+
+| RPC                                                          | Quién                 | Qué hace                                                                                                                               |
+| ------------------------------------------------------------ | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `my_workspaces()`                                            | cualquiera logueado   | Perfil, teléfono, rol de plataforma, gimnasios como staff y como socio, `aal`                                                          |
+| `upsert_my_profile(name, adult, terms_v, privacy_v)`         | cualquiera            | Onboarding. Exige mayor de 18 (`ADULT_REQUIRED`).                                                                                      |
+| `set_my_phone(enc, hmac, hint)`                              | cualquiera            | Guarda el teléfono cifrado; si cambia, se pierde la verificación                                                                       |
+| `create_gym(name, slug, branch_name, tz)`                    | logueado con MFA      | Crea organización, gimnasio, configuración, sucursal, dueño y plan Free. Un Free por dueño.                                            |
+| `create_gym_member(...)`                                     | dueño, recepción      | Alta de ficha; si hay duplicado por teléfono o email devuelve `{status:'duplicate', candidates}` sin crear (salvo `p_allow_duplicate`) |
+| `reveal_member_contact(gym, member, 'phone'\|'email')`       | dueño, recepción      | Devuelve el cifrado para mostrar completo; **auditado**                                                                                |
+| `create_membership(gym, member, plan, start)`                | dueño, recepción      | Alta con límite del plan SaaS; emite las cuotas que correspondan                                                                       |
+| `register_payment(...)`                                      | dueño, recepción      | Idempotente; imputación FIFO; sin montos en la auditoría                                                                               |
+| `void_payment(gym, payment, reason)`                         | dueño, recepción      | Anula; las cuotas se reabren y se reimputa el saldo a favor                                                                            |
+| `issue_checkin_token(branch)`                                | dueño, recepción      | Token de 45 s para el QR de la tablet                                                                                                  |
+| `checkin_by_qr(token)`                                       | socio vinculado       | Registra el ingreso y devuelve el semáforo; doble escaneo en 2 min = mismo check-in                                                    |
+| `checkin_manual(gym, member, branch)`                        | dueño, recepción      | Para socios sin app                                                                                                                    |
+| `recent_checkins(branch, since)`                             | dueño, recepción      | Lo que muestra la tablet (polling cada 2 s)                                                                                            |
+| `create_member_invite(gym, member)`                          | dueño, recepción      | Token de un solo uso, 7 días; revoca los anteriores                                                                                    |
+| `accept_member_invite(token)`                                | logueado con perfil   | Vincula la cuenta a la ficha; completa el teléfono si falta                                                                            |
+| `svc_claim_deliveries(limit)` / `svc_complete_delivery(...)` | **solo service_role** | Worker de avisos                                                                                                                       |
+| `admin_list_gyms(search, limit, offset)`                     | equipo (aal2)         | Lista con plan y uso                                                                                                                   |
+| `admin_set_gym_status(gym, status, reason)`                  | superadmin, soporte   | Suspende, reactiva o cierra; avisa al dueño                                                                                            |
+
+Helpers en `private`: `has_gym_role`, `is_gym_staff`, `assert_gym_role`, `assert_gym_writable`, `assert_platform_role`, `owns_gym_member`, `is_linked_member`, `gym_today`, `gym_active_member_count`, `gym_has_feature`, `member_access_status`, `medical_valid`, `apply_member_credit`, `emit_invoices_for_membership`, `notify_member`, `notify_user`, `audit`, `rate_limit`, `fail`, `new_token`, `sha256_hex`, `try_uuid`, `period_start`, `membership_anchor`.
+
+---
+
+## 5. RPC que escribe el agente (contrato)
+
+Formato: **firma** · quién puede · validaciones · efecto · auditoría · errores propios. Todas siguen el patrón de AGENTS.md §2.
+
+### 5.1 Perfil y avisos
+
+- **`set_notification_preferences(p_email boolean, p_push boolean)`** · cualquiera · upsert en `notification_preferences` del usuario.
+- **`save_push_subscription(p_endpoint text, p_p256dh text, p_auth text)`** · cualquiera · `endpoint` empieza con `https://` y tiene como máximo 1000 caracteres · upsert por `endpoint`; si el endpoint era de otro usuario, pasa al actual (el dispositivo cambió de cuenta) · rate limit 20/hora.
+- **`delete_push_subscription(p_endpoint text)`** · solo las propias.
+- **`mark_notifications_read(p_ids uuid[] default null)`** · `null` = todas las propias.
+
+### 5.2 Gimnasio, sucursales y staff
+
+- **`update_gym(p_gym_id, p_name, p_payment_instructions)`** · dueño · nombre de 2 a 120 caracteres; instrucciones de hasta 500 (alias, CBU o link, solo texto) · auditoría `gym.update`.
+- **`update_gym_settings(p_gym_id, p_grace_days, p_due_soon_days, p_invoice_lead_days, p_late_fee_type, p_late_fee_value, p_late_fee_after_days, p_inactivity_alert_days)`** · dueño · los mismos rangos que los `check` de la tabla · auditoría `gym.settings`.
+- **`create_branch(p_gym_id, p_name, p_address)`** · dueño · si ya hay 1 sucursal activa, exige `gym_has_feature(gym,'multi_branch')` (si no, `FEATURE_NOT_IN_PLAN`) y respeta `saas_plans.max_branches` (`BRANCH_LIMIT_REACHED`).
+- **`update_branch(p_branch_id, p_name, p_address, p_active)`** · dueño · no se puede desactivar la última sucursal activa (`INVALID_INPUT`).
+- **`invite_staff(p_gym_id, p_email_sha256, p_email_hint, p_role)`** · dueño · respeta `max_staff` (`STAFF_LIMIT_REACHED`; cuentan el staff activo y las invitaciones pendientes) · token de 7 días, devuelve el token. **El email lo manda la Server Action en el momento** (plantilla `staff_invite.v1`, link `/equipo/aceptar/<token>`), no la cola. El servidor calcula `email_sha256 = sha256(email normalizado)`.
+- **`accept_staff_invite(p_token)`** · logueado · token vigente, no usado ni revocado; el email **verificado** de la cuenta (`auth.users.email_confirmed_at` no nulo) tiene que coincidir: `private.sha256_hex(lower(auth.users.email)) = email_sha256` (si no, `EMAIL_MISMATCH`) · inserta o reactiva `gym_staff` · auditoría `staff.join` · devuelve `gym_id` y `slug`.
+- **`revoke_staff_invite(p_gym_id, p_invite_id)`** · dueño.
+- **`change_staff_role(p_gym_id, p_staff_id, p_role)`** y **`revoke_staff(p_gym_id, p_staff_id)`** · dueño · nunca dejar el gimnasio sin dueño activo (`LAST_OWNER`) · auditoría `staff.role` / `staff.revoke`.
+
+### 5.3 Socios
+
+- **`update_gym_member_name(p_gym_id, p_member_id, p_display_name)`** · dueño, recepción.
+- **`set_gym_member_phone(p_gym_id, p_member_id, p_enc, p_hmac, p_hint)`** y **`set_gym_member_email(...)`** · dueño, recepción · `null` en los tres borra el dato · advisory lock como en el alta · devuelve candidatos duplicados igual que `create_gym_member` (con `p_allow_duplicate`).
+- **`archive_gym_member(p_gym_id, p_member_id, p_reason)`** · dueño, recepción · falla con `HAS_ACTIVE_MEMBERSHIP` si tiene membresías activas. **`unarchive_gym_member(...)`** · lo inverso.
+- **`search_gym_members(p_gym_id, p_query text, p_phone_hmac text, p_status text default 'active', p_limit int default 30, p_offset int default 0)`** · staff · `p_query` busca por nombre (`ilike`, de 2 a 60 caracteres); `p_phone_hmac` busca exacto por teléfono (el servidor lo calcula si lo que se escribió parece un teléfono) · devuelve `gym_member_id, display_name, phone_hint, email_hint, linked, access_status, medical_valid, balance_due, last_checkin_at` · auditoría `member.search` **sin el texto buscado**.
+- **`get_gym_member(p_gym_id, p_member_id)`** · staff · ficha con membresías (y nombre del plan), últimas 24 cuotas con saldo, últimos 50 pagos (con estado de anulación), saldo a favor, últimos 30 check-ins, `medical_valid` y, **solo para el dueño**, `medical_expires_on`. El entrenador recibe nombre, estado y check-ins: **sin cuotas ni pagos** · auditoría `member.view`.
+- **`verify_member_phone_in_person(p_gym_id, p_member_id)`** · dueño, recepción · la ficha tiene que estar vinculada (`user_id`) y la persona tiene que tener teléfono cargado · marca `user_contacts.verified_at`, `verification_method='staff_in_person'` y `verified_by` · si el número ya está verificado en otra cuenta → `PHONE_TAKEN` (atrapar `unique_violation`) · auditoría `contact.verify_in_person`.
+- **`create_join_link(p_gym_id)`** · dueño, recepción · revoca el link activo anterior y devuelve el token nuevo (link `/j/<token>` + QR imprimible).
+- **`preview_join_link(p_token)`** · logueado · devuelve solo `{gym_name}` · rate limit 30/hora.
+- **`request_join(p_token, p_share_phone boolean)`** · logueado con perfil · si ya está vinculado → `ALREADY_LINKED` · crea `gym_join_requests` (`pending`) con su nombre y, si `p_share_phone`, una copia del teléfono cifrado desde `user_contacts` · avisa a recepción y dueño (`notify_user`, en la app).
+- **`resolve_join_request(p_gym_id, p_request_id, p_action text, p_link_member_id uuid default null)`** · dueño, recepción · `approve`: si viene `p_link_member_id` (ficha sin cuenta del mismo gimnasio), la vincula; si no, crea una ficha nueva (`source='join_request'`) · `reject`: solo cambia el estado · auditoría `member.join_resolve`.
+- **Importación de planilla** (necesita una migración con la tabla `member_imports(id uuid pk, gym_id, created_by, rows_total, created_count, skipped_count, linked_count, limit_reached_count, created_at)`):
+  - **`import_members_preview(p_gym_id, p_rows jsonb)`** · dueño, recepción · hasta 2000 filas · cada fila trae `{row, display_name, phone_enc/hmac/hint?, email_enc/hmac/hint?, plan_id?, next_due_date?}` (el servidor ya parseó el CSV, normalizó y cifró) · devuelve por fila `{row, errors[], dup_in_file_rows[], existing_member_id?}` · no escribe nada.
+  - **`import_members_commit(p_gym_id, p_import_id uuid, p_rows jsonb)`** · igual que el anterior más `decision` por fila: `create | skip | link:<gym_member_id>` · **idempotente por `p_import_id`** (si ya existe, devuelve el resultado guardado) · si hay plan y `next_due_date`, crea la membresía con `start_date = next_due_date` (o sea, "pagado hasta esa fecha"); si se pasa del límite del plan, la fila queda `limit_reached` y la ficha se crea igual sin membresía · auditoría `member.import` con los conteos.
+
+### 5.4 Planes del gimnasio
+
+- **`create_gym_plan(p_gym_id, p_name, p_description, p_period_unit, p_period_count, p_billing_anchor, p_fixed_day, p_amount numeric, p_valid_from date)`** · dueño · crea el plan y su primer precio (`valid_from` puede ser hoy o antes) · auditoría `plan.create`.
+- **`update_gym_plan(p_gym_id, p_plan_id, p_name, p_description, p_active)`** · dueño · el período y el día fijo **no se cambian** (para cambiarlos: plan nuevo).
+- **`set_plan_price(p_gym_id, p_plan_id, p_amount, p_valid_from)`** · dueño · `valid_from >= hoy` · si ya hay precio en esa fecha → `ALREADY_EXISTS`.
+- **`schedule_price_increase(p_gym_id, p_plan_ids uuid[], p_percent numeric, p_valid_from date, p_round_to numeric default 1, p_notify boolean default true)`** · dueño · `valid_from > hoy`; `percent` entre −50 y 300; `round_to` ∈ {1, 10, 100, 500, 1000} · por cada plan: `nuevo = round(precio_vigente_al(valid_from − 1) × (1 + percent/100) / round_to) × round_to` · inserta el precio · si `p_notify`, avisa a cada socio con membresía activa en ese plan (`price_increase.v1`, payload `{gym_name, plan_name, amount, valid_from}`, dedupe `price:<price_id>:<member_id>`) · devuelve `[{plan_id, old_amount, new_amount}]` · auditoría `plan.price_increase` **sin montos**.
+- **`cancel_scheduled_price(p_gym_id, p_price_id)`** · dueño · solo si `valid_from > hoy` y ninguna cuota lo usa → `delete`.
+
+### 5.5 Membresías
+
+- **`pause_membership(p_gym_id, p_membership_id, p_from date, p_until date)`** · dueño, recepción · `from >= hoy`; `until > from`; como máximo 180 días · una pausa por vez (pisa la anterior si todavía no empezó).
+- **`clear_membership_pause(p_gym_id, p_membership_id)`**.
+- **`cancel_membership(p_gym_id, p_membership_id, p_effective_date date, p_reason text)`** · dueño, recepción · `effective_date >= max(hoy, start_date)` · si es hoy, pasa a `ended` en el momento · las cuotas ya emitidas **no se borran** · avisa al socio (`membership_cancelled.v1`) · auditoría `membership.cancel`.
+
+### 5.6 Cuotas
+
+- **`add_invoice_adjustment(p_gym_id, p_invoice_id, p_kind text, p_amount numeric, p_reason text)`** · dueño · `kind` ∈ {`discount` (negativo), `correction` (cualquier signo, distinto de 0)} · el saldo resultante tiene que quedar ≥ 0 (`DISCOUNT_EXCEEDS_BALANCE`) · después, `apply_member_credit` · auditoría `invoice.adjust` sin montos.
+- **`void_invoice(p_gym_id, p_invoice_id, p_reason)`** · dueño · si tiene pagos imputados no anulados → `INVOICE_HAS_PAYMENTS` · auditoría `invoice.void`.
+
+### 5.7 Apto físico
+
+- **`record_medical_clearance(p_gym_id, p_member_id, p_issued_on date, p_expires_on date, p_file_path text)`** · dueño, recepción · `file_path` tiene que empezar con `<gym_id>/<member_id>/` · auditoría `medical.record`.
+- **`get_medical_file_path(p_gym_id, p_clearance_id)`** · dueño o el propio socio · devuelve la ruta · auditoría `medical.file_view`. El servidor descarga el archivo **con la sesión del usuario** (la política de Storage vuelve a verificar), lo descifra con `decryptFile` y lo devuelve con `Cache-Control: no-store` y `Content-Disposition: inline`.
+- **Subida:** la Server Action valida tipo real (PDF/JPG/PNG por los primeros bytes) y tamaño (≤ 5 MB), cifra con `encryptFile`, sube a `medical/<gym_id>/<member_id>/<uuid>.bin` con `contentType: 'application/octet-stream'` y llama a `record_medical_clearance`.
+
+### 5.8 Reportes (dueño; listas operativas también recepción)
+
+- **`report_summary(p_gym_id, p_from date, p_to date)`** · dueño · rango de hasta 366 días · devuelve jsonb: `collected` (pagos no anulados por `paid_at` en el rango, en la zona del gimnasio), `collected_by_method`, `invoiced` (cuotas no anuladas con `period_start` en el rango, más ajustes), `pending_total` (saldo abierto total hoy), `overdue_total`, `overdue_members`, `new_members`, `ended_memberships`, `checkins`, `active_members`.
+- **`list_debtors(p_gym_id)`** · dueño, recepción · socios con saldo vencido: `gym_member_id, display_name, phone_hint, overdue_total, oldest_due_date, days_overdue, linked`. La pantalla arma el texto del aviso para copiar ("Hola {nombre}, te recordamos que tenés la cuota vencida desde el {fecha}. {instrucciones de pago}").
+- **`list_at_risk(p_gym_id, p_days int default null)`** · dueño, recepción · socios con membresía activa y sin check-in en `p_days` (por defecto, `inactivity_alert_days`).
+- **`export_members(p_gym_id)`** · dueño · rate limit 10/día · devuelve filas con los valores **cifrados**; el servidor descifra y arma el CSV (UTF-8 con BOM, separador `;` para Excel en español) · auditoría `export.members`.
+- **`export_payments(p_gym_id, p_from, p_to)`** · dueño · igual · auditoría `export.payments`.
+
+### 5.9 SaaS (vista del dueño)
+
+Sin RPC nuevas: el dueño lee `gym_saas_subscriptions`, `saas_plans`, `saas_invoices`, `saas_payments` y `usage_snapshots` por RLS. La pantalla muestra el uso contra el límite y avisa desde el 90%.
+
+### 5.10 Admin (todas: `assert_platform_role` + MFA + auditoría con `actor_kind='platform'`)
+
+| RPC                                                                                                                                                                                    | Roles                                                                      | Qué devuelve o hace                                                                                                                                                                                                                                                                                          |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `admin_overview()`                                                                                                                                                                     | todos                                                                      | MRR (suma de los precios vigentes de las suscripciones `active` y `past_due`, con `price_override` si hay), gimnasios por estado y por plan, facturas SaaS vencidas, gimnasios ≥ 90% del límite, gimnasios sin check-ins en 7 días, accesos de emergencia activos, tareas con error en 24 h, avisos fallidos |
+| `admin_gym_detail(p_gym_id)`                                                                                                                                                           | todos                                                                      | Datos del gimnasio, dueños (nombre), cantidad de staff y sucursales, suscripción, últimas 30 fotos de uso, eventos de estado. **Nada de cobros a socios. Teléfonos: solo los últimos 4 dígitos.**                                                                                                            |
+| `admin_change_gym_plan(p_gym_id, p_plan_code, p_reason)`                                                                                                                               | superadmin, finanzas                                                       | Cambia el plan; si baja a un plan con un límite menor que el uso actual, lo permite pero lo marca en la respuesta                                                                                                                                                                                            |
+| `admin_extend_trial(p_gym_id, p_until, p_reason)`                                                                                                                                      | superadmin, finanzas, soporte                                              |                                                                                                                                                                                                                                                                                                              |
+| `admin_set_price_override(p_gym_id, p_price, p_reason)`                                                                                                                                | superadmin, finanzas                                                       | Precio especial (piloto, descuento)                                                                                                                                                                                                                                                                          |
+| `admin_issue_saas_invoice(p_gym_id, p_period_start, p_period_end, p_due_date, p_amount default null)`                                                                                  | superadmin, finanzas                                                       | `amount` por defecto = override o precio del plan                                                                                                                                                                                                                                                            |
+| `admin_register_saas_payment(p_invoice_id, p_amount, p_method, p_paid_at, p_reference, p_idempotency_key)`                                                                             | superadmin, finanzas                                                       | Idempotente                                                                                                                                                                                                                                                                                                  |
+| `admin_void_saas_invoice(p_invoice_id, p_reason)`                                                                                                                                      | superadmin, finanzas                                                       |                                                                                                                                                                                                                                                                                                              |
+| `admin_set_arca_cae(p_invoice_id, p_cae)`                                                                                                                                              | superadmin, finanzas                                                       | Comprobante fiscal                                                                                                                                                                                                                                                                                           |
+| `admin_search_user(p_email text, p_phone_hmac text)`                                                                                                                                   | superadmin, soporte                                                        | Uno de los dos, búsqueda **exacta** · `user_id`, nombre, email enmascarado, `phone_hint`, fecha de alta, gimnasios vinculados (nombres) y roles de staff                                                                                                                                                     |
+| `admin_open_access_grant(p_gym_id, p_target_user_id, p_data_scope, p_reason, p_minutes int default 60)`                                                                                | superadmin                                                                 | `minutes` ≤ 60 · mientras haya un solo superadmin, se autoaprueba (`approved_by = uno mismo`) · avisa a los dueños del gimnasio y/o al usuario (`support_access.v1`)                                                                                                                                         |
+| `admin_close_access_grant(p_grant_id)`                                                                                                                                                 | el que lo abrió o un superadmin                                            |                                                                                                                                                                                                                                                                                                              |
+| `admin_reveal_user_phone(p_grant_id, p_user_id)`                                                                                                                                       | superadmin con acceso vigente de alcance `contact` que cubre a ese usuario | Devuelve el cifrado; la Admin lo descifra en `src/server/privileged/break-glass.ts` · auditoría                                                                                                                                                                                                              |
+| `admin_add_support_note(p_gym_id, p_user_id, p_body_encrypted)` / `admin_list_support_notes(...)`                                                                                      | superadmin, soporte                                                        | Notas cifradas                                                                                                                                                                                                                                                                                               |
+| `admin_audit_search(p_gym_id, p_actor_id, p_action, p_from, p_to, p_limit)`                                                                                                            | superadmin                                                                 |                                                                                                                                                                                                                                                                                                              |
+| `admin_job_runs(p_limit)` / `admin_delivery_stats()`                                                                                                                                   | superadmin, soporte                                                        | Operación                                                                                                                                                                                                                                                                                                    |
+| `admin_list_platform_staff()` / `admin_set_platform_staff(p_user_id, p_role, p_active, p_reason)`                                                                                      | superadmin                                                                 | No se puede desactivar al último superadmin                                                                                                                                                                                                                                                                  |
+| `admin_set_plan_feature(p_plan_code, p_feature, p_enabled, p_reason)` / `admin_update_saas_plan(p_code, p_max_active_members, p_max_staff, p_max_branches, p_monthly_price, p_reason)` | superadmin                                                                 | Para cargar las funciones y límites que defina el dueño de producto                                                                                                                                                                                                                                          |
+
+**"Ver como" queda fuera del piloto:** mostraría los cobros del gimnasio, y la decisión del 05/11/2026 es que la Admin no los ve. Se resuelve después con una vista sin montos.
+
+---
+
+## 6. Tests de base obligatorios (pgTAP, en `supabase/tests/`)
+
+Portar **todos** los escenarios de `sql/prueba-rapida/test.mjs` a pgTAP y sumar uno por cada RPC nueva. Plantilla:
+
+```sql
+begin;
+select plan(3);
+
+-- usuarios de prueba (como postgres)
+insert into auth.users (id, email, email_confirmed_at, aud, role)
+values ('11111111-1111-4111-8111-111111111111', 'a@test.com', now(), 'authenticated', 'authenticated');
+
+-- actuar como un usuario con MFA
+select set_config('request.jwt.claims',
+  '{"sub":"11111111-1111-4111-8111-111111111111","aal":"aal2","role":"authenticated"}', true);
+set local role authenticated;
+
+select lives_ok($$ select public.upsert_my_profile('Ana', true, 't1', 'p1') $$, 'perfil');
+select throws_ok($$ select public.create_gym('X', 'x', 'Central') $$, 'P0001', 'INVALID_INPUT', 'slug demasiado corto');
+select is((select count(*)::int from public.gym_members), 0, 'no ve socios ajenos');
+
+select * from finish();
+rollback;
+```
+
+Tests **que no pueden faltar** (también están en `06_PRUEBAS_Y_ACEPTACION.md`):
+
+1. Staff del gimnasio A no lee ni escribe nada del gimnasio B (cada tabla y cada RPC).
+2. Un socio solo ve sus fichas, cuotas, pagos y check-ins.
+3. Staff sin `aal2` no ve nada del gimnasio.
+4. `authenticated` no puede hacer insert, update ni delete directo en ninguna tabla.
+5. `authenticated` no puede ejecutar `svc_*` ni `private.job_*`.
+6. Pagos: idempotencia, FIFO, anulación, saldo a favor e inmutabilidad.
+7. Límite del plan SaaS con altas concurrentes (dos transacciones).
+8. Ninguna función `admin_*` menciona tablas del dinero de los socios (consulta sobre `pg_proc.prosrc`).
+9. Todas las tablas de `public` tienen RLS; todas las `security definer` tienen `search_path` fijo.

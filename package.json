@@ -1,0 +1,29 @@
+{
+  "name": "gymbros",
+  "private": true,
+  "packageManager": "pnpm@10.34.9",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "format": "prettier --write .",
+    "db:start": "supabase start",
+    "db:reset": "supabase db reset",
+    "db:test": "supabase test db",
+    "db:types": "supabase gen types typescript --local > packages/db/src/database.types.ts",
+    "db:types:local": "node tools/db/gen-types.mjs",
+    "db:check": "node tools/db/check.mjs"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.5.15",
+    "prettier": "^3.6.2",
+    "supabase": "^3.0.0",
+    "turbo": "^2.11.0",
+    "typescript": "5.9.3"
+  }
+}

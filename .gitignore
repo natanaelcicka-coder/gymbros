@@ -1,0 +1,30 @@
+# Dependencias y build
+node_modules/
+.next/
+out/
+build/
+dist/
+.turbo/
+coverage/
+next-env.d.ts
+
+# Entorno: nunca se commitea (AGENTS.md §2.9). Solo el ejemplo.
+.env
+.env.*
+!.env.example
+
+# Herramientas
+.vercel/
+supabase/.temp/
+supabase/.branches/
+vendor/
+
+# SO y editores
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Tests
+playwright-report/
+test-results/
