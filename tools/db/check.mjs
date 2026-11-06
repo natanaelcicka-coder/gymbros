@@ -1080,6 +1080,11 @@ ok((await err(() => as(U.recA, 'aal2', `select public.get_medical_file_path($1,$
 ok((await err(() => as(U.ownerA, 'aal2', `select public.get_medical_file_path($1,$2)`, [gA, m1id])))?.includes('NOT_FOUND'), 'sin archivo cargado no hay nada que abrir');
 ok((await db.query(`select count(*)::int n from public.audit_logs where action='medical.record'`)).rows[0].n === 1, 'el alta del apto queda auditada');
 
+const aptoPath = `${gA}/${m1id}/11111111-1111-1111-1111-111111111111.bin`;
+await as(U.recA, 'aal2', `select public.record_medical_clearance($1,$2,current_date,current_date + 60,$3)`, [gA, m1id, aptoPath]);
+ok((await as(U.ownerA, 'aal2', `select public.get_medical_file_path($1,$2) r`, [gA, m1id])).rows[0].r === aptoPath, 'el dueño obtiene la ruta del archivo del apto');
+ok((await db.query(`select count(*)::int n from public.audit_logs where action='medical.file_open'`)).rows[0].n === 1, 'abrir el archivo queda auditado');
+
 console.log(`\n${pass} OK, ${fail} fallas`);
 process.exit(fail ? 1 : 0);
 

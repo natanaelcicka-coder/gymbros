@@ -18,6 +18,8 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   transpilePackages: ['@gymbros/core', '@gymbros/crypto', '@gymbros/db', '@gymbros/ui'],
+  // El apto físico se sube como archivo (≤ 5 MB) dentro de una Server Action.
+  experimental: { serverActions: { bodySizeLimit: '6mb' } },
   async headers() {
     return [
       { source: '/:path*', headers: securityHeaders },

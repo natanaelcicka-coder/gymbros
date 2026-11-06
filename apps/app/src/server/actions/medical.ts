@@ -1,11 +1,16 @@
 'use server';
 
+import { randomUUID } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
+import { encryptFile } from '@gymbros/crypto';
 import { z } from 'zod';
+import { sniffFileKind } from '@/lib/file-type';
 import { createClient } from '@/lib/supabase/server';
 import { toUserError } from '@/lib/errors';
 
 export type MedicalState = { error?: string; ok?: boolean };
+
+const MAX_FILE_BYTES = 5 * 1024 * 1024;
 
 const field = (formData: FormData, key: string) =>
   typeof formData.get(key) === 'string' ? String(formData.get(key)) : '';
@@ -25,15 +30,34 @@ export async function recordMedicalAction(_prev: MedicalState, formData: FormDat
       expiresOn: field(formData, 'expiresOn'),
     });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? 'Revisá las fechas.' };
+  const { gymId, memberId, issuedOn, expiresOn } = parsed.data;
+  if (issuedOn && expiresOn <= issuedOn) return { error: 'El vencimiento tiene que ser posterior a la emisión.' };
 
   const supabase = await createClient();
+
+  // El archivo se cifra acá, antes de tocar Storage: en el bucket solo hay bytes ilegibles.
+  let filePath: string | null = null;
+  const file = formData.get('file');
+  if (file instanceof File && file.size > 0) {
+    if (file.size > MAX_FILE_BYTES) return { error: 'El archivo no puede pesar más de 5 MB.' };
+    const bytes = Buffer.from(await file.arrayBuffer());
+    if (!sniffFileKind(bytes)) return { error: 'El archivo tiene que ser un PDF, JPG o PNG.' };
+
+    filePath = `${gymId}/${memberId}/${randomUUID()}.bin`;
+    const { error: uploadError } = await supabase.storage
+      .from('medical')
+      .upload(filePath, encryptFile(bytes), { contentType: 'application/octet-stream', upsert: false });
+    if (uploadError) return { error: 'No pudimos guardar el archivo. Probá de nuevo.' };
+  }
+
   const { error } = await supabase.rpc('record_medical_clearance', {
-    p_gym_id: parsed.data.gymId,
-    p_member_id: parsed.data.memberId,
-    p_issued_on: (parsed.data.issuedOn || null) as unknown as string,
-    p_expires_on: parsed.data.expiresOn,
-    p_file_path: null as unknown as string,
+    p_gym_id: gymId,
+    p_member_id: memberId,
+    p_issued_on: (issuedOn || null) as unknown as string,
+    p_expires_on: expiresOn,
+    p_file_path: filePath as unknown as string,
   });
+  // atajo: si la RPC falla después de subir, el archivo queda huérfano (no hay política de borrado); se limpia a mano.
   if (error) return { error: toUserError(error).message };
 
   revalidatePath('/panel');

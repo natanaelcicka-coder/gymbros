@@ -47,6 +47,7 @@ export default async function MembersPage({
   const workspace = await getWorkspaces();
   const gym = workspace?.staff.find((s) => s.slug === slug);
   if (!gym) notFound();
+  const isOwner = gym.role === 'owner';
 
   const query = q.trim();
   const hmac = query.length >= 6 ? asPhoneHmac(query) : null;
@@ -63,10 +64,35 @@ export default async function MembersPage({
   });
 
   const all = (data as unknown as Row[] | null) ?? [];
-  // atajo: "con deuda" y "apto vencido" filtran la página traída; pasarlo a la RPC cuando haya 5000 socios.
-  const rows = all.filter((row) =>
-    filtro === 'deuda' ? Number(row.balance_due ?? 0) > 0 : filtro === 'apto' ? !row.medical_valid : true,
+
+  // "Por vencer (30 días)": el vencimiento del apto es dato de salud y solo lo ve el dueño.
+  const expiry = new Map<string, string>();
+  if (isOwner && filtro === 'apto' && all.length > 0) {
+    const { data: clearances } = await supabase
+      .from('medical_clearances')
+      .select('gym_member_id, expires_on')
+      .in(
+        'gym_member_id',
+        all.map((row) => row.gym_member_id),
+      );
+    for (const clearance of clearances ?? []) {
+      const current = expiry.get(clearance.gym_member_id);
+      if (!current || clearance.expires_on > current) expiry.set(clearance.gym_member_id, clearance.expires_on);
+    }
+  }
+  // "en-CA" da YYYY-MM-DD, comparable como texto con expires_on.
+  const in30Days = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' }).format(
+    new Date(new Date().getTime() + 30 * 86_400_000),
   );
+
+  // atajo: los filtros recorren la página traída; pasarlos a la RPC cuando haya 5000 socios.
+  const rows = all.filter((row) => {
+    if (filtro === 'deuda') return Number(row.balance_due ?? 0) > 0;
+    if (filtro !== 'apto') return true;
+    if (!row.medical_valid) return true;
+    const expiresOn = expiry.get(row.gym_member_id);
+    return Boolean(expiresOn && expiresOn <= in30Days);
+  });
 
   const base = `/panel/${slug}/socios`;
   const withParams = (next: Record<string, string>) => {
@@ -94,7 +120,7 @@ export default async function MembersPage({
         {[
           { id: '', label: 'Todos' },
           { id: 'deuda', label: 'Con deuda' },
-          { id: 'apto', label: 'Apto vencido' },
+          { id: 'apto', label: isOwner ? 'Apto vencido o por vencer' : 'Apto vencido' },
         ].map((item) => (
           <Link
             key={item.id || 'todos'}

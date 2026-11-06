@@ -78,6 +78,17 @@ export default async function MemberPage({ params }: { params: Promise<{ slug: s
         .data ?? [])
     : [];
   const activeMembership = (member.memberships ?? []).find((ms) => ms.status === 'active');
+  // El archivo del apto es dato de salud: la RLS solo lo deja leer al dueño.
+  const medicalFiles = isOwner
+    ? await supabase
+        .from('medical_clearances')
+        .select('id')
+        .eq('gym_id', gym.gym_id)
+        .eq('gym_member_id', member.gym_member_id)
+        .not('file_path', 'is', null)
+        .limit(1)
+    : null;
+  const hasMedicalFile = (medicalFiles?.data?.length ?? 0) > 0;
 
   return (
     <div className="grid gap-6">
@@ -130,6 +141,16 @@ export default async function MemberPage({ params }: { params: Promise<{ slug: s
             <span className="text-muted-foreground">Apto físico:</span>
             <span>{member.medical_valid ? 'vigente' : 'vencido o sin cargar'}</span>
             {canEdit && <MedicalForm gymId={gym.gym_id} memberId={member.gym_member_id} />}
+            {hasMedicalFile && (
+              <a
+                className="text-sm underline"
+                href={`/panel/${slug}/socios/${member.gym_member_id}/apto`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Ver archivo
+              </a>
+            )}
             {member.medical_expires_on && (
               <span className="text-muted-foreground">vence {formatDate(member.medical_expires_on)}</span>
             )}
