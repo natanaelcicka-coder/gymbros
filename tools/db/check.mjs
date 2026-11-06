@@ -1085,6 +1085,48 @@ await as(U.recA, 'aal2', `select public.record_medical_clearance($1,$2,current_d
 ok((await as(U.ownerA, 'aal2', `select public.get_medical_file_path($1,$2) r`, [gA, m1id])).rows[0].r === aptoPath, 'el dueño obtiene la ruta del archivo del apto');
 ok((await db.query(`select count(*)::int n from public.audit_logs where action='medical.file_open'`)).rows[0].n === 1, 'abrir el archivo queda auditado');
 
+// T37 · Morosos y socios en riesgo
+const owedMember = (await db.query(`select m.id, ms.id as membership_id from public.gym_members m
+  join public.memberships ms on ms.gym_member_id = m.id and ms.gym_id = m.gym_id
+ where m.gym_id = $1 and ms.status = 'active' limit 1`, [gA])).rows[0];
+const anyPrice = (await db.query(`select id from public.gym_plan_prices where gym_id=$1 order by created_at limit 1`, [gA])).rows[0].id;
+await db.query(`insert into public.invoices
+  (gym_id, gym_member_id, membership_id, period_index, period_start, period_end, due_date, amount, currency, plan_price_id)
+  values ($1,$2,$3,99,current_date - 100,current_date - 70,current_date - 70,5000,'ARS',$4)`,
+  [gA, owedMember.id, owedMember.membership_id, anyPrice]);
+
+const debt = (await as(U.recA, 'aal2', `select public.list_debtors($1) r`, [gA])).rows[0].r;
+const owedSql = (await db.query(`select coalesce(sum(b.balance),0)::numeric(12,2)::text s
+    from public.invoice_balances b
+    join public.gym_members m on m.id = b.gym_member_id
+   where b.gym_id=$1 and b.status in ('open','partial') and b.due_date < private.gym_today($1) and m.status='active'`,
+  [gA])).rows[0].s;
+ok(debt.overdue_total === owedSql, 'el total de morosos coincide con la suma de los saldos vencidos');
+ok(debt.items.some((row) => row.gym_member_id === owedMember.id), 'el socio con cuota vencida aparece en la lista');
+ok(debt.items.every((row, i, all) => i === 0 || all[i - 1].days_overdue >= row.days_overdue), 'morosos ordenados por días de atraso');
+ok((await as(U.ownerA, 'aal2', `select public.list_debtors($1) r`, [gA])).rows[0].r.members === debt.members, 'el dueño ve la misma lista');
+ok((await err(() => as(invited, 'aal2', `select public.list_debtors($1)`, [gA])))?.includes('FORBIDDEN'), 'el entrenador no ve morosos');
+ok((await err(() => as(U.ownerB, 'aal2', `select public.list_debtors($1)`, [gA])))?.includes('FORBIDDEN'), 'B no ve los morosos de A');
+
+const riskMember = (await db.query(`select m.id from public.gym_members m
+  join public.memberships ms on ms.gym_member_id = m.id and ms.gym_id = m.gym_id
+ where m.gym_id=$1 and ms.status='active'
+   and not exists (select 1 from public.checkins k where k.gym_member_id = m.id and k.created_at > now() - interval '10 days')
+ limit 1`, [gA])).rows[0].id;
+const anyBranch = (await db.query(`select id from public.gym_branches where gym_id=$1 limit 1`, [gA])).rows[0].id;
+await db.query(`insert into public.checkins (gym_id, branch_id, gym_member_id, method, access_status, created_at)
+  values ($1,$2,$3,'manual','green', now() - interval '40 days')`, [gA, anyBranch, riskMember]);
+
+const riskRows = (await as(U.recA, 'aal2', `select public.list_at_risk($1,10) r`, [gA])).rows[0].r;
+const risky = riskRows.find((row) => row.gym_member_id === riskMember);
+ok(!!risky && !!risky.last_checkin_at, 'el socio sin venir aparece en riesgo con su última visita');
+ok((await as(U.recA, 'aal2', `select public.list_at_risk($1,60) r`, [gA])).rows[0].r.every((row) => row.gym_member_id !== riskMember), 'con 60 días ya no está en riesgo');
+const riskSetting = (await db.query(`select inactivity_alert_days d from public.gym_settings where gym_id=$1`, [gA])).rows[0].d;
+const riskDefault = (await as(U.recA, 'aal2', `select public.list_at_risk($1) r`, [gA])).rows[0].r;
+const riskExplicit = (await as(U.recA, 'aal2', `select public.list_at_risk($1,$2) r`, [gA, riskSetting])).rows[0].r;
+ok(JSON.stringify(riskDefault) === JSON.stringify(riskExplicit), 'sin p_days usa el ajuste del gimnasio');
+ok((await err(() => as(U.recA, 'aal2', `select public.list_at_risk($1,0)`, [gA])))?.includes('INVALID_INPUT'), 'los días de riesgo tienen rango');
+
 console.log(`\n${pass} OK, ${fail} fallas`);
 process.exit(fail ? 1 : 0);
 

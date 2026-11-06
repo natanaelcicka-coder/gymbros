@@ -1760,6 +1760,19 @@ export type Database = {
         };
         Returns: Json;
       };
+      list_at_risk: {
+        Args: {
+          p_gym_id: string;
+          p_days?: number;
+        };
+        Returns: Json;
+      };
+      list_debtors: {
+        Args: {
+          p_gym_id: string;
+        };
+        Returns: Json;
+      };
       mark_notifications_read: {
         Args: {
           p_ids?: string[];
