@@ -1235,6 +1235,40 @@ await as(finUser, 'aal2', `select public.admin_set_price_override($1, null, 'vue
 ok((await db.query(`select count(*)::int n from public.audit_logs where action='admin.gym_plan' and actor_kind='platform'`)).rows[0].n >= 1, 'las acciones de la Admin se auditan como plataforma');
 await db.query(`update public.gym_saas_subscriptions set plan_code=$2, price_override=null, trial_ends_on=null where gym_id=$1`, [gA, planBefore]);
 
+// T42 · Facturación SaaS
+const detailWithInvoices = (await as(U.admin, 'aal2', `select public.admin_gym_detail($1) d`, [gA])).rows[0].d;
+ok(Array.isArray(detailWithInvoices.invoices), 'la ficha del gimnasio trae facturas (sin columna status inexistente)');
+
+const issued = (await as(finUser, 'aal2', `select public.admin_issue_saas_invoice($1,'2001-01-01','2001-01-31','2001-02-10',45000) r`, [gA])).rows[0].r;
+const invoiceId = issued.invoice_id;
+ok(!!invoiceId, 'emite una factura SaaS');
+ok((await err(() => as(finUser, 'aal2', `select public.admin_issue_saas_invoice($1,'2001-01-01','2001-01-31','2001-02-10',45000)`, [gA])))?.includes('ALREADY_EXISTS'), 'no duplica la factura del mismo período');
+ok((await err(() => as(sopUser, 'aal2', `select public.admin_issue_saas_invoice($1,'2001-03-01','2001-03-31','2001-04-10',1)`, [gA])))?.includes('FORBIDDEN'), 'soporte no emite facturas');
+
+const payKey = '99999999-9999-4999-8999-999999999999';
+const payOne = (await as(finUser, 'aal2', `select public.admin_register_saas_payment($1,20000,'transfer',now(),null,$2) r`, [invoiceId, payKey])).rows[0].r;
+const payTwo = (await as(finUser, 'aal2', `select public.admin_register_saas_payment($1,20000,'transfer',now(),null,$2) r`, [invoiceId, payKey])).rows[0].r;
+ok(payOne.duplicate === false && payTwo.duplicate === true, 'el pago SaaS es idempotente');
+ok((await db.query(`select count(*)::int n from public.saas_payments where saas_invoice_id=$1`, [invoiceId])).rows[0].n === 1, 'queda un solo pago registrado');
+const halfInvoice = (await db.query(`select status, balance from public.saas_invoice_balances where invoice_id=$1`, [invoiceId])).rows[0];
+ok(halfInvoice.status === 'partial' && halfInvoice.balance === '25000.00', 'la factura queda parcial');
+
+await as(finUser, 'aal2', `select public.admin_set_arca_cae($1,'12345678901234')`, [invoiceId]);
+ok((await db.query(`select arca_cae from public.saas_invoices where id=$1`, [invoiceId])).rows[0].arca_cae === '12345678901234', 'guarda el CAE');
+ok((await err(() => as(finUser, 'aal2', `select public.admin_set_arca_cae($1,'123')`, [invoiceId])))?.includes('INVALID_INPUT'), 'el CAE son 14 dígitos');
+
+const overdueInvoice = (await as(finUser, 'aal2', `select public.admin_issue_saas_invoice($1,'2001-02-01','2001-02-28','2001-03-10',10000) r`, [gA])).rows[0].r.invoice_id;
+const overdueList = (await as(U.admin, 'aal2', `select public.admin_list_saas_invoices(null, true) r`)).rows[0].r;
+ok(overdueList.some((row) => row.invoice_id === overdueInvoice), 'la lista marca las facturas vencidas');
+const partialList = (await as(U.admin, 'aal2', `select public.admin_list_saas_invoices('partial', null) r`)).rows[0].r;
+ok(partialList.some((row) => row.invoice_id === invoiceId), 'la lista filtra por estado');
+
+await as(finUser, 'aal2', `select public.admin_void_saas_invoice($1,'factura de prueba mal emitida')`, [invoiceId]);
+ok((await db.query(`select voided_at is not null v from public.saas_invoices where id=$1`, [invoiceId])).rows[0].v === true, 'anula la factura');
+ok((await err(() => as(finUser, 'aal2', `select public.admin_void_saas_invoice($1,'otra vez el mismo motivo')`, [invoiceId])))?.includes('ALREADY_VOIDED'), 'no anula dos veces');
+ok((await db.query(`select status from public.saas_invoice_balances where invoice_id=$1`, [invoiceId])).rows[0].status === 'void', 'la vista marca la factura anulada');
+ok((await db.query(`select count(*)::int n from public.audit_logs where action in ('admin.saas_invoice','admin.saas_payment','admin.saas_cae','admin.saas_invoice_void')`)).rows[0].n >= 4, 'la facturación queda auditada');
+
 console.log(`\n${pass} OK, ${fail} fallas`);
 process.exit(fail ? 1 : 0);
 

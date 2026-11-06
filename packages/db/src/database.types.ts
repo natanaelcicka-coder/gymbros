@@ -1529,6 +1529,54 @@ export type Database = {
         };
         Relationships: [];
       };
+      saas_invoice_balances: {
+        Row: {
+        invoice_id: string | null;
+        gym_id: string | null;
+        plan_code: string | null;
+        period_start: string | null;
+        period_end: string | null;
+        due_date: string | null;
+        currency: string | null;
+        amount: number | null;
+        paid: number | null;
+        balance: number | null;
+        status: string | null;
+        voided_at: string | null;
+        arca_cae: string | null;
+        };
+        Insert: {
+        invoice_id?: string | null;
+        gym_id?: string | null;
+        plan_code?: string | null;
+        period_start?: string | null;
+        period_end?: string | null;
+        due_date?: string | null;
+        currency?: string | null;
+        amount?: number | null;
+        paid?: number | null;
+        balance?: number | null;
+        status?: string | null;
+        voided_at?: string | null;
+        arca_cae?: string | null;
+        };
+        Update: {
+        invoice_id?: string | null;
+        gym_id?: string | null;
+        plan_code?: string | null;
+        period_start?: string | null;
+        period_end?: string | null;
+        due_date?: string | null;
+        currency?: string | null;
+        amount?: number | null;
+        paid?: number | null;
+        balance?: number | null;
+        status?: string | null;
+        voided_at?: string | null;
+        arca_cae?: string | null;
+        };
+        Relationships: [];
+      };
     };
     Functions: {
       accept_member_invite: {
@@ -1584,6 +1632,16 @@ export type Database = {
         };
         Returns: Json;
       };
+      admin_issue_saas_invoice: {
+        Args: {
+          p_gym_id: string;
+          p_period_start: string;
+          p_period_end: string;
+          p_due_date: string;
+          p_amount?: number;
+        };
+        Returns: Json;
+      };
       admin_list_gyms: {
         Args: {
           p_search?: string;
@@ -1594,6 +1652,33 @@ export type Database = {
       };
       admin_list_platform_staff: {
         Args: never;
+        Returns: Json;
+      };
+      admin_list_saas_invoices: {
+        Args: {
+          p_status?: string;
+          p_overdue?: boolean;
+          p_limit?: number;
+          p_offset?: number;
+        };
+        Returns: Json;
+      };
+      admin_register_saas_payment: {
+        Args: {
+          p_invoice_id: string;
+          p_amount: number;
+          p_method: string;
+          p_paid_at: string;
+          p_reference: string;
+          p_idempotency_key: string;
+        };
+        Returns: Json;
+      };
+      admin_set_arca_cae: {
+        Args: {
+          p_invoice_id: string;
+          p_cae: string;
+        };
         Returns: Json;
       };
       admin_set_gym_status: {
@@ -1616,6 +1701,13 @@ export type Database = {
         Args: {
           p_gym_id: string;
           p_price: number;
+          p_reason: string;
+        };
+        Returns: Json;
+      };
+      admin_void_saas_invoice: {
+        Args: {
+          p_invoice_id: string;
           p_reason: string;
         };
         Returns: Json;
