@@ -89,4 +89,3 @@ export function CheckinKiosk({ gymId, branchId }: { gymId: string; branchId: str
     </div>
   );
 }
-

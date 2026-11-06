@@ -20,6 +20,7 @@ import { getWorkspaces } from '@/server/workspaces';
 import { ArchiveMember } from './archive-member';
 import { MemberInvite } from './member-invite';
 import { ManualCheckin } from './manual-checkin';
+import { MedicalForm } from './medical-form';
 import { AssignPlanForm, InvoiceActions, MembershipActions } from './membership-forms';
 import { VerifyPhone } from './verify-phone';
 import { RevealPhone } from './reveal-phone';
@@ -128,6 +129,7 @@ export default async function MemberPage({ params }: { params: Promise<{ slug: s
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-muted-foreground">Apto físico:</span>
             <span>{member.medical_valid ? 'vigente' : 'vencido o sin cargar'}</span>
+            {canEdit && <MedicalForm gymId={gym.gym_id} memberId={member.gym_member_id} />}
             {member.medical_expires_on && (
               <span className="text-muted-foreground">vence {formatDate(member.medical_expires_on)}</span>
             )}
