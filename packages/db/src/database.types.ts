@@ -1543,6 +1543,16 @@ export type Database = {
         };
         Returns: Json;
       };
+      add_invoice_adjustment: {
+        Args: {
+          p_gym_id: string;
+          p_invoice_id: string;
+          p_kind: string;
+          p_amount: number;
+          p_reason: string;
+        };
+        Returns: Json;
+      };
       admin_audit_search: {
         Args: {
           p_query: string;
@@ -1989,6 +1999,14 @@ export type Database = {
         Args: {
           p_gym_id: string;
           p_member_id: string;
+        };
+        Returns: Json;
+      };
+      void_invoice: {
+        Args: {
+          p_gym_id: string;
+          p_invoice_id: string;
+          p_reason: string;
         };
         Returns: Json;
       };

@@ -1042,5 +1042,27 @@ ok((await db.query(`select count(*)::int n from public.invoices where membership
 ok((await db.query(`select count(*)::int n from public.notification_deliveries where template='membership_cancelled.v1'`)).rows[0].n >= 1, 'avisa al socio de la baja');
 ok((await err(() => as(U.ownerB, 'aal2', `select public.cancel_membership($1,$2,current_date,'x')`, [gA, msImported])))?.includes('FORBIDDEN'), 'B no da de baja membresías ajenas');
 
+// T32 · Cuotas: descuento, corrección y anulación
+const invRow = (await db.query(`select invoice_id from public.invoice_balances where gym_id=$1 and status in ('open','partial') order by due_date limit 1`, [gA])).rows[0];
+await as(U.ownerA, 'aal2', `select public.add_invoice_adjustment($1,$2,'discount',-1000,'descuento del mes')`, [gA, invRow.invoice_id]);
+ok((await db.query(`select count(*)::int n from public.invoice_adjustments where invoice_id=$1 and kind='discount'`, [invRow.invoice_id])).rows[0].n === 1, 'aplica un descuento');
+ok((await err(() => as(U.ownerA, 'aal2', `select public.add_invoice_adjustment($1,$2,'discount',-999999,'error')`, [gA, invRow.invoice_id])))?.includes('DISCOUNT_EXCEEDS_BALANCE'), 'el descuento no puede superar el saldo');
+ok((await err(() => as(U.ownerA, 'aal2', `select public.add_invoice_adjustment($1,$2,'discount',100,'error')`, [gA, invRow.invoice_id])))?.includes('INVALID_INPUT'), 'un descuento positivo se rechaza');
+ok((await err(() => as(U.recA, 'aal2', `select public.add_invoice_adjustment($1,$2,'correction',100,'error')`, [gA, invRow.invoice_id])))?.includes('FORBIDDEN'), 'la recepción no ajusta cuotas');
+ok((await db.query(`select count(*)::int n from public.audit_logs where action='invoice.adjust' and metadata ? 'amount'`)).rows[0].n === 0, 'la auditoría no guarda montos');
+
+const freeInv = (await db.query(`select i.id from public.invoices i where i.gym_id=$1 and i.voided_at is null and not exists (select 1 from public.payment_allocations pa where pa.invoice_id=i.id) limit 1`, [gA])).rows[0];
+if (freeInv) {
+  await as(U.ownerA, 'aal2', `select public.void_invoice($1,$2,'cargada por error')`, [gA, freeInv.id]);
+  ok((await db.query(`select voided_at from public.invoices where id=$1`, [freeInv.id])).rows[0].voided_at !== null, 'anula una cuota sin pagos');
+} else { ok(true, 'sin cuota libre para anular'); }
+
+const paidInv = (await db.query(`select pa.invoice_id as id from public.payment_allocations pa
+  where pa.gym_id=$1 and not exists (select 1 from public.payment_voids v where v.payment_id = pa.payment_id)
+    and not exists (select 1 from public.invoices i where i.id = pa.invoice_id and i.voided_at is not null) limit 1`, [gA])).rows[0];
+if (paidInv) {
+  ok((await err(() => as(U.ownerA, 'aal2', `select public.void_invoice($1,$2,'motivo de prueba')`, [gA, paidInv.id])))?.includes('INVOICE_HAS_PAYMENTS'), 'no se anula una cuota con pagos');
+} else { ok(true, 'sin cuota con pagos vivos'); }
+
 console.log(`\n${pass} OK, ${fail} fallas`);
 process.exit(fail ? 1 : 0);
