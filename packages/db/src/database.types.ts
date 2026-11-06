@@ -1723,6 +1723,13 @@ export type Database = {
         };
         Returns: Json;
       };
+      get_medical_file_path: {
+        Args: {
+          p_gym_id: string;
+          p_member_id: string;
+        };
+        Returns: string;
+      };
       import_members_commit: {
         Args: {
           p_gym_id: string;
@@ -1794,6 +1801,16 @@ export type Database = {
           p_since: string;
         };
         Returns: (Json)[];
+      };
+      record_medical_clearance: {
+        Args: {
+          p_gym_id: string;
+          p_member_id: string;
+          p_issued_on: string;
+          p_expires_on: string;
+          p_file_path?: string;
+        };
+        Returns: string;
       };
       register_payment: {
         Args: {

@@ -1070,5 +1070,16 @@ ok((await as(U.athlete, 'aal1', `select public.mark_notifications_read(null) r`)
 await as(U.athlete, 'aal1', `select public.mark_notifications_read(null)`);
 ok((await db.query(`select count(*)::int n from public.notifications where read_at is not null`)).rows[0].n > 0, 'quedan con fecha de lectura');
 
+// T36 · Apto físico
+ok((await err(() => as(U.recA, 'aal2', `select public.record_medical_clearance($1,$2,null,null,null)`, [gA, m1id])))?.includes('INVALID_INPUT'), 'el apto necesita vencimiento');
+ok((await err(() => as(U.recA, 'aal2', `select public.record_medical_clearance($1,$2,current_date,current_date + 30,'ruta-invalida')`, [gA, m1id])))?.includes('INVALID_INPUT'), 'rechaza una ruta de archivo inválida');
+await as(U.recA, 'aal2', `select public.record_medical_clearance($1,$2,current_date,current_date + 365,null)`, [gA, m1id]);
+ok((await db.query(`select count(*)::int n from public.medical_clearances where gym_member_id=$1`, [m1id])).rows[0].n === 1, 'la recepción registra el apto');
+ok((await as(U.recA, 'aal2', `select public.get_gym_member($1,$2) r`, [gA, m1id])).rows[0].r.medical_valid === true, 'la ficha queda con apto vigente');
+ok((await err(() => as(U.recA, 'aal2', `select public.get_medical_file_path($1,$2)`, [gA, m1id])))?.includes('FORBIDDEN'), 'la recepción no abre el archivo');
+ok((await err(() => as(U.ownerA, 'aal2', `select public.get_medical_file_path($1,$2)`, [gA, m1id])))?.includes('NOT_FOUND'), 'sin archivo cargado no hay nada que abrir');
+ok((await db.query(`select count(*)::int n from public.audit_logs where action='medical.record'`)).rows[0].n === 1, 'el alta del apto queda auditada');
+
 console.log(`\n${pass} OK, ${fail} fallas`);
 process.exit(fail ? 1 : 0);
+
