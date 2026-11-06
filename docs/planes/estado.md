@@ -1,6 +1,6 @@
 # Estado del proyecto (handoff)
 
-> Actualizado al cierre de la ronda 29. Manda `AGENTS.md` y `docs/implementacion-v1/`.
+> Actualizado al cierre de la ronda 30. Manda `AGENTS.md` y `docs/implementacion-v1/`.
 
 ## Cómo retomar
 
@@ -25,13 +25,13 @@ Los pgTAP de guardias están escritos y los corre el CI.
 | **F2 · T33** | ✅ Registrar cobro con monto sugerido e idempotencia. |
 | **F2 · T34** | ✅ `/inicio`, `/g/[slug]`, `/cuotas`, `/avisos`. Falta la campanita con contador en los layouts. |
 | **F2 · T35** | ✅ Kiosco con QR cada 30 s, `/c/[token]` y check-in manual. Sin probar 8 h seguidas. |
-| **F2 · T36** | 🟡 RPC de apto y registro desde la ficha. **Falta**: subida cifrada a Storage, validación por magic bytes, descarga firmada y filtro "apto por vencer". |
+| **F2 · T36** | ✅ Apto físico: RPC, subida cifrada con magic bytes, descarga descifrada (solo el dueño) y filtro "vencido o por vencer (30 días)". Sin probar la subida contra Storage real (necesita Supabase local, H-02). |
 | **F2 · T37–T45** | ⬜ Morosos, reportes/exportaciones, worker de avisos, plan del gimnasio, Admin parte 2. |
 | **Pre-piloto · T50–T56** | ⬜ Acceso de emergencia, E2E, seguridad, accesibilidad, rendimiento, staging, documentación. |
 
 ## Números al día
 
-- **180 escenarios** de base en verde, 55 tests unitarios, 2 apps compilando.
+- **182 escenarios** de base en verde, 59 tests unitarios, 2 apps compilando.
 - **62 RPC**; tipos generados con `pnpm db:types:local` (no requiere Docker).
 - 15 aserciones pgTAP de guardias en `supabase/tests/00_guardias.test.sql`.
 
@@ -43,6 +43,7 @@ Los pgTAP de guardias están escritos y los corre el CI.
 - `gen_random_bytes` no está garantizado con `search_path = ''`: usar `gen_random_uuid()`.
 - Los argumentos `text` nullables de las RPC se castean: `null as unknown as string`.
 - En PowerShell, las rutas con `[slug]`/`[id]` necesitan `-LiteralPath`.
+- El apto viaja por Server Action: `next.config.ts` sube `experimental.serverActions.bodySizeLimit` a 6 MB (el límite por defecto es 1 MB).
 
 ## Pendientes que necesitan al dueño
 
