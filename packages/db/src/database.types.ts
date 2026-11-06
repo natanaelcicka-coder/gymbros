@@ -789,6 +789,45 @@ export type Database = {
         };
         Relationships: [];
       };
+      member_imports: {
+        Row: {
+        id: string;
+        gym_id: string;
+        created_by: string;
+        rows_total: number;
+        created_count: number;
+        skipped_count: number;
+        linked_count: number;
+        limit_reached_count: number;
+        result: Json | null;
+        created_at: string;
+        };
+        Insert: {
+        id?: string;
+        gym_id?: string;
+        created_by?: string;
+        rows_total?: number;
+        created_count?: number;
+        skipped_count?: number;
+        linked_count?: number;
+        limit_reached_count?: number;
+        result?: Json | null;
+        created_at?: string;
+        };
+        Update: {
+        id?: string;
+        gym_id?: string;
+        created_by?: string;
+        rows_total?: number;
+        created_count?: number;
+        skipped_count?: number;
+        linked_count?: number;
+        limit_reached_count?: number;
+        result?: Json | null;
+        created_at?: string;
+        };
+        Relationships: [];
+      };
       memberships: {
         Row: {
         id: string;
@@ -1607,6 +1646,21 @@ export type Database = {
         Args: {
           p_gym_id: string;
           p_member_id: string;
+        };
+        Returns: Json;
+      };
+      import_members_commit: {
+        Args: {
+          p_gym_id: string;
+          p_import_id: string;
+          p_rows: Json;
+        };
+        Returns: Json;
+      };
+      import_members_preview: {
+        Args: {
+          p_gym_id: string;
+          p_rows: Json;
         };
         Returns: Json;
       };

@@ -933,7 +933,57 @@ await as(U.recA, 'aal2', `select public.resolve_join_request($1,$2,'reject')`, [
 ok((await db.query(`select status from public.gym_join_requests where id=$1`, [req3])).rows[0].status === 'rejected', 'la recepción rechaza la solicitud');
 ok((await err(() => as(U.ownerB, 'aal2', `select public.resolve_join_request($1,$2,'approve')`, [gA, req3])))?.includes('FORBIDDEN'), 'B no resuelve solicitudes de A');
 
+// T18 · Importación de planilla
+const previewRows = JSON.stringify([
+  { row: 1, display_name: 'Importado Uno', phone_hmac: H('b'), phone_enc: 'v1:k:n:c:t', phone_hint: '1111' },
+  { row: 2, display_name: '', phone_hmac: H('c'), phone_enc: 'v1:k:n:c:t', phone_hint: '2222' },
+  { row: 3, display_name: 'Ya existe', phone_hmac: H('a'), phone_enc: 'v1:k:n:c:t', phone_hint: '1234' },
+]);
+const preview = (await as(U.recA, 'aal2', `select public.import_members_preview($1,$2::jsonb) r`, [gA, previewRows])).rows[0].r;
+ok(preview.length === 3, 'la vista previa devuelve una fila por línea');
+ok(preview[0].errors.length === 0, 'la fila válida no tiene errores');
+ok(preview[1].errors.includes('nombre'), 'detecta el nombre vacío');
+ok(preview[2].existing_member_id === m1id, 'detecta la coincidencia con una ficha existente');
+ok((await db.query(`select count(*)::int n from public.gym_members where source='import'`)).rows[0].n === 0, 'la vista previa no escribe nada');
+ok((await err(() => as(U.recA, 'aal2', `select public.import_members_preview($1,'[]'::jsonb)`, [gA])))?.includes('INVALID_INPUT'), 'rechaza un lote vacío');
+ok((await err(() => as(invited, 'aal2', `select public.import_members_preview($1,$2::jsonb)`, [gA, previewRows])))?.includes('FORBIDDEN'), 'el entrenador no importa');
+
+const importId = '99999999-9999-4999-8999-999999999999';
+const commitRows = JSON.stringify([
+  { row: 1, display_name: 'Importado Uno', phone_hmac: H('b'), phone_enc: 'v1:k:n:c:t', phone_hint: '1111', decision: 'create' },
+  { row: 2, display_name: 'Se omite', phone_hmac: H('c'), phone_enc: 'v1:k:n:c:t', phone_hint: '2222', decision: 'skip' },
+  { row: 3, display_name: 'Ya existe', phone_hmac: H('a'), phone_enc: 'v1:k:n:c:t', phone_hint: '1234', decision: `link:${m1id}` },
+]);
+const committed = (await as(U.recA, 'aal2', `select public.import_members_commit($1,$2,$3::jsonb) r`, [gA, importId, commitRows])).rows[0].r;
+ok(committed.created === 1 && committed.skipped === 1 && committed.linked === 1, 'crea, omite y vincula según la decisión: ' + JSON.stringify(committed));
+const again = (await as(U.recA, 'aal2', `select public.import_members_commit($1,$2,$3::jsonb) r`, [gA, importId, commitRows])).rows[0].r;
+ok(again.created === 1, 'confirmar dos veces devuelve el mismo resultado');
+ok((await db.query(`select count(*)::int n from public.gym_members where source='import'`)).rows[0].n === 1, 'confirmar dos veces no duplica fichas');
+
+// Con plan y "pagado hasta": crea la membresía y emite la cuota.
+const withPlan = JSON.stringify([
+  { row: 1, display_name: 'Con plan', phone_hmac: H('e'), phone_enc: 'v1:k:n:c:t', phone_hint: '3333',
+    plan_id: plan, next_due_date: '2026-12-01', decision: 'create' },
+]);
+const importId2 = '88888888-8888-4888-8888-888888888888';
+await as(U.recA, 'aal2', `select public.import_members_commit($1,$2,$3::jsonb)`, [gA, importId2, withPlan]);
+const importedMember = (await db.query(`select id from public.gym_members where gym_id=$1 and display_name='Con plan'`, [gA])).rows[0].id;
+ok((await db.query(`select start_date from public.memberships where gym_member_id=$1`, [importedMember])).rows[0].start_date.toISOString().slice(0, 10) === '2026-12-01', 'la membresía arranca en "pagado hasta"');
+
+// Límite del plan: la ficha se crea igual y la fila queda limit_reached.
+const planCode = (await db.query(`select plan_code from public.gym_saas_subscriptions where gym_id=$1`, [gA])).rows[0].plan_code;
+await db.query(`update public.saas_plans set max_active_members=1 where code=$1`, [planCode]);
+const overLimit = JSON.stringify([
+  { row: 1, display_name: 'Pasado de límite', phone_hmac: H('f'), phone_enc: 'v1:k:n:c:t', phone_hint: '4444',
+    plan_id: plan, next_due_date: '2026-12-01', decision: 'create' },
+]);
+const limited = (await as(U.recA, 'aal2', `select public.import_members_commit($1,$2,$3::jsonb) r`, [gA, '77777777-7777-4777-8777-777777777777', overLimit])).rows[0].r;
+await db.query(`update public.saas_plans set max_active_members=null where code=$1`, [planCode]);
+ok(limited.limit_reached === 1, 'la fila que supera el plan queda limit_reached');
+ok((await db.query(`select count(*)::int n from public.gym_members where gym_id=$1 and display_name='Pasado de límite'`, [gA])).rows[0].n === 1, 'la ficha se crea igual sin membresía');
+
 console.log(`\n${pass} OK, ${fail} fallas`);
 process.exit(fail ? 1 : 0);
+
 
 
