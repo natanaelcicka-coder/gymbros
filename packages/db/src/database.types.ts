@@ -1562,6 +1562,22 @@ export type Database = {
         };
         Returns: Json;
       };
+      admin_change_gym_plan: {
+        Args: {
+          p_gym_id: string;
+          p_plan_code: string;
+          p_reason: string;
+        };
+        Returns: Json;
+      };
+      admin_extend_trial: {
+        Args: {
+          p_gym_id: string;
+          p_until: string;
+          p_reason: string;
+        };
+        Returns: Json;
+      };
       admin_gym_detail: {
         Args: {
           p_gym_id: string;
@@ -1593,6 +1609,14 @@ export type Database = {
           p_user_id: string;
           p_role: string;
           p_active: boolean;
+        };
+        Returns: Json;
+      };
+      admin_set_price_override: {
+        Args: {
+          p_gym_id: string;
+          p_price: number;
+          p_reason: string;
         };
         Returns: Json;
       };

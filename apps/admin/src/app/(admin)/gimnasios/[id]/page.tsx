@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { formatDate, formatMoney } from '@gymbros/core';
 import { requirePlatformStaff } from '@/server/guard';
+import { GymActions } from './gym-actions';
 
 export const metadata: Metadata = { title: 'Gimnasio' };
 
@@ -30,6 +31,10 @@ export default async function GymDetailPage({ params }: { params: Promise<{ id: 
   const { data, error } = await supabase.rpc('admin_gym_detail', { p_gym_id: id });
   if (error || !data) notFound();
   const gym = data as unknown as Detail;
+  const plans = ((await supabase.from('saas_plans').select('code, name').order('sort_order')).data ?? []) as {
+    code: string;
+    name: string;
+  }[];
 
   return (
     <div className="grid gap-6">
@@ -55,6 +60,15 @@ export default async function GymDetailPage({ params }: { params: Promise<{ id: 
         </p>
         {gym.trial_ends_on && <p>Prueba hasta: {formatDate(gym.trial_ends_on)}</p>}
         {gym.current_period_end && <p>Período hasta: {formatDate(gym.current_period_end)}</p>}
+      </section>
+
+      <section className="grid gap-2">
+        <h2 className="text-lg font-medium">Acciones</h2>
+        <p className="text-sm text-muted-foreground">
+          Cada acción queda auditada y pide el código de tu app: son cambios sobre el servicio que le cobramos al
+          gimnasio.
+        </p>
+        <GymActions gymId={id} plans={plans} status={gym.status} />
       </section>
 
       <section className="grid gap-2">

@@ -1209,6 +1209,32 @@ ok((await as(U.ownerA, 'aal2', `select public.my_gym_access($1) a`, [gA])).rows[
 await db.query(`update public.gym_saas_subscriptions set status=$2 where gym_id=$1`, [gA, subStatus]);
 ok((await as(U.ownerA, 'aal2', `select public.my_gym_access($1) a`, [gA])).rows[0].a.writable === true, 'al regularizarla vuelve a habilitarse');
 
+// T41 · Acciones sobre un gimnasio (plan, prueba, precio y estado)
+const finUser = '00000000-0000-0000-0000-0000000000f1';
+const sopUser = '00000000-0000-0000-0000-0000000000f2';
+await db.query(`insert into auth.users(id,email,email_confirmed_at) values ($1,'fin@x.com',now()),($2,'sop@x.com',now())`, [finUser, sopUser]);
+await db.query(`insert into public.platform_staff(user_id,role) values ($1,'finance'),($2,'support')`, [finUser, sopUser]);
+
+const planBefore = (await db.query(`select plan_code from public.gym_saas_subscriptions where gym_id=$1`, [gA])).rows[0].plan_code;
+const planChange = (await as(finUser, 'aal2', `select public.admin_change_gym_plan($1,'plus','subió de plan el piloto') r`, [gA])).rows[0].r;
+ok(planChange.plan_code === 'plus' && planChange.over_limit === false, 'finanzas cambia el plan y avisa si se pasa del límite');
+ok((await err(() => as(sopUser, 'aal2', `select public.admin_change_gym_plan($1,'free','motivo suficientemente largo')`, [gA])))?.includes('FORBIDDEN'), 'soporte no cambia planes');
+ok((await err(() => as(finUser, 'aal2', `select public.admin_change_gym_plan($1,'plus','abc')`, [gA])))?.includes('INVALID_INPUT'), 'el cambio de plan pide motivo');
+ok((await err(() => as(finUser, 'aal2', `select public.admin_change_gym_plan($1,'no-existe','motivo suficientemente largo')`, [gA])))?.includes('NOT_FOUND'), 'rechaza un plan inexistente');
+
+await as(sopUser, 'aal2', `select public.admin_extend_trial($1, current_date + 15, 'extiende la prueba')`, [gA]);
+ok((await db.query(`select trial_ends_on from public.gym_saas_subscriptions where gym_id=$1`, [gA])).rows[0].trial_ends_on !== null, 'soporte extiende la prueba');
+ok((await err(() => as(sopUser, 'aal2', `select public.admin_extend_trial($1, current_date - 1, 'fecha vieja')`, [gA])))?.includes('INVALID_INPUT'), 'la prueba no vence en el pasado');
+
+ok((await err(() => as(sopUser, 'aal2', `select public.admin_set_price_override($1, 1000, 'precio especial del piloto')`, [gA])))?.includes('FORBIDDEN'), 'soporte no fija precios');
+await as(finUser, 'aal2', `select public.admin_set_price_override($1, 30000, 'precio especial del piloto')`, [gA]);
+ok((await db.query(`select price_override from public.gym_saas_subscriptions where gym_id=$1`, [gA])).rows[0].price_override === '30000.00', 'finanzas fija un precio especial');
+ok((await err(() => as(finUser, 'aal2', `select public.admin_set_price_override($1, -5, 'precio negativo no vale')`, [gA])))?.includes('INVALID_INPUT'), 'el precio especial no es negativo');
+await as(finUser, 'aal2', `select public.admin_set_price_override($1, null, 'vuelve al precio de lista')`, [gA]);
+
+ok((await db.query(`select count(*)::int n from public.audit_logs where action='admin.gym_plan' and actor_kind='platform'`)).rows[0].n >= 1, 'las acciones de la Admin se auditan como plataforma');
+await db.query(`update public.gym_saas_subscriptions set plan_code=$2, price_override=null, trial_ends_on=null where gym_id=$1`, [gA, planBefore]);
+
 console.log(`\n${pass} OK, ${fail} fallas`);
 process.exit(fail ? 1 : 0);
 
