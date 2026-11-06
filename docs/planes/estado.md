@@ -1,6 +1,6 @@
 # Estado del proyecto (handoff)
 
-> Actualizado al cierre de la ronda 38. Manda `AGENTS.md` y `docs/implementacion-v1/`.
+> Actualizado al cierre de la ronda 39. Manda `AGENTS.md` y `docs/implementacion-v1/`.
 
 ## Cómo retomar
 
@@ -38,7 +38,9 @@ Los pgTAP de guardias están escritos y los corre el CI.
 | **Pre-piloto · T50** | ✅ Acceso de emergencia: abrir/cerrar con motivo, tope de 60 minutos, aviso a los dueños y teléfono revelado solo con acceso vigente (auditado). |
 | **Pre-piloto · T52** | ✅ Revisión de seguridad en `docs/seguridad/revision-pre-piloto.md`: CSP sin `unsafe-eval`, rate limits, logs sin datos personales, cookies con `Secure` en producción y `pnpm audit` que corta en alto. `HttpOnly` queda en false (lo explicamos ahí). |
 | **Pre-piloto · T56** | ✅ `docs/operacion/`: rotación de claves (`pnpm rotate-keys`, reanudable), backup/restore, incidentes, alta de equipo y facturación SaaS. El script no se probó contra una base real. |
-| **Pre-piloto · T51/T53/T54/T55** | ⬜ E2E, accesibilidad, rendimiento y staging. **Bloqueados**: Docker (H-02) para E2E y `db reset`; infra y dominio (H-01) para staging. |
+| **Pre-piloto · T53** | 🟡 Revisión de accesibilidad de código en `docs/accesibilidad/`: labels, ícono+texto en el semáforo, alt del QR y "Saltar al contenido" en panel y Admin. Falta axe y teclado (van con T51). |
+| **Pre-piloto · T54** | 🟡 Seed de carga (`pnpm db:carga`: 5000 socios, 60.000 cuotas, 200.000 check-ins) con `EXPLAIN ANALYZE` en PGlite y estimación nativa en `docs/rendimiento/`. **Sin veredicto**: los 300 ms se miden en Postgres real. |
+| **Pre-piloto · T51/T55** | ⬜ E2E con Playwright y staging. **Bloqueados**: Docker (H-02) para E2E; infra y dominio (H-01) para staging. |
 
 ## Números al día
 
@@ -62,4 +64,5 @@ Los pgTAP de guardias están escritos y los corre el CI.
 - **Docker Desktop** (H-02): Supabase local y pgTAP.
 - Claves reales: `FIELD_ENC_KEYS`, `BLIND_INDEX_KEY`, `CRON_SECRET`, `RESEND_API_KEY`, VAPID, Sentry.
 - Textos legales definitivos (`/legal/*` son provisorios: **no** aceptarlos en un piloto).
+
 

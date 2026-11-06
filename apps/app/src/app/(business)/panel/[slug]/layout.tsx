@@ -44,6 +44,12 @@ export default async function GymLayout({
 
   return (
     <div className="flex min-h-screen flex-col">
+      <a
+        href="#contenido"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded-md focus:bg-background focus:px-3 focus:py-2 focus:text-sm focus:shadow"
+      >
+        Saltar al contenido
+      </a>
       <header className="flex flex-wrap items-center gap-3 border-b px-4 py-3">
         <span className="font-semibold">{current.gym_name}</span>
         <span className="rounded-full border px-2 py-0.5 text-xs text-muted-foreground">
@@ -101,8 +107,9 @@ export default async function GymLayout({
           </ul>
         </nav>
 
-        <main className="flex-1 p-4">{children}</main>
+        <main id="contenido" className="flex-1 p-4">{children}</main>
       </div>
     </div>
   );
 }
+
