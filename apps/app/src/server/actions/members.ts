@@ -139,13 +139,11 @@ export async function unarchiveMemberAction(_prev: MemberFormState, formData: Fo
 
 /** T19: la recepción verifica el teléfono con el socio presente. */
 export async function verifyPhoneAction(_prev: MemberFormState, formData: FormData): Promise<MemberFormState> {
-  const parsed = z
-    .object({ gymId: z.uuid(), memberId: z.uuid(), slug: z.string().optional() })
-    .safeParse({
-      gymId: field(formData, 'gymId'),
-      memberId: field(formData, 'memberId'),
-      slug: field(formData, 'slug'),
-    });
+  const parsed = z.object({ gymId: z.uuid(), memberId: z.uuid(), slug: z.string().optional() }).safeParse({
+    gymId: field(formData, 'gymId'),
+    memberId: field(formData, 'memberId'),
+    slug: field(formData, 'slug'),
+  });
   if (!parsed.success) return { error: 'No pudimos identificar la ficha.' };
 
   const supabase = await createClient();

@@ -1737,6 +1737,16 @@ export type Database = {
         };
         Returns: Json;
       };
+      preview_price_increase: {
+        Args: {
+          p_gym_id: string;
+          p_plan_ids: string[];
+          p_percent: number;
+          p_valid_from: string;
+          p_round_to?: number;
+        };
+        Returns: Json;
+      };
       recent_checkins: {
         Args: {
           p_branch_id: string;
