@@ -1626,6 +1626,12 @@ export type Database = {
         };
         Returns: Json;
       };
+      admin_close_access_grant: {
+        Args: {
+          p_grant_id: string;
+        };
+        Returns: Json;
+      };
       admin_delivery_stats: {
         Args: never;
         Returns: Json;
@@ -1660,6 +1666,10 @@ export type Database = {
         };
         Returns: Json;
       };
+      admin_list_access_grants: {
+        Args: never;
+        Returns: Json;
+      };
       admin_list_gyms: {
         Args: {
           p_search?: string;
@@ -1688,6 +1698,16 @@ export type Database = {
         };
         Returns: Json;
       };
+      admin_open_access_grant: {
+        Args: {
+          p_gym_id: string;
+          p_target_user_id: string;
+          p_data_scope: string;
+          p_reason: string;
+          p_minutes?: number;
+        };
+        Returns: string;
+      };
       admin_overview: {
         Args: never;
         Returns: Json;
@@ -1702,6 +1722,13 @@ export type Database = {
           p_idempotency_key: string;
         };
         Returns: Json;
+      };
+      admin_reveal_user_phone: {
+        Args: {
+          p_grant_id: string;
+          p_user_id: string;
+        };
+        Returns: string;
       };
       admin_search_user: {
         Args: {

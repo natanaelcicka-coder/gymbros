@@ -1323,6 +1323,30 @@ const adminFns = (await db.query(`select p.proname, p.prosrc from pg_proc p
 const memberMoney = /\m(payments|payment_allocations|payment_voids|invoices|invoice_balances|invoice_adjustments|member_credits|gym_plan_prices)\M/;
 ok(adminFns.length >= 10 && adminFns.every((fn) => !memberMoney.test(fn.prosrc)), 'ninguna función admin_* lee el dinero de los socios');
 
+// T50 · Acceso de emergencia
+const adminTwo = '00000000-0000-0000-0000-0000000000a2';
+await db.query(`insert into auth.users(id,email,email_confirmed_at) values ($1,'admin2@x.com',now())`, [adminTwo]);
+await db.query(`insert into public.platform_staff(user_id,role) values ($1,'superadmin')`, [adminTwo]);
+ok((await err(() => as(sopUser, 'aal2', `select public.admin_open_access_grant($1,null,'contact','necesito revisar el caso',15)`, [gA])))?.includes('FORBIDDEN'), 'soporte no abre accesos de emergencia');
+ok((await err(() => as(U.admin, 'aal2', `select public.admin_open_access_grant($1,null,'contact','corto',15)`, [gA])))?.includes('INVALID_INPUT'), 'el motivo del acceso pide 10 caracteres');
+ok((await err(() => as(U.admin, 'aal2', `select public.admin_open_access_grant($1,null,'contact','necesito revisar el caso',90)`, [gA])))?.includes('INVALID_INPUT'), 'el acceso dura como mucho 60 minutos');
+
+const grantId = (await as(U.admin, 'aal2', `select public.admin_open_access_grant($1,null,'contact','el gimnasio no puede entrar al panel',30) g`, [gA])).rows[0].g;
+ok(!!grantId, 'abre un acceso de emergencia');
+ok((await db.query(`select count(*)::int n from public.notifications where template='support_access.v1' and user_id=$1`, [U.ownerA])).rows[0].n >= 1, 'avisa a los dueños del gimnasio');
+const revealed = (await as(U.admin, 'aal2', `select public.admin_reveal_user_phone($1,$2) p`, [grantId, U.athlete])).rows[0].p;
+ok(typeof revealed === 'string' && revealed.startsWith('v1:'), 'con acceso vigente devuelve el teléfono cifrado');
+ok((await err(() => as(adminTwo, 'aal2', `select public.admin_close_access_grant($1)`, [grantId])))?.includes('NOT_FOUND'), 'solo el que abrió puede cerrarlo');
+
+await as(U.admin, 'aal2', `select public.admin_close_access_grant($1)`, [grantId]);
+ok((await err(() => as(U.admin, 'aal2', `select public.admin_reveal_user_phone($1,$2)`, [grantId, U.athlete])))?.includes('FORBIDDEN'), 'cerrado el acceso, no se puede ver el teléfono');
+
+const expiredGrant = (await as(U.admin, 'aal2', `select public.admin_open_access_grant($1,null,'contact','prueba de vencimiento',5) g`, [gA])).rows[0].g;
+await db.query(`update public.admin_access_grants
+  set starts_at = now() - interval '10 minutes', expires_at = now() - interval '1 minute' where id=$1`, [expiredGrant]);
+ok((await err(() => as(U.admin, 'aal2', `select public.admin_reveal_user_phone($1,$2)`, [expiredGrant, U.athlete])))?.includes('FORBIDDEN'), 'a los 60 minutos el acceso deja de servir solo');
+ok((await db.query(`select count(*)::int n from public.audit_logs where action='admin.reveal_phone' and actor_kind='platform'`)).rows[0].n === 1, 'ver un teléfono queda auditado');
+
 console.log(`\n${pass} OK, ${fail} fallas`);
 process.exit(fail ? 1 : 0);
 
