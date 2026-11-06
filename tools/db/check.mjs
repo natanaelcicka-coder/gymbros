@@ -1044,12 +1044,3 @@ ok((await err(() => as(U.ownerB, 'aal2', `select public.cancel_membership($1,$2,
 
 console.log(`\n${pass} OK, ${fail} fallas`);
 process.exit(fail ? 1 : 0);
-
-
-
-
-
-
-
-
-
