@@ -1,6 +1,6 @@
 # Estado del proyecto (handoff)
 
-> Actualizado al cierre de la ronda 33. Manda `AGENTS.md` y `docs/implementacion-v1/`.
+> Actualizado al cierre de la ronda 34. Manda `AGENTS.md` y `docs/implementacion-v1/`.
 
 ## Cómo retomar
 
@@ -29,13 +29,14 @@ Los pgTAP de guardias están escritos y los corre el CI.
 | **F2 · T37** | ✅ Morosos y en riesgo: `list_debtors` (devuelve `{overdue_total, members, items}` con el total sumado en Postgres) y `list_at_risk`, con `/morosos`, `/en-riesgo` y "Copiar aviso". |
 | **F2 · T38** | ✅ Reportes: `report_summary` (cobrado por medio, emitido, pendiente, vencido, altas, bajas, asistencias, activos), `/reportes` con rangos y `export_members`/`export_payments` en CSV (BOM, `;`, coma decimal), auditados y con tope de 10/día. |
 | **F2 · T39** | ✅ Avisos: campanita con contador en los dos layouts, plantilla `gym_join_request.v1` que faltaba, test de que toda plantilla usada en SQL existe y worker que marca `skipped` (solo el id en el log) cuando falta `RESEND_API_KEY` o las claves VAPID. |
-| **F2 · T40–T45** | ⬜ Plan GymBrOS del gimnasio y Admin parte 2. |
+| **F2 · T40** | ✅ Plan GymBrOS: `/plan-gymbros` con plan, barra de socios (aviso desde el 90%), planes, facturas y pagos; banner de suspendido en todo el panel y botones de alta/cobro deshabilitados. `my_gym_access` es la única RPC nueva. |
+| **F2 · T41–T45** | ⬜ Admin parte 2 (acciones sobre gimnasios, facturación SaaS, planes, usuarios, dashboard). |
 | **Pre-piloto · T50–T56** | ⬜ Acceso de emergencia, E2E, seguridad, accesibilidad, rendimiento, staging, documentación. |
 
 ## Números al día
 
-- **211 escenarios** de base en verde, 61 tests unitarios, 2 apps compilando.
-- **67 RPC**; tipos generados con `pnpm db:types:local` (no requiere Docker).
+- **219 escenarios** de base en verde, 61 tests unitarios, 2 apps compilando.
+- **68 RPC**; tipos generados con `pnpm db:types:local` (no requiere Docker).
 - 15 aserciones pgTAP de guardias en `supabase/tests/00_guardias.test.sql`.
 
 ## Trampas ya pagadas (no repetir)
