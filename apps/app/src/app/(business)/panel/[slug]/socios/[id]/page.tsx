@@ -19,6 +19,7 @@ import { createClient } from '@/lib/supabase/server';
 import { getWorkspaces } from '@/server/workspaces';
 import { ArchiveMember } from './archive-member';
 import { MemberInvite } from './member-invite';
+import { AssignPlanForm, InvoiceActions, MembershipActions } from './membership-forms';
 import { VerifyPhone } from './verify-phone';
 import { RevealPhone } from './reveal-phone';
 
@@ -68,6 +69,13 @@ export default async function MemberPage({ params }: { params: Promise<{ slug: s
   if (error || !data) notFound();
   const member = data as unknown as Member;
   const canEdit = member.viewer_role === 'owner' || member.viewer_role === 'reception';
+  const isOwner = member.viewer_role === 'owner';
+  const today = new Date().toISOString().slice(0, 10);
+  const activePlans = isOwner
+    ? ((await supabase.from('gym_plans').select('id, name').eq('gym_id', gym.gym_id).eq('active', true).order('name'))
+        .data ?? [])
+    : [];
+  const activeMembership = (member.memberships ?? []).find((ms) => ms.status === 'active');
 
   return (
     <div className="grid gap-6">
@@ -127,6 +135,23 @@ export default async function MemberPage({ params }: { params: Promise<{ slug: s
         </Card>
       )}
 
+      {isOwner && activePlans.length > 0 && !activeMembership && member.status === 'active' && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Asignar un plan</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <AssignPlanForm
+              gymId={gym.gym_id}
+              slug={slug}
+              memberId={member.gym_member_id}
+              plans={activePlans}
+              today={today}
+            />
+          </CardContent>
+        </Card>
+      )}
+
       {member.memberships && member.memberships.length > 0 && (
         <Card>
           <CardHeader>
@@ -134,11 +159,23 @@ export default async function MemberPage({ params }: { params: Promise<{ slug: s
           </CardHeader>
           <CardContent className="grid gap-2 text-sm">
             {member.memberships.map((ms) => (
-              <div key={ms.membership_id} className="flex flex-wrap items-center gap-2">
-                <span className="font-medium">{ms.plan_name}</span>
-                <span className="text-muted-foreground">
-                  {ms.status === 'active' ? 'activo' : 'dado de baja'} · desde {formatDate(ms.start_date)}
-                </span>
+              <div key={ms.membership_id} className="grid gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-medium">{ms.plan_name}</span>
+                  <span className="text-muted-foreground">
+                    {ms.status === 'active' ? 'activo' : 'dado de baja'} · desde {formatDate(ms.start_date)}
+                  </span>
+                </div>
+                {isOwner && ms.status === 'active' && (
+                  <MembershipActions
+                    gymId={gym.gym_id}
+                    slug={slug}
+                    memberId={member.gym_member_id}
+                    membershipId={ms.membership_id}
+                    paused={false}
+                    today={today}
+                  />
+                )}
               </div>
             ))}
           </CardContent>
@@ -159,6 +196,7 @@ export default async function MemberPage({ params }: { params: Promise<{ slug: s
                   <TableHead>Monto</TableHead>
                   <TableHead>Saldo</TableHead>
                   <TableHead>Estado</TableHead>
+                  <TableHead>Ajustes</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -169,6 +207,16 @@ export default async function MemberPage({ params }: { params: Promise<{ slug: s
                     <TableCell>{formatMoney(invoice.amount)}</TableCell>
                     <TableCell>{formatMoney(invoice.balance)}</TableCell>
                     <TableCell>{invoice.status}</TableCell>
+                    <TableCell>
+                      {isOwner && invoice.status !== 'void' && (
+                        <InvoiceActions
+                          gymId={gym.gym_id}
+                          slug={slug}
+                          memberId={member.gym_member_id}
+                          invoiceId={invoice.invoice_id}
+                        />
+                      )}
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
