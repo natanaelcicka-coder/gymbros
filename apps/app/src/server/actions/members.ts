@@ -136,3 +136,25 @@ export async function unarchiveMemberAction(_prev: MemberFormState, formData: Fo
   revalidatePath(`/panel/${parsed.data.slug}/socios`);
   return { ok: true };
 }
+
+/** T19: la recepción verifica el teléfono con el socio presente. */
+export async function verifyPhoneAction(_prev: MemberFormState, formData: FormData): Promise<MemberFormState> {
+  const parsed = z
+    .object({ gymId: z.uuid(), memberId: z.uuid(), slug: z.string().optional() })
+    .safeParse({
+      gymId: field(formData, 'gymId'),
+      memberId: field(formData, 'memberId'),
+      slug: field(formData, 'slug'),
+    });
+  if (!parsed.success) return { error: 'No pudimos identificar la ficha.' };
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc('verify_member_phone_in_person', {
+    p_gym_id: parsed.data.gymId,
+    p_member_id: parsed.data.memberId,
+  });
+  if (error) return { error: toUserError(error).message };
+
+  revalidatePath(`/panel/${parsed.data.slug ?? ''}/socios/${parsed.data.memberId}`);
+  return { ok: true };
+}

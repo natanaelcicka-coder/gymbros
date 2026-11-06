@@ -1,6 +1,8 @@
 'use server';
 
+import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+import { z } from 'zod';
 import { homeFor, onboardingSchema } from '@gymbros/core';
 import { protectPhone } from '@gymbros/crypto';
 import { createClient } from '@/lib/supabase/server';
@@ -57,4 +59,103 @@ export async function completeOnboarding(_prev: OnboardingState, formData: FormD
   if (contact.error) return { error: toUserError(contact.error).message, field: 'phone' };
 
   redirect(homeFor(await getWorkspaces()));
+}
+
+// ---------------------------------------------------------------------------
+// T19 · Perfil: nombre, teléfono con reautenticación, preferencias y push
+// ---------------------------------------------------------------------------
+
+export type ProfileState = { error?: string; ok?: boolean };
+
+const value = (formData: FormData, key: string) =>
+  typeof formData.get(key) === 'string' ? String(formData.get(key)) : '';
+
+export async function updateNameAction(_prev: ProfileState, formData: FormData): Promise<ProfileState> {
+  const name = value(formData, 'displayName').trim();
+  if (!name || name.length > 80) return { error: 'Poné un nombre de hasta 80 caracteres.' };
+
+  const supabase = await createClient();
+  const { data: claims } = await supabase.auth.getClaims();
+  const email = typeof claims?.claims?.email === 'string' ? claims.claims.email : null;
+  if (!email) return { error: 'Volvé a entrar y probá de nuevo.' };
+
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('terms_version, privacy_version')
+    .eq('user_id', claims!.claims.sub)
+    .single();
+  const { error } = await supabase.rpc('upsert_my_profile', {
+    p_display_name: name,
+    p_adult_declared: true,
+    p_terms_version: profile?.terms_version ?? TERMS_VERSION,
+    p_privacy_version: profile?.privacy_version ?? PRIVACY_VERSION,
+  });
+  if (error) return { error: toUserError(error).message };
+
+  revalidatePath('/perfil');
+  return { ok: true };
+}
+
+/** Cambiar el teléfono pide la contraseña: es el dato con el que el gimnasio te contacta. */
+export async function changePhoneAction(_prev: ProfileState, formData: FormData): Promise<ProfileState> {
+  const password = value(formData, 'password');
+  let phone: { encrypted: string; hmac: string; hint: string };
+  try {
+    phone = protectPhone(value(formData, 'phone'));
+  } catch {
+    return { error: 'Revisá el número.' };
+  }
+  if (!password) return { error: 'Escribí tu contraseña para cambiarlo.' };
+
+  const supabase = await createClient();
+  const { data: claims } = await supabase.auth.getClaims();
+  const email = typeof claims?.claims?.email === 'string' ? claims.claims.email : null;
+  if (!email) return { error: 'Volvé a entrar y probá de nuevo.' };
+
+  const reauth = await supabase.auth.signInWithPassword({ email, password });
+  if (reauth.error) return { error: 'La contraseña no es correcta.' };
+
+  // Al cambiarlo se pierde la verificación: la hace la recepción en persona.
+  const { error } = await supabase.rpc('set_my_phone', {
+    p_encrypted: phone.encrypted,
+    p_hmac: phone.hmac,
+    p_hint: phone.hint,
+  });
+  if (error) return { error: toUserError(error).message };
+
+  revalidatePath('/perfil');
+  return { ok: true };
+}
+
+export async function savePreferencesAction(_prev: ProfileState, formData: FormData): Promise<ProfileState> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc('set_notification_preferences', {
+    p_email_enabled: formData.get('emailEnabled') === 'on',
+    p_push_enabled: formData.get('pushEnabled') === 'on',
+  });
+  if (error) return { error: toUserError(error).message };
+
+  revalidatePath('/perfil');
+  return { ok: true };
+}
+
+export async function savePushSubscriptionAction(input: {
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+}): Promise<ProfileState> {
+  const parsed = z
+    .object({ endpoint: z.url().max(1000), p256dh: z.string().min(20).max(200), auth: z.string().min(8).max(100) })
+    .safeParse(input);
+  if (!parsed.success) return { error: 'No pudimos guardar los avisos en este dispositivo.' };
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc('save_push_subscription', {
+    p_endpoint: parsed.data.endpoint,
+    p_p256dh: parsed.data.p256dh,
+    p_auth: parsed.data.auth,
+  });
+  if (error) return { error: toUserError(error).message };
+
+  return { ok: true };
 }

@@ -1747,6 +1747,14 @@ export type Database = {
         };
         Returns: Json;
       };
+      save_push_subscription: {
+        Args: {
+          p_endpoint: string;
+          p_p256dh: string;
+          p_auth: string;
+        };
+        Returns: Json;
+      };
       search_gym_members: {
         Args: {
           p_gym_id: string;
@@ -1785,6 +1793,13 @@ export type Database = {
           p_encrypted: string;
           p_hmac: string;
           p_hint: string;
+        };
+        Returns: Json;
+      };
+      set_notification_preferences: {
+        Args: {
+          p_email_enabled: boolean;
+          p_push_enabled: boolean;
         };
         Returns: Json;
       };
@@ -1854,6 +1869,13 @@ export type Database = {
           p_adult_declared: boolean;
           p_terms_version: string;
           p_privacy_version: string;
+        };
+        Returns: Json;
+      };
+      verify_member_phone_in_person: {
+        Args: {
+          p_gym_id: string;
+          p_member_id: string;
         };
         Returns: Json;
       };

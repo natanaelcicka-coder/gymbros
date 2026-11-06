@@ -4,18 +4,55 @@ import { Button } from '@gymbros/ui';
 import { createClient } from '@/lib/supabase/server';
 import { signOut, signOutEverywhere } from '@/server/actions/auth';
 import { getWorkspaces } from '@/server/workspaces';
+import { NameForm, PhoneForm, PreferencesForm, PushButton } from './settings-forms';
 import { RemoveMfa } from './remove-mfa';
 
 export const metadata: Metadata = { title: 'Tu perfil' };
 
 export default async function ProfilePage() {
   const [workspace, supabase] = await Promise.all([getWorkspaces(), createClient()]);
-  const { data: factors } = await supabase.auth.mfa.listFactors();
-  const factor = factors?.totp.find((f) => f.status === 'verified');
+  const userId = workspace?.user_id ?? '';
+
+  const [profile, contact, preferences, factors] = await Promise.all([
+    supabase.from('profiles').select('display_name').eq('user_id', userId).maybeSingle(),
+    supabase
+      .from('user_contacts')
+      .select('value_hint, verified_at')
+      .eq('user_id', userId)
+      .eq('kind', 'phone')
+      .maybeSingle(),
+    supabase.from('notification_preferences').select('email_enabled, push_enabled').eq('user_id', userId).maybeSingle(),
+    supabase.auth.mfa.listFactors(),
+  ]);
+  const factor = factors.data?.totp.find((f) => f.status === 'verified');
 
   return (
     <main className="mx-auto flex w-full max-w-md flex-col gap-8 p-6">
       <h1 className="text-2xl font-semibold">Tu perfil</h1>
+
+      <section className="grid gap-2">
+        <h2 className="text-lg font-medium">Tus datos</h2>
+        <NameForm name={profile.data?.display_name ?? ''} />
+      </section>
+
+      <section className="grid gap-2">
+        <h2 className="text-lg font-medium">Teléfono</h2>
+        <PhoneForm phoneHint={contact.data?.value_hint ?? null} />
+        <p className="text-sm text-muted-foreground">
+          {contact.data?.verified_at
+            ? 'Verificado por el gimnasio.'
+            : 'Todavía sin verificar: lo puede verificar la recepción cuando vayas.'}
+        </p>
+      </section>
+
+      <section className="grid gap-2">
+        <h2 className="text-lg font-medium">Avisos</h2>
+        <PreferencesForm
+          emailEnabled={preferences.data?.email_enabled ?? true}
+          pushEnabled={preferences.data?.push_enabled ?? true}
+        />
+        <PushButton />
+      </section>
 
       <section className="grid gap-2">
         <h2 className="text-lg font-medium">Verificación en dos pasos</h2>
@@ -29,7 +66,7 @@ export default async function ProfilePage() {
           </>
         ) : (
           <>
-            <p className="text-sm text-muted-foreground">Todavía no la activaste.</p>
+            <p className="text-sm text-muted-foreground">Es opcional para socios y obligatoria para el staff.</p>
             <Button asChild variant="outline">
               <Link href="/seguridad/mfa?next=/perfil">Activarla</Link>
             </Button>
@@ -39,9 +76,6 @@ export default async function ProfilePage() {
 
       <section className="grid gap-2">
         <h2 className="text-lg font-medium">Sesiones</h2>
-        <p className="text-sm text-muted-foreground">
-          {workspace?.has_phone ? 'Tu teléfono está cargado.' : 'Todavía no cargaste tu teléfono.'}
-        </p>
         <div className="flex flex-wrap gap-2">
           <form action={signOut}>
             <Button type="submit" variant="outline">

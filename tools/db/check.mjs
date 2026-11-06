@@ -982,8 +982,37 @@ await db.query(`update public.saas_plans set max_active_members=null where code=
 ok(limited.limit_reached === 1, 'la fila que supera el plan queda limit_reached');
 ok((await db.query(`select count(*)::int n from public.gym_members where gym_id=$1 and display_name='Pasado de límite'`, [gA])).rows[0].n === 1, 'la ficha se crea igual sin membresía');
 
+// T19 · Perfil: preferencias, push y verificación del teléfono en persona
+await as(U.athlete, 'aal1', `select public.set_notification_preferences(false, true)`);
+const prefs = (await db.query(`select email_enabled, push_enabled from public.notification_preferences where user_id=$1`, [U.athlete])).rows[0];
+ok(prefs.email_enabled === false && prefs.push_enabled === true, 'guarda las preferencias de avisos');
+
+await as(U.athlete, 'aal1', `select public.save_push_subscription('https://push.example.com/abc',repeat('B', 60),'auth-secreto-1')`);
+ok((await db.query(`select count(*)::int n from public.push_subscriptions where user_id=$1`, [U.athlete])).rows[0].n === 1, 'guarda la suscripción push');
+await as(U.ownerA, 'aal1', `select public.save_push_subscription('https://push.example.com/abc',repeat('C', 60),'auth-secreto-2')`);
+ok((await db.query(`select user_id from public.push_subscriptions where endpoint='https://push.example.com/abc'`)).rows[0].user_id === U.ownerA, 'el mismo endpoint cambia de dueño');
+ok((await err(() => as(U.athlete, 'aal1', `select public.save_push_subscription('http://inseguro','x','y')`)))?.includes('INVALID_INPUT'), 'rechaza endpoints que no son https');
+
+ok((await err(() => as(invited, 'aal2', `select public.verify_member_phone_in_person($1,$2)`, [gA, m1id])))?.includes('FORBIDDEN'), 'el entrenador no verifica teléfonos');
+await as(U.recA, 'aal2', `select public.verify_member_phone_in_person($1,$2)`, [gA, m1id]);
+const verified = (await db.query(`select verified_at, verification_method from public.user_contacts where user_id=$1 and kind='phone'`, [U.athlete])).rows[0];
+ok(!!verified.verified_at && verified.verification_method === 'staff_in_person', 'la recepción verifica el teléfono en persona');
+ok((await db.query(`select count(*)::int n from public.audit_logs where action='contact.verify_in_person'`)).rows[0].n === 1, 'la verificación queda auditada');
+ok((await err(() => as(U.recA, 'aal2', `select public.verify_member_phone_in_person($1,$2)`, [gA, r11.gym_member_id])))?.includes('INVALID_INPUT'), 'sin teléfono cargado no se puede verificar');
+
+// El mismo número ya verificado en otra cuenta no se puede verificar de nuevo.
+await as(joiner3, 'aal1', `select public.set_my_phone('v1:k:n:c:t',$1,'5678')`, [H('7')]);
+await db.query(`update public.user_contacts set verified_at=now(), verification_method='staff_in_person' where user_id=$1 and kind='phone'`, [joiner3]);
+await as(joiner2, 'aal1', `select public.set_my_phone('v1:k:n:c:t',$1,'5678')`, [H('7')]);
+ok((await err(() => as(U.recA, 'aal2', `select public.verify_member_phone_in_person($1,$2)`, [gA, r11.gym_member_id])))?.includes('PHONE_TAKEN'), 'teléfono verificado en otra cuenta da PHONE_TAKEN');
+const unlinked = (await db.query(`select id from public.gym_members where gym_id=$1 and display_name='Importado Uno'`, [gA])).rows[0].id;
+ok((await err(() => as(U.recA, 'aal2', `select public.verify_member_phone_in_person($1,$2)`, [gA, unlinked])))?.includes('INVALID_INPUT'), 'ficha sin cuenta no se puede verificar');
+
 console.log(`\n${pass} OK, ${fail} fallas`);
 process.exit(fail ? 1 : 0);
+
+
+
 
 
 

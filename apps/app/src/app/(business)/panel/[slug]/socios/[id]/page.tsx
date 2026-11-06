@@ -19,6 +19,7 @@ import { createClient } from '@/lib/supabase/server';
 import { getWorkspaces } from '@/server/workspaces';
 import { ArchiveMember } from './archive-member';
 import { MemberInvite } from './member-invite';
+import { VerifyPhone } from './verify-phone';
 import { RevealPhone } from './reveal-phone';
 
 export const metadata: Metadata = { title: 'Ficha del socio' };
@@ -97,6 +98,9 @@ export default async function MemberPage({ params }: { params: Promise<{ slug: s
               <span className="text-muted-foreground">sin cargar</span>
             )}
             {canEdit && member.phone_hint && <RevealPhone gymId={gym.gym_id} memberId={member.gym_member_id} />}
+            {canEdit && member.linked && member.phone_hint && (
+              <VerifyPhone gymId={gym.gym_id} memberId={member.gym_member_id} />
+            )}
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-muted-foreground">Email:</span>
