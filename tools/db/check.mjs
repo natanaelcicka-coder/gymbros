@@ -1127,6 +1127,45 @@ const riskExplicit = (await as(U.recA, 'aal2', `select public.list_at_risk($1,$2
 ok(JSON.stringify(riskDefault) === JSON.stringify(riskExplicit), 'sin p_days usa el ajuste del gimnasio');
 ok((await err(() => as(U.recA, 'aal2', `select public.list_at_risk($1,0)`, [gA])))?.includes('INVALID_INPUT'), 'los días de riesgo tienen rango');
 
+// T38 · Reportes y exportaciones (datos fijos en marzo de 2000)
+await db.query(`insert into public.payments
+  (gym_id, gym_member_id, amount, currency, method, paid_at, registered_by, idempotency_key)
+  values ($1,$2,1000,'ARS','cash','2000-03-10 15:00+00',$3,gen_random_uuid()),
+         ($1,$2,500,'ARS','transfer','2000-03-15 15:00+00',$3,gen_random_uuid())`,
+  [gA, owedMember.id, U.ownerA]);
+await db.query(`insert into public.invoices
+  (gym_id, gym_member_id, membership_id, period_index, period_start, period_end, due_date, amount, currency, plan_price_id)
+  values ($1,$2,$3,98,'2000-03-05','2000-04-05','2000-04-05',700,'ARS',$4)`,
+  [gA, owedMember.id, owedMember.membership_id, anyPrice]);
+
+const report = (await as(U.ownerA, 'aal2', `select public.report_summary($1,'2000-03-01','2000-03-31') r`, [gA])).rows[0].r;
+ok(report.collected === '1500.00', 'el reporte suma lo cobrado en el rango');
+ok(report.collected_by_method.cash === '1000.00' && report.collected_by_method.transfer === '500.00', 'lo cobrado se abre por medio de pago');
+ok(report.invoiced === '700.00', 'el reporte suma lo emitido en el rango');
+ok(report.checkins === 0 && report.new_members === 0 && report.ended_memberships === 0, 'un rango sin movimientos da cero');
+const emptyReport = (await as(U.ownerB, 'aal2', `select public.report_summary($1,'2000-03-01','2000-03-31') r`, [gB])).rows[0].r;
+ok(emptyReport.collected === '0.00' && emptyReport.invoiced === '0.00', 'un gimnasio sin datos reporta cero');
+const pendingSql = (await db.query(`select coalesce(sum(balance),0)::numeric(12,2)::text s from public.invoice_balances where gym_id=$1 and status in ('open','partial')`, [gA])).rows[0].s;
+const overdueSql = (await db.query(`select coalesce(sum(balance),0)::numeric(12,2)::text s from public.invoice_balances where gym_id=$1 and status in ('open','partial') and due_date < private.gym_today($1)`, [gA])).rows[0].s;
+const activeSql = (await db.query(`select private.gym_active_member_count($1)::text n`, [gA])).rows[0].n;
+ok(report.pending_total === pendingSql, 'pendiente = suma de saldos abiertos');
+ok(report.overdue_total === overdueSql, 'vencido = suma de saldos vencidos');
+ok(String(report.active_members) === activeSql, 'socios activos = los que tienen membresía activa');
+ok((await err(() => as(U.ownerA, 'aal2', `select public.report_summary($1,'2000-01-01','2002-12-31')`, [gA])))?.includes('INVALID_INPUT'), 'el rango del reporte tiene tope');
+ok((await err(() => as(U.recA, 'aal2', `select public.report_summary($1,'2000-03-01','2000-03-31')`, [gA])))?.includes('FORBIDDEN'), 'la recepción no ve reportes');
+
+const membersExport = (await as(U.ownerA, 'aal2', `select public.export_members($1) r`, [gA])).rows[0].r;
+ok(membersExport.length >= 1 && membersExport.every((row) => 'phone_encrypted' in row), 'el export de socios trae contactos cifrados');
+ok((await db.query(`select count(*)::int n from public.audit_logs where action='export.members'`)).rows[0].n === 1, 'la exportación de socios queda auditada');
+ok((await err(() => as(U.recA, 'aal2', `select public.export_members($1)`, [gA])))?.includes('FORBIDDEN'), 'la recepción no exporta');
+
+const paymentsExport = (await as(U.ownerA, 'aal2', `select public.export_payments($1,'2000-03-01','2000-03-31') r`, [gA])).rows[0].r;
+ok(paymentsExport.length === 2 && paymentsExport[0].amount === '1000.00', 'el export de pagos trae los del rango');
+ok((await db.query(`select count(*)::int n from public.audit_logs where action='export.payments'`)).rows[0].n === 1, 'la exportación de pagos queda auditada');
+
+for (let i = 0; i < 9; i++) await as(U.ownerA, 'aal2', `select public.export_members($1)`, [gA]);
+ok((await err(() => as(U.ownerA, 'aal2', `select public.export_members($1)`, [gA])))?.includes('RATE_LIMITED'), 'el export tiene tope diario');
+
 console.log(`\n${pass} OK, ${fail} fallas`);
 process.exit(fail ? 1 : 0);
 

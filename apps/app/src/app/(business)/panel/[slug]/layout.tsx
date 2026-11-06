@@ -13,6 +13,7 @@ const NAV: { href: string; label: string; roles: string[]; ready?: boolean }[] =
   { href: '/morosos', label: 'Morosos', roles: ['owner', 'reception'], ready: true },
   { href: '/en-riesgo', label: 'En riesgo', roles: ['owner', 'reception'], ready: true },
   { href: '/planes', label: 'Planes', roles: ['owner'], ready: true },
+  { href: '/reportes', label: 'Reportes', roles: ['owner'], ready: true },
   { href: '/checkin', label: 'Check-in', roles: ['owner', 'reception', 'trainer'], ready: true },
   { href: '/equipo', label: 'Equipo', roles: ['owner'], ready: true },
   { href: '/configuracion', label: 'Configuración', roles: ['owner'], ready: true },

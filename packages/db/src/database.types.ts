@@ -1716,6 +1716,20 @@ export type Database = {
         };
         Returns: string;
       };
+      export_members: {
+        Args: {
+          p_gym_id: string;
+        };
+        Returns: Json;
+      };
+      export_payments: {
+        Args: {
+          p_gym_id: string;
+          p_from: string;
+          p_to: string;
+        };
+        Returns: Json;
+      };
       get_gym_member: {
         Args: {
           p_gym_id: string;
@@ -1837,6 +1851,14 @@ export type Database = {
           p_notes?: string;
         };
         Returns: string;
+      };
+      report_summary: {
+        Args: {
+          p_gym_id: string;
+          p_from: string;
+          p_to: string;
+        };
+        Returns: Json;
       };
       request_join: {
         Args: {
