@@ -76,8 +76,10 @@ const SCALARS = {
 };
 
 function tsType(sqlType, enums, composites) {
-  const array = sqlType.endsWith("[]");
-  const base = array ? sqlType.slice(0, -2) : sqlType;
+  // numeric(12,2) → numeric, character varying(80) → character varying
+  const clean = sqlType.replace(/\(.*\)$/, "");
+  const array = clean.endsWith("[]");
+  const base = array ? clean.slice(0, -2) : clean;
   let ts;
   if (enums.has(base)) ts = `Database["public"]["Enums"]["${base}"]`;
   else if (composites.has(base))

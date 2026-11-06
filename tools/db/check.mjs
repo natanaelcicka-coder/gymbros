@@ -792,5 +792,34 @@ ok(
   "security definer con search_path: " + JSON.stringify(noPath),
 );
 
+// T14 · Configuración del gimnasio (update_gym, update_gym_settings, create_branch, update_branch)
+ok((await err(() => as(U.recA, 'aal2', `select public.update_gym($1,'X','Y')`, [gA])))?.includes('FORBIDDEN'), 'recepción no edita el gimnasio');
+ok((await as(U.ownerA, 'aal2', `select public.update_gym($1,' Gym A Renombrado ','Alias: GYMA.PAGOS')`, [gA])).rows.length === 1, 'dueño edita el gimnasio');
+const gymRow = (await db.query(`select name, payment_instructions from public.gyms where id=$1`, [gA])).rows[0];
+ok(gymRow.name === 'Gym A Renombrado' && gymRow.payment_instructions === 'Alias: GYMA.PAGOS', 'guardó nombre e instrucciones');
+ok((await err(() => as(U.ownerA, 'aal2', `select public.update_gym($1,'X',null)`, [gA])))?.includes('INVALID_INPUT'), 'nombre demasiado corto');
+ok((await err(() => as(U.ownerB, 'aal2', `select public.update_gym($1,'Robado',null)`, [gA])))?.includes('FORBIDDEN'), 'B no edita el gimnasio A');
+
+ok((await err(() => as(U.ownerA, 'aal2', `select public.update_gym_settings($1,99,3,7,'none',0,10,10)`, [gA])))?.includes('INVALID_INPUT'), 'grace_days fuera de rango');
+ok((await as(U.ownerA, 'aal2', `select public.update_gym_settings($1,7,5,14,'percent',10,0,21)`, [gA])).rows.length === 1, 'dueño edita los ajustes');
+const st = (await db.query(`select grace_days, late_fee_type, late_fee_value, invoice_lead_days from public.gym_settings where gym_id=$1`, [gA])).rows[0];
+ok(st.grace_days === 7 && st.late_fee_type === 'percent' && Number(st.late_fee_value) === 10 && st.invoice_lead_days === 14, 'guardó los ajustes');
+
+await db.query(`update public.saas_plan_features set enabled=false where feature='multi_branch'`);
+ok((await err(() => as(U.ownerA, 'aal2', `select public.create_branch($1,'Sucursal 2',null)`, [gA])))?.includes('FEATURE_NOT_IN_PLAN'), 'segunda sucursal exige la función del plan');
+await db.query(`update public.saas_plan_features set enabled=true where feature='multi_branch'`);
+await db.query(`update public.saas_plans set max_branches=1 where code = (select plan_code from public.gym_saas_subscriptions where gym_id=$1)`, [gA]);
+ok((await err(() => as(U.ownerA, 'aal2', `select public.create_branch($1,'Sucursal 2',null)`, [gA])))?.includes('BRANCH_LIMIT_REACHED'), 'límite de sucursales del plan');
+await db.query(`update public.saas_plans set max_branches=null where code = (select plan_code from public.gym_saas_subscriptions where gym_id=$1)`, [gA]);
+const b2 = (await as(U.ownerA, 'aal2', `select public.create_branch($1,'Sucursal 2','Av. Siempre Viva 742') as id`, [gA])).rows[0].id;
+ok(!!b2, 'dueño crea la segunda sucursal');
+ok((await err(() => as(U.ownerB, 'aal2', `select public.update_branch($1,'Robada',null,false)`, [b2])))?.includes('FORBIDDEN'), 'B no toca la sucursal de A');
+await as(U.ownerA, 'aal2', `select public.update_branch($1,'Sucursal 2 bis',null,true)`, [b2]);
+ok((await db.query(`select name from public.gym_branches where id=$1`, [b2])).rows[0].name === 'Sucursal 2 bis', 'dueño renombra la sucursal');
+await as(U.ownerA, 'aal2', `select public.update_branch($1,'Central',null,false)`, [branchA]);
+ok((await err(() => as(U.ownerA, 'aal2', `select public.update_branch($1,'Sucursal 2 bis',null,false)`, [b2])))?.includes('INVALID_INPUT'), 'no se puede quedar sin sucursal activa');
+await as(U.ownerA, 'aal2', `select public.update_branch($1,'Central',null,true)`, [branchA]);
+
 console.log(`\n${pass} OK, ${fail} fallas`);
 process.exit(fail ? 1 : 0);
+

@@ -3,9 +3,9 @@
 import { useActionState, useState } from 'react';
 import { slugify } from '@gymbros/core';
 import { Button, Input, Label } from '@gymbros/ui';
-import { createGymAction, type CreateGymState } from '@/server/actions/gyms';
+import { createGymAction, type GymFormState } from '@/server/actions/gyms';
 
-const initial: CreateGymState = {};
+const initial: GymFormState = {};
 
 export function CreateGymForm() {
   const [state, action, pending] = useActionState(createGymAction, initial);
@@ -62,3 +62,4 @@ export function CreateGymForm() {
     </form>
   );
 }
+
