@@ -1601,6 +1601,14 @@ export type Database = {
         };
         Returns: Json;
       };
+      admin_add_support_note: {
+        Args: {
+          p_gym_id: string;
+          p_user_id: string;
+          p_body_encrypted: string;
+        };
+        Returns: string;
+      };
       admin_audit_search: {
         Args: {
           p_query: string;
@@ -1663,6 +1671,13 @@ export type Database = {
         };
         Returns: Json;
       };
+      admin_list_support_notes: {
+        Args: {
+          p_user_id?: string;
+          p_gym_id?: string;
+        };
+        Returns: Json;
+      };
       admin_register_saas_payment: {
         Args: {
           p_invoice_id: string;
@@ -1671,6 +1686,13 @@ export type Database = {
           p_paid_at: string;
           p_reference: string;
           p_idempotency_key: string;
+        };
+        Returns: Json;
+      };
+      admin_search_user: {
+        Args: {
+          p_email?: string;
+          p_phone_hmac?: string;
         };
         Returns: Json;
       };
@@ -1689,6 +1711,15 @@ export type Database = {
         };
         Returns: Json;
       };
+      admin_set_plan_feature: {
+        Args: {
+          p_plan_code: string;
+          p_feature: string;
+          p_enabled: boolean;
+          p_reason: string;
+        };
+        Returns: Json;
+      };
       admin_set_platform_staff: {
         Args: {
           p_user_id: string;
@@ -1701,6 +1732,17 @@ export type Database = {
         Args: {
           p_gym_id: string;
           p_price: number;
+          p_reason: string;
+        };
+        Returns: Json;
+      };
+      admin_update_saas_plan: {
+        Args: {
+          p_code: string;
+          p_max_active_members: number;
+          p_max_staff: number;
+          p_max_branches: number;
+          p_monthly_price: number;
           p_reason: string;
         };
         Returns: Json;

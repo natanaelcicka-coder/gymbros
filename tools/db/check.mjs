@@ -1269,6 +1269,39 @@ ok((await err(() => as(finUser, 'aal2', `select public.admin_void_saas_invoice($
 ok((await db.query(`select status from public.saas_invoice_balances where invoice_id=$1`, [invoiceId])).rows[0].status === 'void', 'la vista marca la factura anulada');
 ok((await db.query(`select count(*)::int n from public.audit_logs where action in ('admin.saas_invoice','admin.saas_payment','admin.saas_cae','admin.saas_invoice_void')`)).rows[0].n >= 4, 'la facturación queda auditada');
 
+// T43 · Planes SaaS: límites y funciones
+const planPriceBefore = (await db.query(`select monthly_price from public.saas_plans where code='estandar'`)).rows[0].monthly_price;
+await as(U.admin, 'aal2', `select public.admin_update_saas_plan('estandar', 120, 6, 2, 55000, 'ajuste del dueño de producto')`);
+const tunedPlan = (await db.query(`select max_active_members, max_staff, monthly_price from public.saas_plans where code='estandar'`)).rows[0];
+ok(tunedPlan.max_active_members === 120 && tunedPlan.max_staff === 6 && tunedPlan.monthly_price === '55000.00', 'actualiza límites y precio del plan');
+await as(U.admin, 'aal2', `select public.admin_update_saas_plan('estandar', 100, null, null, $1, 'vuelve a los valores del piloto')`, [planPriceBefore]);
+ok((await err(() => as(finUser, 'aal2', `select public.admin_update_saas_plan('estandar', 1, 1, 1, 1, 'no es superadmin')`)))?.includes('FORBIDDEN'), 'finanzas no edita planes');
+ok((await err(() => as(U.admin, 'aal2', `select public.admin_update_saas_plan('estandar', 0, null, null, 1000, 'limite invalido')`)))?.includes('INVALID_INPUT'), 'los límites son positivos');
+
+await as(U.admin, 'aal2', `select public.admin_set_plan_feature('free','reports',false,'el plan free no incluye reportes')`);
+ok((await db.query(`select enabled from public.saas_plan_features where plan_code='free' and feature='reports'`)).rows[0].enabled === false, 'apaga una función del plan');
+await as(U.admin, 'aal2', `select public.admin_set_plan_feature('free','reports',true,'vuelve a habilitarla')`);
+ok((await db.query(`select enabled from public.saas_plan_features where plan_code='free' and feature='reports'`)).rows[0].enabled === true, 'vuelve a prenderla');
+ok((await err(() => as(U.admin, 'aal2', `select public.admin_set_plan_feature('free','inventada',true,'funcion desconocida')`)))?.includes('INVALID_INPUT'), 'rechaza funciones desconocidas');
+ok((await db.query(`select count(*)::int n from public.audit_logs where action in ('admin.saas_plan','admin.saas_feature')`)).rows[0].n >= 4, 'los cambios de planes quedan auditados');
+
+// T44 · Usuarios: búsqueda exacta y notas cifradas
+const foundByEmail = (await as(U.admin, 'aal2', `select public.admin_search_user('athlete@x.com', null) u`)).rows[0].u;
+ok(foundByEmail.user_id === U.athlete && foundByEmail.email_masked === 'a•••@x.com', 'busca por email y lo enmascara');
+ok(foundByEmail.phone_hint === '5678', 'la búsqueda devuelve solo los últimos 4 del teléfono');
+const foundByPhone = (await as(U.admin, 'aal2', `select public.admin_search_user(null, $1) u`, [H('d')])).rows[0].u;
+ok(foundByPhone.user_id === U.athlete, 'busca por índice ciego del teléfono');
+ok((await err(() => as(U.admin, 'aal2', `select public.admin_search_user(null, null)`)))?.includes('INVALID_INPUT'), 'pide email o teléfono');
+ok((await err(() => as(U.admin, 'aal2', `select public.admin_search_user('nadie@x.com', null)`)))?.includes('NOT_FOUND'), 'sin resultados avisa');
+ok((await err(() => as(finUser, 'aal2', `select public.admin_search_user('athlete@x.com', null)`)))?.includes('FORBIDDEN'), 'finanzas no busca usuarios');
+
+const noteId = (await as(sopUser, 'aal2', `select public.admin_add_support_note(null, $1, 'v1:nota-de-prueba') n`, [U.athlete])).rows[0].n;
+ok(!!noteId, 'soporte agrega una nota');
+const notesList = (await as(U.admin, 'aal2', `select public.admin_list_support_notes($1, null) n`, [U.athlete])).rows[0].n;
+ok(notesList.length === 1 && notesList[0].body_encrypted === 'v1:nota-de-prueba', 'lista la nota cifrada del usuario');
+ok((await err(() => as(U.admin, 'aal2', `select public.admin_list_support_notes(null, null)`)))?.includes('INVALID_INPUT'), 'la lista pide destinatario');
+ok((await db.query(`select count(*)::int n from public.audit_logs where action in ('admin.user_search','admin.support_note')`)).rows[0].n >= 2, 'búsqueda y notas quedan auditadas');
+
 console.log(`\n${pass} OK, ${fail} fallas`);
 process.exit(fail ? 1 : 0);
 

@@ -29,6 +29,9 @@ importers:
       '@gymbros/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@gymbros/crypto':
+        specifier: workspace:*
+        version: link:../../packages/crypto
       '@gymbros/db':
         specifier: workspace:*
         version: link:../../packages/db
