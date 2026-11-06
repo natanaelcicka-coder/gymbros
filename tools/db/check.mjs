@@ -1023,8 +1023,29 @@ await as(U.ownerA, 'aal2', `select public.cancel_scheduled_price($1,$2)`, [gA, f
 ok((await db.query(`select count(*)::int n from public.gym_plan_prices where id=$1`, [future.id])).rows[0].n === 0, 'cancela un precio futuro que nadie usó');
 ok((await err(() => as(U.ownerB, 'aal2', `select public.set_plan_price($1,$2,999,current_date)`, [gA, plan2])))?.includes('FORBIDDEN'), 'B no toca los planes de A');
 
+// T31 · Membresías: pausa y baja
+const msImported = (await db.query(`select id from public.memberships where gym_id=$1 and status='active' limit 1`, [gA])).rows[0].id;
+ok((await err(() => as(U.recA, 'aal2', `select public.pause_membership($1,$2,current_date - 1,current_date + 10)`, [gA, msImported])))?.includes('INVALID_INPUT'), 'la pausa no puede empezar antes de hoy');
+ok((await err(() => as(U.recA, 'aal2', `select public.pause_membership($1,$2,current_date,current_date + 200)`, [gA, msImported])))?.includes('INVALID_INPUT'), 'la pausa no puede durar más de 180 días');
+await as(U.recA, 'aal2', `select public.pause_membership($1,$2,current_date + 10,current_date + 20)`, [gA, msImported]);
+ok((await db.query(`select paused_from from public.memberships where id=$1`, [msImported])).rows[0].paused_from !== null, 'programa la pausa');
+await as(U.recA, 'aal2', `select public.pause_membership($1,$2,current_date + 30,current_date + 40)`, [gA, msImported]);
+ok((await db.query(`select paused_from from public.memberships where id=$1`, [msImported])).rows[0].paused_from.toISOString().slice(0,10) === new Date(Date.now() + 30*86400e3).toISOString().slice(0,10), 'una pausa futura se puede reprogramar');
+await as(U.recA, 'aal2', `select public.clear_membership_pause($1,$2)`, [gA, msImported]);
+ok((await db.query(`select paused_from from public.memberships where id=$1`, [msImported])).rows[0].paused_from === null, 'reanuda la membresía');
+
+const beforeCancel = (await db.query(`select count(*)::int n from public.invoices where membership_id=$1`, [msImported])).rows[0].n;
+ok((await err(() => as(U.recA, 'aal2', `select public.cancel_membership($1,$2,current_date,'no')`, [gA, msImported])))?.includes('INVALID_INPUT'), 'la baja pide un motivo');
+await as(U.recA, 'aal2', `select public.cancel_membership($1,$2,current_date,'se mudó')`, [gA, msImported]);
+ok((await db.query(`select status from public.memberships where id=$1`, [msImported])).rows[0].status === 'ended', 'la baja con fecha de hoy termina la membresía');
+ok((await db.query(`select count(*)::int n from public.invoices where membership_id=$1`, [msImported])).rows[0].n === beforeCancel, 'las cuotas ya emitidas no se borran');
+ok((await db.query(`select count(*)::int n from public.notification_deliveries where template='membership_cancelled.v1'`)).rows[0].n >= 1, 'avisa al socio de la baja');
+ok((await err(() => as(U.ownerB, 'aal2', `select public.cancel_membership($1,$2,current_date,'x')`, [gA, msImported])))?.includes('FORBIDDEN'), 'B no da de baja membresías ajenas');
+
 console.log(`\n${pass} OK, ${fail} fallas`);
 process.exit(fail ? 1 : 0);
+
+
 
 
 

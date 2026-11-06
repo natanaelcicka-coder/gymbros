@@ -1594,6 +1594,15 @@ export type Database = {
         };
         Returns: Json;
       };
+      cancel_membership: {
+        Args: {
+          p_gym_id: string;
+          p_membership_id: string;
+          p_effective_date: string;
+          p_reason: string;
+        };
+        Returns: Json;
+      };
       cancel_scheduled_price: {
         Args: {
           p_gym_id: string;
@@ -1620,6 +1629,13 @@ export type Database = {
           p_gym_id: string;
           p_gym_member_id: string;
           p_branch_id: string;
+        };
+        Returns: Json;
+      };
+      clear_membership_pause: {
+        Args: {
+          p_gym_id: string;
+          p_membership_id: string;
         };
         Returns: Json;
       };
@@ -1729,6 +1745,15 @@ export type Database = {
       };
       my_workspaces: {
         Args: never;
+        Returns: Json;
+      };
+      pause_membership: {
+        Args: {
+          p_gym_id: string;
+          p_membership_id: string;
+          p_from: string;
+          p_until: string;
+        };
         Returns: Json;
       };
       preview_join_link: {
