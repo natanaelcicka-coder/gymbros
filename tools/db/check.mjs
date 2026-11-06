@@ -1008,8 +1008,24 @@ ok((await err(() => as(U.recA, 'aal2', `select public.verify_member_phone_in_per
 const unlinked = (await db.query(`select id from public.gym_members where gym_id=$1 and display_name='Importado Uno'`, [gA])).rows[0].id;
 ok((await err(() => as(U.recA, 'aal2', `select public.verify_member_phone_in_person($1,$2)`, [gA, unlinked])))?.includes('INVALID_INPUT'), 'ficha sin cuenta no se puede verificar');
 
+// T30 · Planes y aumento programado (8% con redondeo a 100)
+const plan2 = (await as(U.ownerA, 'aal2', `select public.create_gym_plan($1,'Trimestral',null,'month',3,'start_date',null,30000,current_date - 30) id`, [gA])).rows[0].id;
+ok(!!plan2, 'dueño crea un plan con su primer precio');
+ok((await err(() => as(U.ownerA, 'aal2', `select public.create_gym_plan($1,'Malo',null,'mes',1,'start_date',null,100,current_date)`, [gA])))?.includes('INVALID_INPUT'), 'rechaza el período inválido');
+ok((await err(() => as(U.recA, 'aal2', `select public.create_gym_plan($1,'X',null,'month',1,'start_date',null,100,current_date)`, [gA])))?.includes('FORBIDDEN'), 'la recepción no crea planes');
+ok((await err(() => as(U.ownerA, 'aal2', `select public.set_plan_price($1,$2,35000,current_date - 1)`, [gA, plan2])))?.includes('INVALID_INPUT'), 'el precio retroactivo se rechaza');
+
+const inc = (await as(U.ownerA, 'aal2', `select public.schedule_price_increase($1,array[$2]::uuid[],8,current_date + 30,100,false) r`, [gA, plan2])).rows[0].r;
+ok(Number(inc[0].old_amount) === 30000 && Number(inc[0].new_amount) === 32400, 'aumento del 8% con redondeo a 100: ' + JSON.stringify(inc));
+const future = (await db.query(`select id, amount from public.gym_plan_prices where plan_id=$1 and valid_from=current_date + 30`, [plan2])).rows[0];
+ok(!!future, 'guarda el precio futuro');
+await as(U.ownerA, 'aal2', `select public.cancel_scheduled_price($1,$2)`, [gA, future.id]);
+ok((await db.query(`select count(*)::int n from public.gym_plan_prices where id=$1`, [future.id])).rows[0].n === 0, 'cancela un precio futuro que nadie usó');
+ok((await err(() => as(U.ownerB, 'aal2', `select public.set_plan_price($1,$2,999,current_date)`, [gA, plan2])))?.includes('FORBIDDEN'), 'B no toca los planes de A');
+
 console.log(`\n${pass} OK, ${fail} fallas`);
 process.exit(fail ? 1 : 0);
+
 
 
 

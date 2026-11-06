@@ -1594,6 +1594,13 @@ export type Database = {
         };
         Returns: Json;
       };
+      cancel_scheduled_price: {
+        Args: {
+          p_gym_id: string;
+          p_price_id: string;
+        };
+        Returns: Json;
+      };
       change_staff_role: {
         Args: {
           p_gym_id: string;
@@ -1646,6 +1653,20 @@ export type Database = {
           p_allow_duplicate?: boolean;
         };
         Returns: Json;
+      };
+      create_gym_plan: {
+        Args: {
+          p_gym_id: string;
+          p_name: string;
+          p_description: string;
+          p_period_unit: string;
+          p_period_count: number;
+          p_billing_anchor: string;
+          p_fixed_day: number;
+          p_amount: number;
+          p_valid_from: string;
+        };
+        Returns: string;
       };
       create_join_link: {
         Args: {
@@ -1782,6 +1803,17 @@ export type Database = {
         };
         Returns: Json;
       };
+      schedule_price_increase: {
+        Args: {
+          p_gym_id: string;
+          p_plan_ids: string[];
+          p_percent: number;
+          p_valid_from: string;
+          p_round_to?: number;
+          p_notify?: boolean;
+        };
+        Returns: Json;
+      };
       search_gym_members: {
         Args: {
           p_gym_id: string;
@@ -1830,6 +1862,15 @@ export type Database = {
         };
         Returns: Json;
       };
+      set_plan_price: {
+        Args: {
+          p_gym_id: string;
+          p_plan_id: string;
+          p_amount: number;
+          p_valid_from: string;
+        };
+        Returns: string;
+      };
       svc_claim_deliveries: {
         Args: {
           p_limit?: number;
@@ -1874,6 +1915,16 @@ export type Database = {
           p_gym_id: string;
           p_member_id: string;
           p_display_name: string;
+        };
+        Returns: Json;
+      };
+      update_gym_plan: {
+        Args: {
+          p_gym_id: string;
+          p_plan_id: string;
+          p_name: string;
+          p_description: string;
+          p_active: boolean;
         };
         Returns: Json;
       };
