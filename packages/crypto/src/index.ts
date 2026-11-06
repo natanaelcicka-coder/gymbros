@@ -10,21 +10,15 @@
 // Generar una clave:  node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"
 // =============================================================================
 // Blinda el paquete: si un Client Component lo importa, el build falla (AGENTS.md §2.5).
-import "server-only";
+import 'server-only';
 
-import {
-  createCipheriv,
-  createDecipheriv,
-  createHmac,
-  randomBytes,
-  timingSafeEqual,
-} from "node:crypto";
-import { parsePhoneNumberWithError } from "libphonenumber-js/max";
+import { createCipheriv, createDecipheriv, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { parsePhoneNumberWithError } from 'libphonenumber-js/max';
 
-export type Purpose = "phone" | "email" | "medical_file" | "support_note";
+export type Purpose = 'phone' | 'email' | 'medical_file' | 'support_note';
 
 const KEY_ID_RE = /^[a-z0-9]{1,16}$/;
-const FILE_MAGIC = Buffer.from("GBF1");
+const FILE_MAGIC = Buffer.from('GBF1');
 
 type KeyRing = { active: string; keys: Map<string, Buffer>; index: Buffer };
 let ring: KeyRing | null = null;
@@ -35,28 +29,21 @@ function loadRing(env: NodeJS.ProcessEnv = process.env): KeyRing {
   const active = env.FIELD_ENC_ACTIVE_KEY;
   const index = env.BLIND_INDEX_KEY;
   if (!raw || !active || !index)
-    throw new Error(
-      "crypto: faltan FIELD_ENC_KEYS, FIELD_ENC_ACTIVE_KEY o BLIND_INDEX_KEY",
-    );
+    throw new Error('crypto: faltan FIELD_ENC_KEYS, FIELD_ENC_ACTIVE_KEY o BLIND_INDEX_KEY');
 
   const parsed = JSON.parse(raw) as Record<string, string>;
   const keys = new Map<string, Buffer>();
   for (const [id, b64] of Object.entries(parsed)) {
-    const key = Buffer.from(b64, "base64");
-    if (!KEY_ID_RE.test(id) || key.length !== 32)
-      throw new Error(`crypto: clave inválida "${id}"`);
+    const key = Buffer.from(b64, 'base64');
+    if (!KEY_ID_RE.test(id) || key.length !== 32) throw new Error(`crypto: clave inválida "${id}"`);
     keys.set(id, key);
   }
-  if (!keys.has(active))
-    throw new Error("crypto: FIELD_ENC_ACTIVE_KEY no está en FIELD_ENC_KEYS");
-  const indexKey = Buffer.from(index, "base64");
-  if (indexKey.length !== 32)
-    throw new Error("crypto: BLIND_INDEX_KEY debe tener 32 bytes");
+  if (!keys.has(active)) throw new Error('crypto: FIELD_ENC_ACTIVE_KEY no está en FIELD_ENC_KEYS');
+  const indexKey = Buffer.from(index, 'base64');
+  if (indexKey.length !== 32) throw new Error('crypto: BLIND_INDEX_KEY debe tener 32 bytes');
   for (const k of keys.values()) {
     if (k.length === indexKey.length && timingSafeEqual(k, indexKey))
-      throw new Error(
-        "crypto: BLIND_INDEX_KEY no puede ser igual a una clave de cifrado",
-      );
+      throw new Error('crypto: BLIND_INDEX_KEY no puede ser igual a una clave de cifrado');
   }
   ring = { active, keys, index: indexKey };
   return ring;
@@ -67,95 +54,65 @@ export function _resetKeyRing(): void {
   ring = null;
 }
 
-const aad = (purpose: Purpose) => Buffer.from(`gymbros:${purpose}`, "utf8");
-const b64u = (b: Buffer) => b.toString("base64url");
-const fromB64u = (s: string) => Buffer.from(s, "base64url");
+const aad = (purpose: Purpose) => Buffer.from(`gymbros:${purpose}`, 'utf8');
+const b64u = (b: Buffer) => b.toString('base64url');
+const fromB64u = (s: string) => Buffer.from(s, 'base64url');
 
 /** Cifra un texto. Devuelve  v1:<key_id>:<nonce>:<ciphertext>:<tag>  (base64url). */
 export function encryptField(plaintext: string, purpose: Purpose): string {
   const { active, keys } = loadRing();
   const nonce = randomBytes(12);
-  const cipher = createCipheriv("aes-256-gcm", keys.get(active)!, nonce);
+  const cipher = createCipheriv('aes-256-gcm', keys.get(active)!, nonce);
   cipher.setAAD(aad(purpose));
-  const ct = Buffer.concat([cipher.update(plaintext, "utf8"), cipher.final()]);
-  return ["v1", active, b64u(nonce), b64u(ct), b64u(cipher.getAuthTag())].join(
-    ":",
-  );
+  const ct = Buffer.concat([cipher.update(plaintext, 'utf8'), cipher.final()]);
+  return ['v1', active, b64u(nonce), b64u(ct), b64u(cipher.getAuthTag())].join(':');
 }
 
 /** Descifra. Lanza si el valor fue alterado, si el propósito no coincide o si falta la clave. */
 export function decryptField(value: string, purpose: Purpose): string {
-  const parts = value.split(":");
-  if (parts.length !== 5 || parts[0] !== "v1")
-    throw new Error("crypto: formato inválido");
-  const [, keyId, nonce, ct, tag] = parts as [
-    string,
-    string,
-    string,
-    string,
-    string,
-  ];
+  const parts = value.split(':');
+  if (parts.length !== 5 || parts[0] !== 'v1') throw new Error('crypto: formato inválido');
+  const [, keyId, nonce, ct, tag] = parts as [string, string, string, string, string];
   const key = loadRing().keys.get(keyId);
   if (!key) throw new Error(`crypto: clave desconocida "${keyId}"`);
-  const decipher = createDecipheriv("aes-256-gcm", key, fromB64u(nonce));
+  const decipher = createDecipheriv('aes-256-gcm', key, fromB64u(nonce));
   decipher.setAAD(aad(purpose));
   decipher.setAuthTag(fromB64u(tag));
-  return Buffer.concat([
-    decipher.update(fromB64u(ct)),
-    decipher.final(),
-  ]).toString("utf8");
+  return Buffer.concat([decipher.update(fromB64u(ct)), decipher.final()]).toString('utf8');
 }
 
 /** ¿Hay que recifrar este valor con la clave activa? (para el job de rotación) */
 export function needsRotation(value: string): boolean {
-  return value.split(":")[1] !== loadRing().active;
+  return value.split(':')[1] !== loadRing().active;
 }
 
 /** Índice ciego: HMAC-SHA256 en hex (64 caracteres) del valor YA normalizado. */
 export function blindIndex(normalized: string): string {
-  return createHmac("sha256", loadRing().index)
-    .update(normalized, "utf8")
-    .digest("hex");
+  return createHmac('sha256', loadRing().index).update(normalized, 'utf8').digest('hex');
 }
 
 /** Cifra un archivo (apto físico). Formato binario: GBF1 | len(keyId) | keyId | nonce(12) | tag(16) | ciphertext */
-export function encryptFile(
-  data: Buffer,
-  purpose: Purpose = "medical_file",
-): Buffer {
+export function encryptFile(data: Buffer, purpose: Purpose = 'medical_file'): Buffer {
   const { active, keys } = loadRing();
   const nonce = randomBytes(12);
-  const cipher = createCipheriv("aes-256-gcm", keys.get(active)!, nonce);
+  const cipher = createCipheriv('aes-256-gcm', keys.get(active)!, nonce);
   cipher.setAAD(aad(purpose));
   const ct = Buffer.concat([cipher.update(data), cipher.final()]);
-  const id = Buffer.from(active, "utf8");
-  return Buffer.concat([
-    FILE_MAGIC,
-    Buffer.from([id.length]),
-    id,
-    nonce,
-    cipher.getAuthTag(),
-    ct,
-  ]);
+  const id = Buffer.from(active, 'utf8');
+  return Buffer.concat([FILE_MAGIC, Buffer.from([id.length]), id, nonce, cipher.getAuthTag(), ct]);
 }
 
-export function decryptFile(
-  blob: Buffer,
-  purpose: Purpose = "medical_file",
-): Buffer {
-  if (
-    blob.length < 4 + 1 + 1 + 12 + 16 ||
-    !blob.subarray(0, 4).equals(FILE_MAGIC)
-  )
-    throw new Error("crypto: archivo inválido");
+export function decryptFile(blob: Buffer, purpose: Purpose = 'medical_file'): Buffer {
+  if (blob.length < 4 + 1 + 1 + 12 + 16 || !blob.subarray(0, 4).equals(FILE_MAGIC))
+    throw new Error('crypto: archivo inválido');
   const idLen = blob[4]!;
-  const keyId = blob.subarray(5, 5 + idLen).toString("utf8");
+  const keyId = blob.subarray(5, 5 + idLen).toString('utf8');
   const key = loadRing().keys.get(keyId);
   if (!key) throw new Error(`crypto: clave desconocida "${keyId}"`);
   let p = 5 + idLen;
   const nonce = blob.subarray(p, (p += 12));
   const tag = blob.subarray(p, (p += 16));
-  const decipher = createDecipheriv("aes-256-gcm", key, nonce);
+  const decipher = createDecipheriv('aes-256-gcm', key, nonce);
   decipher.setAAD(aad(purpose));
   decipher.setAuthTag(tag);
   return Buffer.concat([decipher.update(blob.subarray(p)), decipher.final()]);
@@ -173,14 +130,11 @@ export type NormalizedPhone = { e164: string; indexKey: string; hint: string };
  * (+54 9 11... / +54 11...). Para detectar duplicados, el índice ciego se calcula
  * SIN el 9; el E.164 completo se guarda cifrado tal como lo validó la librería.
  */
-export function normalizePhone(
-  input: string,
-  defaultCountry: "AR" = "AR",
-): NormalizedPhone {
+export function normalizePhone(input: string, defaultCountry: 'AR' = 'AR'): NormalizedPhone {
   const phone = parsePhoneNumberWithError(input.trim(), defaultCountry);
-  if (!phone.isValid()) throw new Error("INVALID_PHONE");
+  if (!phone.isValid()) throw new Error('INVALID_PHONE');
   const e164 = phone.number;
-  const indexKey = e164.replace(/^\+549(\d{10})$/, "+54$1");
+  const indexKey = e164.replace(/^\+549(\d{10})$/, '+54$1');
   return { e164, indexKey, hint: e164.slice(-4) };
 }
 
@@ -189,9 +143,8 @@ export type NormalizedEmail = { email: string; hint: string };
 /** Email: trim + minúsculas. NO se quitan puntos ni sufijos "+" (spec §22.2). */
 export function normalizeEmail(input: string): NormalizedEmail {
   const email = input.trim().toLowerCase();
-  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
-    throw new Error("INVALID_EMAIL");
-  const [local, domain] = email.split("@") as [string, string];
+  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('INVALID_EMAIL');
+  const [local, domain] = email.split('@') as [string, string];
   return { email, hint: `${local.slice(0, 1)}•••@${domain}`.slice(0, 80) };
 }
 
@@ -199,7 +152,7 @@ export function normalizeEmail(input: string): NormalizedEmail {
 export function protectPhone(input: string) {
   const n = normalizePhone(input);
   return {
-    encrypted: encryptField(n.e164, "phone"),
+    encrypted: encryptField(n.e164, 'phone'),
     hmac: blindIndex(n.indexKey),
     hint: n.hint,
   };
@@ -209,7 +162,7 @@ export function protectPhone(input: string) {
 export function protectEmail(input: string) {
   const n = normalizeEmail(input);
   return {
-    encrypted: encryptField(n.email, "email"),
+    encrypted: encryptField(n.email, 'email'),
     hmac: blindIndex(n.email),
     hint: n.hint,
   };

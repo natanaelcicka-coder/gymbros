@@ -6,91 +6,84 @@
 type Payload = Record<string, unknown>;
 export type EmailMessage = { subject: string; text: string; html: string };
 
-const APP_URL = () => process.env.NEXT_PUBLIC_APP_URL ?? "";
+const APP_URL = () => process.env.NEXT_PUBLIC_APP_URL ?? '';
 
 const esc = (s: unknown) =>
-  String(s ?? "").replace(
+  String(s ?? '').replace(
     /[&<>"']/g,
-    (c) =>
-      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
-        c
-      ]!,
+    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!,
   );
 
 const fmtDate = (iso: unknown) => {
   const d = new Date(`${String(iso)}T12:00:00Z`);
   return Number.isNaN(d.getTime())
-    ? ""
-    : d.toLocaleDateString("es-AR", {
-        day: "2-digit",
-        month: "2-digit",
-        year: "numeric",
-        timeZone: "UTC",
+    ? ''
+    : d.toLocaleDateString('es-AR', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        timeZone: 'UTC',
       });
 };
 
 const fmtMoney = (n: unknown) =>
-  new Intl.NumberFormat("es-AR", {
-    style: "currency",
-    currency: "ARS",
+  new Intl.NumberFormat('es-AR', {
+    style: 'currency',
+    currency: 'ARS',
     maximumFractionDigits: 2,
   }).format(Number(n ?? 0));
 
-function layout(
-  title: string,
-  lines: string[],
-  cta?: { label: string; path: string },
-): EmailMessage["html"] {
+function layout(title: string, lines: string[], cta?: { label: string; path: string }): EmailMessage['html'] {
   const button = cta
     ? `<p><a href="${esc(APP_URL() + cta.path)}" style="display:inline-block;padding:12px 20px;background:#111;color:#fff;border-radius:8px;text-decoration:none">${esc(cta.label)}</a></p>`
-    : "";
+    : '';
   return `<!doctype html><html lang="es"><body style="font-family:system-ui,sans-serif;line-height:1.5;color:#111;max-width:560px;margin:auto;padding:24px">
-<h1 style="font-size:20px">${esc(title)}</h1>${lines.map((l) => `<p>${esc(l)}</p>`).join("")}${button}
+<h1 style="font-size:20px">${esc(title)}</h1>${lines.map((l) => `<p>${esc(l)}</p>`).join('')}${button}
 <p style="color:#666;font-size:12px">Recibís este aviso porque sos socio o staff de un gimnasio que usa GymBrOS. Podés elegir qué avisos recibir desde tu perfil.</p>
 </body></html>`;
 }
 
 const templates: Record<string, (p: Payload) => EmailMessage> = {
-  "invoice_due_soon.v1": (p) => {
+  'invoice_due_soon.v1': (p) => {
     const lines = [
       `Tu cuota de ${p.gym_name} vence el ${fmtDate(p.due_date)}.`,
-      "Entrá a la app para ver el detalle y cómo pagar.",
+      'Entrá a la app para ver el detalle y cómo pagar.',
     ];
     return {
       subject: `Tu cuota de ${p.gym_name} vence pronto`,
-      text: lines.join("\n"),
-      html: layout("Tu cuota vence pronto", lines, {
-        label: "Ver mi cuota",
-        path: "/cuotas",
+      text: lines.join('\n'),
+      html: layout('Tu cuota vence pronto', lines, {
+        label: 'Ver mi cuota',
+        path: '/cuotas',
       }),
     };
   },
-  "invoice_overdue.v1": (p) => {
+  'invoice_overdue.v1': (p) => {
     const lines = [
       `Tu cuota de ${p.gym_name} venció el ${fmtDate(p.due_date)}.`,
-      "Si ya pagaste, avisale a la recepción para que lo registre.",
+      'Si ya pagaste, avisale a la recepción para que lo registre.',
     ];
     return {
       subject: `Tenés una cuota vencida en ${p.gym_name}`,
-      text: lines.join("\n"),
-      html: layout("Cuota vencida", lines, {
-        label: "Ver mi cuota",
-        path: "/cuotas",
+      text: lines.join('\n'),
+      html: layout('Cuota vencida', lines, {
+        label: 'Ver mi cuota',
+        path: '/cuotas',
       }),
     };
   },
-  "price_increase.v1": (p) => {
+  'price_increase.v1': (p) => {
     const lines = [
       `${p.gym_name} actualiza el precio del plan ${p.plan_name}.`,
       `Desde el ${fmtDate(p.valid_from)} el nuevo valor es ${fmtMoney(p.amount)}.`,
     ];
     return {
       subject: `Cambio de precio en ${p.gym_name}`,
-      text: lines.join("\n"),
-      html: layout("Cambio de precio", lines),
+      text: lines.join('\n'),
+      html: layout('Cambio de precio', lines),
     };
   },
-  "owner_weekly_summary.v1": (p) => {
+  'owner_weekly_summary.v1': (p) => {
     const lines = [
       `Cobrado en los últimos 7 días: ${fmtMoney(p.collected_7d)}.`,
       `Socios nuevos: ${p.new_members_7d}. Socios con cuotas vencidas: ${p.members_overdue}.`,
@@ -98,77 +91,66 @@ const templates: Record<string, (p: Payload) => EmailMessage> = {
     ];
     return {
       subject: `Resumen semanal de ${p.gym_name}`,
-      text: lines.join("\n"),
+      text: lines.join('\n'),
       html: layout(`Resumen semanal de ${p.gym_name}`, lines, {
-        label: "Abrir el panel",
-        path: "/panel",
+        label: 'Abrir el panel',
+        path: '/panel',
       }),
     };
   },
-  "gym_status_changed.v1": (p) => {
-    const status =
-      p.status === "suspended"
-        ? "suspendido"
-        : p.status === "active"
-          ? "activo"
-          : "cerrado";
-    const lines = [
-      `El estado de tu gimnasio en GymBrOS cambió a: ${status}.`,
-      "Si tenés dudas, respondé este email.",
-    ];
+  'gym_status_changed.v1': (p) => {
+    const status = p.status === 'suspended' ? 'suspendido' : p.status === 'active' ? 'activo' : 'cerrado';
+    const lines = [`El estado de tu gimnasio en GymBrOS cambió a: ${status}.`, 'Si tenés dudas, respondé este email.'];
     return {
-      subject: "Cambió el estado de tu gimnasio en GymBrOS",
-      text: lines.join("\n"),
-      html: layout("Estado del gimnasio", lines),
+      subject: 'Cambió el estado de tu gimnasio en GymBrOS',
+      text: lines.join('\n'),
+      html: layout('Estado del gimnasio', lines),
     };
   },
-  "membership_cancelled.v1": (p) => {
+  'membership_cancelled.v1': (p) => {
     const lines = [
       `Registramos la baja de tu plan ${p.plan_name} en ${p.gym_name}.`,
       `Fecha efectiva: ${fmtDate(p.effective_date)}.`,
     ];
     return {
       subject: `Baja registrada en ${p.gym_name}`,
-      text: lines.join("\n"),
-      html: layout("Baja registrada", lines),
+      text: lines.join('\n'),
+      html: layout('Baja registrada', lines),
     };
   },
-  "support_access.v1": (p) => {
+  'support_access.v1': (p) => {
     const lines = [
-      `El equipo de soporte de GymBrOS abrió un acceso temporal (${p.minutes} minutos) a datos de ${p.gym_name ?? "tu cuenta"}.`,
+      `El equipo de soporte de GymBrOS abrió un acceso temporal (${p.minutes} minutos) a datos de ${p.gym_name ?? 'tu cuenta'}.`,
       `Motivo: ${p.reason}.`,
-      "Si no lo pediste, respondé este email.",
+      'Si no lo pediste, respondé este email.',
     ];
     return {
-      subject: "Acceso de soporte a tus datos en GymBrOS",
-      text: lines.join("\n"),
-      html: layout("Acceso de soporte", lines),
+      subject: 'Acceso de soporte a tus datos en GymBrOS',
+      text: lines.join('\n'),
+      html: layout('Acceso de soporte', lines),
     };
   },
-  "staff_invite.v1": (p) => {
-    const lines = [
-      `Te invitaron a sumarte al equipo de ${p.gym_name} en GymBrOS.`,
-      "El link vence en 7 días.",
-    ];
+  'staff_invite.v1': (p) => {
+    const lines = [`Te invitaron a sumarte al equipo de ${p.gym_name} en GymBrOS.`, 'El link vence en 7 días.'];
     return {
       subject: `Invitación al equipo de ${p.gym_name}`,
-      text: `${lines.join("\n")}\n${APP_URL()}${p.path}`,
-      html: layout("Invitación al equipo", lines, {
-        label: "Aceptar invitación",
+      text: `${lines.join('\n')}\n${APP_URL()}${p.path}`,
+      html: layout('Invitación al equipo', lines, {
+        label: 'Aceptar invitación',
         path: String(p.path),
       }),
     };
   },
-  "member_invite.v1": (p) => {
+  'member_invite.v1': (p) => {
     const lines = [
       `${p.gym_name} te invita a usar GymBrOS para ver tus cuotas y hacer el check-in.`,
-      "El link vence en 7 días.",
+      'El link vence en 7 días.',
     ];
     return {
       subject: `${p.gym_name} te invita a GymBrOS`,
-      text: `${lines.join("\n")}\n${APP_URL()}${p.path}`,
-      html: layout("Te invitaron a GymBrOS", lines, {
-        label: "Activar mi cuenta",
+      text: `${lines.join('\n')}\n${APP_URL()}${p.path}`,
+      html: layout('Te invitaron a GymBrOS', lines, {
+        label: 'Activar mi cuenta',
         path: String(p.path),
       }),
     };

@@ -1,41 +1,36 @@
-import type { NextConfig } from "next";
+import type { NextConfig } from 'next';
 
 // Encabezados fijos de seguridad. El Content-Security-Policy (con nonce) lo pone src/proxy.ts.
 const securityHeaders = [
   {
-    key: "Strict-Transport-Security",
-    value: "max-age=63072000; includeSubDomains; preload",
+    key: 'Strict-Transport-Security',
+    value: 'max-age=63072000; includeSubDomains; preload',
   },
-  { key: "X-Content-Type-Options", value: "nosniff" },
-  { key: "X-Frame-Options", value: "DENY" },
-  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  { key: 'X-Content-Type-Options', value: 'nosniff' },
+  { key: 'X-Frame-Options', value: 'DENY' },
+  { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
   {
-    key: "Permissions-Policy",
-    value: "camera=(self), microphone=(), geolocation=(), payment=(), usb=()",
+    key: 'Permissions-Policy',
+    value: 'camera=(self), microphone=(), geolocation=(), payment=(), usb=()',
   },
 ];
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
-  transpilePackages: [
-    "@gymbros/core",
-    "@gymbros/crypto",
-    "@gymbros/db",
-    "@gymbros/ui",
-  ],
+  transpilePackages: ['@gymbros/core', '@gymbros/crypto', '@gymbros/db', '@gymbros/ui'],
   async headers() {
     return [
-      { source: "/:path*", headers: securityHeaders },
+      { source: '/:path*', headers: securityHeaders },
       {
-        source: "/sw.js",
+        source: '/sw.js',
         headers: [
           {
-            key: "Content-Type",
-            value: "application/javascript; charset=utf-8",
+            key: 'Content-Type',
+            value: 'application/javascript; charset=utf-8',
           },
           {
-            key: "Cache-Control",
-            value: "no-cache, no-store, must-revalidate",
+            key: 'Cache-Control',
+            value: 'no-cache, no-store, must-revalidate',
           },
         ],
       },

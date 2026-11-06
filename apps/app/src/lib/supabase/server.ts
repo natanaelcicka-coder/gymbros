@@ -1,9 +1,9 @@
 // Cliente de Supabase para Server Components, Server Actions y Route Handlers.
 // Usa la SESIÓN DEL USUARIO (publishable key + cookies) → RLS siempre aplicada.
-import "server-only";
-import { createServerClient } from "@supabase/ssr";
-import { cookies } from "next/headers";
-import type { Database } from "@gymbros/db";
+import 'server-only';
+import { createServerClient } from '@supabase/ssr';
+import { cookies } from 'next/headers';
+import type { Database } from '@gymbros/db';
 
 export async function createClient() {
   const cookieStore = await cookies();
@@ -17,9 +17,7 @@ export async function createClient() {
         },
         setAll(cookiesToSet) {
           try {
-            cookiesToSet.forEach(({ name, value, options }) =>
-              cookieStore.set(name, value, options),
-            );
+            cookiesToSet.forEach(({ name, value, options }) => cookieStore.set(name, value, options));
           } catch {
             // Llamado desde un Server Component: no puede escribir cookies.
             // No pasa nada: el proxy refresca la sesión en cada request.

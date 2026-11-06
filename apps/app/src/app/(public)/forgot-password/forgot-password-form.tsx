@@ -1,8 +1,8 @@
-"use client";
+'use client';
 
-import { useActionState } from "react";
-import { Button, Input, Label } from "@gymbros/ui";
-import { forgotPassword, type AuthState } from "@/server/actions/auth";
+import { useActionState } from 'react';
+import { Button, Input, Label } from '@gymbros/ui';
+import { forgotPassword, type AuthState } from '@/server/actions/auth';
 
 const initial: AuthState = {};
 
@@ -13,14 +13,7 @@ export function ForgotPasswordForm() {
     <form action={action} className="grid gap-3">
       <div className="grid gap-1.5">
         <Label htmlFor="email">Email</Label>
-        <Input
-          id="email"
-          name="email"
-          type="email"
-          autoComplete="email"
-          required
-          inputMode="email"
-        />
+        <Input id="email" name="email" type="email" autoComplete="email" required inputMode="email" />
       </div>
       {state.error && (
         <p role="alert" className="text-sm text-destructive">
@@ -33,7 +26,7 @@ export function ForgotPasswordForm() {
         </p>
       )}
       <Button type="submit" disabled={pending}>
-        {pending ? "Mandando…" : "Mandame el link"}
+        {pending ? 'Mandando…' : 'Mandame el link'}
       </Button>
     </form>
   );

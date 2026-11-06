@@ -1,8 +1,8 @@
-"use client";
+'use client';
 
-import { useActionState } from "react";
-import { Button, Input, Label } from "@gymbros/ui";
-import { signUp, type AuthState } from "@/server/actions/auth";
+import { useActionState } from 'react';
+import { Button, Input, Label } from '@gymbros/ui';
+import { signUp, type AuthState } from '@/server/actions/auth';
 
 const initial: AuthState = {};
 
@@ -22,25 +22,11 @@ export function SignUpForm({ next }: { next: string }) {
       <input type="hidden" name="next" value={next} />
       <div className="grid gap-1.5">
         <Label htmlFor="email">Email</Label>
-        <Input
-          id="email"
-          name="email"
-          type="email"
-          autoComplete="email"
-          required
-          inputMode="email"
-        />
+        <Input id="email" name="email" type="email" autoComplete="email" required inputMode="email" />
       </div>
       <div className="grid gap-1.5">
         <Label htmlFor="password">Contraseña</Label>
-        <Input
-          id="password"
-          name="password"
-          type="password"
-          autoComplete="new-password"
-          required
-          minLength={10}
-        />
+        <Input id="password" name="password" type="password" autoComplete="new-password" required minLength={10} />
         <p className="text-xs text-muted-foreground">Al menos 10 caracteres.</p>
       </div>
       {state.error && (
@@ -49,7 +35,7 @@ export function SignUpForm({ next }: { next: string }) {
         </p>
       )}
       <Button type="submit" disabled={pending}>
-        {pending ? "Creando…" : "Crear cuenta"}
+        {pending ? 'Creando…' : 'Crear cuenta'}
       </Button>
     </form>
   );

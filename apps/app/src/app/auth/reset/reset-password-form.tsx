@@ -1,8 +1,8 @@
-"use client";
+'use client';
 
-import { useActionState } from "react";
-import { Button, Input, Label } from "@gymbros/ui";
-import { resetPassword, type AuthState } from "@/server/actions/auth";
+import { useActionState } from 'react';
+import { Button, Input, Label } from '@gymbros/ui';
+import { resetPassword, type AuthState } from '@/server/actions/auth';
 
 const initial: AuthState = {};
 
@@ -13,14 +13,7 @@ export function ResetPasswordForm() {
     <form action={action} className="grid gap-3">
       <div className="grid gap-1.5">
         <Label htmlFor="password">Contraseña nueva</Label>
-        <Input
-          id="password"
-          name="password"
-          type="password"
-          autoComplete="new-password"
-          required
-          minLength={10}
-        />
+        <Input id="password" name="password" type="password" autoComplete="new-password" required minLength={10} />
         <p className="text-xs text-muted-foreground">Al menos 10 caracteres.</p>
       </div>
       {state.error && (
@@ -29,7 +22,7 @@ export function ResetPasswordForm() {
         </p>
       )}
       <Button type="submit" disabled={pending}>
-        {pending ? "Guardando…" : "Guardar contraseña"}
+        {pending ? 'Guardando…' : 'Guardar contraseña'}
       </Button>
     </form>
   );

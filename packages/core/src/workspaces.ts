@@ -16,8 +16,7 @@ export type Workspace = {
 };
 
 export function homeFor(workspace: Workspace | null): string {
-  if (!workspace || !workspace.has_profile) return "/onboarding";
-  if (workspace.staff.length > 0)
-    return workspace.aal === "aal2" ? "/panel" : "/seguridad/mfa";
-  return "/inicio";
+  if (!workspace || !workspace.has_profile) return '/onboarding';
+  if (workspace.staff.length > 0) return workspace.aal === 'aal2' ? '/panel' : '/seguridad/mfa';
+  return '/inicio';
 }

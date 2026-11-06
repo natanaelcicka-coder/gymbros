@@ -1,13 +1,7 @@
 // GENERADO por tools/db/gen-types.mjs a partir de supabase/migrations. No editar a mano.
 // Para regenerarlo: pnpm db:types:local   (o pnpm db:types, con Supabase local)
 
-export type Json =
-  | string
-  | number
-  | boolean
-  | null
-  | { [key: string]: Json | undefined }
-  | Json[];
+export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 
 export type Database = {
   public: {
@@ -1623,7 +1617,7 @@ export type Database = {
         Args: {
           p_limit?: number;
         };
-        Returns: Database["public"]["Tables"]["notification_deliveries"]["Row"][];
+        Returns: Database['public']['Tables']['notification_deliveries']['Row'][];
       };
       svc_complete_delivery: {
         Args: {

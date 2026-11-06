@@ -1,6 +1,6 @@
-"use server";
+'use server';
 
-import { redirect } from "next/navigation";
+import { redirect } from 'next/navigation';
 import {
   forgotPasswordSchema,
   homeFor,
@@ -8,36 +8,26 @@ import {
   safeNextPath,
   signInSchema,
   signUpSchema,
-} from "@gymbros/core";
-import { createClient } from "@/lib/supabase/server";
-import { getWorkspaces } from "@/server/workspaces";
+} from '@gymbros/core';
+import { createClient } from '@/lib/supabase/server';
+import { getWorkspaces } from '@/server/workspaces';
 
 export type AuthState = { error?: string; notice?: string };
 
 // Mensajes genéricos: nunca revelan si un email existe (AGENTS.md §2 y 05 §4).
-const LOGIN_ERROR = "Email o contraseña incorrectos.";
-const RESET_NOTICE =
-  "Si el email está registrado, te mandamos un link para crear una contraseña nueva.";
-const SIGNUP_NOTICE =
-  "Si el email es nuevo, te mandamos un link para confirmar la cuenta. Revisá tu correo y el spam.";
+const LOGIN_ERROR = 'Email o contraseña incorrectos.';
+const RESET_NOTICE = 'Si el email está registrado, te mandamos un link para crear una contraseña nueva.';
+const SIGNUP_NOTICE = 'Si el email es nuevo, te mandamos un link para confirmar la cuenta. Revisá tu correo y el spam.';
 
-const appUrl = () =>
-  (process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000").replace(
-    /\/$/,
-    "",
-  );
+const appUrl = () => (process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000').replace(/\/$/, '');
 const field = (formData: FormData, key: string) =>
-  typeof formData.get(key) === "string" ? String(formData.get(key)) : "";
-const requestedNext = (formData: FormData) =>
-  safeNextPath(field(formData, "next"), "/inicio");
+  typeof formData.get(key) === 'string' ? String(formData.get(key)) : '';
+const requestedNext = (formData: FormData) => safeNextPath(field(formData, 'next'), '/inicio');
 
-export async function signIn(
-  _prev: AuthState,
-  formData: FormData,
-): Promise<AuthState> {
+export async function signIn(_prev: AuthState, formData: FormData): Promise<AuthState> {
   const parsed = signInSchema.safeParse({
-    email: field(formData, "email"),
-    password: field(formData, "password"),
+    email: field(formData, 'email'),
+    password: field(formData, 'password'),
   });
   if (!parsed.success) return { error: LOGIN_ERROR };
 
@@ -46,20 +36,17 @@ export async function signIn(
   if (error) return { error: LOGIN_ERROR };
 
   const next = requestedNext(formData);
-  redirect(field(formData, "next") ? next : homeFor(await getWorkspaces()));
+  redirect(field(formData, 'next') ? next : homeFor(await getWorkspaces()));
 }
 
-export async function signUp(
-  _prev: AuthState,
-  formData: FormData,
-): Promise<AuthState> {
+export async function signUp(_prev: AuthState, formData: FormData): Promise<AuthState> {
   const parsed = signUpSchema.safeParse({
-    email: field(formData, "email"),
-    password: field(formData, "password"),
+    email: field(formData, 'email'),
+    password: field(formData, 'password'),
   });
   if (!parsed.success)
     return {
-      error: "Revisá el email y usá una contraseña de al menos 10 caracteres.",
+      error: 'Revisá el email y usá una contraseña de al menos 10 caracteres.',
     };
 
   const next = requestedNext(formData);
@@ -74,31 +61,24 @@ export async function signUp(
   return { notice: SIGNUP_NOTICE };
 }
 
-export async function signInWithGoogle(
-  _prev: AuthState,
-  formData: FormData,
-): Promise<AuthState> {
+export async function signInWithGoogle(_prev: AuthState, formData: FormData): Promise<AuthState> {
   const next = requestedNext(formData);
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signInWithOAuth({
-    provider: "google",
+    provider: 'google',
     options: {
       redirectTo: `${appUrl()}/auth/callback?next=${encodeURIComponent(next)}`,
     },
   });
-  if (error || !data.url)
-    return { error: "No pudimos abrir Google. Probá de nuevo." };
+  if (error || !data.url) return { error: 'No pudimos abrir Google. Probá de nuevo.' };
   redirect(data.url);
 }
 
-export async function forgotPassword(
-  _prev: AuthState,
-  formData: FormData,
-): Promise<AuthState> {
+export async function forgotPassword(_prev: AuthState, formData: FormData): Promise<AuthState> {
   const parsed = forgotPasswordSchema.safeParse({
-    email: field(formData, "email"),
+    email: field(formData, 'email'),
   });
-  if (!parsed.success) return { error: "Revisá el email." };
+  if (!parsed.success) return { error: 'Revisá el email.' };
 
   const supabase = await createClient();
   await supabase.auth.resetPasswordForEmail(parsed.data.email, {
@@ -107,15 +87,11 @@ export async function forgotPassword(
   return { notice: RESET_NOTICE }; // siempre el mismo mensaje, exista o no la cuenta
 }
 
-export async function resetPassword(
-  _prev: AuthState,
-  formData: FormData,
-): Promise<AuthState> {
+export async function resetPassword(_prev: AuthState, formData: FormData): Promise<AuthState> {
   const parsed = resetPasswordSchema.safeParse({
-    password: field(formData, "password"),
+    password: field(formData, 'password'),
   });
-  if (!parsed.success)
-    return { error: "Usá una contraseña de al menos 10 caracteres." };
+  if (!parsed.success) return { error: 'Usá una contraseña de al menos 10 caracteres.' };
 
   const supabase = await createClient();
   const { error } = await supabase.auth.updateUser({
@@ -132,11 +108,11 @@ export async function resetPassword(
 export async function signOut(): Promise<void> {
   const supabase = await createClient();
   await supabase.auth.signOut();
-  redirect("/login");
+  redirect('/login');
 }
 
 export async function signOutEverywhere(): Promise<void> {
   const supabase = await createClient();
-  await supabase.auth.signOut({ scope: "global" });
-  redirect("/login");
+  await supabase.auth.signOut({ scope: 'global' });
+  redirect('/login');
 }

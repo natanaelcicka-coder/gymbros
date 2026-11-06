@@ -1,7 +1,7 @@
-import type { Metadata } from "next";
-import { ResetPasswordForm } from "./reset-password-form";
+import type { Metadata } from 'next';
+import { ResetPasswordForm } from './reset-password-form';
 
-export const metadata: Metadata = { title: "Contraseña nueva" };
+export const metadata: Metadata = { title: 'Contraseña nueva' };
 
 export default function ResetPasswordPage() {
   return (
