@@ -1064,5 +1064,11 @@ if (paidInv) {
   ok((await err(() => as(U.ownerA, 'aal2', `select public.void_invoice($1,$2,'motivo de prueba')`, [gA, paidInv.id])))?.includes('INVOICE_HAS_PAYMENTS'), 'no se anula una cuota con pagos');
 } else { ok(true, 'sin cuota con pagos vivos'); }
 
+// T34 · Avisos: marcar como leídos
+ok((await as(U.athlete, 'aal1', `select public.mark_notifications_read(null) r`)).rows[0].r >= 1, 'marca sus avisos como leídos');
+ok((await as(U.athlete, 'aal1', `select public.mark_notifications_read(null) r`)).rows[0].r === 0, 'no vuelve a marcarlos');
+await as(U.athlete, 'aal1', `select public.mark_notifications_read(null)`);
+ok((await db.query(`select count(*)::int n from public.notifications where read_at is not null`)).rows[0].n > 0, 'quedan con fecha de lectura');
+
 console.log(`\n${pass} OK, ${fail} fallas`);
 process.exit(fail ? 1 : 0);

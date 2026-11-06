@@ -1753,6 +1753,12 @@ export type Database = {
         };
         Returns: Json;
       };
+      mark_notifications_read: {
+        Args: {
+          p_ids?: string[];
+        };
+        Returns: number;
+      };
       my_workspaces: {
         Args: never;
         Returns: Json;
