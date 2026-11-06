@@ -1166,6 +1166,29 @@ ok((await db.query(`select count(*)::int n from public.audit_logs where action='
 for (let i = 0; i < 9; i++) await as(U.ownerA, 'aal2', `select public.export_members($1)`, [gA]);
 ok((await err(() => as(U.ownerA, 'aal2', `select public.export_members($1)`, [gA])))?.includes('RATE_LIMITED'), 'el export tiene tope diario');
 
+// T39 · Avisos: una cuota por vencer avisa una sola vez y sin datos personales
+let soonMembership = (await db.query(`select ms.id from public.memberships ms
+  where ms.gym_id=$1 and ms.gym_member_id=$2 and ms.status='active' limit 1`, [gA, m1id])).rows[0];
+if (!soonMembership) {
+  const planForJuan = (await db.query(`select id from public.gym_plans where gym_id=$1 and active order by created_at limit 1`, [gA])).rows[0].id;
+  soonMembership = {
+    id: (await as(U.ownerA, 'aal2', `select public.create_membership($1,$2,$3,current_date) as id`, [gA, m1id, planForJuan])).rows[0].id,
+  };
+}
+const soonInvoice = (await db.query(`insert into public.invoices
+  (gym_id, gym_member_id, membership_id, period_index, period_start, period_end, due_date, amount, currency, plan_price_id)
+  values ($1,$2,$3,97,(now() at time zone 'America/Argentina/Buenos_Aires')::date,
+          (now() at time zone 'America/Argentina/Buenos_Aires')::date + 30,
+          (now() at time zone 'America/Argentina/Buenos_Aires')::date
+            + (select due_soon_days from public.gym_settings where gym_id=$1),1000,'ARS',$4)
+  returning id`, [gA, m1id, soonMembership.id, anyPrice])).rows[0].id;
+await db.query(`select private.job_due_reminders()`);
+await db.query(`select private.job_due_reminders()`);
+ok((await db.query(`select count(*)::int n from public.notifications where dedupe_key=$1`, [`due_soon:${soonInvoice}`])).rows[0].n === 1, 'un aviso en la app, aunque el job corra dos veces');
+const soonChannels = (await db.query(`select channel, count(*)::int n from public.notification_deliveries where dedupe_key like $1 group by channel`, [`due_soon:${soonInvoice}:%`])).rows;
+ok(soonChannels.length === 2 && soonChannels.every((row) => row.n === 1), 'un email y un push, sin duplicados');
+ok((await db.query(`select count(*)::int n from public.notification_deliveries where payload ?| array['phone','email','phone_hint','medical','health']`)).rows[0].n === 0, 'los avisos no llevan teléfonos ni datos de salud');
+
 console.log(`\n${pass} OK, ${fail} fallas`);
 process.exit(fail ? 1 : 0);
 

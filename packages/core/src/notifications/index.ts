@@ -107,6 +107,17 @@ const templates: Record<string, (p: Payload) => EmailMessage> = {
       html: layout('Estado del gimnasio', lines),
     };
   },
+  'gym_join_request.v1': (p) => {
+    const lines = [
+      `${p.member_name} pidió sumarse a ${p.gym_name} desde la app.`,
+      'Entrá al panel para aprobarlo o rechazarlo.',
+    ];
+    return {
+      subject: 'Nuevo pedido de ingreso',
+      text: lines.join('\n'),
+      html: layout('Nuevo pedido de ingreso', lines, { label: 'Ver solicitudes', path: '/panel' }),
+    };
+  },
   'membership_cancelled.v1': (p) => {
     const lines = [
       `Registramos la baja de tu plan ${p.plan_name} en ${p.gym_name}.`,

@@ -61,6 +61,11 @@ async function recipientEmail(db: Db, d: Delivery): Promise<string | null> {
 }
 
 async function deliverEmail(db: Db, d: Delivery): Promise<Result> {
+  // En local sin clave no se intenta: el aviso queda skipped y en el log va solo el id.
+  if (!process.env.RESEND_API_KEY) {
+    console.warn('deliveries: email skipped (sin RESEND_API_KEY)', d.id);
+    return { status: 'skipped' };
+  }
   if (!(await wantsChannel(db, d.user_id, 'email'))) return { status: 'skipped' };
   const to = await recipientEmail(db, d);
   if (!to) return { status: 'skipped' };
@@ -82,6 +87,10 @@ async function deliverEmail(db: Db, d: Delivery): Promise<Result> {
 
 async function deliverPush(db: Db, d: Delivery): Promise<Result> {
   if (!d.user_id || !(await wantsChannel(db, d.user_id, 'push'))) return { status: 'skipped' };
+  if (!process.env.VAPID_PRIVATE_KEY || !process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY) {
+    console.warn('deliveries: push skipped (sin claves VAPID)', d.id);
+    return { status: 'skipped' };
+  }
   const { data: subs } = await db
     .from('push_subscriptions')
     .select('id, endpoint, p256dh, auth_secret')

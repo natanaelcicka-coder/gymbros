@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { NotificationBell } from '@/components/notification-bell';
 import { getWorkspaces } from '@/server/workspaces';
 
 const ROLE_LABEL: Record<string, string> = { owner: 'Dueño', reception: 'Recepción', trainer: 'Entrenador' };
@@ -59,6 +60,7 @@ export default async function GymLayout({
         <Link className="ml-auto text-sm underline" href="/perfil">
           Mi perfil
         </Link>
+        <NotificationBell />
       </header>
 
       <div className="flex flex-1 flex-col md:flex-row">
