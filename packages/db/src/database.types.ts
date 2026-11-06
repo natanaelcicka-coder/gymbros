@@ -1793,6 +1793,12 @@ export type Database = {
         };
         Returns: number;
       };
+      my_gym_access: {
+        Args: {
+          p_gym_id: string;
+        };
+        Returns: Json;
+      };
       my_workspaces: {
         Args: never;
         Returns: Json;

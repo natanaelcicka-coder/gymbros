@@ -49,11 +49,14 @@ export default async function MembersPage({
   if (!gym) notFound();
   const isOwner = gym.role === 'owner';
 
+  const supabase = await createClient();
+  const { data: accessData } = await supabase.rpc('my_gym_access', { p_gym_id: gym.gym_id });
+  const writable = (accessData as { writable?: boolean } | null)?.writable !== false;
+
   const query = q.trim();
   const hmac = query.length >= 6 ? asPhoneHmac(query) : null;
   const offset = (Math.max(1, Number(page) || 1) - 1) * PAGE_SIZE;
 
-  const supabase = await createClient();
   const { data, error } = await supabase.rpc('search_gym_members', {
     p_gym_id: gym.gym_id,
     p_query: (hmac ? null : query.length >= 2 ? query : null) as unknown as string,
@@ -109,9 +112,19 @@ export default async function MembersPage({
     <div className="grid gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <h1 className="text-2xl font-semibold">Socios</h1>
-        <Button asChild>
-          <Link href={`${base}/nuevo`}>Cargar socio</Link>
-        </Button>
+        {writable ? (
+          <Button asChild>
+            <Link href={`${base}/nuevo`}>Cargar socio</Link>
+          </Button>
+        ) : (
+          <span
+            aria-disabled
+            title="El gimnasio está suspendido: no se pueden cargar socios."
+            className="rounded-md border px-3 py-2 text-sm text-muted-foreground"
+          >
+            Cargar socio (suspendido)
+          </span>
+        )}
       </div>
 
       <MemberSearch slug={slug} initial={query} />

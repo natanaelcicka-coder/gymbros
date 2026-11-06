@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { NotificationBell } from '@/components/notification-bell';
+import { createClient } from '@/lib/supabase/server';
+import { SUPPORT_EMAIL } from '@/lib/support';
 import { getWorkspaces } from '@/server/workspaces';
 
 const ROLE_LABEL: Record<string, string> = { owner: 'Dueño', reception: 'Recepción', trainer: 'Entrenador' };
@@ -14,6 +16,7 @@ const NAV: { href: string; label: string; roles: string[]; ready?: boolean }[] =
   { href: '/morosos', label: 'Morosos', roles: ['owner', 'reception'], ready: true },
   { href: '/en-riesgo', label: 'En riesgo', roles: ['owner', 'reception'], ready: true },
   { href: '/planes', label: 'Planes', roles: ['owner'], ready: true },
+  { href: '/plan-gymbros', label: 'Plan GymBrOS', roles: ['owner'], ready: true },
   { href: '/reportes', label: 'Reportes', roles: ['owner'], ready: true },
   { href: '/checkin', label: 'Check-in', roles: ['owner', 'reception', 'trainer'], ready: true },
   { href: '/equipo', label: 'Equipo', roles: ['owner'], ready: true },
@@ -34,6 +37,10 @@ export default async function GymLayout({
   if (!current) notFound();
 
   const items = NAV.filter((item) => item.roles.includes(current.role));
+
+  const supabase = await createClient();
+  const { data: accessData } = await supabase.rpc('my_gym_access', { p_gym_id: current.gym_id });
+  const writable = (accessData as { writable?: boolean } | null)?.writable !== false;
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -62,6 +69,13 @@ export default async function GymLayout({
         </Link>
         <NotificationBell />
       </header>
+
+      {!writable && (
+        <p className="border-b border-destructive/40 bg-destructive/10 px-4 py-3 text-sm" role="status">
+          <strong>Tu gimnasio está suspendido en GymBrOS.</strong> Podés ver y exportar tus datos, pero no cargar
+          cambios. Escribinos a {SUPPORT_EMAIL}.
+        </p>
+      )}
 
       <div className="flex flex-1 flex-col md:flex-row">
         <nav aria-label="Secciones" className="border-b p-2 md:w-56 md:border-b-0 md:border-r">

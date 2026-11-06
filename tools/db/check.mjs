@@ -1189,6 +1189,26 @@ const soonChannels = (await db.query(`select channel, count(*)::int n from publi
 ok(soonChannels.length === 2 && soonChannels.every((row) => row.n === 1), 'un email y un push, sin duplicados');
 ok((await db.query(`select count(*)::int n from public.notification_deliveries where payload ?| array['phone','email','phone_hint','medical','health']`)).rows[0].n === 0, 'los avisos no llevan teléfonos ni datos de salud');
 
+// T40 · Plan GymBrOS: banner y bloqueos usan el mismo estado que la RPC
+const planIdA = (await db.query(`select id from public.gym_plans where gym_id=$1 and active limit 1`, [gA])).rows[0].id;
+const accessA = (await as(U.recA, 'aal2', `select public.my_gym_access($1) a`, [gA])).rows[0].a;
+const activeNow = (await db.query(`select private.gym_active_member_count($1)::int n`, [gA])).rows[0].n;
+ok(accessA.writable === true && accessA.status === 'active', 'un gimnasio al día es editable');
+ok(accessA.active_members === activeNow, 'el uso del plan coincide con los socios activos');
+ok((await as(invited, 'aal2', `select public.my_gym_access($1) a`, [gA])).rows[0].a.writable === true, 'el entrenador ve el estado del gimnasio');
+ok((await err(() => as(U.ownerB, 'aal2', `select public.my_gym_access($1)`, [gA])))?.includes('FORBIDDEN'), 'B no ve el estado de A');
+
+await db.query(`update public.gyms set status='suspended' where id=$1`, [gA]);
+ok((await as(U.recA, 'aal2', `select public.my_gym_access($1) a`, [gA])).rows[0].a.writable === false, 'un gimnasio suspendido no es editable');
+ok((await err(() => as(U.ownerA, 'aal2', `select public.create_membership($1,$2,$3,current_date)`, [gA, m1id, planIdA])))?.includes('GYM_NOT_WRITABLE'), 'suspendido no permite dar de alta');
+await db.query(`update public.gyms set status='active' where id=$1`, [gA]);
+
+const subStatus = (await db.query(`select status from public.gym_saas_subscriptions where gym_id=$1`, [gA])).rows[0].status;
+await db.query(`update public.gym_saas_subscriptions set status='suspended' where gym_id=$1`, [gA]);
+ok((await as(U.ownerA, 'aal2', `select public.my_gym_access($1) a`, [gA])).rows[0].a.writable === false, 'una suscripción suspendida bloquea el panel');
+await db.query(`update public.gym_saas_subscriptions set status=$2 where gym_id=$1`, [gA, subStatus]);
+ok((await as(U.ownerA, 'aal2', `select public.my_gym_access($1) a`, [gA])).rows[0].a.writable === true, 'al regularizarla vuelve a habilitarse');
+
 console.log(`\n${pass} OK, ${fail} fallas`);
 process.exit(fail ? 1 : 0);
 

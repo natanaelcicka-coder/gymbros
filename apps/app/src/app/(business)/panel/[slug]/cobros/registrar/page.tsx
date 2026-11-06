@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
+import { SUPPORT_EMAIL } from '@/lib/support';
 import { getWorkspaces } from '@/server/workspaces';
 import { PaymentForm } from './payment-form';
 
@@ -23,6 +24,21 @@ export default async function RegisterPaymentPage({
   if (!gym || gym.role === 'trainer') notFound();
 
   const supabase = await createClient();
+  const { data: accessData } = await supabase.rpc('my_gym_access', { p_gym_id: gym.gym_id });
+  if ((accessData as { writable?: boolean } | null)?.writable === false) {
+    return (
+      <div className="grid max-w-md gap-3">
+        <Link className="text-sm underline" href={`/panel/${slug}`}>
+          ← Panel
+        </Link>
+        <h1 className="text-2xl font-semibold">Registrar cobro</h1>
+        <p className="text-sm text-muted-foreground">
+          El gimnasio está suspendido o la suscripción venció: no se pueden registrar cobros. Escribinos a{' '}
+          {SUPPORT_EMAIL}.
+        </p>
+      </div>
+    );
+  }
 
   if (!socio) {
     return (
