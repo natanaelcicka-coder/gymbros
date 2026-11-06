@@ -10,6 +10,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         <span className="font-semibold">GymBrOS Admin</span>
         <span className="rounded-full border px-2 py-0.5 text-xs text-muted-foreground">{platformRole}</span>
         <nav aria-label="Secciones" className="flex flex-wrap gap-3 text-sm">
+          <Link className="underline" href="/">
+            Inicio
+          </Link>
           <Link className="underline" href="/gimnasios">
             Gimnasios
           </Link>
@@ -27,6 +30,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           </Link>
           <Link className="underline" href="/equipo">
             Equipo
+          </Link>
+          <Link className="underline" href="/operacion">
+            Operación
           </Link>
         </nav>
       </header>

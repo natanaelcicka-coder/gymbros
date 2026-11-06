@@ -1626,6 +1626,10 @@ export type Database = {
         };
         Returns: Json;
       };
+      admin_delivery_stats: {
+        Args: never;
+        Returns: Json;
+      };
       admin_extend_trial: {
         Args: {
           p_gym_id: string;
@@ -1647,6 +1651,12 @@ export type Database = {
           p_period_end: string;
           p_due_date: string;
           p_amount?: number;
+        };
+        Returns: Json;
+      };
+      admin_job_runs: {
+        Args: {
+          p_limit?: number;
         };
         Returns: Json;
       };
@@ -1676,6 +1686,10 @@ export type Database = {
           p_user_id?: string;
           p_gym_id?: string;
         };
+        Returns: Json;
+      };
+      admin_overview: {
+        Args: never;
         Returns: Json;
       };
       admin_register_saas_payment: {

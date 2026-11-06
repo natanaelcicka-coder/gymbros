@@ -1302,6 +1302,27 @@ ok(notesList.length === 1 && notesList[0].body_encrypted === 'v1:nota-de-prueba'
 ok((await err(() => as(U.admin, 'aal2', `select public.admin_list_support_notes(null, null)`)))?.includes('INVALID_INPUT'), 'la lista pide destinatario');
 ok((await db.query(`select count(*)::int n from public.audit_logs where action in ('admin.user_search','admin.support_note')`)).rows[0].n >= 2, 'búsqueda y notas quedan auditadas');
 
+// T45 · Dashboard y operación
+const overview = (await as(U.admin, 'aal2', `select public.admin_overview() o`)).rows[0].o;
+const mrrSql = (await db.query(`select coalesce(sum(coalesce(s.price_override, p.monthly_price)),0)::numeric(12,2)::text v
+  from public.gym_saas_subscriptions s join public.saas_plans p on p.code = s.plan_code
+ where s.status in ('active','past_due')`)).rows[0].v;
+ok(overview.mrr === mrrSql, 'el MRR coincide con la suma de las suscripciones vigentes');
+ok(Object.values(overview.gyms_by_status).reduce((a, b) => a + b, 0) >= 2, 'cuenta los gimnasios por estado');
+const jobsRun = (await as(U.admin, 'aal2', `select public.admin_job_runs(10) r`)).rows[0].r;
+ok(jobsRun.length >= 1 && 'job' in jobsRun[0], 'lista las últimas tareas');
+ok((await err(() => as(U.admin, 'aal2', `select public.admin_job_runs(0)`)))?.includes('INVALID_INPUT'), 'el límite de tareas tiene rango');
+const deliveryStats = (await as(U.admin, 'aal2', `select public.admin_delivery_stats() s`)).rows[0].s;
+ok(deliveryStats.failed === (await db.query(`select count(*)::int n from public.notification_deliveries where status='failed'`)).rows[0].n, 'las estadísticas de avisos coinciden');
+ok((await err(() => as(finUser, 'aal2', `select public.admin_job_runs(10)`)))?.includes('FORBIDDEN'), 'finanzas no ve la operación');
+
+// Ninguna función admin_* toca el dinero de los socios (AGENTS.md §2.7).
+const adminFns = (await db.query(`select p.proname, p.prosrc from pg_proc p
+  join pg_namespace n on n.oid = p.pronamespace
+ where n.nspname = 'public' and p.proname like 'admin!_%' escape '!'`)).rows;
+const memberMoney = /\m(payments|payment_allocations|payment_voids|invoices|invoice_balances|invoice_adjustments|member_credits|gym_plan_prices)\M/;
+ok(adminFns.length >= 10 && adminFns.every((fn) => !memberMoney.test(fn.prosrc)), 'ninguna función admin_* lee el dinero de los socios');
+
 console.log(`\n${pass} OK, ${fail} fallas`);
 process.exit(fail ? 1 : 0);
 
