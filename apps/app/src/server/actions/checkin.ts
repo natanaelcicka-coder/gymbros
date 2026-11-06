@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
 import { toUserError } from '@/lib/errors';
+import { qrDataUrl } from '@/server/qr';
 
 export type CheckinState = { error?: string; ok?: boolean };
 
@@ -45,4 +46,29 @@ export async function manualCheckinAction(_prev: CheckinState, formData: FormDat
 
   revalidatePath('/panel');
   return { ok: true };
+}
+
+export type KioskToken = { qr?: string; error?: string };
+export type RecentCheckin = { display_name: string; access_status: string; created_at: string };
+
+/** El kiosco pide un token nuevo cada 30 s y lo dibuja (T35). */
+export async function issueTokenAction(gymId: string, branchId: string): Promise<KioskToken> {
+  const parsed = z.object({ gymId: z.uuid(), branchId: z.uuid() }).safeParse({ gymId, branchId });
+  if (!parsed.success) return { error: 'Elegí una sucursal.' };
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc('issue_checkin_token', { p_branch_id: parsed.data.branchId });
+  if (error) return { error: toUserError(error).message };
+
+  const token = (data as { token?: string } | null)?.token;
+  if (!token) return { error: 'No pudimos generar el código.' };
+  return { qr: await qrDataUrl(`/c/${token}`) };
+}
+
+/** Últimos ingresos de la sucursal para mostrar en grande. */
+export async function recentCheckinsAction(branchId: string): Promise<RecentCheckin[]> {
+  const supabase = await createClient();
+  const since = new Date(Date.now() - 2 * 60 * 1000).toISOString();
+  const { data } = await supabase.rpc('recent_checkins', { p_branch_id: branchId, p_since: since });
+  return (data as RecentCheckin[] | null) ?? [];
 }

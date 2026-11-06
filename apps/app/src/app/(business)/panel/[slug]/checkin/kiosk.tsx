@@ -1,0 +1,92 @@
+'use client';
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AlertTriangle, CheckCircle2, XCircle } from 'lucide-react';
+import { issueTokenAction, recentCheckinsAction, type RecentCheckin } from '@/server/actions/checkin';
+
+const ICONS = { green: CheckCircle2, yellow: AlertTriangle, red: XCircle } as const;
+const COLORS = { green: 'text-success', yellow: 'text-warning', red: 'text-destructive' } as const;
+
+export function CheckinKiosk({ gymId, branchId }: { gymId: string; branchId: string }) {
+  const [qr, setQr] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [last, setLast] = useState<RecentCheckin | null>(null);
+  const shownAt = useRef(0);
+
+  const refreshToken = useCallback(async () => {
+    const result = await issueTokenAction(gymId, branchId);
+    if (result.error) setError(result.error);
+    else {
+      setError(null);
+      setQr(result.qr ?? null);
+    }
+  }, [gymId, branchId]);
+
+  useEffect(() => {
+    queueMicrotask(() => void refreshToken());
+    const timer = setInterval(() => void refreshToken(), 30_000);
+    return () => clearInterval(timer);
+  }, [refreshToken]);
+
+  useEffect(() => {
+    const timer = setInterval(async () => {
+      const rows = await recentCheckinsAction(branchId);
+      const newest = rows[0];
+      // Se muestra 6 s cada ingreso nuevo; el mismo no se repite.
+      if (newest && newest.created_at !== last?.created_at && Date.now() - shownAt.current > 6_000) {
+        shownAt.current = Date.now();
+        setLast(newest);
+        setTimeout(() => setLast(null), 6_000);
+      }
+    }, 2_000);
+    return () => clearInterval(timer);
+  }, [branchId, last?.created_at]);
+
+  async function fullscreen() {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await document.documentElement.requestFullscreen();
+    // atajo: el Wake Lock se pierde al cambiar de pestaña; se vuelve a pedir al tocar de nuevo.
+    const wakeLock = (navigator as Navigator & { wakeLock?: { request: (t: string) => Promise<unknown> } }).wakeLock;
+    if (wakeLock) await wakeLock.request('screen').catch(() => {});
+  }
+
+  const Icon = last ? (ICONS[last.access_status as keyof typeof ICONS] ?? ICONS.red) : null;
+
+  return (
+    <div className="grid min-h-screen place-items-center gap-6 bg-[#0b0f0c] p-6 text-center text-white">
+      {last && Icon ? (
+        <div className="grid gap-3">
+          <Icon className={`mx-auto size-24 ${COLORS[last.access_status as keyof typeof COLORS] ?? COLORS.red}`} />
+          <p className="text-5xl font-semibold">{last.display_name}</p>
+          <p className="text-2xl">
+            {last.access_status === 'green'
+              ? 'Al día'
+              : last.access_status === 'yellow'
+                ? 'Vence pronto'
+                : 'Cuota vencida'}
+          </p>
+        </div>
+      ) : qr ? (
+        <div className="grid gap-3">
+          <p className="text-2xl">Escaneá para registrar tu ingreso</p>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={qr}
+            alt="Código QR para el check-in"
+            className="mx-auto rounded-lg bg-white p-3"
+            width={320}
+            height={320}
+          />
+          <p className="text-sm text-neutral-400">El código cambia cada 30 segundos.</p>
+        </div>
+      ) : (
+        <p className="text-xl">{error ?? 'Generando el código…'}</p>
+      )}
+
+      <button type="button" onClick={fullscreen} className="rounded-md border border-white/30 px-4 py-2 text-sm">
+        Pantalla completa
+      </button>
+    </div>
+  );
+}
+
