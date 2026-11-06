@@ -84,6 +84,14 @@ export default async function MemberPage({ params }: { params: Promise<{ slug: s
           ← Socios
         </Link>
         <h1 className="text-2xl font-semibold">{member.display_name}</h1>
+        {canEdit && (
+          <Link
+            className="w-fit rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground"
+            href={'/panel/' + slug + '/cobros/registrar?socio=' + member.gym_member_id}
+          >
+            Cobrar
+          </Link>
+        )}
         <div className="flex flex-wrap items-center gap-3">
           <AccessBadge status={member.access_status} />
           <span className="text-sm text-muted-foreground">
