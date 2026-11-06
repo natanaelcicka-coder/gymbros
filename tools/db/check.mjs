@@ -889,6 +889,50 @@ ok((await db.query(`select status from public.gym_members where id=$1`, [r11.gym
 await as(U.recA, 'aal2', `select public.unarchive_gym_member($1,$2)`, [gA, r11.gym_member_id]);
 ok((await db.query(`select status from public.gym_members where id=$1`, [r11.gym_member_id])).rows[0].status === 'active', 'desarchiva la ficha');
 
+// T17 · Link del gimnasio (QR) y solicitudes de ingreso
+const joiner = '00000000-0000-0000-0000-0000000000d1';
+const joiner2 = '00000000-0000-0000-0000-0000000000d2';
+for (const [id, email] of [[joiner, 'joiner@x.com'], [joiner2, 'joiner2@x.com']]) {
+  await db.query(`insert into auth.users(id,email,email_confirmed_at) values ($1,$2,now())`, [id, email]);
+  await as(id, 'aal1', `select public.upsert_my_profile('${email.split('@')[0]}',true,'t1','p1')`);
+}
+
+const linkToken = (await as(U.recA, 'aal2', `select public.create_join_link($1) t`, [gA])).rows[0].t;
+ok(typeof linkToken === 'string' && linkToken.length === 64, 'recepción genera el link del gimnasio');
+ok((await err(() => as(invited, 'aal2', `select public.create_join_link($1)`, [gA])))?.includes('FORBIDDEN'), 'el entrenador no genera el link');
+ok((await as(joiner, 'aal1', `select public.preview_join_link($1) r`, [linkToken])).rows[0].r.gym_name === 'Gym A Renombrado', 'la vista previa muestra el gimnasio');
+ok((await err(() => as(joiner, 'aal1', `select public.preview_join_link('0')`)))?.includes('TOKEN_INVALID'), 'token inválido');
+const second = (await as(U.recA, 'aal2', `select public.create_join_link($1) t`, [gA])).rows[0].t;
+ok((await err(() => as(joiner, 'aal1', `select public.preview_join_link($1)`, [linkToken])))?.includes('TOKEN_INVALID'), 'el link viejo se revoca');
+
+ok((await as(joiner, 'aal1', `select public.request_join($1,true) r`, [second])).rows[0].r.status === 'pending', 'pide ingreso con el teléfono');
+ok((await as(joiner, 'aal1', `select public.request_join($1,true) r`, [second])).rows[0].r.status === 'pending', 'pedir dos veces no duplica');
+const pendingReq = (await db.query(`select count(*)::int n from public.gym_join_requests where gym_id=$1 and user_id=$2`, [gA, joiner])).rows[0].n;
+ok(pendingReq === 1, 'una sola solicitud pendiente');
+ok((await as(U.ownerA, 'aal2', `select count(*)::int n from public.notifications where template='gym_join_request.v1'`)).rows[0].n >= 1, 'avisa al equipo en la app');
+ok((await err(() => as(invited, 'aal2', `select public.resolve_join_request($1,(select id from public.gym_join_requests where user_id=$2),'approve')`, [gA, joiner])))?.includes('FORBIDDEN'), 'el entrenador no resuelve solicitudes');
+
+const req1 = (await db.query(`select id from public.gym_join_requests where gym_id=$1 and user_id=$2`, [gA, joiner])).rows[0].id;
+const approved = (await as(U.recA, 'aal2', `select public.resolve_join_request($1,$2,'approve') r`, [gA, req1])).rows[0].r;
+ok(approved.status === 'approved' && !!approved.gym_member_id, 'la recepción aprueba y crea la ficha');
+ok((await db.query(`select source, user_id from public.gym_members where id=$1`, [approved.gym_member_id])).rows[0].source === 'join_request', 'la ficha queda con source join_request');
+ok((await err(() => as(joiner, 'aal1', `select public.request_join($1,false)`, [second])))?.includes('ALREADY_LINKED'), 'ya vinculado no puede volver a pedir');
+
+await as(joiner2, 'aal1', `select public.request_join($1,false)`, [second]);
+const req2 = (await db.query(`select id from public.gym_join_requests where gym_id=$1 and user_id=$2`, [gA, joiner2])).rows[0].id;
+const linked = (await as(U.recA, 'aal2', `select public.resolve_join_request($1,$2,'approve',$3) r`, [gA, req2, r11.gym_member_id])).rows[0].r;
+ok(linked.gym_member_id === r11.gym_member_id, 'aprobar puede vincular una ficha existente');
+ok((await db.query(`select user_id from public.gym_members where id=$1`, [r11.gym_member_id])).rows[0].user_id === joiner2, 'la ficha existente queda vinculada');
+
+const joiner3 = '00000000-0000-0000-0000-0000000000d3';
+await db.query(`insert into auth.users(id,email,email_confirmed_at) values ($1,'joiner3@x.com',now())`, [joiner3]);
+await as(joiner3, 'aal1', `select public.upsert_my_profile('joiner3',true,'t1','p1')`);
+await as(joiner3, 'aal1', `select public.request_join($1,false)`, [second]);
+const req3 = (await db.query(`select id from public.gym_join_requests where gym_id=$1 and user_id=$2`, [gA, joiner3])).rows[0].id;
+await as(U.recA, 'aal2', `select public.resolve_join_request($1,$2,'reject')`, [gA, req3]);
+ok((await db.query(`select status from public.gym_join_requests where id=$1`, [req3])).rows[0].status === 'rejected', 'la recepción rechaza la solicitud');
+ok((await err(() => as(U.ownerB, 'aal2', `select public.resolve_join_request($1,$2,'approve')`, [gA, req3])))?.includes('FORBIDDEN'), 'B no resuelve solicitudes de A');
+
 console.log(`\n${pass} OK, ${fail} fallas`);
 process.exit(fail ? 1 : 0);
 

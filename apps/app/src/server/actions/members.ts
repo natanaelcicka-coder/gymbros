@@ -119,13 +119,11 @@ export async function archiveMemberAction(_prev: MemberFormState, formData: Form
 }
 
 export async function unarchiveMemberAction(_prev: MemberFormState, formData: FormData): Promise<MemberFormState> {
-  const parsed = z
-    .object({ gymId: z.uuid(), slug: z.string(), memberId: z.uuid() })
-    .safeParse({
-      gymId: field(formData, 'gymId'),
-      slug: field(formData, 'slug'),
-      memberId: field(formData, 'memberId'),
-    });
+  const parsed = z.object({ gymId: z.uuid(), slug: z.string(), memberId: z.uuid() }).safeParse({
+    gymId: field(formData, 'gymId'),
+    slug: field(formData, 'slug'),
+    memberId: field(formData, 'memberId'),
+  });
   if (!parsed.success) return { error: 'Revisá los datos.' };
 
   const supabase = await createClient();

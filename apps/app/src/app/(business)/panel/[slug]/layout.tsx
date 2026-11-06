@@ -8,6 +8,7 @@ const ROLE_LABEL: Record<string, string> = { owner: 'Dueño', reception: 'Recepc
 const NAV: { href: string; label: string; roles: string[]; ready?: boolean }[] = [
   { href: '', label: 'Inicio', roles: ['owner', 'reception', 'trainer'], ready: true },
   { href: '/socios', label: 'Socios', roles: ['owner', 'reception', 'trainer'], ready: true },
+  { href: '/solicitudes', label: 'Solicitudes', roles: ['owner', 'reception'], ready: true },
   { href: '/cobros', label: 'Cobros', roles: ['owner', 'reception'] },
   { href: '/planes', label: 'Planes', roles: ['owner'] },
   { href: '/checkin', label: 'Check-in', roles: ['owner', 'reception', 'trainer'] },

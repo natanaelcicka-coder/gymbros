@@ -18,6 +18,7 @@ import { AccessBadge } from '@/components/access-badge';
 import { createClient } from '@/lib/supabase/server';
 import { getWorkspaces } from '@/server/workspaces';
 import { ArchiveMember } from './archive-member';
+import { MemberInvite } from './member-invite';
 import { RevealPhone } from './reveal-phone';
 
 export const metadata: Metadata = { title: 'Ficha del socio' };
@@ -110,6 +111,17 @@ export default async function MemberPage({ params }: { params: Promise<{ slug: s
           </div>
         </CardContent>
       </Card>
+
+      {canEdit && !member.linked && member.status === 'active' && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Invitar a la app</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <MemberInvite gymId={gym.gym_id} memberId={member.gym_member_id} />
+          </CardContent>
+        </Card>
+      )}
 
       {member.memberships && member.memberships.length > 0 && (
         <Card>

@@ -1581,6 +1581,12 @@ export type Database = {
         };
         Returns: Json;
       };
+      create_join_link: {
+        Args: {
+          p_gym_id: string;
+        };
+        Returns: string;
+      };
       create_member_invite: {
         Args: {
           p_gym_id: string;
@@ -1623,6 +1629,12 @@ export type Database = {
         Args: never;
         Returns: Json;
       };
+      preview_join_link: {
+        Args: {
+          p_token: string;
+        };
+        Returns: Json;
+      };
       recent_checkins: {
         Args: {
           p_branch_id: string;
@@ -1642,6 +1654,22 @@ export type Database = {
           p_notes?: string;
         };
         Returns: string;
+      };
+      request_join: {
+        Args: {
+          p_token: string;
+          p_share_phone: boolean;
+        };
+        Returns: Json;
+      };
+      resolve_join_request: {
+        Args: {
+          p_gym_id: string;
+          p_request_id: string;
+          p_action: string;
+          p_link_member_id?: string;
+        };
+        Returns: Json;
       };
       reveal_member_contact: {
         Args: {
