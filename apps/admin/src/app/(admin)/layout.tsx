@@ -1,0 +1,27 @@
+import Link from 'next/link';
+import { requirePlatformStaff } from '@/server/guard';
+
+export default async function AdminLayout({ children }: { children: React.ReactNode }) {
+  const { platformRole } = await requirePlatformStaff();
+
+  return (
+    <div className="flex min-h-screen flex-col">
+      <header className="flex flex-wrap items-center gap-4 border-b px-4 py-3">
+        <span className="font-semibold">GymBrOS Admin</span>
+        <span className="rounded-full border px-2 py-0.5 text-xs text-muted-foreground">{platformRole}</span>
+        <nav aria-label="Secciones" className="flex flex-wrap gap-3 text-sm">
+          <Link className="underline" href="/gimnasios">
+            Gimnasios
+          </Link>
+          <Link className="underline" href="/auditoria">
+            Auditoría
+          </Link>
+          <Link className="underline" href="/equipo">
+            Equipo
+          </Link>
+        </nav>
+      </header>
+      <main className="flex-1 p-4">{children}</main>
+    </div>
+  );
+}

@@ -1543,6 +1543,21 @@ export type Database = {
         };
         Returns: Json;
       };
+      admin_audit_search: {
+        Args: {
+          p_query: string;
+          p_gym_id: string;
+          p_limit?: number;
+          p_offset?: number;
+        };
+        Returns: Json;
+      };
+      admin_gym_detail: {
+        Args: {
+          p_gym_id: string;
+        };
+        Returns: Json;
+      };
       admin_list_gyms: {
         Args: {
           p_search?: string;
@@ -1551,11 +1566,23 @@ export type Database = {
         };
         Returns: (Json)[];
       };
+      admin_list_platform_staff: {
+        Args: never;
+        Returns: Json;
+      };
       admin_set_gym_status: {
         Args: {
           p_gym_id: string;
           p_status: string;
           p_reason: string;
+        };
+        Returns: Json;
+      };
+      admin_set_platform_staff: {
+        Args: {
+          p_user_id: string;
+          p_role: string;
+          p_active: boolean;
         };
         Returns: Json;
       };
