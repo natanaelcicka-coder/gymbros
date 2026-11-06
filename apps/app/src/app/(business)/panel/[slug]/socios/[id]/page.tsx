@@ -19,6 +19,7 @@ import { createClient } from '@/lib/supabase/server';
 import { getWorkspaces } from '@/server/workspaces';
 import { ArchiveMember } from './archive-member';
 import { MemberInvite } from './member-invite';
+import { ManualCheckin } from './manual-checkin';
 import { AssignPlanForm, InvoiceActions, MembershipActions } from './membership-forms';
 import { VerifyPhone } from './verify-phone';
 import { RevealPhone } from './reveal-phone';
@@ -84,6 +85,8 @@ export default async function MemberPage({ params }: { params: Promise<{ slug: s
           ← Socios
         </Link>
         <h1 className="text-2xl font-semibold">{member.display_name}</h1>
+        {canEdit && <ManualCheckin gymId={gym.gym_id} memberId={member.gym_member_id} />}
+
         {canEdit && (
           <Link
             className="w-fit rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground"
@@ -271,6 +274,8 @@ export default async function MemberPage({ params }: { params: Promise<{ slug: s
           )}
         </CardContent>
       </Card>
+
+      {canEdit && <ManualCheckin gymId={gym.gym_id} memberId={member.gym_member_id} />}
 
       {canEdit && (
         <Card>
