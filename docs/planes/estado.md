@@ -1,6 +1,6 @@
 # Estado del proyecto (handoff)
 
-> Actualizado al cierre de la ronda 31. Manda `AGENTS.md` y `docs/implementacion-v1/`.
+> Actualizado al cierre de la ronda 32. Manda `AGENTS.md` y `docs/implementacion-v1/`.
 
 ## Cómo retomar
 
@@ -27,13 +27,14 @@ Los pgTAP de guardias están escritos y los corre el CI.
 | **F2 · T35** | ✅ Kiosco con QR cada 30 s, `/c/[token]` y check-in manual. Sin probar 8 h seguidas. |
 | **F2 · T36** | ✅ Apto físico: RPC, subida cifrada con magic bytes, descarga descifrada (solo el dueño) y filtro "vencido o por vencer (30 días)". Sin probar la subida contra Storage real (necesita Supabase local, H-02). |
 | **F2 · T37** | ✅ Morosos y en riesgo: `list_debtors` (devuelve `{overdue_total, members, items}` con el total sumado en Postgres) y `list_at_risk`, con `/morosos`, `/en-riesgo` y "Copiar aviso". |
-| **F2 · T38–T45** | ⬜ Reportes/exportaciones, worker de avisos, plan del gimnasio, Admin parte 2. |
+| **F2 · T38** | ✅ Reportes: `report_summary` (cobrado por medio, emitido, pendiente, vencido, altas, bajas, asistencias, activos), `/reportes` con rangos y `export_members`/`export_payments` en CSV (BOM, `;`, coma decimal), auditados y con tope de 10/día. |
+| **F2 · T39–T45** | ⬜ Worker de avisos, plan del gimnasio, Admin parte 2. |
 | **Pre-piloto · T50–T56** | ⬜ Acceso de emergencia, E2E, seguridad, accesibilidad, rendimiento, staging, documentación. |
 
 ## Números al día
 
-- **192 escenarios** de base en verde, 59 tests unitarios, 2 apps compilando.
-- **64 RPC**; tipos generados con `pnpm db:types:local` (no requiere Docker).
+- **208 escenarios** de base en verde, 59 tests unitarios, 2 apps compilando.
+- **67 RPC**; tipos generados con `pnpm db:types:local` (no requiere Docker).
 - 15 aserciones pgTAP de guardias en `supabase/tests/00_guardias.test.sql`.
 
 ## Trampas ya pagadas (no repetir)
