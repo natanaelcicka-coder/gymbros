@@ -1498,6 +1498,12 @@ export type Database = {
         };
         Returns: Json;
       };
+      accept_staff_invite: {
+        Args: {
+          p_token: string;
+        };
+        Returns: Json;
+      };
       admin_list_gyms: {
         Args: {
           p_search?: string;
@@ -1511,6 +1517,14 @@ export type Database = {
           p_gym_id: string;
           p_status: string;
           p_reason: string;
+        };
+        Returns: Json;
+      };
+      change_staff_role: {
+        Args: {
+          p_gym_id: string;
+          p_staff_id: string;
+          p_role: string;
         };
         Returns: Json;
       };
@@ -1575,6 +1589,15 @@ export type Database = {
         };
         Returns: string;
       };
+      invite_staff: {
+        Args: {
+          p_gym_id: string;
+          p_email_sha256: string;
+          p_email_hint: string;
+          p_role: string;
+        };
+        Returns: string;
+      };
       issue_checkin_token: {
         Args: {
           p_branch_id: string;
@@ -1612,6 +1635,20 @@ export type Database = {
           p_kind: string;
         };
         Returns: string;
+      };
+      revoke_staff: {
+        Args: {
+          p_gym_id: string;
+          p_staff_id: string;
+        };
+        Returns: Json;
+      };
+      revoke_staff_invite: {
+        Args: {
+          p_gym_id: string;
+          p_invite_id: string;
+        };
+        Returns: Json;
       };
       set_my_phone: {
         Args: {

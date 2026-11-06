@@ -3,6 +3,7 @@
 // Supabase local (que necesita Docker): lo complementa donde no hay Docker.
 // Uso: pnpm db:check
 import { PGlite } from "@electric-sql/pglite";
+import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -820,6 +821,37 @@ await as(U.ownerA, 'aal2', `select public.update_branch($1,'Central',null,false)
 ok((await err(() => as(U.ownerA, 'aal2', `select public.update_branch($1,'Sucursal 2 bis',null,false)`, [b2])))?.includes('INVALID_INPUT'), 'no se puede quedar sin sucursal activa');
 await as(U.ownerA, 'aal2', `select public.update_branch($1,'Central',null,true)`, [branchA]);
 
+// T15 · Equipo: invitar, aceptar, revocar y cambiar roles
+const sha256 = (s) => createHash('sha256').update(s, 'utf8').digest('hex');
+const invited = '00000000-0000-0000-0000-0000000000c7';
+await db.query(`insert into auth.users(id,email,email_confirmed_at) values ($1,'nuevo@x.com',now())`, [invited]);
+await as(invited, 'aal1', `select public.upsert_my_profile('Nuevo',true,'t1','p1')`);
+
+ok((await err(() => as(U.recA, 'aal2', `select public.invite_staff($1,$2,'n•••@x.com','trainer')`, [gA, sha256('nuevo@x.com')])))?.includes('FORBIDDEN'), 'recepción no invita');
+const inviteToken = (await as(U.ownerA, 'aal2', `select public.invite_staff($1,$2,'n•••@x.com','trainer') as t`, [gA, sha256('nuevo@x.com')])).rows[0].t;
+ok(typeof inviteToken === 'string' && inviteToken.length === 64, 'dueño invita y recibe el token');
+ok((await err(() => as(U.ownerA, 'aal2', `select public.invite_staff($1,$2,'x','owner')`, [gA, sha256('nuevo@x.com')])))?.match(/ALREADY_EXISTS|INVALID_INPUT/) !== null, 'no se invita dos veces al mismo email');
+ok((await err(() => as(U.athlete, 'aal1', `select public.accept_staff_invite($1)`, [inviteToken])))?.includes('EMAIL_MISMATCH'), 'otro email no puede aceptar');
+const accepted = (await as(invited, 'aal1', `select public.accept_staff_invite($1) r`, [inviteToken])).rows[0].r;
+ok(accepted.slug === 'gym-a' && !!accepted.gym_id, 'el invitado acepta y recibe el gimnasio');
+ok((await err(() => as(invited, 'aal1', `select public.accept_staff_invite($1)`, [inviteToken])))?.includes('TOKEN_INVALID'), 'el token sirve una sola vez');
+ok((await as(invited, 'aal2', `select count(*)::int n from public.gym_members where gym_id=$1`, [gA])).rows[0].n >= 1, 'el nuevo staff ve los socios');
+
+const invite2 = (await as(U.ownerA, 'aal2', `select public.invite_staff($1,$2,'o•••@x.com','reception') as t`, [gA, sha256('otro@x.com')])).rows[0].t;
+await as(U.ownerA, 'aal2', `select public.revoke_staff_invite($1,(select id from public.gym_staff_invites where token_sha256=$2))`, [gA, sha256(invite2)]);
+ok((await err(() => as(invited, 'aal1', `select public.accept_staff_invite($1)`, [invite2])))?.includes('TOKEN_INVALID'), 'la invitación revocada no sirve');
+
+const staffRow = (await db.query(`select id from public.gym_staff where gym_id=$1 and user_id=$2`, [gA, invited])).rows[0].id;
+ok((await err(() => as(U.recA, 'aal2', `select public.change_staff_role($1,$2,'trainer')`, [gA, staffRow])))?.includes('FORBIDDEN'), 'recepción no cambia roles');
+await as(U.ownerA, 'aal2', `select public.change_staff_role($1,$2,'reception')`, [gA, staffRow]);
+ok((await db.query(`select role from public.gym_staff where id=$1`, [staffRow])).rows[0].role === 'reception', 'dueño cambia el rol');
+const ownerRow = (await db.query(`select id from public.gym_staff where gym_id=$1 and user_id=$2`, [gA, U.ownerA])).rows[0].id;
+ok((await err(() => as(U.ownerA, 'aal2', `select public.revoke_staff($1,$2)`, [gA, ownerRow])))?.includes('LAST_OWNER'), 'no se puede quedar sin dueño');
+ok((await err(() => as(U.ownerA, 'aal2', `select public.change_staff_role($1,$2,'trainer')`, [gA, ownerRow])))?.includes('LAST_OWNER'), 'el último dueño no se degrada');
+await as(U.ownerA, 'aal2', `select public.revoke_staff($1,$2)`, [gA, staffRow]);
+ok((await db.query(`select status from public.gym_staff where id=$1`, [staffRow])).rows[0].status === 'revoked', 'dueño revoca el acceso');
+
 console.log(`\n${pass} OK, ${fail} fallas`);
 process.exit(fail ? 1 : 0);
+
 

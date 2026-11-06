@@ -1,0 +1,25 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { AcceptInviteForm } from './accept-form';
+
+export const metadata: Metadata = { title: 'Invitación al equipo' };
+
+export default async function AcceptInvitePage({ params }: { params: Promise<{ token: string }> }) {
+  const { token } = await params;
+
+  return (
+    <main className="mx-auto flex w-full max-w-sm flex-col gap-6 p-6">
+      <div className="grid gap-1">
+        <h1 className="text-2xl font-semibold">Te invitaron al equipo</h1>
+        <p className="text-sm text-muted-foreground">
+          Aceptá con la cuenta del email invitado. Después te vamos a pedir activar la verificación en dos pasos para
+          entrar al panel.
+        </p>
+      </div>
+      <AcceptInviteForm token={token} />
+      <Link className="text-sm underline" href="/inicio">
+        Ahora no
+      </Link>
+    </main>
+  );
+}
