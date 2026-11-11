@@ -3,23 +3,11 @@
 import { revalidatePath } from 'next/cache';
 import { toAmountString, toPositiveInteger } from '@gymbros/core';
 import { z } from 'zod';
+import { FEATURES } from '@/lib/plan-features';
 import { createClient } from '@/lib/supabase/server';
 import { publishLanding, readLanding } from '@/server/landing';
 
 export type PlanState = { error?: string; ok?: string };
-
-export const FEATURES = [
-  'members',
-  'memberships',
-  'payments_registry',
-  'checkin_qr',
-  'medical_clearance',
-  'reports',
-  'csv_export',
-  'member_import',
-  'weekly_summary',
-  'multi_branch',
-] as const;
 
 const HUMAN: Record<string, string> = {
   INVALID_INPUT: 'Revisá los datos.',

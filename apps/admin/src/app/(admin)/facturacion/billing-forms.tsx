@@ -53,7 +53,13 @@ export function InvoiceActions({ invoiceId, status }: { invoiceId: string; statu
   const [voidState, voidAction, voiding] = useActionState(invoiceAction, initial);
   const [caeState, caeAction, caeing] = useActionState(invoiceAction, initial);
   // La clave se genera al abrir la fila: doble clic no duplica el pago.
-  const [clave] = useState(() => crypto.randomUUID());
+  const [clave, setClave] = useState(() => crypto.randomUUID());
+  // Se renueva solo tras un cobro confirmado: si no, el segundo pago parcial se descarta por repetido.
+  const [seen, setSeen] = useState(payState);
+  if (payState !== seen) {
+    setSeen(payState);
+    if (payState.ok) setClave(crypto.randomUUID());
+  }
 
   return (
     <div className="grid gap-2">

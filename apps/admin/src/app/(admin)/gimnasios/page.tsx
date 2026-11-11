@@ -10,7 +10,7 @@ type Row = {
   slug: string;
   status: string;
   plan_code: string;
-  subscription_status: string;
+  saas_status: string;
   active_members: number;
   created_at: string;
 };
@@ -68,7 +68,7 @@ export default async function GymsPage({ searchParams }: { searchParams: Promise
                 </td>
                 <td className="p-2">{row.status}</td>
                 <td className="p-2">
-                  {row.plan_code} · {row.subscription_status}
+                  {row.plan_code} · {row.saas_status}
                 </td>
                 <td className="p-2">{row.active_members}</td>
               </tr>

@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { gymToday, toAmountString } from '@gymbros/core';
 import { z } from 'zod';
+import { paymentResult } from '@/lib/payment-result';
 import { createClient } from '@/lib/supabase/server';
 
 export type BillingState = { error?: string; ok?: string };
@@ -85,14 +86,20 @@ export async function invoiceAction(_prev: BillingState, formData: FormData): Pr
     if (amount === '0.00') return { error: AMOUNT_HELP };
     if (!parsed.data.medio) return { error: 'Elegí el medio.' };
     if (!parsed.data.clave) return { error: 'Faltó la clave del formulario: recargá la página.' };
-    ({ error } = await supabase.rpc('admin_register_saas_payment', {
+    const paid = await supabase.rpc('admin_register_saas_payment', {
       p_invoice_id: invoiceId,
       p_amount: amount as unknown as number,
       p_method: parsed.data.medio,
       p_paid_at: (parsed.data.fecha || gymToday()) as unknown as string,
       p_reference: (parsed.data.referencia || null) as unknown as string,
       p_idempotency_key: parsed.data.clave,
-    }));
+    });
+    error = paid.error;
+    if (!error) {
+      const result = paymentResult(paid.data);
+      if (result.ok) revalidatePath('/facturacion');
+      return result;
+    }
   } else if (tipo === 'anular') {
     ({ error } = await supabase.rpc('admin_void_saas_invoice', {
       p_invoice_id: invoiceId,
