@@ -5,7 +5,9 @@ import { blindIndex, normalizePhone } from '@gymbros/crypto';
 import { formatMemberNumber, formatMoney } from '@gymbros/core';
 import { Button, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@gymbros/ui';
 import { AccessBadge } from '@/components/access-badge';
+import { Avatar } from '@/components/avatar';
 import { createClient } from '@/lib/supabase/server';
+import { memberAvatarUrls } from '@/server/avatars';
 import { getWorkspaces } from '@/server/workspaces';
 import { MemberSearch } from './member-search';
 
@@ -74,6 +76,11 @@ export default async function MembersPage({
   });
 
   const rows = (data as unknown as Row[] | null) ?? [];
+  const avatars = await memberAvatarUrls(
+    supabase,
+    gym.gym_id,
+    rows.filter((row) => row.linked).map((row) => row.gym_member_id),
+  );
 
   const base = `/panel/${slug}/socios`;
   const withParams = (next: Record<string, string>) => {
@@ -161,9 +168,12 @@ export default async function MembersPage({
               <TableRow key={row.gym_member_id}>
                 <TableCell className="font-mono text-muted-foreground">{formatMemberNumber(row.member_number)}</TableCell>
                 <TableCell>
-                  <Link className="underline" href={`${base}/${row.gym_member_id}`}>
-                    {row.display_name}
-                  </Link>
+                  <span className="inline-flex items-center gap-2">
+                    <Avatar name={row.display_name} url={avatars.get(row.gym_member_id)} className="size-8 text-xs" />
+                    <Link className="underline" href={`${base}/${row.gym_member_id}`}>
+                      {row.display_name}
+                    </Link>
+                  </span>
                   {row.linked && <span className="ml-2 text-xs text-muted-foreground">tiene app</span>}
                 </TableCell>
                 <TableCell>

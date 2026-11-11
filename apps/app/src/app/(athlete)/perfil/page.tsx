@@ -2,10 +2,12 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Button } from '@gymbros/ui';
 import { createClient } from '@/lib/supabase/server';
+import { signAvatarUrls } from '@/server/avatars';
 import { signOut, signOutEverywhere } from '@/server/actions/auth';
 import { getWorkspaces } from '@/server/workspaces';
 import { NameForm, PhoneForm, PreferencesForm, PushButton } from './settings-forms';
 import { RemoveMfa } from './remove-mfa';
+import { AvatarForm } from './avatar-form';
 
 export const metadata: Metadata = { title: 'Tu perfil' };
 
@@ -14,7 +16,7 @@ export default async function ProfilePage() {
   const userId = workspace?.user_id ?? '';
 
   const [profile, contact, preferences, factors] = await Promise.all([
-    supabase.from('profiles').select('display_name').eq('user_id', userId).maybeSingle(),
+    supabase.from('profiles').select('display_name, avatar_path').eq('user_id', userId).maybeSingle(),
     supabase
       .from('user_contacts')
       .select('value_hint, verified_at')
@@ -25,6 +27,8 @@ export default async function ProfilePage() {
     supabase.auth.mfa.listFactors(),
   ]);
   const factor = factors.data?.totp.find((f) => f.status === 'verified');
+  const avatarPath = profile.data?.avatar_path ?? null;
+  const avatarUrl = avatarPath ? ((await signAvatarUrls(supabase, [avatarPath])).get(avatarPath) ?? null) : null;
 
   return (
     <main className="mx-auto flex w-full max-w-md flex-col gap-8 p-6">
@@ -33,6 +37,11 @@ export default async function ProfilePage() {
       <section className="grid gap-2">
         <h2 className="text-lg font-medium">Tus datos</h2>
         <NameForm name={profile.data?.display_name ?? ''} />
+      </section>
+
+      <section className="grid gap-2">
+        <h2 className="text-lg font-medium">Foto de perfil</h2>
+        <AvatarForm name={profile.data?.display_name ?? ''} url={avatarUrl} />
       </section>
 
       <section className="grid gap-2">

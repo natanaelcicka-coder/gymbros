@@ -12,8 +12,8 @@ const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const MIGRATIONS = join(ROOT, "supabase", "migrations");
 const files = readdirSync(MIGRATIONS)
   .filter((f) => f.endsWith(".sql"))
-  // 0009 usa pg_cron, pg_net y el Vault: no existen en PGlite.
-  .filter((f) => !f.includes("cron_storage"))
+  // 0009 usa pg_cron, pg_net y el Vault, y los *_storage.sql usan Storage: no existen en PGlite.
+  .filter((f) => !f.includes("cron_storage") && !f.endsWith("_storage.sql"))
   .sort();
 
 const db = new PGlite();
@@ -1431,6 +1431,20 @@ ok((await db.query(`select count(*)::int n from (select member_number from publi
 
 const since = (await db.query(`select private.member_since($1) d, (select min(start_date) from public.memberships where gym_member_id=$1) m`, [m1id])).rows[0];
 ok(since.d !== null && (since.m === null || since.d.getTime() === since.m.getTime()), '"socio desde" es la primera membresía');
+
+// T61 · Foto de perfil
+const avatarPath = `${joiner}/00000000-0000-4000-8000-0000000000aa.jpg`;
+ok((await as(joiner, 'aal1', `select public.set_my_avatar($1) old`, [avatarPath])).rows[0].old === null, 'el socio carga su foto');
+ok((await err(() => as(joiner, 'aal1', `select public.set_my_avatar($1)`, [`${U.athlete}/00000000-0000-4000-8000-0000000000ab.jpg`])))?.includes('INVALID_INPUT'), 'no puede apuntar a la carpeta de otro');
+ok((await err(() => as(joiner, 'aal1', `select public.set_my_avatar('foto.png')`)))?.includes('INVALID_INPUT'), 'solo rutas de JPEG en su carpeta');
+const avatarsA = (await as(U.recA, 'aal2', `select public.gym_member_avatars($1,$2::uuid[]) r`, [gA, [approved.gym_member_id]])).rows[0].r;
+ok(avatarsA[approved.gym_member_id] === avatarPath, 'la recepción obtiene la ruta de la foto de su socio');
+ok((await err(() => as(U.ownerB, 'aal2', `select public.gym_member_avatars($1,$2::uuid[])`, [gA, [approved.gym_member_id]])))?.includes('FORBIDDEN'), 'otro gimnasio no ve las fotos');
+ok((await as(U.recA, 'aal2', `select private.can_view_avatar($1) v`, [joiner])).rows[0].v === true, 'el staff de su gimnasio puede ver la foto');
+ok((await as(U.ownerB, 'aal2', `select private.can_view_avatar($1) v`, [joiner])).rows[0].v === false, 'el staff de otro gimnasio no');
+ok((await as(U.stranger, 'aal1', `select private.can_view_avatar($1) v`, [joiner])).rows[0].v === false, 'un desconocido no');
+ok((await as(joiner, 'aal1', `select public.clear_my_avatar() old`)).rows[0].old === avatarPath, 'quitar la foto devuelve la ruta para borrarla de Storage');
+ok((await db.query(`select avatar_path from public.profiles where user_id=$1`, [joiner])).rows[0].avatar_path === null, 'la foto queda quitada');
 
 console.log(`\n${pass} OK, ${fail} fallas`);
 process.exit(fail ? 1 : 0);

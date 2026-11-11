@@ -1157,6 +1157,7 @@ export type Database = {
         privacy_accepted_at: string | null;
         created_at: string;
         updated_at: string;
+        avatar_path: string | null;
         };
         Insert: {
         user_id?: string;
@@ -1168,6 +1169,7 @@ export type Database = {
         privacy_accepted_at?: string | null;
         created_at?: string;
         updated_at?: string;
+        avatar_path?: string | null;
         };
         Update: {
         user_id?: string;
@@ -1179,6 +1181,7 @@ export type Database = {
         privacy_accepted_at?: string | null;
         created_at?: string;
         updated_at?: string;
+        avatar_path?: string | null;
         };
         Relationships: [];
       };
@@ -1854,6 +1857,10 @@ export type Database = {
         };
         Returns: Json;
       };
+      clear_my_avatar: {
+        Args: never;
+        Returns: string;
+      };
       create_branch: {
         Args: {
           p_gym_id: string;
@@ -1948,6 +1955,13 @@ export type Database = {
           p_member_id: string;
         };
         Returns: string;
+      };
+      gym_member_avatars: {
+        Args: {
+          p_gym_id: string;
+          p_member_ids: string[];
+        };
+        Returns: Json;
       };
       import_members_commit: {
         Args: {
@@ -2170,6 +2184,12 @@ export type Database = {
           p_reason: string;
         };
         Returns: Json;
+      };
+      set_my_avatar: {
+        Args: {
+          p_path: string;
+        };
+        Returns: string;
       };
       set_my_phone: {
         Args: {

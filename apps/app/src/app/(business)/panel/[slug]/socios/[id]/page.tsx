@@ -15,7 +15,9 @@ import {
   TableRow,
 } from '@gymbros/ui';
 import { AccessBadge } from '@/components/access-badge';
+import { Avatar } from '@/components/avatar';
 import { createClient } from '@/lib/supabase/server';
+import { memberAvatarUrls } from '@/server/avatars';
 import { getWorkspaces } from '@/server/workspaces';
 import { ArchiveMember } from './archive-member';
 import { MemberInvite } from './member-invite';
@@ -105,6 +107,8 @@ export default async function MemberPage({ params }: { params: Promise<{ slug: s
         )
       : null);
   const tenure = sinceDate ? memberTenure(sinceDate, gymToday) : null;
+  // T61: la foto ayuda a la recepción a reconocer al socio. Si no subió ninguna, van las iniciales.
+  const avatarUrl = member.linked ? ((await memberAvatarUrls(supabase, gym.gym_id, [id])).get(id) ?? null) : null;
 
   return (
     <div className="grid gap-6">
@@ -112,7 +116,10 @@ export default async function MemberPage({ params }: { params: Promise<{ slug: s
         <Link className="text-sm underline" href={`/panel/${slug}/socios`}>
           ← Socios
         </Link>
-        <h1 className="text-2xl font-semibold">{member.display_name}</h1>
+        <div className="flex items-center gap-3">
+          <Avatar name={member.display_name} url={avatarUrl} className="size-14 text-lg" />
+          <h1 className="text-2xl font-semibold">{member.display_name}</h1>
+        </div>
         {canEdit && <ManualCheckin gymId={gym.gym_id} memberId={member.gym_member_id} />}
 
         {canEdit && (

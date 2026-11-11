@@ -23,7 +23,7 @@ const CHECKINS = 40;
 const db = new PGlite();
 await db.exec(readFileSync(join(DOCS_SQL, 'prueba-rapida', 'stubs.sql'), 'utf8'));
 for (const file of readdirSync(MIGRATIONS)
-  .filter((f) => f.endsWith('.sql') && !f.includes('cron_storage'))
+  .filter((f) => f.endsWith('.sql') && !f.includes('cron_storage') && !f.endsWith('_storage.sql'))
   .sort()) {
   await db.exec(readFileSync(join(MIGRATIONS, file), 'utf8'));
 }

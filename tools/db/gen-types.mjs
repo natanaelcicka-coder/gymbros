@@ -18,7 +18,7 @@ export async function applyMigrations(db, { silent = false } = {}) {
   const files = readdirSync(MIGRATIONS)
     .filter((f) => f.endsWith(".sql"))
     // 0009 usa pg_cron, pg_net y el Vault: no existen en PGlite (se aplica en Supabase local).
-    .filter((f) => !f.includes("cron_storage"))
+    .filter((f) => !f.includes("cron_storage") && !f.endsWith("_storage.sql"))
     .sort();
   for (const f of files) {
     try {
