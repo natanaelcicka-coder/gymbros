@@ -10,11 +10,7 @@
 Cuotas, check-in con QR y avisos en un solo lugar, para gimnasios de Argentina.<br>
 El gimnasio cobra como siempre: GymBrOS registra quién pagó, quién debe y quién entró.
 
-![Next.js 16](https://img.shields.io/badge/Next.js-16-0b0b0b?style=flat-square&logo=nextdotjs&logoColor=white)
-![React 19](https://img.shields.io/badge/React-19-0b0b0b?style=flat-square&logo=react&logoColor=c8f032)
-![Supabase](https://img.shields.io/badge/Supabase-Postgres%20%2B%20RLS-0b0b0b?style=flat-square&logo=supabase&logoColor=c8f032)
-![TypeScript 5.9](https://img.shields.io/badge/TypeScript-5.9-0b0b0b?style=flat-square&logo=typescript&logoColor=c8f032)
-![pnpm + Turborepo](https://img.shields.io/badge/pnpm-Turborepo-0b0b0b?style=flat-square&logo=pnpm&logoColor=c8f032)
+![Next.js 16](https://img.shields.io/badge/Next.js-16-0b0b0b?style=flat-square&logo=nextdotjs&logoColor=white) ![React 19](https://img.shields.io/badge/React-19-0b0b0b?style=flat-square&logo=react&logoColor=c8f032) ![Supabase](https://img.shields.io/badge/Supabase-Postgres%20%2B%20RLS-0b0b0b?style=flat-square&logo=supabase&logoColor=c8f032) ![TypeScript 5.9](https://img.shields.io/badge/TypeScript-5.9-0b0b0b?style=flat-square&logo=typescript&logoColor=c8f032) ![pnpm + Turborepo](https://img.shields.io/badge/pnpm-Turborepo-0b0b0b?style=flat-square&logo=pnpm&logoColor=c8f032)
 
 <br>
 
@@ -26,14 +22,48 @@ El gimnasio cobra como siempre: GymBrOS registra quién pagó, quién debe y qui
 
 ## Qué hace
 
-|                          |                                                                                   |
-| ------------------------ | --------------------------------------------------------------------------------- |
-| **Cobros registrados**   | El gimnasio anota el pago y la cuota se actualiza sola. GymBrOS no toca la plata. |
-| **Check-in con QR**      | Una tablet en la recepción muestra un QR que cambia cada 30 segundos.             |
-| **Morosos y en riesgo**  | Quién debe y cuánto, y quién dejó de venir antes de que se dé de baja.            |
-| **Carnet del socio**     | El socio ve su cuota, su plan y su estado desde el navegador del celular.         |
-| **Importación**          | Los socios se traen desde una planilla CSV, con vista previa fila por fila.       |
-| **Apto físico y avisos** | Aptos cifrados con vencimiento; avisos por email y notificación.                  |
+<table>
+<tr>
+<td width="33%" valign="top">
+
+**💳 Cobros registrados**<br>
+El gimnasio anota el pago y la cuota se actualiza sola. GymBrOS no toca la plata.
+
+</td>
+<td width="33%" valign="top">
+
+**📱 Check-in con QR**<br>
+Una tablet en la recepción muestra un QR que cambia cada 30 segundos.
+
+</td>
+<td width="33%" valign="top">
+
+**🚨 Morosos y en riesgo**<br>
+Quién debe y cuánto, y quién dejó de venir antes de que se dé de baja.
+
+</td>
+</tr>
+<tr>
+<td width="33%" valign="top">
+
+**🪪 Carnet del socio**<br>
+El socio ve su cuota, su plan y su estado desde el navegador del celular.
+
+</td>
+<td width="33%" valign="top">
+
+**📄 Importación**<br>
+Los socios se traen desde una planilla CSV, con vista previa fila por fila.
+
+</td>
+<td width="33%" valign="top">
+
+**🩺 Apto físico y avisos**<br>
+Aptos cifrados con vencimiento; avisos por email y notificación.
+
+</td>
+</tr>
+</table>
 
 > [!IMPORTANT]
 > **GymBrOS no cobra a los socios.** El gimnasio registra que le pagaron; no hay pasarela ni comisión (ver [`AGENTS.md`](AGENTS.md)).
@@ -69,7 +99,7 @@ terminal en esta carpeta:
 
 La primera vez tarda varios minutos (baja Supabase). Queda abierto:
 
-| Qué               | Dónde                  |                                                       |
+| Qué               | Dónde                  | Para qué                                              |
 | ----------------- | ---------------------- | ----------------------------------------------------- |
 | **App**           | http://localhost:3000  | Landing, pantallas del socio y panel del gimnasio     |
 | **Admin**         | http://localhost:3001  | Gimnasios, planes y la landing                        |
