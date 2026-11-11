@@ -13,6 +13,7 @@ type Grant = {
   reason: string;
   expires_at: string;
   staff_name: string | null;
+  mine: boolean;
 };
 
 export default async function EmergencyPage() {
@@ -25,7 +26,8 @@ export default async function EmergencyPage() {
 
   const grants = (grantsResult.data as unknown as Grant[] | null) ?? [];
   const gyms = (gymsResult.data as unknown as { gym_id: string; name: string }[] | null) ?? [];
-  const contactGrants = grants.filter((grant) => grant.data_scope === 'contact');
+  // Solo los propios: admin_reveal_user_phone rechaza los accesos que abrió otra persona.
+  const contactGrants = grants.filter((grant) => grant.data_scope === 'contact' && grant.mine);
 
   return (
     <div className="grid gap-6">
@@ -58,7 +60,7 @@ export default async function EmergencyPage() {
                       </span>
                     </div>
                     <p className="text-muted-foreground">{grant.reason}</p>
-                    <CloseGrant grantId={grant.id} />
+                    {grant.mine && platformRole === 'superadmin' && <CloseGrant grantId={grant.id} />}
                   </li>
                 ))}
               </ul>

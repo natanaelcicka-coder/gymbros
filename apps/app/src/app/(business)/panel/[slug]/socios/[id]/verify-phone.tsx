@@ -16,7 +16,11 @@ export function VerifyPhone({ gymId, memberId }: { gymId: string; memberId: stri
       <Button type="submit" variant="outline" className="w-fit" disabled={pending}>
         {pending ? 'Verificando…' : 'Verificar teléfono (con el socio presente)'}
       </Button>
-      {state.error && <p className="text-sm text-destructive">{state.error}</p>}
+      {state.error && (
+        <p role="alert" className="text-sm text-destructive">
+          {state.error}
+        </p>
+      )}
       {state.ok && <p className="text-sm text-success">Teléfono verificado.</p>}
     </form>
   );

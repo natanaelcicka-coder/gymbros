@@ -872,6 +872,8 @@ ok('medical_expires_on' in memberOwner, 'el dueño ve el vencimiento del apto');
 const memberTrainer = (await as(invited, 'aal2', `select public.get_gym_member($1,$2) r`, [gA, m1id])).rows[0].r;
 ok(!('invoices' in memberTrainer) && !('payments' in memberTrainer), 'el entrenador no ve cuotas ni pagos');
 ok(memberTrainer.checkins.length === 1, 'el entrenador sí ve los check-ins');
+ok(!('phone_hint' in memberTrainer) && !('email_hint' in memberTrainer), 'el entrenador no recibe pistas de contacto (P3-08)');
+ok((await db.query(`select count(*)::int n from public.audit_logs where actor_id=$1 and action='member.view' and target_id=$2`, [invited, m1id])).rows[0].n >= 1, 'la ficha que abre el entrenador queda auditada');
 ok(typeof memberOwner.balance_due === 'string' && !('balance_due' in memberTrainer), 'la deuda de la ficha viaja como texto y el entrenador no la ve');
 
 await as(U.recA, 'aal2', `select public.update_gym_member_name($1,$2,'Juan Pérez Gómez')`, [gA, m1id]);
@@ -1217,6 +1219,16 @@ await db.query(`select private.job_due_reminders()`);
 ok((await db.query(`select count(*)::int n from public.notifications where dedupe_key=$1`, [`due_soon:${soonInvoice}`])).rows[0].n === 1, 'un aviso en la app, aunque el job corra dos veces');
 const soonChannels = (await db.query(`select channel, count(*)::int n from public.notification_deliveries where dedupe_key like $1 group by channel`, [`due_soon:${soonInvoice}:%`])).rows;
 ok(soonChannels.length === 2 && soonChannels.every((row) => row.n === 1), 'un email y un push, sin duplicados');
+// P3-15: si el job no corrió el día siguiente al vencimiento, el aviso de atraso sale igual (una vez).
+const lateInvoice = (await db.query(`insert into public.invoices
+  (gym_id, gym_member_id, membership_id, period_index, period_start, period_end, due_date, amount, currency, plan_price_id)
+  values ($1,$2,$3,98,(now() at time zone 'America/Argentina/Buenos_Aires')::date - 30,
+          (now() at time zone 'America/Argentina/Buenos_Aires')::date,
+          (now() at time zone 'America/Argentina/Buenos_Aires')::date - 2,1000,'ARS',$4)
+  returning id`, [gA, m1id, soonMembership.id, anyPrice])).rows[0].id;
+await db.query(`select private.job_due_reminders()`);
+await db.query(`select private.job_due_reminders()`);
+ok((await db.query(`select count(*)::int n from public.notifications where dedupe_key=$1`, [`overdue:${lateInvoice}`])).rows[0].n === 1, 'un atraso de 2 días avisa aunque se haya salteado un día, sin repetir');
 ok((await db.query(`select count(*)::int n from public.notification_deliveries where payload ?| array['phone','email','phone_hint','medical','health']`)).rows[0].n === 0, 'los avisos no llevan teléfonos ni datos de salud');
 
 // T40 · Plan GymBrOS: banner y bloqueos usan el mismo estado que la RPC
@@ -1829,8 +1841,11 @@ const covGrantRow = covGrants.find((g) => g.id === covGrant);
 ok(covGrants.length === covGrantsBefore.length + 1 && covGrantRow?.gym_id === gA && covGrantRow.target_user_id === U.athlete && covGrantRow.data_scope === 'contact'
   && covGrantRow.staff_name === 'Nombre' && covGrantRow.closed_at === null && typeof covGrantRow.gym_name === 'string',
   'un acceso abierto aparece con su gimnasio, alcance y quién lo abrió: ' + JSON.stringify(covGrantRow));
-ok(JSON.stringify(Object.keys(covGrantRow ?? {}).sort()) === JSON.stringify(['closed_at', 'data_scope', 'expires_at', 'gym_id', 'gym_name', 'id', 'reason', 'staff_name', 'starts_at', 'target_user_id']),
+ok(JSON.stringify(Object.keys(covGrantRow ?? {}).sort()) === JSON.stringify(['closed_at', 'data_scope', 'expires_at', 'gym_id', 'gym_name', 'id', 'mine', 'reason', 'staff_name', 'starts_at', 'target_user_id']),
   'el listado de accesos no trae claves de más');
+ok(covGrantRow?.mine === false, 'un acceso que abrió otra persona no figura como propio');
+const covOwnRow = (await as(U.admin, 'aal2', `select public.admin_list_access_grants() g`)).rows[0].g.find((g) => g.id === covGrant);
+ok(covOwnRow?.mine === true, 'quien abrió el acceso lo ve como propio');
 await as(U.admin, 'aal2', `select public.admin_close_access_grant($1)`, [covGrant]);
 ok((await as(U.admin, 'aal2', `select public.admin_list_access_grants() g`)).rows[0].g.every((g) => g.id !== covGrant), 'cerrado, deja de aparecer');
 

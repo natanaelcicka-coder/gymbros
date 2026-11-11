@@ -8,7 +8,7 @@ type Row = { user_id: string; role: string; active: boolean; display_name: strin
 
 export default async function PlatformTeamPage() {
   const { supabase, platformRole } = await requirePlatformStaff();
-  const { data } = await supabase.rpc('admin_list_platform_staff');
+  const { data, error } = await supabase.rpc('admin_list_platform_staff');
   const rows = (data as unknown as Row[] | null) ?? [];
 
   return (
@@ -17,6 +17,12 @@ export default async function PlatformTeamPage() {
       <p className="text-sm text-muted-foreground">
         Solo un superadmin puede cambiar accesos. Los usuarios se crean desde Supabase Auth.
       </p>
+
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          No pudimos leer el equipo. Probá de nuevo.
+        </p>
+      )}
 
       <table className="w-full text-sm">
         <thead>

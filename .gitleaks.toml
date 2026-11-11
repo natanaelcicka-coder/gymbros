@@ -30,6 +30,16 @@ id = "gymbros-vapid-private"
 description = "VAPID private key con valor"
 regex = '''VAPID_PRIVATE_KEY\s*=\s*[A-Za-z0-9_\-]{20,}'''
 
+[[rules]]
+id = "gymbros-cron-secret"
+description = "CRON_SECRET con valor"
+regex = '''CRON_SECRET\s*=\s*['"]?[A-Za-z0-9_\-+/]{16,}'''
+
+[[rules]]
+id = "gymbros-resend-api-key"
+description = "API key de Resend"
+regex = '''re_[A-Za-z0-9]{8,}_[A-Za-z0-9]{16,}'''
+
 [allowlist]
 description = "Los .env.example y las migraciones no tienen secretos reales."
 paths = [

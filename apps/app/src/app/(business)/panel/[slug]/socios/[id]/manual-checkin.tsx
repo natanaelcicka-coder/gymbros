@@ -15,7 +15,11 @@ export function ManualCheckin({ gymId, memberId }: { gymId: string; memberId: st
       <Button type="submit" variant="outline" className="w-fit" disabled={pending}>
         {pending ? 'Registrando…' : 'Check-in manual'}
       </Button>
-      {state.error && <p className="text-sm text-destructive">{state.error}</p>}
+      {state.error && (
+        <p role="alert" className="text-sm text-destructive">
+          {state.error}
+        </p>
+      )}
       {state.ok && <p className="text-sm text-success">Ingreso registrado.</p>}
     </form>
   );

@@ -170,22 +170,27 @@ export default async function MemberPage({ params }: { params: Promise<{ slug: s
           <CardTitle>Contacto</CardTitle>
         </CardHeader>
         <CardContent className="grid gap-3 text-sm">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-muted-foreground">Teléfono:</span>
-            {member.phone_hint ? (
-              <span className="font-mono">•••• {member.phone_hint}</span>
-            ) : (
-              <span className="text-muted-foreground">sin cargar</span>
-            )}
-            {canEdit && member.phone_hint && <RevealPhone gymId={gym.gym_id} memberId={member.gym_member_id} />}
-            {canEdit && member.linked && member.phone_hint && (
-              <VerifyPhone gymId={gym.gym_id} memberId={member.gym_member_id} />
-            )}
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-muted-foreground">Email:</span>
-            <span>{member.email_hint ?? 'sin cargar'}</span>
-          </div>
+          {/* El entrenador no recibe datos de contacto (03 §5.3). */}
+          {canEdit && (
+            <>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-muted-foreground">Teléfono:</span>
+                {member.phone_hint ? (
+                  <span className="font-mono">•••• {member.phone_hint}</span>
+                ) : (
+                  <span className="text-muted-foreground">sin cargar</span>
+                )}
+                {canEdit && member.phone_hint && <RevealPhone gymId={gym.gym_id} memberId={member.gym_member_id} />}
+                {canEdit && member.linked && member.phone_hint && (
+                  <VerifyPhone gymId={gym.gym_id} memberId={member.gym_member_id} />
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-muted-foreground">Email:</span>
+                <span>{member.email_hint ?? 'sin cargar'}</span>
+              </div>
+            </>
+          )}
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-muted-foreground">Apto físico:</span>
             <span>{member.medical_valid ? 'vigente' : 'vencido o sin cargar'}</span>
@@ -359,8 +364,6 @@ export default async function MemberPage({ params }: { params: Promise<{ slug: s
           )}
         </CardContent>
       </Card>
-
-      {canEdit && <ManualCheckin gymId={gym.gym_id} memberId={member.gym_member_id} />}
 
       {canEdit && (
         <Card>

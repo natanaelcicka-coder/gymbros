@@ -11,9 +11,8 @@ export async function createClient() {
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
     {
-      // En producción la cookie solo viaja por HTTPS. HttpOnly queda en false por
-      // el cliente del navegador de @supabase/ssr (ver docs/seguridad).
-      cookieOptions: { secure: process.env.NODE_ENV === 'production' },
+      // La Admin no tiene cliente de Supabase en el navegador: la sesión puede ser HttpOnly.
+      cookieOptions: { secure: process.env.NODE_ENV === 'production', httpOnly: true },
       cookies: {
         getAll() {
           return cookieStore.getAll();

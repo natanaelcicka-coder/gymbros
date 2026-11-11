@@ -28,7 +28,11 @@ export function MedicalForm({ gymId, memberId }: { gymId: string; memberId: stri
         {pending ? 'Guardando…' : 'Registrar apto'}
       </button>
       <p className="basis-full text-xs text-muted-foreground">PDF, JPG o PNG hasta 5 MB. Se guarda cifrado.</p>
-      {state.error && <p className="basis-full text-sm text-destructive">{state.error}</p>}
+      {state.error && (
+        <p role="alert" className="basis-full text-sm text-destructive">
+          {state.error}
+        </p>
+      )}
       {state.ok && <p className="basis-full text-sm text-success">Apto registrado.</p>}
     </form>
   );

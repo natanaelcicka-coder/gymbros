@@ -12,6 +12,22 @@ Fecha: 11/11/2026 · Sale de `docs/auditorias/AUDITORIA-INTEGRAL.md` (mismos có
 > - Corrida final con todo aplicado: lint y typecheck pasan; 131 tests unitarios (core 78, crypto 12, app 39, admin 2); 462 escenarios en PGlite, 0 fallas; 87 aserciones pgTAP en 4 archivos; 6 de concurrencia; build pasa; 13 de 13 E2E (corridos contra `next start` en los puertos 3100 y 3101, porque el 3000 y el 3001 estaban ocupados por los servidores de desarrollo del dueño).
 > - **No verificado en la segunda ronda:** `supabase db reset` desde cero en Postgres real; las pantallas nuevas de la Admin vistas a mano; `rotate-keys --verify`; nada en staging; el CI de GitHub (no se pudo consultar: `gh` sin sesión).
 
+> **Tercera ronda, 11/11/2026** (migración `20261118000001_pulidos_pre_piloto.sql`, aplicada solo en local). Hechos de §2, sin decisiones del dueño:
+>
+> - **P3-37 y P3-44:** el buscador de socios va por Server Action (`searchMembersAction`): el texto no queda en la URL. Los filtros y las páginas siguen en la URL (no son datos personales), se conservan al escribir, llevan `aria-current`, y el estado vacío solo sale si no hubo error. Atajo: la búsqueda con texto trae los primeros 30.
+> - **P3-33:** Zod en `commitImportAction` (JSON inválido → mensaje en español), en el aumento de precios (`plans.ts`), en los tokens de `invites.ts` y en la sucursal de `checkin.ts`. `profile.ts` ya validaba a mano; no se tocó.
+> - **P3-53:** el signo del descuento se antepone al string; sin `Number()` sobre el monto.
+> - **P3-08:** el entrenador no recibe `phone_hint` ni `email_hint`, su apertura de la ficha se audita y la ficha le oculta teléfono y email.
+> - **P3-42, P3-45 (en parte), P3-47, P3-14 (en parte):** cobro con `role="status"`, "Registrar otro" al buscador y fecha en `text-base`; un solo botón de check-in manual y errores con `role="alert"`; el kiosco da 404 a quien no es dueño ni recepción, no pide nada con la pestaña oculta y pide un QR nuevo al volver. **No se hizo:** plegar la tabla de cuotas en `<details>` ni tocar los 2 s.
+> - **P3-29:** la Admin muestra el error de la RPC en `/operacion` y `/equipo`, pide confirmación para anular, oculta "Cobrar" en facturas pagadas y solo ofrece cerrar los accesos de emergencia propios (`admin_list_access_grants` devuelve `mine`).
+> - **P3-31:** cookies de la Admin con `HttpOnly` (la Admin no tiene cliente de Supabase en el navegador).
+> - **P3-15:** recordatorios por rango (vence en 1 a `due_soon_days` días, o el mismo día si es 0; o venció hace 1 a 3), con el dedupe de siempre.
+> - **P3-39 (en parte):** sin `EMAIL_FROM` o `VAPID_SUBJECT` el aviso queda `skipped`, con test. **No se hizo:** sumar los `failed` a `job_cleanup`.
+> - **P3-61 (en parte):** reglas de gitleaks para `CRON_SECRET` y Resend. **No se achicó** el allowlist de `docs/implementacion-v1/`: sin gitleaks en la máquina no se pudo comprobar que el historial no rompa el CI.
+> - **P3-58:** `env` declarado en la tarea `build` de `turbo.json`. Sin probar contra un deploy.
+> - **Revisión independiente del cambio** (3 revisores y 3 verificadores): confirmó 7 defectos, ya corregidos. El más grave venía de antes: **programar un aumento de precios nunca funcionaba**, porque "Confirmar el aumento" no mandaba porcentaje, redondeo ni fecha; ahora la vista previa devuelve lo que usó y la confirmación lo reenvía (test en `plans.test.ts`). Los otros: mensajes de Zod en inglés en el aumento, resultados del buscador viejos al cambiar de filtro, un corte de red en el buscador que tiraba la pantalla entera, la tabla leída completa por el lector de pantalla, "Ver teléfono" que ofrecía accesos ajenos y el aviso de cobro que no se anunciaba (ahora recibe el foco). Quedaron como decisión, no como defecto: el entrenador sigue viendo los últimos 4 dígitos en la **lista** de socios (`search_gym_members`, el contrato lo permite) y la tarjeta "Contacto" del entrenador solo muestra el apto.
+> - Corrida: lint y typecheck pasan; 136 unitarios; 467 escenarios en PGlite; 87 pgTAP sobre la base local con la migración aplicada por `migration up` (no `db reset`, para no borrar datos locales); build de las dos apps. Pantallas **no vistas** en navegador.
+
 Cómo leerlo:
 
 - Las etiquetas son las de la auditoría: **Confirmado**, **Probable**, **Potencial**, **Recomendación**, **Corregido**, **Corregido en parte**, **Pendiente**.

@@ -11,6 +11,8 @@ export type InviteState = { error?: string; ok?: boolean; path?: string; qr?: st
 
 const field = (formData: FormData, key: string) =>
   typeof formData.get(key) === 'string' ? String(formData.get(key)) : '';
+// Los tokens de invitación son opacos: solo se corta lo que no puede ser uno.
+const tokenSchema = z.string().regex(/^[A-Za-z0-9_-]{16,128}$/);
 const base = () => (process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000').replace(/\/$/, '');
 
 /** Invitación personal desde la ficha: devuelve el link /i/<token> y su QR. */
@@ -47,7 +49,7 @@ export async function createJoinLinkAction(_prev: InviteState, formData: FormDat
 
 export async function requestJoinAction(_prev: InviteState, formData: FormData): Promise<InviteState> {
   const token = field(formData, 'token');
-  if (!token) return { error: 'El link no es válido.' };
+  if (!tokenSchema.safeParse(token).success) return { error: 'El link no es válido.' };
 
   const supabase = await createClient();
   const { error } = await supabase.rpc('request_join', {
@@ -61,7 +63,7 @@ export async function requestJoinAction(_prev: InviteState, formData: FormData):
 
 export async function acceptMemberInviteAction(_prev: InviteState, formData: FormData): Promise<InviteState> {
   const token = field(formData, 'token');
-  if (!token) return { error: 'El link no es válido.' };
+  if (!tokenSchema.safeParse(token).success) return { error: 'El link no es válido.' };
 
   const supabase = await createClient();
   const { error } = await supabase.rpc('accept_member_invite', { p_token: token });

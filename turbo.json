@@ -3,7 +3,23 @@
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
-      "outputs": [".next/**", "!.next/cache/**", "dist/**"]
+      "outputs": [".next/**", "!.next/cache/**", "dist/**"],
+      "env": [
+        "ADMIN_DEV_BYPASS_ACCESS",
+        "BLIND_INDEX_KEY",
+        "CF_ACCESS_AUD",
+        "CF_ACCESS_TEAM_DOMAIN",
+        "CRON_SECRET",
+        "EMAIL_FROM",
+        "FIELD_ENC_ACTIVE_KEY",
+        "FIELD_ENC_KEYS",
+        "PRIVACY_VERSION",
+        "RESEND_API_KEY",
+        "SUPABASE_SECRET_KEY",
+        "TERMS_VERSION",
+        "VAPID_PRIVATE_KEY",
+        "VAPID_SUBJECT"
+      ]
     },
     "lint": {
       "dependsOn": ["^build"]

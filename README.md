@@ -141,11 +141,11 @@ pnpm dev                              # app en :3000, admin en :3001
 
 | Qué                             | Cuántas | Dónde                       |
 | ------------------------------- | ------: | --------------------------- |
-| Escenarios de base (sin Docker) |     462 | `tools/db/check.mjs`        |
+| Escenarios de base (sin Docker) |     467 | `tools/db/check.mjs`        |
 | pgTAP sobre Postgres real       |      87 | `supabase/tests/` (4 arch.) |
 | Concurrencia con dos conexiones |       6 | `tools/db/concurrencia.mjs` |
 | E2E con Playwright + axe        |      13 | `e2e/`                      |
-| Unitarias                       |     131 | `packages/*` y `apps/*`     |
+| Unitarias                       |     136 | `packages/*` y `apps/*`     |
 
 Las pruebas de aislamiento recorren solas toda tabla con `gym_id` y toda función con `p_gym_id`: una
 nueva queda cubierta sin escribir nada.

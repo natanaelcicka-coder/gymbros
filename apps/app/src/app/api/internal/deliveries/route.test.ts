@@ -48,3 +48,25 @@ describe('worker de avisos: autorización', () => {
     expect(await res.json()).toEqual({ claimed: 0, ok: 0 });
   });
 });
+
+describe('worker de avisos: configuración incompleta', () => {
+  it('con RESEND_API_KEY pero sin EMAIL_FROM el aviso queda skipped, no failed', async () => {
+    process.env.CRON_SECRET = 'test-secret';
+    process.env.RESEND_API_KEY = 're_test';
+    delete process.env.EMAIL_FROM;
+    const rpc = vi.fn(async (name: string) =>
+      name === 'svc_claim_deliveries'
+        ? { data: [{ id: 'd1', channel: 'email', user_id: 'u1', gym_member_id: null }], error: null }
+        : { data: null, error: null },
+    );
+    createSecretClient.mockReturnValue({ rpc });
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    expect((await post('Bearer test-secret')).status).toBe(200);
+    expect(rpc).toHaveBeenCalledWith(
+      'svc_complete_delivery',
+      expect.objectContaining({ p_id: 'd1', p_status: 'skipped' }),
+    );
+    delete process.env.RESEND_API_KEY;
+  });
+});

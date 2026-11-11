@@ -38,14 +38,17 @@ export function PaymentForm({
   if (state.ok) {
     return (
       <div className="grid gap-3 rounded-lg border p-4">
-        <p className="text-lg font-medium">Listo. Cobro registrado.</p>
+        {/* El formulario desaparece con el foco adentro: se lo pasa al aviso, que así el lector de pantalla lee. */}
+        <p ref={(el) => el?.focus()} tabIndex={-1} className="text-lg font-medium outline-none">
+          Listo. Cobro registrado.
+        </p>
         <p className="text-sm text-muted-foreground">
           Comprobante interno de {memberName}. No es un comprobante fiscal.
         </p>
         <div className="flex flex-wrap gap-2">
           <Link
             className="h-9 rounded-md bg-primary px-4 text-sm leading-9 text-primary-foreground"
-            href={`/panel/${slug}/cobros/registrar`}
+            href={`/panel/${slug}/socios`}
           >
             Registrar otro
           </Link>
@@ -99,7 +102,13 @@ export function PaymentForm({
 
       <label className="grid gap-1.5 text-sm">
         Fecha
-        <input type="date" name="paidAt" defaultValue={today} required className="h-9 rounded-md border px-3" />
+        <input
+          type="date"
+          name="paidAt"
+          defaultValue={today}
+          required
+          className="h-9 rounded-md border px-3 text-base"
+        />
       </label>
 
       {state.error && (

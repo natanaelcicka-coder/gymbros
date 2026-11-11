@@ -63,7 +63,7 @@ export function InvoiceActions({ invoiceId, status }: { invoiceId: string; statu
 
   return (
     <div className="grid gap-2">
-      {status !== 'void' && (
+      {status !== 'void' && status !== 'paid' && (
         <form action={payAction} className="flex flex-wrap items-end gap-1">
           <input type="hidden" name="tipo" value="pago" />
           <input type="hidden" name="invoiceId" value={invoiceId} />
@@ -105,7 +105,14 @@ export function InvoiceActions({ invoiceId, status }: { invoiceId: string; statu
       )}
 
       {status !== 'void' && (
-        <form action={voidAction} className="flex flex-wrap items-end gap-1">
+        <form
+          action={voidAction}
+          // Anular no se deshace: se pide confirmación antes de mandar.
+          onSubmit={(event) => {
+            if (!window.confirm('¿Anular esta factura? No se puede deshacer.')) event.preventDefault();
+          }}
+          className="flex flex-wrap items-end gap-1"
+        >
           <input type="hidden" name="tipo" value="anular" />
           <input type="hidden" name="invoiceId" value={invoiceId} />
           <input

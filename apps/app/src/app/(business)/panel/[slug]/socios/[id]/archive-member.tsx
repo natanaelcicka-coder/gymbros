@@ -29,7 +29,11 @@ export function ArchiveMember({
         <Button type="submit" variant="outline" className="w-fit" disabled={restorePending}>
           {restorePending ? 'Restaurando…' : 'Volver a activar la ficha'}
         </Button>
-        {restoreState.error && <p className="text-sm text-destructive">{restoreState.error}</p>}
+        {restoreState.error && (
+          <p role="alert" className="text-sm text-destructive">
+            {restoreState.error}
+          </p>
+        )}
       </form>
     );
   }
@@ -43,7 +47,11 @@ export function ArchiveMember({
       <Button type="submit" variant="outline" className="w-fit" disabled={archivePending}>
         {archivePending ? 'Archivando…' : 'Archivar ficha'}
       </Button>
-      {archiveState.error && <p className="text-sm text-destructive">{archiveState.error}</p>}
+      {archiveState.error && (
+        <p role="alert" className="text-sm text-destructive">
+          {archiveState.error}
+        </p>
+      )}
     </form>
   );
 }

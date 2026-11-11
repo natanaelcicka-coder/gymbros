@@ -2,10 +2,12 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, XCircle } from 'lucide-react';
-import { issueTokenAction, recentCheckinsAction, type KioskToken, type RecentCheckin } from '@/server/actions/checkin';
-
-// La RPC recent_checkins ya devuelve medical_valid; el tipo de la action todavía no lo declara.
-type Checkin = RecentCheckin & { medical_valid?: boolean };
+import {
+  issueTokenAction,
+  recentCheckinsAction,
+  type KioskToken,
+  type RecentCheckin as Checkin,
+} from '@/server/actions/checkin';
 
 const ICONS = { green: CheckCircle2, yellow: AlertTriangle, red: XCircle } as const;
 const COLORS = { green: 'text-success', yellow: 'text-warning', red: 'text-destructive' } as const;
@@ -29,12 +31,23 @@ export function CheckinKiosk({ gymId, branchId }: { gymId: string; branchId: str
 
   useEffect(() => {
     queueMicrotask(() => void refreshToken());
-    const timer = setInterval(() => void refreshToken(), 30_000);
-    return () => clearInterval(timer);
+    // Con la pestaña oculta no se piden tokens; al volver, uno nuevo enseguida (el anterior pudo vencer).
+    const timer = setInterval(() => {
+      if (!document.hidden) void refreshToken();
+    }, 30_000);
+    const onVisible = () => {
+      if (!document.hidden) void refreshToken();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   }, [refreshToken]);
 
   useEffect(() => {
     const timer = setInterval(async () => {
+      if (document.hidden) return;
       // Un corte de red se ignora: el próximo tick reintenta.
       const rows: Checkin[] = await recentCheckinsAction(branchId).catch(() => []);
       const newest = rows[0];
