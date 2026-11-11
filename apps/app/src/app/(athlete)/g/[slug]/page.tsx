@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { formatDate, formatMoney } from '@gymbros/core';
+import { createClient } from '@/lib/supabase/server';
 import { getMyGyms } from '@/server/athlete';
 
 export const metadata: Metadata = { title: 'Mi gimnasio' };
@@ -10,7 +11,12 @@ export default async function GymPage({ params }: { params: Promise<{ slug: stri
   const { slug } = await params;
   const gyms = await getMyGyms();
   const gym = gyms.find((g) => g.slug === slug);
-  if (!gym) notFound();
+  if (!gym) {
+    // T62: si el gimnasio cambió su @usuario, el link viejo lleva al nuevo durante 90 días.
+    const { data: current } = await (await createClient()).rpc('resolve_gym_slug', { p_slug: slug });
+    if (current) redirect(`/g/${current as unknown as string}`);
+    notFound();
+  }
 
   return (
     <main className="mx-auto flex w-full max-w-md flex-col gap-6 p-6">

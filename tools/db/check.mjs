@@ -1446,6 +1446,57 @@ ok((await as(U.stranger, 'aal1', `select private.can_view_avatar($1) v`, [joiner
 ok((await as(joiner, 'aal1', `select public.clear_my_avatar() old`)).rows[0].old === avatarPath, 'quitar la foto devuelve la ruta para borrarla de Storage');
 ok((await db.query(`select avatar_path from public.profiles where user_id=$1`, [joiner])).rows[0].avatar_path === null, 'la foto queda quitada');
 
+// T62 · @usuario, buscador y logo
+const slugA = (await db.query(`select slug from public.gyms where id=$1`, [gA])).rows[0].slug;
+ok((await err(() => as(U.recA, 'aal2', `select public.set_gym_handle($1,'iron-club')`, [gA])))?.includes('FORBIDDEN'), 'la recepción no cambia el @');
+ok((await as(U.ownerA, 'aal2', `select public.set_gym_handle($1,'@Iron-Club') h`, [gA])).rows[0].h === 'iron-club', 'el dueño cambia el @ (sin arroba y en minúscula)');
+ok((await as(U.athlete, 'aal1', `select public.resolve_gym_slug($1) s`, [slugA])).rows[0].s === 'iron-club', 'el @ viejo redirige al nuevo');
+ok((await err(() => as(U.ownerA, 'aal2', `select public.set_gym_handle($1,'iron-club-2')`, [gA])))?.includes('HANDLE_COOLDOWN'), 'el @ se cambia como mucho una vez cada 30 días');
+// B quedó suspendido en un escenario anterior: se activa para probar el @ y se restaura.
+const statusB = (await db.query(`select status from public.gyms where id=$1`, [gB])).rows[0].status;
+await db.query(`update public.gyms set status='active' where id=$1`, [gB]);
+ok((await err(() => as(U.ownerB, 'aal2', `select public.set_gym_handle($1,$2)`, [gB, slugA])))?.includes('HANDLE_TAKEN'), 'nadie toma el @ viejo durante 90 días');
+ok((await err(() => as(U.ownerB, 'aal2', `select public.set_gym_handle($1,'iron-club')`, [gB])))?.includes('HANDLE_TAKEN'), 'no se repite un @ en uso');
+ok((await err(() => as(U.ownerB, 'aal2', `select public.set_gym_handle($1,'admin')`, [gB])))?.includes('HANDLE_RESERVED'), 'las palabras reservadas no se pueden usar');
+ok((await err(() => as(U.ownerB, 'aal2', `select public.set_gym_handle($1,'a')`, [gB])))?.includes('INVALID_INPUT'), 'el @ tiene formato');
+await db.query(`update public.gyms set status=$2 where id=$1`, [gB, statusB]);
+ok((await err(() => db.query(`insert into public.gyms (organization_id, name, slug, created_by) select organization_id, 'Otro', 'gymbros', created_by from public.gyms where id=$1`, [gB])))?.includes('HANDLE_RESERVED'), 'crear un gimnasio tampoco toma un @ reservado');
+
+await as(U.ownerA, 'aal2', `select public.update_gym_public_profile($1,'Palermo',true,true)`, [gA]);
+const foundGyms = (await as(U.athlete, 'aal1', `select public.search_gyms('iron') r`)).rows[0].r;
+ok(foundGyms[0]?.slug === 'iron-club' && foundGyms[0].city === 'Palermo', 'el buscador encuentra por @ y muestra la ciudad');
+ok(foundGyms.every((g) => Object.keys(g).sort().join() === 'city,logo_path,name,slug'), 'el buscador solo devuelve nombre, @, ciudad y logo');
+ok((await as(U.athlete, 'aal1', `select public.search_gyms('%%') r`)).rows[0].r.length === 0, '"%" no devuelve todos los gimnasios');
+ok((await err(() => as(U.athlete, 'aal1', `select public.search_gyms('a')`)))?.includes('INVALID_INPUT'), 'la búsqueda pide 2 letras');
+ok((await err(() => as(U.athlete, 'aal1', `select public.search_gyms($1)`, ['x'.repeat(41)])))?.includes('INVALID_INPUT'), 'y como mucho 40');
+await as(U.ownerA, 'aal2', `select public.update_gym_public_profile($1,'Palermo',false,true)`, [gA]);
+ok((await as(U.athlete, 'aal1', `select public.search_gyms('iron') r`)).rows[0].r.length === 0, 'un gimnasio oculto no aparece');
+await db.query(`update public.gyms set status='suspended' where id=$1`, [gA]);
+await as(U.ownerA, 'aal1', `select 1`);
+await db.query(`update public.gyms set listed=true where id=$1`, [gA]);
+ok((await as(U.athlete, 'aal1', `select public.search_gyms('iron') r`)).rows[0].r.length === 0, 'un gimnasio suspendido no aparece');
+await db.query(`update public.gyms set status='active' where id=$1`, [gA]);
+
+const joiner5 = '00000000-0000-0000-0000-0000000000d5';
+await db.query(`insert into auth.users(id,email,email_confirmed_at) values ($1,'joiner5@x.com',now())`, [joiner5]);
+await as(joiner5, 'aal1', `select public.upsert_my_profile('joiner5',true,'t1','p1')`);
+ok((await as(joiner5, 'aal1', `select public.request_join_by_handle('iron-club',false) r`)).rows[0].r.status === 'pending', 'pide unirse desde el buscador');
+ok((await db.query(`select count(*)::int n from public.gym_join_requests where gym_id=$1 and user_id=$2 and status='pending'`, [gA, joiner5])).rows[0].n === 1, 'queda una solicitud para que la apruebe el gimnasio');
+await as(U.ownerA, 'aal2', `select public.update_gym_public_profile($1,null,true,false)`, [gA]);
+ok((await err(() => as(U.athlete, 'aal1', `select public.request_join_by_handle('iron-club',false)`)))?.includes('NOT_ACCEPTING'), 'si el dueño apagó las solicitudes, no se puede pedir');
+await as(U.ownerA, 'aal2', `select public.update_gym_public_profile($1,null,false,true)`, [gA]);
+ok((await err(() => as(U.athlete, 'aal1', `select public.request_join_by_handle('iron-club',false)`)))?.includes('NOT_FOUND'), 'un gimnasio oculto no recibe pedidos del buscador');
+
+ok((await err(() => as(U.ownerA, 'aal2', `select public.set_gym_logo($1,$2)`, [gA, `${gB}/00000000-0000-4000-8000-0000000000cc.jpg`])))?.includes('INVALID_INPUT'), 'el logo va en la carpeta de su gimnasio');
+ok((await as(U.ownerA, 'aal2', `select public.set_gym_logo($1,$2) old`, [gA, `${gA}/00000000-0000-4000-8000-0000000000cc.jpg`])).rows[0].old === null, 'el dueño carga el logo');
+ok((await err(() => as(U.ownerB, 'aal2', `select public.set_gym_logo($1,null)`, [gA])))?.includes('FORBIDDEN'), 'B no toca el logo de A');
+
+let searchLimit = null;
+for (let i = 0; i < 35 && !searchLimit?.includes('RATE_LIMITED'); i++) {
+  searchLimit = await err(() => as(U.stranger, 'aal1', `select public.search_gyms('gym')`));
+}
+ok(searchLimit?.includes('RATE_LIMITED'), 'el buscador tiene tope por minuto');
+
 console.log(`\n${pass} OK, ${fail} fallas`);
 process.exit(fail ? 1 : 0);
 

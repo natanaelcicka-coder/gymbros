@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { NotificationBell } from '@/components/notification-bell';
 import { createClient } from '@/lib/supabase/server';
 import { SUPPORT_EMAIL } from '@/lib/support';
@@ -34,7 +34,12 @@ export default async function GymLayout({
   const workspace = await getWorkspaces();
   const gyms = workspace?.staff ?? [];
   const current = gyms.find((gym) => gym.slug === slug);
-  if (!current) notFound();
+  if (!current) {
+    // T62: si el gimnasio cambió su @usuario, el link viejo lleva al nuevo durante 90 días.
+    const { data: renamed } = await (await createClient()).rpc('resolve_gym_slug', { p_slug: slug });
+    if (renamed && gyms.some((gym) => gym.slug === renamed)) redirect(`/panel/${renamed as unknown as string}`);
+    notFound();
+  }
 
   const items = NAV.filter((item) => item.roles.includes(current.role));
 

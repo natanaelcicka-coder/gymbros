@@ -3,7 +3,10 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { getWorkspaces } from '@/server/workspaces';
+import { formatDate } from '@gymbros/core';
+import { gymLogoUrl } from '@/lib/gym-logo';
 import { BranchForm, CreateBranchForm, GymDataForm, SettingsForm } from './forms';
+import { HandleForm, LogoForm, PublicProfileForm } from './public-profile-forms';
 
 export const metadata: Metadata = { title: 'Configuración' };
 
@@ -12,9 +15,17 @@ const TABS = [
   { id: 'pagos', label: 'Cómo pagan tus socios' },
   { id: 'cuotas', label: 'Cuotas y recargos' },
   { id: 'sucursales', label: 'Sucursales' },
+  { id: 'publico', label: 'Perfil público' },
 ] as const;
 
 type Tab = (typeof TABS)[number]['id'];
+
+/** Si cambió el @ hace menos de 30 días, la fecha desde la que puede volver a cambiarlo. */
+function nextHandleChange(changedAt: string | null): string | null {
+  if (!changedAt) return null;
+  const next = new Date(new Date(changedAt).getTime() + 30 * 86_400_000);
+  return next > new Date() ? formatDate(next) : null;
+}
 
 export default async function SettingsPage({
   params,
@@ -34,7 +45,11 @@ export default async function SettingsPage({
 
   const supabase = await createClient();
   const [gymRow, settings, branches] = await Promise.all([
-    supabase.from('gyms').select('id, name, payment_instructions').eq('id', gym.gym_id).single(),
+    supabase
+      .from('gyms')
+      .select('id, name, payment_instructions, city, logo_path, listed, join_from_search, slug_changed_at')
+      .eq('id', gym.gym_id)
+      .single(),
     supabase.from('gym_settings').select('*').eq('gym_id', gym.gym_id).single(),
     supabase.from('gym_branches').select('id, name, address, active').eq('gym_id', gym.gym_id).order('name'),
   ]);
@@ -61,7 +76,7 @@ export default async function SettingsPage({
 
       {tab === 'datos' && (
         <section className="grid gap-3">
-          <p className="text-sm text-muted-foreground">La dirección en la app no se puede cambiar.</p>
+          <p className="text-sm text-muted-foreground">La dirección en la app es tu @usuario: se cambia en Perfil público.</p>
           <GymDataForm
             section="name"
             gymId={gymRow.data.id}
@@ -105,6 +120,24 @@ export default async function SettingsPage({
             ))}
           </div>
           <CreateBranchForm gymId={gymRow.data.id} slug={slug} />
+        </section>
+      )}
+
+      {tab === 'publico' && (
+        <section className="grid gap-6">
+          <HandleForm
+            gymId={gymRow.data.id}
+            slug={slug}
+            nextChangeOn={nextHandleChange(gymRow.data.slug_changed_at)}
+          />
+          <LogoForm gymId={gymRow.data.id} slug={slug} logoUrl={gymLogoUrl(gymRow.data.logo_path)} />
+          <PublicProfileForm
+            gymId={gymRow.data.id}
+            slug={slug}
+            city={gymRow.data.city ?? ''}
+            listed={gymRow.data.listed}
+            joinFromSearch={gymRow.data.join_from_search}
+          />
         </section>
       )}
     </div>

@@ -13,9 +13,12 @@ export default async function InicioPage() {
       <main className="mx-auto flex w-full max-w-md flex-col gap-4 p-6">
         <h1 className="text-2xl font-semibold">Tu gimnasio</h1>
         <p className="text-sm text-muted-foreground">
-          Pedile a tu gimnasio el link o el QR para vincularte. Cuando lo escanees, acá vas a ver tus cuotas y tu
-          check-in.
+          Pedile a tu gimnasio el link o el QR para vincularte, o buscalo por su nombre. Cuando te acepten, acá vas a
+          ver tus cuotas y tu check-in.
         </p>
+        <Link className="w-fit rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground" href="/buscar">
+          Buscar mi gimnasio
+        </Link>
       </main>
     );
   }
@@ -46,6 +49,9 @@ export default async function InicioPage() {
       <div className="flex gap-4 text-sm">
         <Link className="underline" href="/cuotas">
           Todas mis cuotas
+        </Link>
+        <Link className="underline" href="/buscar">
+          Buscar otro gimnasio
         </Link>
         <Link className="underline" href="/perfil">
           Mi perfil

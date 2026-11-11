@@ -18,7 +18,8 @@ function buildCsp(nonce: string) {
     `default-src 'self'`,
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDev ? " 'unsafe-eval'" : ''}`,
     `style-src 'self' 'unsafe-inline'`,
-    `img-src 'self' blob: data:`,
+    // Fotos de perfil (URL firmada) y logos de gimnasios: solo la ruta de Storage de nuestro Supabase.
+    `img-src 'self' blob: data: ${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/`,
     `font-src 'self'`,
     `connect-src 'self' ${process.env.NEXT_PUBLIC_SUPABASE_URL}`,
     `worker-src 'self'`,

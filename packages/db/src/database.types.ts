@@ -492,6 +492,24 @@ export type Database = {
         };
         Relationships: [];
       };
+      gym_slug_aliases: {
+        Row: {
+        slug: string;
+        gym_id: string;
+        created_at: string;
+        };
+        Insert: {
+        slug?: string;
+        gym_id?: string;
+        created_at?: string;
+        };
+        Update: {
+        slug?: string;
+        gym_id?: string;
+        created_at?: string;
+        };
+        Relationships: [];
+      };
       gym_staff: {
         Row: {
         id: string;
@@ -611,6 +629,11 @@ export type Database = {
         created_at: string;
         updated_at: string;
         next_member_number: number;
+        city: string | null;
+        logo_path: string | null;
+        listed: boolean;
+        join_from_search: boolean;
+        slug_changed_at: string | null;
         };
         Insert: {
         id?: string;
@@ -625,6 +648,11 @@ export type Database = {
         created_at?: string;
         updated_at?: string;
         next_member_number?: number;
+        city?: string | null;
+        logo_path?: string | null;
+        listed?: boolean;
+        join_from_search?: boolean;
+        slug_changed_at?: string | null;
         };
         Update: {
         id?: string;
@@ -639,6 +667,11 @@ export type Database = {
         created_at?: string;
         updated_at?: string;
         next_member_number?: number;
+        city?: string | null;
+        logo_path?: string | null;
+        listed?: boolean;
+        join_from_search?: boolean;
+        slug_changed_at?: string | null;
         };
         Relationships: [];
       };
@@ -2092,6 +2125,19 @@ export type Database = {
         };
         Returns: Json;
       };
+      request_join_by_handle: {
+        Args: {
+          p_slug: string;
+          p_share_phone: boolean;
+        };
+        Returns: Json;
+      };
+      resolve_gym_slug: {
+        Args: {
+          p_slug: string;
+        };
+        Returns: string;
+      };
       resolve_join_request: {
         Args: {
           p_gym_id: string;
@@ -2153,6 +2199,26 @@ export type Database = {
           p_filter?: string;
         };
         Returns: Json;
+      };
+      search_gyms: {
+        Args: {
+          p_query: string;
+        };
+        Returns: Json;
+      };
+      set_gym_handle: {
+        Args: {
+          p_gym_id: string;
+          p_handle: string;
+        };
+        Returns: string;
+      };
+      set_gym_logo: {
+        Args: {
+          p_gym_id: string;
+          p_path: string;
+        };
+        Returns: string;
       };
       set_gym_member_email: {
         Args: {
@@ -2269,6 +2335,15 @@ export type Database = {
           p_name: string;
           p_description: string;
           p_active: boolean;
+        };
+        Returns: Json;
+      };
+      update_gym_public_profile: {
+        Args: {
+          p_gym_id: string;
+          p_city: string;
+          p_listed: boolean;
+          p_join_from_search: boolean;
         };
         Returns: Json;
       };

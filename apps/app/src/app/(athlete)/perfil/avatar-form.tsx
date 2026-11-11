@@ -3,38 +3,10 @@
 import { useActionState, useEffect, useRef, useState } from 'react';
 import { Button } from '@gymbros/ui';
 import { Avatar } from '@/components/avatar';
+import { toSquareJpeg } from '@/lib/square-jpeg';
 import { removeAvatarAction, uploadAvatarAction, type AvatarState } from '@/server/actions/avatar';
 
 const initial: AvatarState = {};
-const SIDE = 512;
-
-/**
- * Recorta al centro y re-codifica la foto con <canvas>: el JPEG que sale no trae EXIF (ni la ubicación GPS)
- * y pesa poco. El servidor lo vuelve a revisar igual.
- */
-async function toSquareJpeg(file: File): Promise<Blob> {
-  const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
-  const side = Math.min(bitmap.width, bitmap.height);
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = Math.min(SIDE, side);
-  const context = canvas.getContext('2d');
-  if (!context) throw new Error('canvas');
-  context.drawImage(
-    bitmap,
-    (bitmap.width - side) / 2,
-    (bitmap.height - side) / 2,
-    side,
-    side,
-    0,
-    0,
-    canvas.width,
-    canvas.height,
-  );
-  bitmap.close();
-  return new Promise((resolve, reject) =>
-    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('blob'))), 'image/jpeg', 0.85),
-  );
-}
 
 export function AvatarForm({ name, url }: { name: string; url: string | null }) {
   const [uploadState, upload, uploading] = useActionState(uploadAvatarAction, initial);
