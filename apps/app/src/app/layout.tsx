@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import type * as React from 'react';
 import localFont from 'next/font/local';
+import { connection } from 'next/server';
 import './globals.css';
 
 // Tipografía de la marca para toda la app (la usa --font-sans en @gymbros/ui/styles.css).
@@ -27,7 +28,9 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  // El CSP lleva un nonce por request (proxy.ts): una página prerenderizada no lo tiene y el navegador le bloquea todos los scripts.
+  await connection();
   return (
     <html lang="es-AR" className={`${novaform.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col">{children}</body>
