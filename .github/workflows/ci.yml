@@ -34,7 +34,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.0.0 # fija: "latest" consulta la API de GitHub y a veces corta por límite de pedidos
       - run: supabase start
       - run: supabase db reset
       - run: supabase test db
@@ -46,7 +46,7 @@ jobs:
 
   e2e:
     name: E2E (Playwright + axe)
-    # ubuntu-latest pasó a 26.04 y ahí Playwright no logra instalar las dependencias del navegador (apt sale con 100)
+    # Fijo en 24.04: esa imagen ya trae las librerías que necesita Chromium (ver el paso del navegador)
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -57,8 +57,11 @@ jobs:
           cache: pnpm
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.0.0 # fija: "latest" consulta la API de GitHub y a veces corta por límite de pedidos
       - run: pnpm install --frozen-lockfile
+      # Sin --with-deps: apt no resuelve el mirror de Azure en los runners y solo agregaba fuentes; las librerías ya están.
+      - name: Navegador de Playwright
+        run: npx playwright install chromium
       - run: supabase start
       - name: Variables locales (claves de cifrado de un solo uso)
         run: |
@@ -73,8 +76,6 @@ jobs:
           printf '%s\nNEXT_PUBLIC_APP_URL=http://localhost:3000\nTERMS_VERSION=1\nPRIVACY_VERSION=1\n' "$common" | sed 's/^ *//' > apps/app/.env.local
           printf '%s\nCF_ACCESS_TEAM_DOMAIN=http://127.0.0.1:3999\nCF_ACCESS_AUD=e2e\n' "$common" | sed 's/^ *//' > apps/admin/.env.local
       - run: pnpm build
-      - name: Navegador de Playwright (reintenta si falla la red de apt)
-        run: for i in 1 2 3; do npx playwright install --with-deps chromium && exit 0; sleep 30; done; exit 1
       - run: pnpm e2e
       - uses: actions/upload-artifact@v4
         if: failure()
