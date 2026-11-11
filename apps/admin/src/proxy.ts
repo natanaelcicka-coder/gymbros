@@ -37,7 +37,8 @@ function buildCsp(nonce: string) {
     `default-src 'self'`,
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'`,
     `style-src 'self' 'unsafe-inline'`,
-    `img-src 'self' data:`,
+    // Vista previa de las fotos de la landing (bucket público).
+    `img-src 'self' data: ${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/landing/`,
     `connect-src 'self' ${process.env.NEXT_PUBLIC_SUPABASE_URL}`,
     `frame-ancestors 'none'`,
     `form-action 'self'`,

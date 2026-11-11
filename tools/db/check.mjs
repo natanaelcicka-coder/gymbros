@@ -1505,6 +1505,17 @@ ok(!('phone_hint' in card) && !('balance' in card), 'el carnet no trae teléfono
 ok((await err(() => as(joiner, 'aal1', `select public.get_my_member_card($1)`, [gB])))?.includes('FORBIDDEN'), 'no hay carnet de un gimnasio donde no es socio');
 ok((await err(() => as(U.ownerA, 'aal2', `select public.get_my_member_card($1)`, [gA])))?.includes('FORBIDDEN'), 'ni el dueño puede pedir el carnet de otro');
 
+// Landing editable desde la Admin
+ok((await as(U.admin, 'aal2', `select private.is_platform_superadmin() v`)).rows[0].v === true, 'el superadmin con MFA puede escribir el bucket de la landing');
+ok((await as(U.admin, 'aal1', `select private.is_platform_superadmin() v`)).rows[0].v === false, 'sin MFA no');
+ok((await as(finUser, 'aal2', `select private.is_platform_superadmin() v`)).rows[0].v === false, 'finanzas no');
+ok((await as(U.ownerA, 'aal2', `select private.is_platform_superadmin() v`)).rows[0].v === false, 'un dueño de gimnasio no');
+await as(U.admin, 'aal2', `select public.admin_landing_published(3)`);
+ok((await db.query(`select count(*)::int n from public.audit_logs where action='admin.landing_publish' and actor_id=$1`, [U.admin])).rows[0].n === 1, 'cada publicación queda auditada');
+ok((await err(() => as(finUser, 'aal2', `select public.admin_landing_published(0)`)))?.includes('FORBIDDEN'), 'finanzas no publica la landing');
+ok((await err(() => as(U.admin, 'aal1', `select public.admin_landing_published(0)`)))?.includes('MFA_REQUIRED'), 'publicar pide MFA');
+ok((await err(() => as(U.admin, 'aal2', `select public.admin_landing_published(-1)`)))?.includes('INVALID_INPUT'), 'el conteo de imágenes se valida');
+
 console.log(`\n${pass} OK, ${fail} fallas`);
 process.exit(fail ? 1 : 0);
 
