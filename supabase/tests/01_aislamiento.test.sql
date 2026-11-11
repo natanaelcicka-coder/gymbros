@@ -2,7 +2,7 @@
 -- cada RPC), 2 (el socio solo ve lo suyo), 3 (sin aal2 no ve nada), 4 y 5 (sin escrituras directas
 -- ni svc_/job_). Los recorridos son genéricos: una tabla o RPC nueva queda cubierta sola.
 begin;
-select plan(14);
+select plan(32);
 
 -- Esquema auxiliar (se descarta con el rollback). Las funciones son invoker: corren con el RLS del rol activo.
 create schema tap;
@@ -51,13 +51,33 @@ begin
   end loop;
   return leaked;
 end $$;
+-- Tablas de public "por usuario" (user_id y sin gym_id obligatorio) donde el rol activo ve filas
+-- ajenas (p_own = false) o propias (p_own = true).
+create function tap.user_tables(p_own boolean) returns text[] language plpgsql as $$
+declare t text; n int; seen text[] := '{}';
+begin
+  for t in
+    select k.relname from pg_class k
+      join pg_namespace s on s.oid = k.relnamespace and s.nspname = 'public'
+     where k.relkind = 'r'
+       and exists (select 1 from pg_attribute a where a.attrelid = k.oid and a.attname = 'user_id' and not a.attisdropped)
+       and not exists (select 1 from pg_attribute a where a.attrelid = k.oid and a.attname = 'gym_id' and a.attnotnull and not a.attisdropped)
+     order by 1
+  loop
+    execute format('select count(*) from public.%I where (user_id = auth.uid()) = $1', t) into n using p_own;
+    if n > 0 then seen := seen || t; end if;
+  end loop;
+  return seen;
+end $$;
 grant execute on all functions in schema tap to authenticated;
 
 -- Datos: dueño A y dueño B, cada uno con su gimnasio; un usuario socio con ficha en A y en B.
 insert into auth.users (id, email, email_confirmed_at, aud, role) values
   ('a0000000-0000-4000-8000-000000000001', 'a@tap.test', now(), 'authenticated', 'authenticated'),
   ('b0000000-0000-4000-8000-000000000001', 'b@tap.test', now(), 'authenticated', 'authenticated'),
-  ('c0000000-0000-4000-8000-000000000001', 'socio@tap.test', now(), 'authenticated', 'authenticated');
+  ('c0000000-0000-4000-8000-000000000001', 'socio@tap.test', now(), 'authenticated', 'authenticated'),
+  ('d0000000-0000-4000-8000-000000000001', 'profe@tap.test', now(), 'authenticated', 'authenticated'),
+  ('e0000000-0000-4000-8000-000000000001', 'recepcion@tap.test', now(), 'authenticated', 'authenticated');
 
 set local role authenticated;
 select tap.act('a0000000-0000-4000-8000-000000000001', 'aal1');
@@ -79,7 +99,31 @@ values (:'gym_a', 'c0000000-0000-4000-8000-000000000001', 'Socio Uno', 'manual',
 insert into public.gym_members (gym_id, display_name, source, status)
 values (:'gym_a', 'Socio Dos', 'manual', 'active') returning id as other_a \gset
 insert into public.gym_members (gym_id, user_id, display_name, source, status)
-values (:'gym_b', 'c0000000-0000-4000-8000-000000000001', 'Socio en B', 'manual', 'active');
+values (:'gym_b', 'c0000000-0000-4000-8000-000000000001', 'Socio en B', 'manual', 'active') returning id as own_b \gset
+select id as branch_a from public.gym_branches where gym_id = :'gym_a' \gset
+
+-- Un entrenador y un recepcionista en A, y un apto del socio.
+insert into public.gym_staff (gym_id, user_id, role) values
+  (:'gym_a', 'd0000000-0000-4000-8000-000000000001', 'trainer'),
+  (:'gym_a', 'e0000000-0000-4000-8000-000000000001', 'reception');
+insert into public.medical_clearances (gym_id, gym_member_id, expires_on, uploaded_by)
+values (:'gym_a', :'own_a', current_date + 30, 'a0000000-0000-4000-8000-000000000001');
+
+-- Una fila de Ana y otra del socio en cada tabla que se filtra por user_id.
+insert into public.profiles (user_id, display_name)
+values ('c0000000-0000-4000-8000-000000000001', 'Socio') on conflict do nothing;
+insert into public.notification_preferences (user_id)
+select unnest(array['a0000000-0000-4000-8000-000000000001', 'c0000000-0000-4000-8000-000000000001']::uuid[])
+on conflict do nothing;
+insert into public.user_contacts (user_id, kind, value_encrypted, value_hmac, value_hint) values
+  ('a0000000-0000-4000-8000-000000000001', 'phone', 'v1:tap', repeat('a', 64), '1111'),
+  ('c0000000-0000-4000-8000-000000000001', 'phone', 'v1:tap', repeat('c', 64), '2222');
+insert into public.push_subscriptions (user_id, endpoint, p256dh, auth_secret) values
+  ('a0000000-0000-4000-8000-000000000001', 'https://push.tap.test/a', 'k', 's'),
+  ('c0000000-0000-4000-8000-000000000001', 'https://push.tap.test/c', 'k', 's');
+insert into public.notifications (user_id, gym_id, template, dedupe_key) values
+  ('a0000000-0000-4000-8000-000000000001', null, 'tap.v1', 'tap:a'),
+  ('c0000000-0000-4000-8000-000000000001', :'gym_a', 'tap.v1', 'tap:c');
 insert into public.checkins (gym_id, branch_id, gym_member_id, method, access_status)
 select :'gym_a', b.id, m.id, 'manual', 'green'
   from public.gym_branches b cross join (values (:'own_a'::uuid), (:'other_a'::uuid)) m(id)
@@ -121,6 +165,50 @@ select results_eq(
 select results_eq(
   $$ select gym_member_id from public.checkins group by 1 $$,
   format('values (%L::uuid)', :'own_a'), 'el socio ve solo sus check-ins');
+reset role;
+
+-- 2b. Tablas por user_id (P2-02): cada uno ve lo suyo y nada de otro usuario.
+select tap.act('c0000000-0000-4000-8000-000000000001', 'aal1');
+select ok(tap.user_tables(false) @> '{notification_preferences,notifications,profiles,push_subscriptions,user_contacts}'::text[],
+  'control: hay filas de otros usuarios en las tablas por user_id');
+set local role authenticated;
+select is(tap.user_tables(false), '{}'::text[], 'el socio no ve filas de otro usuario en las tablas por user_id');
+select is(tap.user_tables(true), '{notification_preferences,notifications,profiles,push_subscriptions,user_contacts}'::text[],
+  'el socio ve su perfil, su contacto, sus avisos, su push y sus preferencias');
+select tap.act('b0000000-0000-4000-8000-000000000001', 'aal2');
+select is(tap.user_tables(false), '{}'::text[], 'el dueño de B tampoco ve filas de otro usuario');
+-- El staff del mismo gimnasio tampoco: una política que abra por gym_id (avisos del socio) se nota acá.
+select tap.act('a0000000-0000-4000-8000-000000000001', 'aal2');
+select is(tap.user_tables(false), '{}'::text[], 'el dueño de A no ve avisos, contacto ni push de su socio');
+
+-- 1b. Roles dentro del gimnasio: el entrenador no ve plata ni aptos; recepción ve plata pero no aptos.
+select tap.act('d0000000-0000-4000-8000-000000000001', 'aal2');
+select ok(tap.visible_tables(:'gym_a') @> '{checkins,gym_members}'::text[], 'el entrenador ve fichas y check-ins');
+select is(
+  array(select unnest(tap.visible_tables(:'gym_a'))
+        intersect select unnest('{invoices,payments,payment_allocations,memberships,medical_clearances}'::text[]) order by 1),
+  '{}'::text[], 'el entrenador no ve cuotas, pagos, membresías ni aptos');
+select is((select count(*)::int from public.invoice_balances where gym_id = :'gym_a'), 0, 'ni los saldos de las cuotas');
+select tap.act('e0000000-0000-4000-8000-000000000001', 'aal2');
+select ok(tap.visible_tables(:'gym_a') @> '{invoices,memberships,payment_allocations,payments}'::text[], 'recepción ve cuotas y pagos');
+select ok(not 'medical_clearances' = any (tap.visible_tables(:'gym_a')), 'recepción no ve los aptos');
+select tap.act('a0000000-0000-4000-8000-000000000001', 'aal2');
+select ok('medical_clearances' = any (tap.visible_tables(:'gym_a')), 'el dueño sí ve los aptos');
+
+-- 1c. RPC que reciben la sucursal en vez de p_gym_id: con una sucursal de A, a B le responden FORBIDDEN.
+select lives_ok(format('select public.issue_checkin_token(%L)', :'branch_a'), 'control: A emite el QR de su sucursal');
+select is((select count(*)::int from public.recent_checkins(:'branch_a', now() - interval '5 minutes')), 2,
+  'control: A ve los check-ins de su sucursal');
+select tap.act('b0000000-0000-4000-8000-000000000001', 'aal2');
+select throws_ok(format('select public.issue_checkin_token(%L)', :'branch_a'), 'P0001', 'FORBIDDEN',
+  'B no emite el QR de una sucursal de A');
+select throws_ok(format('select * from public.recent_checkins(%L, now() - interval ''5 minutes'')', :'branch_a'), 'P0001', 'FORBIDDEN',
+  'B no ve los check-ins de una sucursal de A');
+select throws_ok(format('select public.update_branch(%L, ''Tomada'', null, true)', :'branch_a'), 'P0001', 'FORBIDDEN',
+  'B no edita una sucursal de A');
+select throws_ok(format('select public.checkin_manual(%L, %L, %L)', :'gym_b', :'own_b', :'branch_a'), 'P0001', 'NOT_FOUND',
+  'B no registra un ingreso de su socio en una sucursal de A');
+select is((select count(*)::int from public.gym_branches where id = :'branch_a'), 0, 'y B ni siquiera ve la sucursal de A');
 reset role;
 
 -- 4. Ningún cliente escribe directo en ninguna tabla de public.

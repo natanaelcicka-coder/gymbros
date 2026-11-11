@@ -2,7 +2,7 @@
 -- Los 58 escenarios de comportamiento están en tools/db/check.mjs (PGlite):
 -- se portan a pgTAP cuando haya Docker (H-02) y `supabase test db` pueda correr.
 begin;
-select plan(16);
+select plan(18);
 
 -- 9. Toda tabla de public tiene RLS activa.
 select is(
@@ -73,7 +73,22 @@ select is(
      and has_function_privilege('anon', p.oid, 'EXECUTE')),
   0, 'anon no ejecuta admin_*');
 
+-- 4c. anon sin privilegios en tablas ni vistas de public (P2-02): los privilegios por defecto se los
+-- darían, y lo único que lo evita es que cada migración termine con apply_grants().
+select is(
+  (select array_agg(c.relname::text order by 1) from pg_class c
+   join pg_namespace n on n.oid = c.relnamespace
+   where n.nspname = 'public' and c.relkind in ('r', 'p', 'v', 'm')
+     and has_table_privilege('anon', c.oid, 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER')),
+  null, 'anon no tiene privilegios en tablas ni vistas de public');
+
+-- 4d. anon no ejecuta ninguna función de public ni de private.
+select is(
+  (select array_agg(p.oid::regprocedure::text order by 1) from pg_proc p
+   join pg_namespace n on n.oid = p.pronamespace
+   where n.nspname in ('public', 'private') and p.prokind = 'f'
+     and has_function_privilege('anon', p.oid, 'EXECUTE')),
+  null, 'anon no ejecuta funciones de public ni de private');
+
 select * from finish();
 rollback;
-
-

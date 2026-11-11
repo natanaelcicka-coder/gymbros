@@ -872,6 +872,7 @@ ok('medical_expires_on' in memberOwner, 'el dueño ve el vencimiento del apto');
 const memberTrainer = (await as(invited, 'aal2', `select public.get_gym_member($1,$2) r`, [gA, m1id])).rows[0].r;
 ok(!('invoices' in memberTrainer) && !('payments' in memberTrainer), 'el entrenador no ve cuotas ni pagos');
 ok(memberTrainer.checkins.length === 1, 'el entrenador sí ve los check-ins');
+ok(typeof memberOwner.balance_due === 'string' && !('balance_due' in memberTrainer), 'la deuda de la ficha viaja como texto y el entrenador no la ve');
 
 await as(U.recA, 'aal2', `select public.update_gym_member_name($1,$2,'Juan Pérez Gómez')`, [gA, m1id]);
 ok((await db.query(`select display_name from public.gym_members where id=$1`, [m1id])).rows[0].display_name === 'Juan Pérez Gómez', 'renombra la ficha');
@@ -951,6 +952,32 @@ ok((await db.query(`select count(*)::int n from public.gym_members where source=
 ok((await err(() => as(U.recA, 'aal2', `select public.import_members_preview($1,'[]'::jsonb)`, [gA])))?.includes('INVALID_INPUT'), 'rechaza un lote vacío');
 ok((await err(() => as(invited, 'aal2', `select public.import_members_preview($1,$2::jsonb)`, [gA, previewRows])))?.includes('FORBIDDEN'), 'el entrenador no importa');
 
+// P2-05 · Repetidos dentro del archivo: mismo resultado que antes, ahora con mapas.
+const dupFileRows = JSON.stringify([
+  { display_name: 'Uno', phone_hmac: H('1'), member_number: '700' },
+  { display_name: 'Dos', phone_hmac: H('1'), email_hmac: H('2'), member_number: ' 0700 ' },
+  { display_name: 'Tres', email_hmac: H('2') },
+  { display_name: 'Cuatro', email_hmac: H('3'), member_number: '701' },
+]);
+const dupFilePreview = (await as(U.recA, 'aal2', `select public.import_members_preview($1,$2::jsonb) r`, [gA, dupFileRows])).rows[0].r;
+ok(JSON.stringify(dupFilePreview.map((p) => p.dup_in_file_rows)) === '[[2],[1,3],[2],[]]', 'marca las filas repetidas por teléfono o email: ' + JSON.stringify(dupFilePreview.map((p) => p.dup_in_file_rows)));
+ok(JSON.stringify(dupFilePreview.map((p) => p.errors)) === '[["numero_repetido"],["numero_repetido"],[],[]]', 'marca el número repetido en el archivo');
+ok(JSON.stringify(dupFilePreview.map((p) => p.row)) === '[1,2,3,4]', 'sin "row" numera por posición');
+
+// P2-07 · Tope diario y rastro sin datos personales. Se limpia el balde antes y después para no
+// depender de (ni romper) las otras vistas previas que hace este mismo usuario.
+const previewBucket = `import_preview:${U.recA}`;
+await db.query(`delete from public.rate_limits where bucket=$1`, [previewBucket]);
+const previewAuditsBefore = (await db.query(`select count(*)::int n from public.audit_logs where action='import.preview'`)).rows[0].n;
+let previewOkCalls = 0;
+for (let n = 0; n < 20; n++)
+  if (!(await err(() => as(U.recA, 'aal2', `select public.import_members_preview($1,$2::jsonb)`, [gA, previewRows])))) previewOkCalls++;
+ok(previewOkCalls === 20, 'la vista previa admite 20 llamadas por día: ' + previewOkCalls);
+ok((await err(() => as(U.recA, 'aal2', `select public.import_members_preview($1,$2::jsonb)`, [gA, previewRows])))?.includes('RATE_LIMITED'), 'la llamada 21 del día choca con el tope');
+const previewAudits = (await db.query(`select metadata, target_id, actor_id from public.audit_logs where action='import.preview' and gym_id=$1 order by occurred_at`, [gA])).rows;
+ok(previewAudits.length - previewAuditsBefore === 20 && previewAudits.every((a) => Object.keys(a.metadata).join() === 'rows' && a.actor_id === U.recA) && previewAudits.at(-1).metadata.rows === 3, 'cada vista previa queda auditada solo con la cantidad de filas: ' + previewAudits.length);
+await db.query(`delete from public.rate_limits where bucket=$1`, [previewBucket]);
+
 const importId = '99999999-9999-4999-8999-999999999999';
 const commitRows = JSON.stringify([
   { row: 1, display_name: 'Importado Uno', phone_hmac: H('b'), phone_enc: 'v1:k:n:c:t', phone_hint: '1111', decision: 'create' },
@@ -990,10 +1017,10 @@ await as(U.athlete, 'aal1', `select public.set_notification_preferences(false, t
 const prefs = (await db.query(`select email_enabled, push_enabled from public.notification_preferences where user_id=$1`, [U.athlete])).rows[0];
 ok(prefs.email_enabled === false && prefs.push_enabled === true, 'guarda las preferencias de avisos');
 
-await as(U.athlete, 'aal1', `select public.save_push_subscription('https://push.example.com/abc',repeat('B', 60),'auth-secreto-1')`);
+await as(U.athlete, 'aal1', `select public.save_push_subscription('https://fcm.googleapis.com/fcm/send/abc',repeat('B', 60),'auth-secreto-1')`);
 ok((await db.query(`select count(*)::int n from public.push_subscriptions where user_id=$1`, [U.athlete])).rows[0].n === 1, 'guarda la suscripción push');
-await as(U.ownerA, 'aal1', `select public.save_push_subscription('https://push.example.com/abc',repeat('C', 60),'auth-secreto-2')`);
-ok((await db.query(`select user_id from public.push_subscriptions where endpoint='https://push.example.com/abc'`)).rows[0].user_id === U.ownerA, 'el mismo endpoint cambia de dueño');
+await as(U.ownerA, 'aal1', `select public.save_push_subscription('https://fcm.googleapis.com/fcm/send/abc',repeat('C', 60),'auth-secreto-2')`);
+ok((await db.query(`select user_id from public.push_subscriptions where endpoint='https://fcm.googleapis.com/fcm/send/abc'`)).rows[0].user_id === U.ownerA, 'el mismo endpoint cambia de dueño');
 ok((await err(() => as(U.athlete, 'aal1', `select public.save_push_subscription('http://inseguro','x','y')`)))?.includes('INVALID_INPUT'), 'rechaza endpoints que no son https');
 
 ok((await err(() => as(invited, 'aal2', `select public.verify_member_phone_in_person($1,$2)`, [gA, m1id])))?.includes('FORBIDDEN'), 'el entrenador no verifica teléfonos');
@@ -1597,6 +1624,215 @@ await as(U.recA, 'aal2', `select public.pause_membership($1,$2,current_date + 50
 ok((await db.query(`select paused_from = current_date + 50 as ok from public.memberships where id=$1`, [pauseMs])).rows[0].ok === true, 'una pausa ya terminada no bloquea la siguiente');
 await db.query(`update public.memberships set paused_from = current_date - 1, paused_until = current_date + 5 where id=$1`, [pauseMs]);
 ok((await err(() => as(U.recA, 'aal2', `select public.pause_membership($1,$2,current_date + 50,current_date + 60)`, [gA, pauseMs])))?.includes('ALREADY_EXISTS'), 'una pausa en curso no se pisa');
+
+// Plan de mejoras (migración 20261117000001)
+// P1-03 · La deuda de la ficha la suma Postgres: sin anuladas y sin el tope de 24 cuotas.
+const debtMember = await newMember('Debe muchas cuotas');
+const debtMs = (await as(U.recA, 'aal2', `select public.create_membership($1,$2,$3,current_date - 25) id`, [gA, debtMember, monthly])).rows[0].id;
+const debtInvoices = (await db.query(`select id from public.invoices where membership_id=$1 order by period_index`, [debtMs])).rows;
+await as(U.ownerA, 'aal2', `select public.void_invoice($1,$2,'cargada por error')`, [gA, debtInvoices[1].id]);
+const debtSums = async () =>
+  (await db.query(`select coalesce(sum(amount) filter (where voided_at is null),0)::numeric(12,2)::text live,
+                          coalesce(sum(amount),0)::numeric(12,2)::text total
+                     from public.invoices where membership_id=$1`, [debtMs])).rows[0];
+const debtFicha = async () => (await as(U.recA, 'aal2', `select public.get_gym_member($1,$2) r`, [gA, debtMember])).rows[0].r;
+const debtOne = await debtSums();
+ok(debtInvoices.length === 2 && debtOne.live !== debtOne.total && (await debtFicha()).balance_due === debtOne.live,
+  'la deuda de la ficha cuenta la cuota abierta y no la anulada');
+await db.query(`insert into public.invoices (gym_id,gym_member_id,membership_id,period_index,period_start,period_end,due_date,amount,currency,plan_price_id)
+  select i.gym_id,i.gym_member_id,i.membership_id,100+n,date '2001-01-01'+n*31,date '2001-01-01'+n*31+30,date '2001-01-01'+n*31,100,i.currency,i.plan_price_id
+    from public.invoices i, generate_series(1,30) n where i.id=$1`, [debtInvoices[0].id]);
+const debtMany = await debtFicha();
+const debtManySums = await debtSums();
+ok(debtMany.invoices.length === 24 && debtMany.balance_due === debtManySums.live && Number(debtManySums.live) === Number(debtOne.live) + 3000,
+  'con más de 24 cuotas abiertas la deuda las suma todas: ' + debtMany.balance_due);
+const debtInList = (await as(U.recA, 'aal2', `select public.search_gym_members($1,'Debe muchas cuotas',null) r`, [gA])).rows[0].r[0];
+ok(Number(debtInList.balance_due) === Number(debtMany.balance_due), 'la deuda de la ficha coincide con la de la lista');
+
+// P2-13 · Push: solo los servicios de push reales.
+for (const badEndpoint of ['https://ejemplo.com/push/abc', 'https://fcm.googleapis.com.evil.com/fcm/send/abc', 'https://evil.com/@fcm.googleapis.com/abc'])
+  ok((await err(() => as(U.athlete, 'aal1', `select public.save_push_subscription($1,repeat('B', 60),'auth-secreto-1')`, [badEndpoint])))?.includes('INVALID_INPUT'), 'push rechaza ' + badEndpoint);
+const goodEndpoints = ['https://fcm.googleapis.com/fcm/send/plan1', 'https://updates.push.services.mozilla.com/wpush/v2/plan2',
+  'https://db5p.notify.windows.com/w/?token=plan3', 'https://web.push.apple.com/plan4'];
+for (const goodEndpoint of goodEndpoints)
+  ok((await err(() => as(U.athlete, 'aal1', `select public.save_push_subscription($1,repeat('B', 60),'auth-secreto-1')`, [goodEndpoint]))) === null, 'push acepta ' + goodEndpoint);
+ok((await db.query(`select count(*)::int n from public.push_subscriptions where endpoint = any($1)`, [goodEndpoints])).rows[0].n === 4, 'FCM, Mozilla, Windows y Apple quedan guardados');
+
+// P2-12 · Un aviso 'sending' con los intentos agotados y el lock vencido pasa a 'failed'.
+const zombieRow = async (key, lock) =>
+  (await db.query(`insert into public.notification_deliveries (user_id,channel,template,status,attempts,dedupe_key,locked_until)
+    values ($1,'push','zombie_test.v1','sending',5,$2,now() + $3::interval) returning id`, [U.athlete, key, lock])).rows[0].id;
+const zombieId = await zombieRow('zombie-vencido', '-1 hour');
+const lockedId = await zombieRow('zombie-en-curso', '1 hour');
+await db.transaction(async (tx) => {
+  await tx.query('set local role service_role');
+  await tx.query(`select * from public.svc_claim_deliveries(1)`);
+});
+const zombieAfter = (await db.query(`select status, last_error from public.notification_deliveries where id=$1`, [zombieId])).rows[0];
+ok(zombieAfter.status === 'failed' && !!zombieAfter.last_error, 'el aviso zombi pasa a failed: ' + zombieAfter.status);
+ok((await db.query(`select status from public.notification_deliveries where id=$1`, [lockedId])).rows[0].status === 'sending', 'el aviso que todavía está en curso no se toca');
+
+// P2-08 · Una factura SaaS anulada deja volver a emitir el período; dos vigentes no.
+const reissueSql = `select public.admin_issue_saas_invoice($1,'2001-07-01','2001-07-31','2001-08-10',1000) r`;
+const reissueFirst = (await as(finUser, 'aal2', reissueSql, [gA])).rows[0].r.invoice_id;
+ok((await err(() => as(finUser, 'aal2', reissueSql, [gA])))?.includes('ALREADY_EXISTS'), 'con una vigente el período no se repite');
+await as(finUser, 'aal2', `select public.admin_void_saas_invoice($1,'factura de prueba mal emitida')`, [reissueFirst]);
+const reissueSecond = (await as(finUser, 'aal2', reissueSql, [gA])).rows[0].r.invoice_id;
+ok(!!reissueSecond && reissueSecond !== reissueFirst, 'después de anular se vuelve a emitir el mismo período');
+ok((await err(() => as(finUser, 'aal2', reissueSql, [gA])))?.includes('ALREADY_EXISTS'), 'y la segunda vigente vuelve a bloquear');
+ok((await err(() => db.query(`insert into public.saas_invoices (gym_id,plan_code,period_start,period_end,due_date,amount,issued_by)
+  select gym_id,plan_code,period_start,period_end,due_date,amount,issued_by from public.saas_invoices where id=$1`, [reissueSecond])))?.includes('saas_invoices_one_live_per_period'),
+  'el índice único impide dos facturas vigentes del mismo período');
+
+// Ficha del gimnasio en la Admin: datos del gimnasio y conteos, nada de los socios.
+const fullDetail = (await as(U.admin, 'aal2', `select public.admin_gym_detail($1) d`, [gA])).rows[0].d;
+const detailOldKeys = ['gym_id', 'name', 'slug', 'status', 'timezone', 'created_at', 'plan_code', 'plan_name', 'subscription_status',
+  'trial_ends_on', 'current_period_end', 'price_override', 'monthly_price', 'active_members', 'max_active_members', 'staff_count',
+  'branch_count', 'invoices'];
+const detailNewKeys = ['city', 'currency', 'listed', 'join_from_search', 'has_logo', 'member_records_active', 'member_records_archived',
+  'members_linked', 'members_new_30d', 'checkins_7d', 'checkins_30d', 'last_checkin_at', 'join_requests_pending', 'active_plans',
+  'staff_by_role', 'last_activity_at'];
+// Lista cerrada: una clave nueva (un monto o un dato de socios) hace fallar este escenario.
+ok(JSON.stringify(Object.keys(fullDetail).sort()) === JSON.stringify([...detailOldKeys, ...detailNewKeys].sort()),
+  'la ficha del gimnasio trae las claves de siempre más las nuevas, y ninguna otra: ' + Object.keys(fullDetail).join(','));
+const detailSql = (await db.query(`select
+    (select count(*)::int from public.gym_members where gym_id=$1 and status='active') active,
+    (select count(*)::int from public.gym_members where gym_id=$1 and status='archived') archived,
+    (select count(*)::int from public.gym_members where gym_id=$1 and status='active' and user_id is not null) linked,
+    (select count(*)::int from public.checkins where gym_id=$1 and created_at >= now() - interval '7 days') checkins7,
+    (select count(*)::int from public.checkins where gym_id=$1 and created_at >= now() - interval '30 days') checkins30,
+    (select count(*)::int from public.checkins where gym_id=$1) checkins,
+    (select count(*)::int from public.gym_join_requests where gym_id=$1 and status='pending') pending,
+    (select count(*)::int from public.gym_plans where gym_id=$1 and active) plans`, [gA])).rows[0];
+ok(fullDetail.member_records_active === detailSql.active && fullDetail.member_records_archived === detailSql.archived
+  && fullDetail.members_linked === detailSql.linked && fullDetail.members_new_30d === detailSql.active + detailSql.archived && detailSql.archived >= 1,
+  'la ficha del gimnasio cuenta fichas activas, archivadas, vinculadas y altas');
+ok(fullDetail.checkins_30d === detailSql.checkins30 && fullDetail.checkins_7d === detailSql.checkins7 && detailSql.checkins >= 1
+  && (detailSql.checkins === 0) === (fullDetail.last_checkin_at === null), 'cuenta los check-ins y el último');
+ok(fullDetail.join_requests_pending === detailSql.pending && fullDetail.active_plans === detailSql.plans && detailSql.plans >= 1,
+  'cuenta pedidos pendientes y planes activos (solo la cantidad)');
+ok(Object.values(fullDetail.staff_by_role).reduce((a, b) => a + b, 0) === fullDetail.staff_count && fullDetail.staff_by_role.owner >= 1,
+  'el staff por rol suma el total');
+ok(fullDetail.last_activity_at !== null && fullDetail.currency === 'ARS' && typeof fullDetail.listed === 'boolean', 'trae el perfil y la última actividad');
+const detailNames = (await db.query(`select display_name from public.gym_members where gym_id=$1`, [gA])).rows.map((r) => r.display_name);
+ok(detailNames.length > 0 && detailNames.every((n) => !JSON.stringify(fullDetail).includes(n)), 'la ficha del gimnasio no trae nombres de socios');
+
+// P2-18 · Cobertura de RPC que no tenían escenario propio.
+// checkin_manual: recepción registra el ingreso; sucursal y socio tienen que ser de ese gimnasio.
+const covMember = (await db.query(`select id from public.gym_members where gym_id=$1 and status='active' order by created_at limit 1`, [gA])).rows[0].id;
+const covArchived = (await db.query(`select id from public.gym_members where gym_id=$1 and status='archived' limit 1`, [gA])).rows[0].id;
+const covMemberB = (await db.query(`insert into public.gym_members (gym_id, display_name, source, status) values ($1,'Socio de B','manual','active') returning id`, [gB])).rows[0].id;
+const covCheckin = (await as(U.recA, 'aal2', `select public.checkin_manual($1,$2,$3) r`, [gA, covMember, branchA])).rows[0].r;
+const covCheckinRow = (await db.query(`select method, access_status, created_by, gym_id, branch_id, gym_member_id from public.checkins where id=$1`, [covCheckin.checkin_id])).rows[0];
+ok(['green', 'yellow', 'red'].includes(covCheckin.status) && covCheckinRow?.method === 'manual' && covCheckinRow.access_status === covCheckin.status
+  && covCheckinRow.created_by === U.recA && covCheckinRow.gym_id === gA && covCheckinRow.branch_id === branchA && covCheckinRow.gym_member_id === covMember,
+  'recepción registra un ingreso manual con el semáforo del socio: ' + JSON.stringify(covCheckin));
+ok((await db.query(`select private.member_access_status($1) s`, [covMember])).rows[0].s === covCheckin.status, 'el semáforo del ingreso es el de la base');
+ok((await err(() => as(invited, 'aal2', `select public.checkin_manual($1,$2,$3)`, [gA, covMember, branchA])))?.includes('FORBIDDEN'), 'el entrenador no registra ingresos');
+ok((await err(() => as(U.ownerB, 'aal2', `select public.checkin_manual($1,$2,$3)`, [gA, covMember, branchA])))?.includes('FORBIDDEN'), 'otro gimnasio no registra ingresos en A');
+ok((await err(() => as(U.recA, 'aal1', `select public.checkin_manual($1,$2,$3)`, [gA, covMember, branchA])))?.includes('MFA_REQUIRED'), 'el ingreso manual pide MFA');
+ok((await err(() => as(U.recA, 'aal2', `select public.checkin_manual($1,$2,$3)`, [gA, covMember, branchB])))?.includes('NOT_FOUND'), 'no acepta la sucursal de otro gimnasio');
+ok((await err(() => as(U.recA, 'aal2', `select public.checkin_manual($1,$2,$3)`, [gA, covMemberB, branchA])))?.includes('NOT_FOUND'), 'no acepta el socio de otro gimnasio');
+ok((await err(() => as(U.recA, 'aal2', `select public.checkin_manual($1,$2,$3)`, [gA, covArchived, branchA])))?.includes('NOT_FOUND'), 'no registra el ingreso de una ficha archivada');
+ok((await err(() => as(U.recA, 'aal2', `select public.checkin_manual($1,null,$2)`, [gA, branchA])))?.includes('NOT_FOUND'), 'sin socio no hay ingreso');
+const covGymStatus = (await db.query(`select status from public.gyms where id=$1`, [gA])).rows[0].status;
+await db.query(`update public.gyms set status='suspended' where id=$1`, [gA]);
+ok((await err(() => as(U.recA, 'aal2', `select public.checkin_manual($1,$2,$3)`, [gA, covMember, branchA])))?.includes('GYM_NOT_WRITABLE'), 'un gimnasio suspendido no registra ingresos');
+await db.query(`update public.gyms set status=$2 where id=$1`, [gA, covGymStatus]);
+
+// my_workspaces: lo que la app usa para decidir a dónde manda a cada uno. Solo lo propio y lo activo.
+const covWsOwner = (await as(U.ownerA, 'aal2', `select public.my_workspaces() w`)).rows[0].w;
+ok(covWsOwner.user_id === U.ownerA && covWsOwner.aal === 'aal2' && covWsOwner.has_profile === true && covWsOwner.platform_role === null
+  && covWsOwner.staff.length === 1 && covWsOwner.staff[0].gym_id === gA && covWsOwner.staff[0].role === 'owner' && typeof covWsOwner.staff[0].slug === 'string',
+  'el dueño ve su gimnasio y su rol: ' + JSON.stringify(covWsOwner));
+ok(JSON.stringify(Object.keys(covWsOwner).sort()) === JSON.stringify(['aal', 'has_phone', 'has_profile', 'memberships', 'platform_role', 'staff', 'user_id']),
+  'my_workspaces no trae claves de más');
+const covWsAthlete = (await as(U.athlete, 'aal1', `select public.my_workspaces() w`)).rows[0].w;
+const covAthleteFichas = (await db.query(`select id from public.gym_members where user_id=$1 and status='active' order by id`, [U.athlete])).rows.map((r) => r.id);
+ok(covWsAthlete.aal === 'aal1' && covWsAthlete.staff.length === 0 && covAthleteFichas.length >= 1
+  && JSON.stringify(covWsAthlete.memberships.map((m) => m.gym_member_id).sort()) === JSON.stringify(covAthleteFichas),
+  'el socio ve sus fichas activas y ningún rol de staff');
+ok(covWsAthlete.has_phone === ((await db.query(`select count(*)::int n from public.user_contacts where user_id=$1 and kind='phone'`, [U.athlete])).rows[0].n === 1),
+  'has_phone refleja el teléfono cargado');
+const covWsStranger = (await as(U.stranger, 'aal1', `select public.my_workspaces() w`)).rows[0].w;
+ok(covWsStranger.has_profile === false && covWsStranger.has_phone === false && covWsStranger.staff.length === 0 && covWsStranger.memberships.length === 0
+  && covWsStranger.platform_role === null, 'una cuenta sin nada no ve ningún espacio');
+// Un staff revocado y una ficha archivada dejan de aparecer.
+const covGone = '00000000-0000-0000-0000-0000000000c9';
+await db.query(`insert into auth.users(id,email,email_confirmed_at) values ($1,'cov-gone@x.com',now())`, [covGone]);
+await db.query(`insert into public.gym_staff (gym_id, user_id, role, status, revoked_at) values ($1,$2,'reception','revoked',now())`, [gA, covGone]);
+await db.query(`insert into public.gym_members (gym_id, user_id, display_name, source, status) values ($1,$2,'Ficha archivada','manual','archived')`, [gB, covGone]);
+const covWsGone = (await as(covGone, 'aal2', `select public.my_workspaces() w`)).rows[0].w;
+ok(covWsGone.staff.length === 0 && covWsGone.memberships.length === 0, 'un staff revocado y una ficha archivada no abren ningún espacio');
+ok((await as(U.admin, 'aal2', `select public.my_workspaces() w`)).rows[0].w.platform_role === 'superadmin'
+  && (await as(sopUser, 'aal2', `select public.my_workspaces() w`)).rows[0].w.platform_role === 'support', 'trae el rol de plataforma');
+
+// admin_set_platform_staff: solo un superadmin con MFA; valida rol y usuario; queda auditado.
+const covStaff = '00000000-0000-0000-0000-0000000000a3';
+await db.query(`insert into auth.users(id,email,email_confirmed_at) values ($1,'cov-staff@x.com',now())`, [covStaff]);
+const covSupers = async () => (await db.query(`select count(*)::int n from public.platform_staff where role='superadmin' and active`)).rows[0].n;
+ok((await err(() => as(sopUser, 'aal2', `select public.admin_set_platform_staff($1,'readonly',true)`, [covStaff])))?.includes('FORBIDDEN'), 'soporte no da de alta al equipo');
+ok((await err(() => as(finUser, 'aal2', `select public.admin_set_platform_staff($1,'readonly',true)`, [covStaff])))?.includes('FORBIDDEN'), 'finanzas tampoco');
+ok((await err(() => as(U.ownerA, 'aal2', `select public.admin_set_platform_staff($1,'superadmin',true)`, [U.ownerA])))?.includes('FORBIDDEN'), 'el dueño de un gimnasio no se hace superadmin');
+ok((await err(() => as(U.admin, 'aal1', `select public.admin_set_platform_staff($1,'readonly',true)`, [covStaff])))?.includes('MFA_REQUIRED'), 'el alta de equipo pide MFA');
+ok((await err(() => as(U.admin, 'aal2', `select public.admin_set_platform_staff(null,'readonly',true)`)))?.includes('INVALID_INPUT'), 'el alta de equipo pide un usuario');
+ok((await err(() => as(U.admin, 'aal2', `select public.admin_set_platform_staff($1,'owner',true)`, [covStaff])))?.includes('INVALID_INPUT'), 'rechaza un rol que no existe');
+ok((await err(() => as(U.admin, 'aal2', `select public.admin_set_platform_staff($1,'readonly',null)`, [covStaff])))?.includes('INVALID_INPUT'), 'el alta de equipo pide el estado');
+ok((await db.query(`select count(*)::int n from public.platform_staff where user_id=$1`, [covStaff])).rows[0].n === 0, 'los rechazos no dejan ninguna fila');
+await as(U.admin, 'aal2', `select public.admin_set_platform_staff($1,'readonly',true)`, [covStaff]);
+await as(U.admin, 'aal2', `select public.admin_set_platform_staff($1,'support',false)`, [covStaff]);
+const covStaffRows = (await db.query(`select role, active from public.platform_staff where user_id=$1`, [covStaff])).rows;
+ok(covStaffRows.length === 1 && covStaffRows[0].role === 'support' && covStaffRows[0].active === false, 'el alta y el cambio dejan una sola fila con el último rol y estado');
+const covStaffAudit = (await db.query(`select actor_id, actor_kind, metadata from public.audit_logs where action='admin.platform_staff_set' and target_id=$1 order by occurred_at`, [covStaff])).rows;
+ok(covStaffAudit.length === 2 && covStaffAudit.every((row) => row.actor_id === U.admin && row.actor_kind === 'platform')
+  && covStaffAudit[1].metadata.role === 'support' && covStaffAudit[1].metadata.active === false, 'cada cambio del equipo queda auditado');
+ok((await err(() => as(covStaff, 'aal2', `select public.admin_list_gyms()`)))?.includes('FORBIDDEN'), 'una cuenta de equipo desactivada no entra a la Admin');
+
+// "Siempre queda un superadmin activo": nadie se baja a sí mismo, y el que baja a otro sigue activo.
+ok((await err(() => as(U.admin, 'aal2', `select public.admin_set_platform_staff($1,'superadmin',false)`, [U.admin])))?.includes('INVALID_INPUT'), 'un superadmin no se desactiva a sí mismo');
+ok((await err(() => as(U.admin, 'aal2', `select public.admin_set_platform_staff($1,'support',true)`, [U.admin])))?.includes('INVALID_INPUT'), 'ni se baja de rol a sí mismo');
+await as(U.admin, 'aal2', `select public.admin_set_platform_staff($1,'superadmin',true)`, [U.admin]);
+ok((await covSupers()) === 2, 'guardarse a sí mismo sin cambios no rompe nada');
+await as(U.admin, 'aal2', `select public.admin_set_platform_staff($1,'superadmin',false)`, [adminTwo]);
+ok((await covSupers()) === 1, 'un superadmin puede desactivar a otro');
+ok((await err(() => as(adminTwo, 'aal2', `select public.admin_set_platform_staff($1,'superadmin',false)`, [U.admin])))?.includes('FORBIDDEN'), 'el desactivado ya no puede bajar al que queda');
+ok((await err(() => as(U.admin, 'aal2', `select public.admin_set_platform_staff($1,'readonly',true)`, [U.admin])))?.includes('INVALID_INPUT') && (await covSupers()) === 1,
+  'el último superadmin no puede dejar la plataforma sin superadmin');
+await as(U.admin, 'aal2', `select public.admin_set_platform_staff($1,'superadmin',true)`, [adminTwo]);
+await as(adminTwo, 'aal2', `select public.admin_set_platform_staff($1,'finance',true)`, [U.admin]);
+ok((await covSupers()) === 1 && (await err(() => as(U.admin, 'aal2', `select public.admin_set_platform_staff($1,'readonly',true)`, [adminTwo])))?.includes('FORBIDDEN'),
+  'bajado de rol, tampoco puede sacar al que queda');
+await as(adminTwo, 'aal2', `select public.admin_set_platform_staff($1,'superadmin',true)`, [U.admin]);
+ok((await covSupers()) === 2, 'el equipo queda como estaba');
+
+// admin_list_platform_staff: solo superadmin; trae a todo el equipo (activos y no) y deja rastro.
+ok((await err(() => as(sopUser, 'aal2', `select public.admin_list_platform_staff()`)))?.includes('FORBIDDEN'), 'soporte no lista al equipo');
+ok((await err(() => as(U.admin, 'aal1', `select public.admin_list_platform_staff()`)))?.includes('MFA_REQUIRED'), 'listar al equipo pide MFA');
+const covListAudits = async () => (await db.query(`select count(*)::int n from public.audit_logs where action='admin.platform_staff_list'`)).rows[0].n;
+const covListAuditsBefore = await covListAudits();
+const covTeam = (await as(U.admin, 'aal2', `select public.admin_list_platform_staff() t`)).rows[0].t;
+const covTeamSql = (await db.query(`select user_id, role, active from public.platform_staff order by user_id`)).rows;
+ok(JSON.stringify(covTeam.map((row) => ({ user_id: row.user_id, role: row.role, active: row.active })).sort((a, b) => a.user_id.localeCompare(b.user_id))) === JSON.stringify(covTeamSql)
+  && covTeam.some((row) => row.user_id === covStaff && row.active === false), 'la lista del equipo trae a todos, también a los desactivados');
+ok(covTeam.every((row) => JSON.stringify(Object.keys(row).sort()) === JSON.stringify(['active', 'created_at', 'display_name', 'role', 'user_id']))
+  && covTeam.find((row) => row.user_id === U.admin).display_name === 'Nombre', 'cada fila trae el nombre y ningún dato de contacto');
+ok((await covListAudits()) === covListAuditsBefore + 1, 'listar al equipo queda auditado');
+
+// admin_list_access_grants: superadmin y soporte ven los accesos de emergencia vigentes, no los cerrados ni vencidos.
+ok((await err(() => as(finUser, 'aal2', `select public.admin_list_access_grants()`)))?.includes('FORBIDDEN'), 'finanzas no ve los accesos de emergencia');
+ok((await err(() => as(sopUser, 'aal1', `select public.admin_list_access_grants()`)))?.includes('MFA_REQUIRED'), 'ver los accesos pide MFA');
+const covGrantsBefore = (await as(sopUser, 'aal2', `select public.admin_list_access_grants() g`)).rows[0].g;
+ok(covGrantsBefore.every((g) => g.id !== grantId && g.id !== expiredGrant), 'los accesos cerrados o vencidos no aparecen');
+const covGrant = (await as(U.admin, 'aal2', `select public.admin_open_access_grant($1,$2,'contact','escenario de cobertura del listado',10) g`, [gA, U.athlete])).rows[0].g;
+const covGrants = (await as(sopUser, 'aal2', `select public.admin_list_access_grants() g`)).rows[0].g;
+const covGrantRow = covGrants.find((g) => g.id === covGrant);
+ok(covGrants.length === covGrantsBefore.length + 1 && covGrantRow?.gym_id === gA && covGrantRow.target_user_id === U.athlete && covGrantRow.data_scope === 'contact'
+  && covGrantRow.staff_name === 'Nombre' && covGrantRow.closed_at === null && typeof covGrantRow.gym_name === 'string',
+  'un acceso abierto aparece con su gimnasio, alcance y quién lo abrió: ' + JSON.stringify(covGrantRow));
+ok(JSON.stringify(Object.keys(covGrantRow ?? {}).sort()) === JSON.stringify(['closed_at', 'data_scope', 'expires_at', 'gym_id', 'gym_name', 'id', 'reason', 'staff_name', 'starts_at', 'target_user_id']),
+  'el listado de accesos no trae claves de más');
+await as(U.admin, 'aal2', `select public.admin_close_access_grant($1)`, [covGrant]);
+ok((await as(U.admin, 'aal2', `select public.admin_list_access_grants() g`)).rows[0].g.every((g) => g.id !== covGrant), 'cerrado, deja de aparecer');
 
 console.log(`\n${pass} OK, ${fail} fallas`);
 process.exit(fail ? 1 : 0);
