@@ -1,8 +1,42 @@
 // T51 flujo 5: la Admin detrás de Cloudflare Access (falso, con firma real), lista de gimnasios y suspensión.
-import { expect, test } from '@playwright/test';
-import { ADMIN, createAccount, createOwnerWithGym, expectAccessible, rpc, service, totpCode } from './ayuda';
+import { randomBytes } from 'node:crypto';
+import { expect, test, type Browser } from '@playwright/test';
+import {
+  ADMIN,
+  createAccount,
+  createOwnerWithGym,
+  expectAccessible,
+  rpc,
+  service,
+  totpCode,
+  unique,
+  type Account,
+} from './ayuda';
 
 const accessToken = () => fetch('http://127.0.0.1:3999/token').then((r) => r.text());
+
+/** Cuenta del equipo de GymBrOS con rol superadmin (no tiene pantalla de alta: va con la secret key). */
+async function createSuperadmin() {
+  const staff = await createAccount('Admin E2E');
+  const { error } = await service().from('platform_staff').insert({ user_id: staff.userId, role: 'superadmin' });
+  if (error) throw error;
+  return staff;
+}
+
+/** Entra a la Admin detrás del Access falso: contraseña y segundo factor. */
+async function signInAdmin(browser: Browser, staff: Account) {
+  const context = await browser.newContext({ extraHTTPHeaders: { 'cf-access-jwt-assertion': await accessToken() } });
+  const page = await context.newPage();
+  await page.goto(`${ADMIN}/login`);
+  await page.locator('input[name=email]').fill(staff.email);
+  await page.locator('input[name=password]').fill(staff.password);
+  await page.locator('input[name=password]').press('Enter');
+  await page.waitForURL(`${ADMIN}/mfa`);
+  await page.locator('input[name=code]').fill(await totpCode(staff.secret!));
+  await page.locator('input[name=code]').press('Enter');
+  await page.waitForURL((url) => url.pathname !== '/mfa' && url.pathname !== '/login');
+  return { context, page };
+}
 
 test('sin el token de Cloudflare Access la Admin no existe', async ({ request }) => {
   expect((await request.get(`${ADMIN}/login`)).status()).toBe(404);
@@ -13,22 +47,9 @@ test('sin el token de Cloudflare Access la Admin no existe', async ({ request })
 });
 
 test('superadmin busca un gimnasio y lo suspende', async ({ browser }) => {
-  const staff = await createAccount('Admin E2E');
-  const { error } = await service().from('platform_staff').insert({ user_id: staff.userId, role: 'superadmin' });
-  if (error) throw error;
+  const staff = await createSuperadmin();
   const target = await createOwnerWithGym('Suspendible');
-
-  const context = await browser.newContext({ extraHTTPHeaders: { 'cf-access-jwt-assertion': await accessToken() } });
-  const page = await context.newPage();
-
-  await page.goto(`${ADMIN}/login`);
-  await page.locator('input[name=email]').fill(staff.email);
-  await page.locator('input[name=password]').fill(staff.password);
-  await page.locator('input[name=password]').press('Enter');
-  await page.waitForURL(`${ADMIN}/mfa`);
-  await page.locator('input[name=code]').fill(await totpCode(staff.secret!));
-  await page.locator('input[name=code]').press('Enter');
-  await page.waitForURL((url) => url.pathname !== '/mfa' && url.pathname !== '/login');
+  const { context, page } = await signInAdmin(browser, staff);
 
   await page.goto(`${ADMIN}/gimnasios?q=${target.slug}`);
   await expectAccessible(page, 'admin: gimnasios');
@@ -46,5 +67,65 @@ test('superadmin busca un gimnasio y lo suspende', async ({ browser }) => {
   // El gimnasio quedó de solo lectura para su dueño.
   const access = await rpc<{ writable: boolean }>(target.client, 'my_gym_access', { p_gym_id: target.gymId });
   expect(access.writable).toBe(false);
+  await context.close();
+});
+
+// P1-05, P1-06, P2-10 y P2-19: /planes abre, dos cobros parciales seguidos bajan el saldo las dos veces,
+// la ficha muestra cuántos socios tiene el gimnasio (solo conteos), el 404 está en español y "Salir" cierra la sesión.
+test('superadmin: planes, socios del gimnasio, dos cobros parciales y salir', async ({ browser }) => {
+  const staff = await createSuperadmin();
+  const target = await createOwnerWithGym(unique('Parcial'));
+  for (const name of ['Socia Uno', 'Socio Dos'])
+    await rpc(target.client, 'create_gym_member', {
+      p_gym_id: target.gymId,
+      p_display_name: name,
+      p_phone_encrypted: 'v1:k:n:c:t',
+      p_phone_hmac: randomBytes(32).toString('hex'),
+      p_phone_hint: '1234',
+    });
+  // La factura se emite por RPC con la sesión aal2 del superadmin: lo que se prueba acá es el cobro.
+  await rpc(staff.client, 'admin_issue_saas_invoice', {
+    p_gym_id: target.gymId,
+    p_period_start: '2026-10-01',
+    p_period_end: '2026-10-31',
+    p_due_date: '2026-10-10',
+    p_amount: 10000,
+  });
+  const { context, page } = await signInAdmin(browser, staff);
+
+  await page.goto(`${ADMIN}/planes`);
+  await expect(page.getByRole('heading', { name: 'Planes SaaS' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Guardar plan' }).first()).toBeVisible();
+  await expectAccessible(page, 'admin: planes');
+
+  await page.goto(`${ADMIN}/gimnasios/${target.gymId}`);
+  await expect(page.locator('dt:text-is("Fichas activas") + dd')).toHaveText('2');
+  // Los nombres de los socios no llegan a la Admin.
+  await expect(page.getByText('Socia Uno')).toHaveCount(0);
+
+  await page.goto(`${ADMIN}/facturacion`);
+  const row = page.locator('tr', { has: page.locator(`a[href="/gimnasios/${target.gymId}"]`) });
+  const balance = row.locator('td').nth(5);
+  await expect(balance).toHaveText(/10\.000/);
+  for (const [amount, left] of [
+    ['4000', /6\.000/],
+    ['3000', /3\.000/],
+  ] as const) {
+    await row.locator('input[name=monto]').fill(amount);
+    await row.getByRole('button', { name: 'Cobrar' }).click();
+    await expect(balance).toHaveText(left);
+  }
+  await expect(row.locator('td').nth(6)).toHaveText('Parcial');
+
+  const missing = await page.goto(`${ADMIN}/no-existe`);
+  expect(missing?.status()).toBe(404);
+  await expect(page.getByRole('heading', { name: 'No encontramos esa página' })).toBeVisible();
+
+  await page.goto(`${ADMIN}/gimnasios`);
+  await page.getByRole('button', { name: 'Salir' }).click();
+  await page.waitForURL(`${ADMIN}/login`);
+  // Sin sesión la Admin ya no muestra nada.
+  await page.goto(`${ADMIN}/gimnasios`);
+  await expect(page.getByRole('navigation', { name: 'Secciones' })).toHaveCount(0);
   await context.close();
 });

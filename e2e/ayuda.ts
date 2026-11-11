@@ -25,8 +25,9 @@ const PUBLISHABLE = env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 if (!SUPABASE_URL?.startsWith('http://127.0.0.1') && !SUPABASE_URL?.startsWith('http://localhost'))
   throw new Error('Los E2E corren solo contra Supabase local.');
 
-export const APP = 'http://localhost:3000';
-export const ADMIN = 'http://localhost:3001';
+// Los puertos se pueden correr (E2E_APP_PORT / E2E_ADMIN_PORT) cuando 3000 y 3001 los ocupa `next dev`.
+export const APP = `http://localhost:${process.env.E2E_APP_PORT ?? 3000}`;
+export const ADMIN = `http://localhost:${process.env.E2E_ADMIN_PORT ?? 3001}`;
 const MAILPIT = 'http://127.0.0.1:54324';
 
 /** Cliente con la secret key: solo para preparar datos que no tienen pantalla (p. ej. platform_staff). */
@@ -60,7 +61,8 @@ export async function linkFromMail(to: string, contains: string): Promise<string
     if (id) {
       const message = await fetch(`${MAILPIT}/api/v1/message/${id}`).then((r) => r.json());
       const href = [...String(message.HTML).matchAll(/href="([^"]+)"/g)]
-        .map((m) => m[1].replaceAll('&amp;', '&'))
+        // Auth arma los links con el site_url (puerto 3000): se llevan al puerto donde corre la app bajo prueba.
+        .map((m) => m[1].replaceAll('&amp;', '&').replace('http://localhost:3000', APP))
         .find((h) => h.includes(contains));
       if (href) return href;
     }
