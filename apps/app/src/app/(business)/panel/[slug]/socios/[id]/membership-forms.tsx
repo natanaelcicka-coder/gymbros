@@ -10,6 +10,7 @@ import {
   voidInvoiceAction,
   type ActionState,
 } from '@/server/actions/memberships';
+import { voidPaymentAction } from '@/server/actions/payments';
 
 const initial: ActionState = {};
 
@@ -210,5 +211,47 @@ export function InvoiceActions({
         <Feedback state={voidState} />
       </form>
     </div>
+  );
+}
+
+export function PaymentVoidForm({
+  gymId,
+  slug,
+  memberId,
+  paymentId,
+}: {
+  gymId: string;
+  slug: string;
+  memberId: string;
+  paymentId: string;
+}) {
+  const [state, action, pending] = useActionState(voidPaymentAction, initial);
+  return (
+    <details className="basis-full sm:basis-auto">
+      <summary className="cursor-pointer underline">Anular</summary>
+      <form
+        action={action}
+        // Anular reabre las cuotas que pagaba: se confirma antes de mandar.
+        onSubmit={(event) => {
+          if (!window.confirm('¿Anular este pago? Las cuotas que cubría vuelven a quedar con deuda.')) {
+            event.preventDefault();
+          }
+        }}
+        className="mt-2 flex flex-wrap items-end gap-2"
+      >
+        <input type="hidden" name="gymId" value={gymId} />
+        <input type="hidden" name="slug" value={slug} />
+        <input type="hidden" name="memberId" value={memberId} />
+        <input type="hidden" name="paymentId" value={paymentId} />
+        <label className="grid flex-1 gap-1">
+          Motivo para anular el pago
+          <input name="reason" required minLength={5} maxLength={300} className={small} />
+        </label>
+        <button type="submit" disabled={pending} className="h-8 rounded-md border px-3">
+          {pending ? 'Anulando…' : 'Anular pago'}
+        </button>
+        <Feedback state={state} />
+      </form>
+    </details>
   );
 }

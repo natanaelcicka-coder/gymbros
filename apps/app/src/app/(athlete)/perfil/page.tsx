@@ -32,7 +32,20 @@ export default async function ProfilePage() {
 
   return (
     <main className="mx-auto flex w-full max-w-md flex-col gap-8 p-6">
-      <h1 className="text-2xl font-semibold">Tu perfil</h1>
+      <div className="grid gap-1">
+        <div className="flex flex-wrap gap-4">
+          <Link className="text-sm underline" href="/inicio">
+            ← Inicio
+          </Link>
+          {/* El staff llega desde "Mi perfil" del panel y /inicio no lo devuelve ahí. */}
+          {(workspace?.staff.length ?? 0) > 0 && (
+            <Link className="text-sm underline" href="/panel">
+              ← Panel
+            </Link>
+          )}
+        </div>
+        <h1 className="text-2xl font-semibold">Tu perfil</h1>
+      </div>
 
       <section className="grid gap-2">
         <h2 className="text-lg font-medium">Tus datos</h2>

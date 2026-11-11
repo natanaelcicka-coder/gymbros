@@ -13,6 +13,7 @@ import { createSecretClient } from '@/server/privileged/supabase-secret';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
+const SEND_TIMEOUT_MS = 10_000;
 
 type Db = ReturnType<typeof createSecretClient>;
 type Delivery = {
@@ -71,16 +72,20 @@ async function deliverEmail(db: Db, d: Delivery): Promise<Result> {
   if (!to) return { status: 'skipped' };
   const msg = renderEmail(d.template, d.payload); // { subject, text, html } — sin datos de salud
   const resend = new Resend(process.env.RESEND_API_KEY);
-  const { data, error } = await resend.emails.send(
-    {
-      from: process.env.EMAIL_FROM!,
-      to,
-      subject: msg.subject,
-      text: msg.text,
-      html: msg.html,
-    },
-    { idempotencyKey: `delivery-${d.id}` },
-  );
+  // Corte a los 10 s: un Resend colgado no puede comerse el lote. La idempotencyKey cubre el reintento.
+  const { data, error } = await Promise.race([
+    resend.emails.send(
+      {
+        from: process.env.EMAIL_FROM!,
+        to,
+        subject: msg.subject,
+        text: msg.text,
+        html: msg.html,
+      },
+      { idempotencyKey: `delivery-${d.id}` },
+    ),
+    new Promise<never>((_, reject) => setTimeout(() => reject(new Error('resend: timeout')), SEND_TIMEOUT_MS)),
+  ]);
   if (error) throw new Error(`resend: ${error.name}`);
   return { status: 'sent', providerId: data?.id };
 }
@@ -114,6 +119,7 @@ async function deliverPush(db: Db, d: Delivery): Promise<Result> {
         payload,
         {
           TTL: 60 * 60 * 24,
+          timeout: SEND_TIMEOUT_MS, // un endpoint que no responde no cuelga el lote
           vapidDetails: {
             subject: process.env.VAPID_SUBJECT!,
             publicKey: process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY!,
@@ -144,7 +150,10 @@ export async function POST(req: Request) {
   if (error) return NextResponse.json({ error: 'claim_failed' }, { status: 500 });
 
   let ok = 0;
+  const started = Date.now();
   for (const d of (batch ?? []) as Delivery[]) {
+    // atajo: lo que no entra antes de maxDuration gasta un intento y se reclama al vencer el lock; bajar p_limit si pasa seguido.
+    if (Date.now() - started > 45_000) break;
     try {
       const r = d.channel === 'email' ? await deliverEmail(db, d) : await deliverPush(db, d);
       await db.rpc('svc_complete_delivery', {

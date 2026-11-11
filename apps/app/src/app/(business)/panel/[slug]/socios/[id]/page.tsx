@@ -16,6 +16,7 @@ import {
 } from '@gymbros/ui';
 import { AccessBadge } from '@/components/access-badge';
 import { Avatar } from '@/components/avatar';
+import { formatDateTime } from '@/lib/date-time';
 import { createClient } from '@/lib/supabase/server';
 import { memberAvatarUrls } from '@/server/avatars';
 import { getWorkspaces } from '@/server/workspaces';
@@ -24,7 +25,7 @@ import { MemberInvite } from './member-invite';
 import { ManualCheckin } from './manual-checkin';
 import { MedicalForm } from './medical-form';
 import { MemberNumber } from './member-number';
-import { AssignPlanForm, InvoiceActions, MembershipActions } from './membership-forms';
+import { AssignPlanForm, InvoiceActions, MembershipActions, PaymentVoidForm } from './membership-forms';
 import { VerifyPhone } from './verify-phone';
 import { RevealPhone } from './reveal-phone';
 
@@ -42,7 +43,14 @@ type Member = {
   medical_expires_on?: string | null;
   viewer_role: string;
   credit?: string;
-  memberships?: { membership_id: string; plan_name: string; status: string; start_date: string }[];
+  memberships?: {
+    membership_id: string;
+    plan_name: string;
+    status: string;
+    start_date: string;
+    paused_from?: string | null;
+    paused_until?: string | null;
+  }[];
   invoices?: {
     invoice_id: string;
     period_start: string;
@@ -54,6 +62,10 @@ type Member = {
   payments?: { id: string; amount: string; method: string; paid_at: string; voided: boolean }[];
   checkins: { created_at: string; method: string }[];
 };
+
+// La pausa rige hasta el día anterior a paused_until; una programada a futuro también se puede quitar.
+const isPaused = (ms: { paused_from?: string | null; paused_until?: string | null }, today: string) =>
+  !!ms.paused_from && !!ms.paused_until && ms.paused_until > today;
 
 const METHOD: Record<string, string> = {
   cash: 'Efectivo',
@@ -237,6 +249,11 @@ export default async function MemberPage({ params }: { params: Promise<{ slug: s
                   <span className="text-muted-foreground">
                     {ms.status === 'active' ? 'activo' : 'dado de baja'} · desde {formatDate(ms.start_date)}
                   </span>
+                  {ms.status === 'active' && isPaused(ms, today) && (
+                    <span className="font-medium">
+                      Pausado del {formatDate(ms.paused_from!)} al {formatDate(ms.paused_until!)}
+                    </span>
+                  )}
                 </div>
                 {isOwner && ms.status === 'active' && (
                   <MembershipActions
@@ -244,7 +261,7 @@ export default async function MemberPage({ params }: { params: Promise<{ slug: s
                     slug={slug}
                     memberId={member.gym_member_id}
                     membershipId={ms.membership_id}
-                    paused={false}
+                    paused={isPaused(ms, today)}
                     today={today}
                   />
                 )}
@@ -308,10 +325,18 @@ export default async function MemberPage({ params }: { params: Promise<{ slug: s
           <CardContent className="grid gap-1 text-sm">
             {member.payments.map((payment) => (
               <div key={payment.id} className="flex flex-wrap items-center gap-2">
-                <span>{formatDate(payment.paid_at)}</span>
+                <span>{formatDate(gymToday(new Date(payment.paid_at)))}</span>
                 <span>{formatMoney(payment.amount)}</span>
                 <span className="text-muted-foreground">{METHOD[payment.method] ?? payment.method}</span>
                 {payment.voided && <span className="text-sm text-destructive">anulado</span>}
+                {canEdit && !payment.voided && (
+                  <PaymentVoidForm
+                    gymId={gym.gym_id}
+                    slug={slug}
+                    memberId={member.gym_member_id}
+                    paymentId={payment.id}
+                  />
+                )}
               </div>
             ))}
           </CardContent>
@@ -328,7 +353,7 @@ export default async function MemberPage({ params }: { params: Promise<{ slug: s
           ) : (
             member.checkins.map((checkin) => (
               <div key={checkin.created_at} className="flex gap-2">
-                <span>{new Date(checkin.created_at).toLocaleString('es-AR')}</span>
+                <span>{formatDateTime(checkin.created_at)}</span>
                 <span className="text-muted-foreground">{checkin.method === 'qr' ? 'QR' : 'manual'}</span>
               </div>
             ))

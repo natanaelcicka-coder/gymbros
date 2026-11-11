@@ -2,13 +2,13 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { blindIndex, normalizePhone, rethrowConfigError } from '@gymbros/crypto';
-import { formatMemberNumber, formatMoney } from '@gymbros/core';
+import { formatDate, formatMemberNumber, formatMoney, gymToday } from '@gymbros/core';
 import { Button, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@gymbros/ui';
 import { AccessBadge } from '@/components/access-badge';
 import { Avatar } from '@/components/avatar';
 import { createClient } from '@/lib/supabase/server';
 import { memberAvatarUrls } from '@/server/avatars';
-import { getWorkspaces } from '@/server/workspaces';
+import { getGymWritable, getWorkspaces } from '@/server/workspaces';
 import { MemberSearch } from './member-search';
 
 export const metadata: Metadata = { title: 'Socios' };
@@ -57,8 +57,7 @@ export default async function MembersPage({
   const filter = filtro === 'apto' || (filtro === 'deuda' && !isTrainer) ? filtro : null;
 
   const supabase = await createClient();
-  const { data: accessData } = await supabase.rpc('my_gym_access', { p_gym_id: gym.gym_id });
-  const writable = (accessData as { writable?: boolean } | null)?.writable !== false;
+  const writable = await getGymWritable(gym.gym_id);
 
   const query = q.trim();
   const hmac = query.length >= 6 ? asPhoneHmac(query) : null;
@@ -185,7 +184,7 @@ export default async function MembersPage({
                   {row.balance_due && Number(row.balance_due) > 0 ? formatMoney(row.balance_due) : '—'}
                 </TableCell>
                 <TableCell>
-                  {row.last_checkin_at ? new Date(row.last_checkin_at).toLocaleDateString('es-AR') : '—'}
+                  {row.last_checkin_at ? formatDate(gymToday(new Date(row.last_checkin_at))) : '—'}
                 </TableCell>
               </TableRow>
             ))}

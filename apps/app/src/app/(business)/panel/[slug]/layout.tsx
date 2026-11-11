@@ -3,7 +3,7 @@ import { notFound, redirect } from 'next/navigation';
 import { NotificationBell } from '@/components/notification-bell';
 import { createClient } from '@/lib/supabase/server';
 import { SUPPORT_EMAIL } from '@/lib/support';
-import { getWorkspaces } from '@/server/workspaces';
+import { getGymWritable, getWorkspaces } from '@/server/workspaces';
 import { PanelNav } from './panel-nav';
 
 const ROLE_LABEL: Record<string, string> = { owner: 'Dueño', reception: 'Recepción', trainer: 'Entrenador' };
@@ -18,7 +18,7 @@ const NAV: { href: string; label: string; roles: string[] }[] = [
   { href: '/planes', label: 'Planes', roles: ['owner'] },
   { href: '/plan-gymbros', label: 'Plan GymBrOS', roles: ['owner'] },
   { href: '/reportes', label: 'Reportes', roles: ['owner'] },
-  { href: '/checkin', label: 'Check-in', roles: ['owner', 'reception', 'trainer'] },
+  { href: '/checkin', label: 'Check-in', roles: ['owner', 'reception'] },
   { href: '/equipo', label: 'Equipo', roles: ['owner'] },
   { href: '/configuracion', label: 'Configuración', roles: ['owner'] },
 ];
@@ -43,9 +43,7 @@ export default async function GymLayout({
 
   const items = NAV.filter((item) => item.roles.includes(current.role)).map(({ href, label }) => ({ href, label }));
 
-  const supabase = await createClient();
-  const { data: accessData } = await supabase.rpc('my_gym_access', { p_gym_id: current.gym_id });
-  const writable = (accessData as { writable?: boolean } | null)?.writable !== false;
+  const writable = await getGymWritable(current.gym_id);
 
   return (
     <div className="flex min-h-screen flex-col md:flex-row">

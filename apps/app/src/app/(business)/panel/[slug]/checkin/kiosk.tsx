@@ -2,7 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, XCircle } from 'lucide-react';
-import { issueTokenAction, recentCheckinsAction, type RecentCheckin } from '@/server/actions/checkin';
+import { issueTokenAction, recentCheckinsAction, type KioskToken, type RecentCheckin } from '@/server/actions/checkin';
+
+// La RPC recent_checkins ya devuelve medical_valid; el tipo de la action todavía no lo declara.
+type Checkin = RecentCheckin & { medical_valid?: boolean };
 
 const ICONS = { green: CheckCircle2, yellow: AlertTriangle, red: XCircle } as const;
 const COLORS = { green: 'text-success', yellow: 'text-warning', red: 'text-destructive' } as const;
@@ -10,18 +13,18 @@ const COLORS = { green: 'text-success', yellow: 'text-warning', red: 'text-destr
 export function CheckinKiosk({ gymId, branchId }: { gymId: string; branchId: string }) {
   const [qr, setQr] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [last, setLast] = useState<RecentCheckin | null>(null);
+  const [last, setLast] = useState<Checkin | null>(null);
   const shownAt = useRef(0);
   // El último ingreso visto, aparte de lo que está en pantalla: al borrarlo a los 6 s no se tiene que volver a mostrar.
   const seen = useRef<string | null>(null);
 
   const refreshToken = useCallback(async () => {
-    const result = await issueTokenAction(gymId, branchId);
-    if (result.error) setError(result.error);
-    else {
-      setError(null);
-      setQr(result.qr ?? null);
-    }
+    // Sin red la Server Action rechaza. Ante cualquier error se saca el QR: vence a los 45 s y taparía el aviso.
+    const result = await issueTokenAction(gymId, branchId).catch((): KioskToken => ({
+      error: 'Sin conexión. Reintentando…',
+    }));
+    setError(result.error ?? null);
+    setQr(result.error ? null : (result.qr ?? null));
   }, [gymId, branchId]);
 
   useEffect(() => {
@@ -32,7 +35,8 @@ export function CheckinKiosk({ gymId, branchId }: { gymId: string; branchId: str
 
   useEffect(() => {
     const timer = setInterval(async () => {
-      const rows = await recentCheckinsAction(branchId);
+      // Un corte de red se ignora: el próximo tick reintenta.
+      const rows: Checkin[] = await recentCheckinsAction(branchId).catch(() => []);
       const newest = rows[0];
       // Se muestra 6 s cada ingreso nuevo; el mismo no se repite.
       if (newest && newest.created_at !== seen.current && Date.now() - shownAt.current > 6_000) {
@@ -56,37 +60,42 @@ export function CheckinKiosk({ gymId, branchId }: { gymId: string; branchId: str
   const Icon = last ? (ICONS[last.access_status as keyof typeof ICONS] ?? ICONS.red) : null;
 
   return (
-    <div className="grid min-h-screen place-items-center gap-6 bg-[#0b0b0b] p-6 text-center text-white">
-      {last && Icon ? (
-        <div className="grid gap-3">
-          <Icon className={`mx-auto size-24 ${COLORS[last.access_status as keyof typeof COLORS] ?? COLORS.red}`} />
-          <p className="text-5xl font-semibold">{last.display_name}</p>
-          <p className="text-2xl">
-            {last.access_status === 'green'
-              ? 'Al día'
-              : last.access_status === 'yellow'
-                ? 'Vence pronto'
-                : 'Cuota vencida'}
-          </p>
-        </div>
-      ) : qr ? (
-        <div className="grid gap-3">
-          <p className="text-2xl font-black uppercase tracking-tight">
-            Escaneá para <span className="text-brand">registrar tu ingreso</span>
-          </p>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={qr}
-            alt="Código QR para el check-in"
-            className="mx-auto rounded-3xl bg-white p-4"
-            width={320}
-            height={320}
-          />
-          <p className="text-sm text-neutral-400">El código cambia cada 30 segundos.</p>
-        </div>
-      ) : (
-        <p className="text-xl">{error ?? 'Generando el código…'}</p>
-      )}
+    // dark: el kiosco es negro fijo y los tokens claros de estado no llegan a 3:1 sobre negro.
+    <div className="dark grid min-h-screen place-items-center gap-6 bg-[#0b0b0b] p-6 text-center text-white">
+      {/* Siempre montado: si la región aparece junto con su contenido, el lector de pantalla no lo anuncia. */}
+      <div aria-live="polite">
+        {last && Icon ? (
+          <div className="grid gap-3">
+            <Icon className={`mx-auto size-24 ${COLORS[last.access_status as keyof typeof COLORS] ?? COLORS.red}`} />
+            <p className="text-5xl font-semibold">{last.display_name}</p>
+            <p className="text-2xl">
+              {last.access_status === 'green'
+                ? 'Al día'
+                : last.access_status === 'yellow'
+                  ? 'Vence pronto'
+                  : 'Cuota vencida'}
+            </p>
+            {last.medical_valid === false && <p className="text-2xl font-semibold text-warning">Apto vencido</p>}
+          </div>
+        ) : qr ? (
+          <div className="grid gap-3">
+            <p className="text-2xl font-black uppercase tracking-tight">
+              Escaneá para <span className="text-brand">registrar tu ingreso</span>
+            </p>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={qr}
+              alt="Código QR para el check-in"
+              className="mx-auto rounded-3xl bg-white p-4"
+              width={320}
+              height={320}
+            />
+            <p className="text-sm text-neutral-400">El código cambia cada 30 segundos.</p>
+          </div>
+        ) : (
+          <p className="text-xl">{error ?? 'Generando el código…'}</p>
+        )}
+      </div>
 
       <button
         type="button"

@@ -21,12 +21,13 @@ Supabase hace backups automáticos del proyecto (diarios en el plan pago; ver el
 4. Correr las verificaciones del proyecto restaurado:
 
    ```bash
-   NEXT_PUBLIC_SUPABASE_URL=… SUPABASE_SECRET_KEY=… pnpm rotate-keys -- --dry-run
+   FIELD_ENC_KEYS='…' FIELD_ENC_ACTIVE_KEY=… BLIND_INDEX_KEY='…' \
+   NEXT_PUBLIC_SUPABASE_URL=… SUPABASE_SECRET_KEY=… pnpm rotate-keys -- --verify
    ```
 
-   Tiene que decir **Recifrados: 0**: prueba que las claves activas descifran los datos restaurados.
+   Tiene que decir **Verificados: N** (mayor que 0) y terminar sin fallos: descifra todas las filas sin escribir nada. Si lista `tabla:id`, las claves no son las de ese backup. (`--dry-run` no sirve para esto: solo compara el id de la clave.)
 
-5. Abrir la app contra ese proyecto y mirar: ficha de un socio con teléfono, una cuota, un pago, el apto de un socio.
+5. Abrir la app contra ese proyecto y probar lo que el script no cubre: ficha de un socio → **"Ver completo"** el teléfono, buscar un socio por teléfono (prueba `BLIND_INDEX_KEY`), descargar el apto de un socio (bucket `medical`), y mirar una cuota y un pago.
 6. Anotar fecha, duración y quién lo hizo. Borrar el proyecto de prueba.
 
 ## Restauración real
