@@ -141,7 +141,7 @@ pnpm dev                              # app en :3000, admin en :3001
 
 | Qué                             | Cuántas | Dónde                       |
 | ------------------------------- | ------: | --------------------------- |
-| Escenarios de base (sin Docker) |     368 | `tools/db/check.mjs`        |
+| Escenarios de base (sin Docker) |     383 | `tools/db/check.mjs`        |
 | pgTAP sobre Postgres real       |      39 | `supabase/tests/`           |
 | Concurrencia con dos conexiones |       4 | `tools/db/concurrencia.mjs` |
 | E2E con Playwright + axe        |       8 | `e2e/`                      |
