@@ -46,7 +46,7 @@ jobs:
 
   e2e:
     name: E2E (Playwright + axe)
-    # ubuntu-latest pasó a 26.04 y ahí Playwright no logra instalar las dependencias del navegador (apt sale con 100)
+    # Fijo en 24.04: esa imagen ya trae las librerías que necesita Chromium (ver el paso del navegador)
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -59,9 +59,9 @@ jobs:
         with:
           version: latest
       - run: pnpm install --frozen-lockfile
-      # Antes de supabase start: con sus contenedores arriba, el DNS del runner deja de resolver y apt no instala nada.
+      # Sin --with-deps: apt no resuelve el mirror de Azure en los runners y solo agregaba fuentes; las librerías ya están.
       - name: Navegador de Playwright
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install chromium
       - run: supabase start
       - name: Variables locales (claves de cifrado de un solo uso)
         run: |
