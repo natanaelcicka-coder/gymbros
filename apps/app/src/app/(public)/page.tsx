@@ -39,7 +39,7 @@ export async function generateMetadata(): Promise<Metadata> {
 // Lima de la marca (logos en public/brand). Sobre lima, siempre texto negro: el blanco no se lee.
 const LIME = 'bg-[#c8f032] text-[#0b0b0b]';
 const BTN =
-  'inline-flex h-12 items-center justify-center gap-2 rounded-full px-6 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#c8f032]/50';
+  'inline-flex h-12 items-center justify-center gap-2 whitespace-nowrap rounded-full px-6 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#c8f032]/50';
 
 const ICONS: Record<LandingIcon, typeof Wallet> = {
   wallet: Wallet,
@@ -111,7 +111,7 @@ export default async function Home() {
           className="absolute inset-0 -z-10 bg-gradient-to-t from-[#0b0b0b] via-[#0b0b0b]/60 to-[#0b0b0b]/30"
         />
 
-        <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col justify-end px-4 pb-14 pt-28 sm:px-6 sm:pb-20">
+        <div className="mx-auto flex w-full max-w-[75rem] flex-1 flex-col justify-end px-4 pb-14 pt-28 sm:px-6 sm:pb-20">
           <p className="mb-5 w-fit rounded-full border border-white/20 px-4 py-1.5 text-xs font-medium uppercase tracking-[0.2em] text-white/80">
             {c.hero.eyebrow}
           </p>
@@ -147,7 +147,7 @@ export default async function Home() {
       </div>
 
       {/* Funciones */}
-      <section id="funciones" className="mx-auto w-full max-w-6xl scroll-mt-24 px-4 py-20 sm:px-6 sm:py-28">
+      <section id="funciones" className="mx-auto w-full max-w-[75rem] scroll-mt-24 px-4 py-20 sm:px-6 sm:py-28">
         <div className="grid gap-4 md:grid-cols-[1fr_1fr] md:items-end">
           <h2 className="text-3xl font-black uppercase leading-none tracking-tight sm:text-5xl">{c.features.title}</h2>
           <p className="max-w-md text-base leading-relaxed text-[#4a4a46] md:justify-self-end">{c.features.lead}</p>
@@ -195,7 +195,7 @@ export default async function Home() {
       {/* Para el socio */}
       <section
         id="socios"
-        className="mx-auto grid w-full max-w-6xl scroll-mt-24 items-center gap-12 px-4 py-20 sm:px-6 sm:py-28 lg:grid-cols-[1fr_400px]"
+        className="mx-auto grid w-full max-w-[75rem] scroll-mt-24 items-center gap-12 px-4 py-20 sm:px-6 sm:py-28 lg:grid-cols-[1fr_24rem]"
       >
         <div className="grid gap-6">
           <p className="text-sm font-bold uppercase tracking-[0.2em] text-[#4a4a46]">{c.member.eyebrow}</p>
@@ -251,7 +251,7 @@ export default async function Home() {
 
       {/* Precios: los arma la Admin desde los planes SaaS al publicar */}
       {c.pricing.plans.length > 0 && (
-        <section id="precios" className="mx-auto w-full max-w-6xl scroll-mt-24 px-4 py-20 sm:px-6 sm:py-28">
+        <section id="precios" className="mx-auto w-full max-w-[75rem] scroll-mt-24 px-4 py-20 sm:px-6 sm:py-28">
           <div className="grid gap-4 text-center">
             <h2 className="text-3xl font-black uppercase leading-none tracking-tight sm:text-5xl">{c.pricing.title}</h2>
             <p className="mx-auto max-w-lg leading-relaxed text-[#4a4a46]">{c.pricing.lead}</p>
@@ -305,7 +305,7 @@ export default async function Home() {
               {c.closing.titleLead} <span className="text-[#c8f032]">{c.closing.titleAccent}</span>
             </h2>
             <p className="max-w-md leading-relaxed text-white/75">{c.closing.text}</p>
-            <div className="flex flex-col gap-3 sm:flex-row">
+            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
               <Link href="/signup?next=/panel/nuevo" className={`${BTN} ${LIME} hover:bg-[#d6f55c]`}>
                 {c.closing.primaryCta} <ArrowRight aria-hidden className="size-4" />
               </Link>

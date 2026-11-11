@@ -105,7 +105,7 @@ export function LandingNav({ items, cta }: { items: Item[]; cta: string }) {
       }`}
     >
       <div
-        className={`mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 transition-[padding] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none sm:px-6 ${
+        className={`mx-auto flex max-w-[75rem] items-center justify-between gap-4 px-4 transition-[padding] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none sm:px-6 ${
           floating ? 'py-2.5' : 'py-5'
         }`}
       >
