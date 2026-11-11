@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { formatDate, formatMoney, gymToday, invoiceStatusLabel, memberTenure } from '@gymbros/core';
+import { formatDate, formatDateTime, formatMoney, gymToday, invoiceStatusLabel, memberTenure } from '@gymbros/core';
 import {
   Card,
   CardContent,
@@ -16,7 +16,6 @@ import {
 } from '@gymbros/ui';
 import { AccessBadge } from '@/components/access-badge';
 import { Avatar } from '@/components/avatar';
-import { formatDateTime } from '@/lib/date-time';
 import { createClient } from '@/lib/supabase/server';
 import { memberAvatarUrls } from '@/server/avatars';
 import { getWorkspaces } from '@/server/workspaces';

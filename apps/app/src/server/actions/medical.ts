@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { sniffFileKind } from '@/lib/file-type';
 import { createClient } from '@/lib/supabase/server';
 import { toUserError } from '@/lib/errors';
+import { removeOrphanMedicalFile } from '@/server/privileged/medical-storage';
 
 export type MedicalState = { error?: string; ok?: boolean };
 
@@ -57,8 +58,12 @@ export async function recordMedicalAction(_prev: MedicalState, formData: FormDat
     p_expires_on: expiresOn,
     p_file_path: filePath as unknown as string,
   });
-  // atajo: si la RPC falla después de subir, el archivo queda huérfano (no hay política de borrado); se limpia a mano.
-  if (error) return { error: toUserError(error).message };
+  if (error) {
+    // La sesión del usuario no puede borrar del bucket (no hay política): lo saca el servidor.
+    // Sin código es un corte de red: la base pudo haber guardado el apto, y borrar es irreversible.
+    if (filePath && error.code) await removeOrphanMedicalFile(filePath);
+    return { error: toUserError(error).message };
+  }
 
   revalidatePath('/panel');
   return { ok: true };

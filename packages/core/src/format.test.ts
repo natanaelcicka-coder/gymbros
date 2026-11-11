@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatDate, formatMemberNumber, formatMoney, gymToday, memberTenure, toAmountString, toPositiveInteger } from './format';
+import { formatDate, formatDateTime, formatMemberNumber, formatMoney, gymToday, memberTenure, toAmountString, toPositiveInteger } from './format';
 
 describe('formatMemberNumber', () => {
   it.each([
@@ -82,6 +82,14 @@ describe('formatDate', () => {
   it('muestra dd/mm/aaaa y no se corre un día por la zona horaria', () => {
     expect(formatDate('2026-01-31')).toBe('31/01/2026');
     expect(formatDate(new Date('2026-11-06T18:00:00Z'))).toBe('06/11/2026');
+  });
+});
+
+describe('formatDateTime', () => {
+  it('muestra la hora de Buenos Aires aunque el servidor esté en UTC', () => {
+    const text = formatDateTime('2026-11-12T00:30:00Z');
+    expect(text).toContain('11/11/2026');
+    expect(text).toContain('21:30');
   });
 });
 

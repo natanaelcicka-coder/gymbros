@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Button } from '@gymbros/ui';
-import { formatDateTime } from '@/lib/date-time';
+import { formatDateTime } from '@gymbros/core';
 import { createClient } from '@/lib/supabase/server';
 import { markAllRead } from '@/server/actions/notifications';
 

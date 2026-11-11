@@ -5,12 +5,11 @@ import { gymToday } from '@gymbros/core';
 import { createClient } from '@/lib/supabase/server';
 import { SUPPORT_EMAIL } from '@/lib/support';
 import { getGymWritable, getWorkspaces } from '@/server/workspaces';
-import { openDebt } from './debt';
 import { PaymentForm } from './payment-form';
 
 export const metadata: Metadata = { title: 'Registrar cobro' };
 
-type Member = { gym_member_id: string; display_name: string; invoices?: { balance: string; status: string }[] };
+type Member = { gym_member_id: string; display_name: string; balance_due: string };
 
 export default async function RegisterPaymentPage({
   params,
@@ -56,7 +55,6 @@ export default async function RegisterPaymentPage({
   const { data, error } = await supabase.rpc('get_gym_member', { p_gym_id: gym.gym_id, p_member_id: socio });
   if (error || !data) notFound();
   const member = data as unknown as Member;
-  const debt = openDebt(member.invoices ?? []);
 
   return (
     <div className="grid gap-4">
@@ -69,7 +67,7 @@ export default async function RegisterPaymentPage({
         slug={slug}
         memberId={member.gym_member_id}
         memberName={member.display_name}
-        debt={debt}
+        debt={member.balance_due}
         today={gymToday()}
       />
     </div>

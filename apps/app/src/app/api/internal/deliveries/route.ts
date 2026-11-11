@@ -156,20 +156,23 @@ export async function POST(req: Request) {
     if (Date.now() - started > 45_000) break;
     try {
       const r = d.channel === 'email' ? await deliverEmail(db, d) : await deliverPush(db, d);
-      await db.rpc('svc_complete_delivery', {
+      const { error: completeError } = await db.rpc('svc_complete_delivery', {
         p_id: d.id,
         p_status: r.status,
         p_provider_message_id: r.providerId,
       });
-      ok++;
+      // Enviado pero sin marcar: queda en sending y se reintenta al vencer el lock. En el log, solo el id y el código.
+      if (completeError) console.error('deliveries: complete failed', d.id, completeError.code);
+      else ok++;
     } catch (e) {
       // Sin datos personales en el error guardado
       const msg = e instanceof Error ? e.message.slice(0, 200) : 'error';
-      await db.rpc('svc_complete_delivery', {
+      const { error: completeError } = await db.rpc('svc_complete_delivery', {
         p_id: d.id,
         p_status: 'failed',
         p_error: msg,
       });
+      if (completeError) console.error('deliveries: complete failed', d.id, completeError.code);
     }
   }
   return NextResponse.json({ claimed: batch?.length ?? 0, ok });

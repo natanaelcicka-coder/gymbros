@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { formatDate, formatMoney } from '@gymbros/core';
+import { formatDate, formatDateTime, formatMoney } from '@gymbros/core';
 import {
   Card,
   CardContent,
@@ -218,7 +218,7 @@ export default async function GymPlanPage({ params }: { params: Promise<{ slug: 
           ) : (
             (payments.data ?? []).map((payment) => (
               <div key={payment.id} className="flex flex-wrap items-center gap-2">
-                <span>{formatDate(payment.paid_at.slice(0, 10))}</span>
+                <span>{formatDateTime(payment.paid_at)}</span>
                 <span>{formatMoney(payment.amount)}</span>
                 <span className="text-muted-foreground">{METHOD[payment.method] ?? payment.method}</span>
               </div>

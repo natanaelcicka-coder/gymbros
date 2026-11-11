@@ -2,10 +2,9 @@
 // se descifran acá, se arma el CSV para Excel en español y se audita en la RPC.
 import 'server-only';
 import { decryptField } from '@gymbros/crypto';
-import { formatDate } from '@gymbros/core';
+import { formatDate, formatDateTime } from '@gymbros/core';
 import { z } from 'zod';
 import { toCsv } from '@/lib/csv';
-import { formatDateTime } from '@/lib/date-time';
 import { toUserError } from '@/lib/errors';
 import { createClient } from '@/lib/supabase/server';
 import { getWorkspaces } from '@/server/workspaces';
