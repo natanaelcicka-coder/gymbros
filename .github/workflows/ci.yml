@@ -59,6 +59,9 @@ jobs:
         with:
           version: latest
       - run: pnpm install --frozen-lockfile
+      # Antes de supabase start: con sus contenedores arriba, el DNS del runner deja de resolver y apt no instala nada.
+      - name: Navegador de Playwright
+        run: npx playwright install --with-deps chromium
       - run: supabase start
       - name: Variables locales (claves de cifrado de un solo uso)
         run: |
@@ -73,8 +76,6 @@ jobs:
           printf '%s\nNEXT_PUBLIC_APP_URL=http://localhost:3000\nTERMS_VERSION=1\nPRIVACY_VERSION=1\n' "$common" | sed 's/^ *//' > apps/app/.env.local
           printf '%s\nCF_ACCESS_TEAM_DOMAIN=http://127.0.0.1:3999\nCF_ACCESS_AUD=e2e\n' "$common" | sed 's/^ *//' > apps/admin/.env.local
       - run: pnpm build
-      - name: Navegador de Playwright (reintenta si falla la red de apt)
-        run: for i in 1 2 3; do npx playwright install --with-deps chromium && exit 0; sleep 30; done; exit 1
       - run: pnpm e2e
       - uses: actions/upload-artifact@v4
         if: failure()
