@@ -27,12 +27,19 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   const mine = new Set((await getMyGyms()).map((gym) => gym.slug));
 
   return (
-    <main className="mx-auto flex w-full max-w-md flex-col gap-5 p-6">
+    <main className="mx-auto flex w-full max-w-md flex-col gap-6 px-5 py-8">
       <h1 className="text-2xl font-semibold">Buscar gimnasio</h1>
       <form method="get" className="grid gap-2" role="search">
         <Label htmlFor="q">Nombre o @usuario</Label>
         <div className="flex gap-2">
-          <Input id="q" name="q" defaultValue={query} placeholder="Ej.: Iron Club o @ironclub" minLength={2} maxLength={40} />
+          <Input
+            id="q"
+            name="q"
+            defaultValue={query}
+            placeholder="Ej.: Iron Club o @ironclub"
+            minLength={2}
+            maxLength={40}
+          />
           <Button type="submit">Buscar</Button>
         </div>
       </form>
@@ -43,7 +50,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
         </p>
       )}
       {query && !problem && results.length === 0 && (
-        <p className="text-sm text-muted-foreground">
+        <p className="text-sm leading-relaxed text-muted-foreground">
           No encontramos gimnasios con “{query}”. Puede que no estén en el buscador: pedile el link o el QR a la
           recepción.
         </p>
@@ -53,8 +60,8 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
         {results.map((gym) => {
           const logo = gymLogoUrl(gym.logo_path);
           return (
-            <li key={gym.slug} className="grid gap-3 rounded-3xl border bg-card p-4">
-              <div className="flex items-center gap-3">
+            <li key={gym.slug} className="grid gap-4 rounded-3xl border bg-card p-5">
+              <div className="flex min-w-0 items-center gap-4">
                 <span className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-xl bg-muted text-sm font-bold">
                   {logo ? (
                     // eslint-disable-next-line @next/next/no-img-element -- logo público y chico
@@ -63,9 +70,9 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
                     gym.name.slice(0, 1).toUpperCase()
                   )}
                 </span>
-                <div className="grid">
-                  <span className="font-semibold">{gym.name}</span>
-                  <span className="text-sm text-muted-foreground">
+                <div className="grid min-w-0 gap-0.5">
+                  <span className="truncate font-semibold">{gym.name}</span>
+                  <span className="truncate text-sm text-muted-foreground">
                     @{gym.slug}
                     {gym.city ? ` · ${gym.city}` : ''}
                   </span>
@@ -83,8 +90,8 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
         })}
       </ul>
 
-      <Link className="text-sm underline" href="/inicio">
-        Volver
+      <Link className="w-fit text-sm text-muted-foreground underline-offset-4 hover:underline" href="/inicio">
+        ← Volver
       </Link>
     </main>
   );

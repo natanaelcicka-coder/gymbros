@@ -18,10 +18,10 @@ export function JoinFromSearch({ slug, gymName }: { slug: string; gymName: strin
   }
 
   return (
-    <form action={action} className="grid gap-2">
+    <form action={action} className="grid gap-3 border-t pt-4">
       <input type="hidden" name="slug" value={slug} />
-      <Label className="items-start text-sm font-normal">
-        <input name="sharePhone" type="checkbox" defaultChecked className="mt-1 size-4" />
+      <Label className="items-start gap-3 text-sm font-normal leading-relaxed">
+        <input name="sharePhone" type="checkbox" defaultChecked className="mt-0.5 size-4 shrink-0" />
         <span>Compartir mi teléfono con {gymName} (sirve para que te encuentren si ya tenés ficha)</span>
       </Label>
       {state.error && (

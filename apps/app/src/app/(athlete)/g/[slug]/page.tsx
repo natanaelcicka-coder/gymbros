@@ -22,9 +22,9 @@ export default async function GymPage({ params }: { params: Promise<{ slug: stri
   const card = await getMyMemberCard(gym.gym_id);
 
   return (
-    <main className="mx-auto flex w-full max-w-md flex-col gap-6 p-6">
-      <div className="grid gap-1">
-        <Link className="text-sm underline" href="/inicio">
+    <main className="mx-auto flex w-full max-w-md flex-col gap-8 px-5 py-8">
+      <div className="grid gap-3">
+        <Link className="w-fit text-sm text-muted-foreground underline-offset-4 hover:underline" href="/inicio">
           ← Inicio
         </Link>
         <h1 className="text-2xl font-semibold">{gym.gym_name}</h1>
@@ -32,14 +32,14 @@ export default async function GymPage({ params }: { params: Promise<{ slug: stri
 
       {card && <MemberCard card={card} />}
 
-      <section className="grid gap-2">
-        <h2 className="text-lg font-medium">Cuotas</h2>
+      <section className="grid gap-3">
+        <h2 className="text-lg font-semibold">Cuotas</h2>
         {gym.invoices.length === 0 ? (
           <p className="text-sm text-muted-foreground">Todavía no tenés cuotas.</p>
         ) : (
-          <ul className="grid gap-1 text-sm">
+          <ul className="grid rounded-2xl border bg-card px-5 text-sm">
             {gym.invoices.map((invoice) => (
-              <li key={invoice.invoice_id} className="flex flex-wrap justify-between gap-2 border-b py-1">
+              <li key={invoice.invoice_id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b py-3.5 last:border-b-0">
                 <span>
                   {formatDate(invoice.period_start)} → {formatDate(invoice.due_date)}
                 </span>
@@ -56,14 +56,14 @@ export default async function GymPage({ params }: { params: Promise<{ slug: stri
         )}
       </section>
 
-      <section className="grid gap-2">
-        <h2 className="text-lg font-medium">Cómo pagar</h2>
+      <section className="grid gap-3">
+        <h2 className="text-lg font-semibold">Cómo pagar</h2>
         {gym.payment_instructions ? (
-          <p className="whitespace-pre-wrap rounded-lg border p-3 text-sm">{gym.payment_instructions}</p>
+          <p className="whitespace-pre-wrap rounded-2xl border bg-card px-5 py-4 text-sm leading-relaxed">{gym.payment_instructions}</p>
         ) : (
           <p className="text-sm text-muted-foreground">El gimnasio todavía no cargó cómo se paga.</p>
         )}
-        <p className="text-xs text-muted-foreground">
+        <p className="text-xs leading-relaxed text-muted-foreground">
           Los cobros los hace el gimnasio: cuando pagues, la recepción registra el pago y se actualiza acá.
         </p>
       </section>
