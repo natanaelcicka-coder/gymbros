@@ -20,6 +20,14 @@ export type Purpose = 'phone' | 'email' | 'medical_file' | 'support_note';
 const KEY_ID_RE = /^[a-z0-9]{1,16}$/;
 const FILE_MAGIC = Buffer.from('GBF1');
 
+/** Claves mal cargadas en el entorno: es un problema nuestro, no un dato inválido del usuario. */
+export class CryptoConfigError extends Error {}
+
+/** Para los catch que traducen un contacto inválido: una falla de configuración no se disfraza de "Revisá el número". */
+export function rethrowConfigError(error: unknown): void {
+  if (error instanceof CryptoConfigError) throw error;
+}
+
 type KeyRing = { active: string; keys: Map<string, Buffer>; index: Buffer };
 let ring: KeyRing | null = null;
 
@@ -29,27 +37,27 @@ function loadRing(env: NodeJS.ProcessEnv = process.env): KeyRing {
   const active = env.FIELD_ENC_ACTIVE_KEY;
   const index = env.BLIND_INDEX_KEY;
   if (!raw || !active || !index)
-    throw new Error('crypto: faltan FIELD_ENC_KEYS, FIELD_ENC_ACTIVE_KEY o BLIND_INDEX_KEY');
+    throw new CryptoConfigError('crypto: faltan FIELD_ENC_KEYS, FIELD_ENC_ACTIVE_KEY o BLIND_INDEX_KEY');
 
   let parsed: Record<string, string>;
   try {
     parsed = JSON.parse(raw) as Record<string, string>;
   } catch {
     // El mensaje de JSON.parse cita el texto: con un error de tipeo, terminaría un pedazo de clave en los logs.
-    throw new Error('crypto: FIELD_ENC_KEYS no es un JSON válido');
+    throw new CryptoConfigError('crypto: FIELD_ENC_KEYS no es un JSON válido');
   }
   const keys = new Map<string, Buffer>();
   for (const [id, b64] of Object.entries(parsed)) {
     const key = Buffer.from(b64, 'base64');
-    if (!KEY_ID_RE.test(id) || key.length !== 32) throw new Error(`crypto: clave inválida "${id}"`);
+    if (!KEY_ID_RE.test(id) || key.length !== 32) throw new CryptoConfigError(`crypto: clave inválida "${id}"`);
     keys.set(id, key);
   }
-  if (!keys.has(active)) throw new Error('crypto: FIELD_ENC_ACTIVE_KEY no está en FIELD_ENC_KEYS');
+  if (!keys.has(active)) throw new CryptoConfigError('crypto: FIELD_ENC_ACTIVE_KEY no está en FIELD_ENC_KEYS');
   const indexKey = Buffer.from(index, 'base64');
-  if (indexKey.length !== 32) throw new Error('crypto: BLIND_INDEX_KEY debe tener 32 bytes');
+  if (indexKey.length !== 32) throw new CryptoConfigError('crypto: BLIND_INDEX_KEY debe tener 32 bytes');
   for (const k of keys.values()) {
     if (k.length === indexKey.length && timingSafeEqual(k, indexKey))
-      throw new Error('crypto: BLIND_INDEX_KEY no puede ser igual a una clave de cifrado');
+      throw new CryptoConfigError('crypto: BLIND_INDEX_KEY no puede ser igual a una clave de cifrado');
   }
   ring = { active, keys, index: indexKey };
   return ring;
