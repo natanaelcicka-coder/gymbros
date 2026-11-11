@@ -156,3 +156,37 @@ export async function verifyPhoneAction(_prev: MemberFormState, formData: FormDa
   revalidatePath(`/panel/${parsed.data.slug ?? ''}/socios/${parsed.data.memberId}`);
   return { ok: true };
 }
+
+/** T60: el dueño corrige el número de socio (por ejemplo, para respetar el que tenía en papel). */
+export async function setMemberNumberAction(_prev: MemberFormState, formData: FormData): Promise<MemberFormState> {
+  const parsed = z
+    .object({
+      gymId: z.uuid(),
+      memberId: z.uuid(),
+      slug: z.string(),
+      number: z.string().trim().regex(/^#?\d{1,7}$/, 'El número es entero, hasta 7 cifras.'),
+      reason: z.string().trim().min(3, 'Contá en pocas palabras por qué lo cambiás.').max(300),
+    })
+    .safeParse({
+      gymId: field(formData, 'gymId'),
+      memberId: field(formData, 'memberId'),
+      slug: field(formData, 'slug'),
+      number: field(formData, 'number'),
+      reason: field(formData, 'reason'),
+    });
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? 'Revisá los datos.' };
+  const number = Number(parsed.data.number.replace('#', ''));
+  if (number < 1) return { error: 'El número empieza en 1.' };
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc('set_member_number', {
+    p_gym_id: parsed.data.gymId,
+    p_member_id: parsed.data.memberId,
+    p_number: number,
+    p_reason: parsed.data.reason,
+  });
+  if (error) return { error: toUserError(error).message };
+
+  revalidatePath(`/panel/${parsed.data.slug}/socios/${parsed.data.memberId}`);
+  return { ok: true };
+}

@@ -11,17 +11,59 @@ import {
   type ImportState,
 } from '@/server/actions/imports';
 
-const TEMPLATE = 'nombre;telefono;email;plan;pagado_hasta\nJuan Pérez;11 5555 5555;juan@mail.com;Mensual;31/12/2026\n';
+const TEMPLATE =
+  'numero_socio;nombre;telefono;email;plan;pagado_hasta\n184;Juan Pérez;11 5555 5555;juan@mail.com;Mensual;31/12/2026\n';
+
+const EMPTY: ColumnMapping = { name: '', phone: '', email: '', plan: '', paidUntil: '', number: '' };
+
+// Qué buscar en el encabezado para proponer cada columna.
+const HINTS: Record<keyof ColumnMapping, string[]> = {
+  name: ['nombre', 'name'],
+  phone: ['tel', 'cel', 'phone'],
+  email: ['mail'],
+  plan: ['plan'],
+  paidUntil: ['pag', 'venc', 'hasta'],
+  number: ['num', 'nro', 'n°', 'socio'],
+};
+
+const ERRORS: Record<string, string> = {
+  nombre: 'falta el nombre',
+  sin_contacto: 'sin teléfono ni email',
+  telefono: 'teléfono inválido',
+  email: 'email inválido',
+  numero: 'N° inválido',
+  numero_en_uso: 'N° ya usado por otro socio',
+  numero_repetido: 'N° repetido en el archivo',
+};
+
+/** Propone una columna por campo sin repetir: el nombre del encabezado manda. */
+function detectMapping(headers: string[]): ColumnMapping {
+  const used = new Set<string>();
+  const result = { ...EMPTY };
+  for (const key of ['number', 'name', 'phone', 'email', 'plan', 'paidUntil'] as (keyof ColumnMapping)[]) {
+    const found = headers.find((h) => !used.has(h) && HINTS[key].some((hint) => h.toLowerCase().includes(hint)));
+    if (found) {
+      used.add(found);
+      result[key] = found;
+    }
+  }
+  return result;
+}
 
 export function ImportWizard({ gymId, slug }: { gymId: string; slug: string }) {
   const [state, setState] = useState<ImportState>({});
   const [file, setFile] = useState<File | null>(null);
-  const [mapping, setMapping] = useState<ColumnMapping>({ name: '', phone: '', email: '', plan: '', paidUntil: '' });
+  const [mapping, setMapping] = useState<ColumnMapping>(EMPTY);
   const [decisions, setDecisions] = useState<Record<string, string>>({});
   const [pending, startTransition] = useTransition();
 
   const run = (action: (prev: ImportState, fd: FormData) => Promise<ImportState>, fd: FormData) => {
-    startTransition(async () => setState(await action({}, fd)));
+    startTransition(async () => {
+      const next = await action({}, fd);
+      // Antes el select mostraba la columna detectada pero el estado quedaba vacío: se tenía que elegir de nuevo.
+      if (next.step === 'map' && next.headers) setMapping(detectMapping(next.headers));
+      setState(next);
+    });
   };
 
   const base = () => {
@@ -71,7 +113,8 @@ export function ImportWizard({ gymId, slug }: { gymId: string; slug: string }) {
       <section className="grid gap-2">
         <h2 className="text-lg font-medium">1. Subí la planilla</h2>
         <p className="text-xs text-muted-foreground">
-          CSV de hasta 2 MB y 2000 filas. Columnas: nombre, teléfono, email, plan, pagado hasta.
+          CSV de hasta 2 MB y 2000 filas. Columnas: N° de socio (si ya numerabas), nombre, teléfono, email, plan,
+          pagado hasta.
         </p>
         <div className="flex flex-wrap items-center gap-2">
           <Input
@@ -104,15 +147,14 @@ export function ImportWizard({ gymId, slug }: { gymId: string; slug: string }) {
                 ['email', 'Email'],
                 ['plan', 'Plan'],
                 ['paidUntil', 'Pagado hasta'],
+                ['number', 'N° de socio (si ya numerabas)'],
               ] as [keyof ColumnMapping, string][]
             ).map(([key, label]) => (
               <div key={key} className="grid gap-1.5">
                 <Label htmlFor={`map-${key}`}>{label}</Label>
                 <select
                   id={`map-${key}`}
-                  defaultValue={
-                    state.headers?.find((h) => h.toLowerCase().includes(key === 'paidUntil' ? 'pag' : key)) ?? ''
-                  }
+                  value={mapping[key]}
                   onChange={(e) => setMapping((prev) => ({ ...prev, [key]: e.target.value }))}
                   className="h-9 rounded-md border border-input bg-transparent px-3 text-sm"
                 >
@@ -137,6 +179,7 @@ export function ImportWizard({ gymId, slug }: { gymId: string; slug: string }) {
               fd.set('mapEmail', mapping.email);
               fd.set('mapPlan', mapping.plan);
               fd.set('mapPaidUntil', mapping.paidUntil);
+              fd.set('mapNumber', mapping.number);
               run(previewImportAction, fd);
             }}
           >
@@ -153,6 +196,7 @@ export function ImportWizard({ gymId, slug }: { gymId: string; slug: string }) {
             <TableHeader>
               <TableRow>
                 <TableHead>#</TableHead>
+                <TableHead>N°</TableHead>
                 <TableHead>Nombre</TableHead>
                 <TableHead>Teléfono</TableHead>
                 <TableHead>Problemas</TableHead>
@@ -163,10 +207,13 @@ export function ImportWizard({ gymId, slug }: { gymId: string; slug: string }) {
               {state.preview.map((row) => (
                 <TableRow key={row.row}>
                   <TableCell>{row.row}</TableCell>
+                  <TableCell className="font-mono">{row.member_number ?? 'automático'}</TableCell>
                   <TableCell>{row.display_name ?? '—'}</TableCell>
                   <TableCell>{row.phone_hint ? `•••• ${row.phone_hint}` : '—'}</TableCell>
                   <TableCell className="text-sm">
-                    {row.errors.length > 0 && <span className="text-destructive">{row.errors.join(', ')}</span>}
+                    {row.errors.length > 0 && (
+                      <span className="text-destructive">{row.errors.map((e) => ERRORS[e] ?? e).join(', ')}</span>
+                    )}
                     {row.dup_in_file_rows.length > 0 && (
                       <span className="ml-1 text-muted-foreground">
                         repetida en filas {row.dup_in_file_rows.join(', ')}
@@ -177,7 +224,13 @@ export function ImportWizard({ gymId, slug }: { gymId: string; slug: string }) {
                   <TableCell>
                     <select
                       aria-label={`Decisión para la fila ${row.row}`}
-                      defaultValue={row.existing_member_id ? `link:${row.existing_member_id}` : 'create'}
+                      defaultValue={
+                        row.errors.length > 0
+                          ? 'skip'
+                          : row.existing_member_id
+                            ? `link:${row.existing_member_id}`
+                            : 'create'
+                      }
                       onChange={(e) => setDecisions((prev) => ({ ...prev, [String(row.row)]: e.target.value }))}
                       className="h-8 rounded-md border border-input bg-transparent px-2 text-sm"
                       disabled={row.errors.length > 0}
@@ -202,7 +255,18 @@ export function ImportWizard({ gymId, slug }: { gymId: string; slug: string }) {
               const fd = base();
               fd.set('importId', crypto.randomUUID());
               fd.set('payload', state.payload ?? '');
-              fd.set('decisions', JSON.stringify(decisions));
+              // Lo que se ve en cada select es lo que se manda: las filas con errores se omiten y las que ya
+              // existen se vinculan salvo que se elija otra cosa (antes iban como "crear" y duplicaban fichas).
+              const effective = Object.fromEntries(
+                (state.preview ?? []).map((row) => [
+                  String(row.row),
+                  row.errors.length > 0
+                    ? 'skip'
+                    : (decisions[String(row.row)] ??
+                      (row.existing_member_id ? `link:${row.existing_member_id}` : 'create')),
+                ]),
+              );
+              fd.set('decisions', JSON.stringify(effective));
               run(commitImportAction, fd);
             }}
           >

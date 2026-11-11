@@ -73,6 +73,37 @@ export function toPositiveInteger(input: string): number | null {
   return value;
 }
 
+const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+
+/**
+ * Antigüedad del socio a partir de dos fechas "AAAA-MM-DD" (las da la base, en la zona del gimnasio).
+ * Un mes se cumple el mismo día del mes siguiente, o el último día si ese mes es más corto (31/1 → 28/2).
+ */
+export function memberTenure(since: string, today: string): { since: string; tenure: string } {
+  const [sy, sm, sd] = since.slice(0, 10).split('-').map(Number) as [number, number, number];
+  const [ty, tm, td] = today.slice(0, 10).split('-').map(Number) as [number, number, number];
+  const lastDayOfMonth = new Date(Date.UTC(ty, tm, 0)).getUTCDate();
+  let months = (ty - sy) * 12 + (tm - sm);
+  if (td < sd && td !== lastDayOfMonth) months -= 1;
+
+  const sinceLabel = `${MONTHS[sm - 1]} ${sy}`;
+  if (months <= 0) {
+    return { since: sinceLabel, tenure: since.slice(0, 10) === today.slice(0, 10) ? 'Desde hoy' : 'Menos de un mes' };
+  }
+  const years = Math.floor(months / 12);
+  const rest = months % 12;
+  const parts = [
+    years > 0 ? `${years} ${years === 1 ? 'año' : 'años'}` : '',
+    rest > 0 ? `${rest} ${rest === 1 ? 'mes' : 'meses'}` : '',
+  ].filter(Boolean);
+  return { since: sinceLabel, tenure: parts.join(' y ') };
+}
+
+/** 184 → "#0184": cuatro cifras como mínimo, para que se lea como número de carnet. */
+export function formatMemberNumber(value: number): string {
+  return `#${String(value).padStart(4, '0')}`;
+}
+
 /** "15000.5" → "$ 15.000,50" */
 export function formatMoney(amount: string | number): string {
   return new Intl.NumberFormat('es-AR', {

@@ -1,5 +1,29 @@
 import { describe, expect, it } from 'vitest';
-import { formatDate, formatMoney, toAmountString, toPositiveInteger } from './format';
+import { formatDate, formatMemberNumber, formatMoney, memberTenure, toAmountString, toPositiveInteger } from './format';
+
+describe('formatMemberNumber', () => {
+  it.each([
+    [1, '#0001'],
+    [184, '#0184'],
+    [12345, '#12345'],
+  ])('%s → %s', (input, expected) => {
+    expect(formatMemberNumber(input)).toBe(expected);
+  });
+});
+
+describe('memberTenure', () => {
+  it.each([
+    ['2024-03-15', '2025-11-15', 'marzo 2024', '1 año y 8 meses'],
+    ['2024-03-15', '2025-11-14', 'marzo 2024', '1 año y 7 meses'],
+    ['2025-11-10', '2025-11-10', 'noviembre 2025', 'Desde hoy'],
+    ['2025-10-20', '2025-11-10', 'octubre 2025', 'Menos de un mes'],
+    ['2025-01-31', '2025-02-28', 'enero 2025', '1 mes'],
+    ['2024-02-29', '2025-02-28', 'febrero 2024', '1 año'],
+    ['2023-11-10', '2025-11-10', 'noviembre 2023', '2 años'],
+  ])('desde %s al %s', (since, today, label, tenure) => {
+    expect(memberTenure(since, today)).toEqual({ since: label, tenure });
+  });
+});
 
 describe('montos de la Admin (revisión externa, punto 8)', () => {
   it('"50.000" son cincuenta mil, no cincuenta', () => {

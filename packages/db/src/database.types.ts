@@ -305,6 +305,7 @@ export type Database = {
         created_by: string | null;
         created_at: string;
         updated_at: string;
+        member_number: number;
         };
         Insert: {
         id?: string;
@@ -322,6 +323,7 @@ export type Database = {
         created_by?: string | null;
         created_at?: string;
         updated_at?: string;
+        member_number?: number;
         };
         Update: {
         id?: string;
@@ -339,6 +341,7 @@ export type Database = {
         created_by?: string | null;
         created_at?: string;
         updated_at?: string;
+        member_number?: number;
         };
         Relationships: [];
       };
@@ -607,6 +610,7 @@ export type Database = {
         created_by: string;
         created_at: string;
         updated_at: string;
+        next_member_number: number;
         };
         Insert: {
         id?: string;
@@ -620,6 +624,7 @@ export type Database = {
         created_by?: string;
         created_at?: string;
         updated_at?: string;
+        next_member_number?: number;
         };
         Update: {
         id?: string;
@@ -633,6 +638,7 @@ export type Database = {
         created_by?: string;
         created_at?: string;
         updated_at?: string;
+        next_member_number?: number;
         };
         Relationships: [];
       };
@@ -2153,6 +2159,15 @@ export type Database = {
           p_hmac: string;
           p_hint: string;
           p_allow_duplicate?: boolean;
+        };
+        Returns: Json;
+      };
+      set_member_number: {
+        Args: {
+          p_gym_id: string;
+          p_member_id: string;
+          p_number: number;
+          p_reason: string;
         };
         Returns: Json;
       };

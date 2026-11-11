@@ -7,6 +7,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
   INVALID_INPUT: 'Revisá los datos ingresados.',
   NOT_FOUND: 'No encontramos lo que buscás.',
   ALREADY_EXISTS: 'Ya existe.',
+  MEMBER_NUMBER_TAKEN: 'Ese número de socio ya lo tiene otra persona.',
   ALREADY_LINKED: 'Ya estás vinculado a este gimnasio.',
   ALREADY_VOIDED: 'Ese pago ya estaba anulado.',
   PLAN_LIMIT_REACHED: 'Llegaste al límite de socios de tu plan. Pasate al plan siguiente para sumar más.',

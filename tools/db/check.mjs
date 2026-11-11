@@ -1396,6 +1396,42 @@ ok((await err(() => as(finUser, 'aal2', `select public.admin_set_arca_cae($1,'99
 ok((await err(() => as(finUser, 'aal2', `select public.admin_set_arca_cae($1,'99999999999999')`, [overdueInvoice]))) === null, 'una factura vigente acepta su CAE');
 ok((await err(() => as(finUser, 'aal2', `select public.admin_set_arca_cae($1,'11111111111111')`, [overdueInvoice])))?.includes('ALREADY_EXISTS'), 'el CAE no se pisa');
 
+// T60 · Número de socio
+const numbersA = (await db.query(`select member_number from public.gym_members where gym_id=$1 order by member_number`, [gA])).rows.map((row) => row.member_number);
+ok(numbersA.length > 0 && numbersA.every((n, i) => n === i + 1), 'las fichas existentes quedan numeradas 1, 2, 3… por orden de alta');
+const numbersB = (await db.query(`select min(member_number) n from public.gym_members where gym_id=$1`, [gB])).rows[0].n;
+ok(numbersB === 1 || numbersB === null, 'cada gimnasio empieza su propia numeración');
+const nextA = (await db.query(`select next_member_number n from public.gyms where id=$1`, [gA])).rows[0].n;
+const createdNum = (await as(U.recA, 'aal2', `select public.create_gym_member($1,'Socio Numerado',null,null,null,'v1:mail',$2,'9@x') r`, [gA, H('7')])).rows[0].r;
+ok((await db.query(`select member_number from public.gym_members where id=$1`, [createdNum.gym_member_id])).rows[0].member_number === nextA, 'el alta toma el siguiente número');
+ok((await db.query(`select next_member_number n from public.gyms where id=$1`, [gA])).rows[0].n === nextA + 1, 'el contador avanza');
+
+ok((await err(() => as(U.recA, 'aal2', `select public.set_member_number($1,$2,500,'número del papel')`, [gA, createdNum.gym_member_id])))?.includes('FORBIDDEN'), 'la recepción no cambia números');
+ok((await err(() => as(U.ownerA, 'aal2', `select public.set_member_number($1,$2,1,'número del papel')`, [gA, createdNum.gym_member_id])))?.includes('MEMBER_NUMBER_TAKEN'), 'no repite un número en uso');
+await as(U.ownerA, 'aal2', `select public.set_member_number($1,$2,500,'número del papel')`, [gA, createdNum.gym_member_id]);
+ok((await db.query(`select next_member_number n from public.gyms where id=$1`, [gA])).rows[0].n === 501, 'cambiar a un número alto corre el contador');
+ok((await err(() => as(U.ownerB, 'aal2', `select public.set_member_number($1,$2,600,'ajeno')`, [gA, createdNum.gym_member_id])))?.includes('FORBIDDEN'), 'B no toca números de A');
+const byNumber = (await as(U.recA, 'aal2', `select public.search_gym_members($1,'#500',null) r`, [gA])).rows[0].r;
+ok(byNumber.length === 1 && byNumber[0].member_number === 500, 'busca por número con o sin #');
+ok((await as(U.recA, 'aal2', `select public.search_gym_members($1,'5',null) r`, [gA])).rows[0].r.every((row) => row.member_number === 5), 'un número de un dígito busca por número');
+
+// Importación con números propios: se respetan y los automáticos no los pisan.
+const numRows = JSON.stringify([
+  { row: 1, display_name: 'Sin número', email_enc: 'v1:a', email_hmac: H('8'), email_hint: 'a@x' },
+  { row: 2, display_name: 'Con 900', email_enc: 'v1:b', email_hmac: H('9'), email_hint: 'b@x', member_number: '900' },
+]);
+const numPreview = (await as(U.recA, 'aal2', `select public.import_members_preview($1,$2::jsonb) r`, [gA, numRows])).rows[0].r;
+ok(numPreview[1].member_number === 900 && numPreview[1].errors.length === 0, 'la vista previa acepta el número de la planilla');
+const dupNumPreview = (await as(U.recA, 'aal2', `select public.import_members_preview($1,$2::jsonb) r`, [gA, JSON.stringify([{ row: 1, display_name: 'X', email_hmac: H('b'), member_number: '500' }])])).rows[0].r;
+ok(dupNumPreview[0].errors.includes('numero_en_uso'), 'avisa si el número ya está usado');
+await as(U.recA, 'aal2', `select public.import_members_commit($1,gen_random_uuid(),$2::jsonb)`, [gA, numRows]);
+ok((await db.query(`select member_number from public.gym_members where gym_id=$1 and display_name='Con 900'`, [gA])).rows[0].member_number === 900, 'la importación respeta el número');
+ok((await db.query(`select member_number from public.gym_members where gym_id=$1 and display_name='Sin número'`, [gA])).rows[0].member_number === 901, 'los automáticos siguen después del más alto');
+ok((await db.query(`select count(*)::int n from (select member_number from public.gym_members where gym_id=$1 group by 1 having count(*) > 1) d`, [gA])).rows[0].n === 0, 'ningún número se repite en el gimnasio');
+
+const since = (await db.query(`select private.member_since($1) d, (select min(start_date) from public.memberships where gym_member_id=$1) m`, [m1id])).rows[0];
+ok(since.d !== null && (since.m === null || since.d.getTime() === since.m.getTime()), '"socio desde" es la primera membresía');
+
 console.log(`\n${pass} OK, ${fail} fallas`);
 process.exit(fail ? 1 : 0);
 

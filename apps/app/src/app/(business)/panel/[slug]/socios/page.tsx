@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { blindIndex, normalizePhone } from '@gymbros/crypto';
-import { formatMoney } from '@gymbros/core';
+import { formatMemberNumber, formatMoney } from '@gymbros/core';
 import { Button, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@gymbros/ui';
 import { AccessBadge } from '@/components/access-badge';
 import { createClient } from '@/lib/supabase/server';
@@ -13,6 +13,7 @@ export const metadata: Metadata = { title: 'Socios' };
 
 type Row = {
   gym_member_id: string;
+  member_number: number;
   display_name: string;
   phone_hint: string | null;
   linked: boolean;
@@ -62,7 +63,8 @@ export default async function MembersPage({
 
   const { data, error } = await supabase.rpc('search_gym_members', {
     p_gym_id: gym.gym_id,
-    p_query: (hmac ? null : query.length >= 2 ? query : null) as unknown as string,
+    // Un número de socio (#7) puede tener un solo dígito; un nombre necesita dos letras.
+    p_query: (hmac ? null : query.length >= 2 || /^#?\d+$/.test(query) ? query : null) as unknown as string,
     p_phone_hmac: hmac as unknown as string,
     p_status: estado === 'archived' ? 'archived' : 'active',
     p_limit: PAGE_SIZE,
@@ -146,6 +148,7 @@ export default async function MembersPage({
         <Table>
           <TableHeader>
             <TableRow>
+              <TableHead>N°</TableHead>
               <TableHead>Nombre</TableHead>
               <TableHead>Acceso</TableHead>
               <TableHead>Teléfono</TableHead>
@@ -156,6 +159,7 @@ export default async function MembersPage({
           <TableBody>
             {rows.map((row) => (
               <TableRow key={row.gym_member_id}>
+                <TableCell className="font-mono text-muted-foreground">{formatMemberNumber(row.member_number)}</TableCell>
                 <TableCell>
                   <Link className="underline" href={`${base}/${row.gym_member_id}`}>
                     {row.display_name}

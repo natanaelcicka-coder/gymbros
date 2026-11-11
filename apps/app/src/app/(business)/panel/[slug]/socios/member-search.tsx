@@ -36,7 +36,7 @@ export function MemberSearch({ slug, initial }: { slug: string; initial: string 
         id="member-search"
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        placeholder="Juan, 11 5555…"
+        placeholder="Juan, #184 o 11 5555…"
         autoComplete="off"
         inputMode="search"
         type="search"

@@ -12,6 +12,7 @@ export type ImportState = {
     row: number;
     display_name: string | null;
     phone_hint: string | null;
+    member_number: number | null;
     errors: string[];
     dup_in_file_rows: number[];
     existing_member_id: string | null;
@@ -27,7 +28,14 @@ export type ImportState = {
   step?: 'map' | 'preview' | 'done';
 };
 
-export type ColumnMapping = { name: string; phone: string; email: string; plan: string; paidUntil: string };
+export type ColumnMapping = {
+  name: string;
+  phone: string;
+  email: string;
+  plan: string;
+  paidUntil: string;
+  number: string;
+};
 
 const MAX_BYTES = 2 * 1024 * 1024;
 const MAX_ROWS = 2000;
@@ -61,6 +69,7 @@ const readMapping = (formData: FormData): ColumnMapping => ({
   email: field(formData, 'mapEmail'),
   plan: field(formData, 'mapPlan'),
   paidUntil: field(formData, 'mapPaidUntil'),
+  number: field(formData, 'mapNumber'),
 });
 
 /** Paso 1–2: lee el archivo y devuelve las columnas para mapear. */
@@ -125,6 +134,8 @@ export async function previewImportAction(_prev: ImportState, formData: FormData
       email_hint: emailValues?.hint ?? null,
       plan_id: planName ? (planByName.get(planName) ?? null) : null,
       next_due_date: mapping.paidUntil ? toIsoDate(row[mapping.paidUntil] ?? '') : null,
+      // T60: el número que el gimnasio ya usaba ("184", "#0184"). La base lo valida y avisa si choca.
+      member_number: mapping.number ? (row[mapping.number] ?? '').trim().replace(/^#/, '') || null : null,
     };
   });
 

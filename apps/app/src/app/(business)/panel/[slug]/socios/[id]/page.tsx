@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { formatDate, formatMoney } from '@gymbros/core';
+import { formatDate, formatMoney, memberTenure } from '@gymbros/core';
 import {
   Card,
   CardContent,
@@ -21,6 +21,7 @@ import { ArchiveMember } from './archive-member';
 import { MemberInvite } from './member-invite';
 import { ManualCheckin } from './manual-checkin';
 import { MedicalForm } from './medical-form';
+import { MemberNumber } from './member-number';
 import { AssignPlanForm, InvoiceActions, MembershipActions } from './membership-forms';
 import { VerifyPhone } from './verify-phone';
 import { RevealPhone } from './reveal-phone';
@@ -90,6 +91,21 @@ export default async function MemberPage({ params }: { params: Promise<{ slug: s
     : null;
   const hasMedicalFile = (medicalFiles?.data?.length ?? 0) > 0;
 
+  // T60: número y antigüedad. "Socio desde" es la primera membresía; sin membresías, el alta de la ficha.
+  const [{ data: numberRow }, { data: firstMembership }] = await Promise.all([
+    supabase.from('gym_members').select('member_number, created_at').eq('id', id).eq('gym_id', gym.gym_id).single(),
+    supabase.from('memberships').select('start_date').eq('gym_member_id', id).order('start_date').limit(1),
+  ]);
+  const gymToday = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' }).format(new Date());
+  const sinceDate =
+    firstMembership?.[0]?.start_date ??
+    (numberRow
+      ? new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' }).format(
+          new Date(numberRow.created_at),
+        )
+      : null);
+  const tenure = sinceDate ? memberTenure(sinceDate, gymToday) : null;
+
   return (
     <div className="grid gap-6">
       <div className="grid gap-1">
@@ -113,6 +129,22 @@ export default async function MemberPage({ params }: { params: Promise<{ slug: s
             {member.status === 'active' ? 'Ficha activa' : 'Archivada'}
           </span>
           <span className="text-sm text-muted-foreground">{member.linked ? 'Tiene la app' : 'Sin cuenta'}</span>
+        </div>
+        <div className="grid gap-1 text-sm">
+          {numberRow && (
+            <MemberNumber
+              gymId={gym.gym_id}
+              slug={slug}
+              memberId={member.gym_member_id}
+              number={numberRow.member_number}
+              canChange={isOwner}
+            />
+          )}
+          {tenure && (
+            <p className="text-muted-foreground">
+              Socio desde {tenure.since} · {tenure.tenure}
+            </p>
+          )}
         </div>
       </div>
 
