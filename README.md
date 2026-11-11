@@ -17,6 +17,32 @@ Este repositorio es un monorepo de pnpm + Turborepo:
 | `supabase/`               | Migraciones, seed y tests pgTAP                          |
 | `docs/implementacion-v1/` | El paquete de instrucciones de la v1 (manda `AGENTS.md`) |
 
+## Probarlo en tu máquina (sin programar)
+
+Necesitás **Docker Desktop** y **Node 24 o más** instalados. Después, doble clic en
+`probar-local.cmd`, o desde una terminal en esta carpeta:
+
+| Comando                        | Qué hace                                                                        |
+| ------------------------------ | ------------------------------------------------------------------------------- |
+| `.\probar-local.cmd`           | Prende Docker, levanta Supabase local, la app y la Admin, y abre el navegador   |
+| `.\probar-local.cmd -ConDatos` | Lo mismo y crea una cuenta con un gimnasio de prueba (8 socios, planes y pagos) |
+| `.\probar-local.cmd -Codigo`   | El código de 6 números de la cuenta de prueba (segundo factor)                  |
+| `.\probar-local.cmd -Detener`  | Apaga Supabase y Docker                                                         |
+
+La primera vez tarda varios minutos (baja Supabase). Queda abierto:
+
+- **App** http://localhost:3000: landing, pantallas del socio y panel del gimnasio.
+- **Admin** http://localhost:3001: gimnasios, planes y la landing.
+- **Correos de prueba** http://127.0.0.1:54324: los mails de confirmación llegan acá, no a tu casilla.
+- **Base de datos** http://127.0.0.1:54323: Supabase Studio, para mirar o tocar las tablas.
+
+Con `-ConDatos` la consola muestra el email, la contraseña y la clave del segundo factor de la cuenta
+de prueba (también quedan en `.demo-local.json`, que no va a git). Esa cuenta es dueña del gimnasio y
+superadmin de la Admin. Para el segundo factor podés cargar la clave en Google Authenticator o pedir
+el código con `-Codigo`. También podés registrarte vos en la app como un dueño nuevo.
+
+Todo vive en tu máquina: nada de esto toca la base de producción.
+
 ## Puesta en marcha
 
 ```bash

@@ -13,6 +13,9 @@ next-env.d.ts
 .env.*
 !.env.example
 
+# Acceso de la cuenta de prueba local (tools/dev/datos-demo.mjs)
+.demo-local.json
+
 # Herramientas
 .vercel/
 supabase/.temp/
