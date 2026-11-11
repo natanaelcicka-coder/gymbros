@@ -85,8 +85,11 @@
   --brand-foreground: #0b0b0b;
 }
 
-* {
-  border-color: var(--border);
+/* En la capa base: fuera de capa le ganaba a toda clase border-* de Tailwind. */
+@layer base {
+  * {
+    border-color: var(--border);
+  }
 }
 
 body {

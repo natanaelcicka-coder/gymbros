@@ -22,6 +22,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { whatsappUrl, type LandingIcon } from '@gymbros/core';
+import { LandingNav } from '@/components/landing-nav';
 import { MemberCard } from '@/components/member-card';
 import { getLanding, landingImageUrl } from '@/lib/landing';
 import { SUPPORT_EMAIL } from '@/lib/support';
@@ -86,6 +87,15 @@ export default async function Home() {
 
   return (
     <div className="flex flex-col bg-background text-foreground">
+      {/* Fuera de la portada: la portada aísla su capa y el menú fijo quedaría debajo de las secciones. */}
+      <LandingNav
+        cta={c.hero.primaryCta}
+        items={[
+          { href: '#funciones', label: 'Funciones' },
+          { href: '#socios', label: 'Para el socio' },
+          ...(c.pricing.plans.length > 0 ? [{ href: '#precios' as const, label: 'Precios' }] : []),
+        ]}
+      />
       {/* Portada */}
       <section className="relative isolate flex min-h-[92svh] flex-col overflow-hidden bg-[#0b0b0b] text-white">
         <Image
@@ -101,34 +111,7 @@ export default async function Home() {
           className="absolute inset-0 -z-10 bg-gradient-to-t from-[#0b0b0b] via-[#0b0b0b]/60 to-[#0b0b0b]/30"
         />
 
-        <header className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-4 py-5 sm:px-6">
-          <Link
-            href="/"
-            aria-label="GymBrOS, inicio"
-            className="rounded-md focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#c8f032]/50"
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element -- SVG de marca, sin optimizar */}
-            <img src="/brand/asset-2.svg" alt="GymBrOS" width={160} height={31} className="h-7 w-auto sm:h-8" />
-          </Link>
-          <nav aria-label="Secciones" className="hidden items-center gap-8 text-sm font-medium text-white/80 md:flex">
-            <a href="#funciones" className="hover:text-white">
-              Funciones
-            </a>
-            <a href="#socios" className="hover:text-white">
-              Para el socio
-            </a>
-            {c.pricing.plans.length > 0 && (
-              <a href="#precios" className="hover:text-white">
-                Precios
-              </a>
-            )}
-          </nav>
-          <Link href="/login" className={`${BTN} h-10 border border-white/25 px-5 text-white hover:bg-white/10`}>
-            Ingresar
-          </Link>
-        </header>
-
-        <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col justify-end px-4 pb-14 pt-24 sm:px-6 sm:pb-20">
+        <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col justify-end px-4 pb-14 pt-28 sm:px-6 sm:pb-20">
           <p className="mb-5 w-fit rounded-full border border-white/20 px-4 py-1.5 text-xs font-medium uppercase tracking-[0.2em] text-white/80">
             {c.hero.eyebrow}
           </p>
@@ -164,7 +147,7 @@ export default async function Home() {
       </div>
 
       {/* Funciones */}
-      <section id="funciones" className="mx-auto w-full max-w-6xl scroll-mt-6 px-4 py-20 sm:px-6 sm:py-28">
+      <section id="funciones" className="mx-auto w-full max-w-6xl scroll-mt-24 px-4 py-20 sm:px-6 sm:py-28">
         <div className="grid gap-4 md:grid-cols-[1fr_1fr] md:items-end">
           <h2 className="text-3xl font-black uppercase leading-none tracking-tight sm:text-5xl">{c.features.title}</h2>
           <p className="max-w-md text-base leading-relaxed text-[#4a4a46] md:justify-self-end">{c.features.lead}</p>
@@ -212,7 +195,7 @@ export default async function Home() {
       {/* Para el socio */}
       <section
         id="socios"
-        className="mx-auto grid w-full max-w-6xl scroll-mt-6 items-center gap-12 px-4 py-20 sm:px-6 sm:py-28 lg:grid-cols-[1fr_400px]"
+        className="mx-auto grid w-full max-w-6xl scroll-mt-24 items-center gap-12 px-4 py-20 sm:px-6 sm:py-28 lg:grid-cols-[1fr_400px]"
       >
         <div className="grid gap-6">
           <p className="text-sm font-bold uppercase tracking-[0.2em] text-[#4a4a46]">{c.member.eyebrow}</p>
@@ -268,7 +251,7 @@ export default async function Home() {
 
       {/* Precios: los arma la Admin desde los planes SaaS al publicar */}
       {c.pricing.plans.length > 0 && (
-        <section id="precios" className="mx-auto w-full max-w-6xl scroll-mt-6 px-4 py-20 sm:px-6 sm:py-28">
+        <section id="precios" className="mx-auto w-full max-w-6xl scroll-mt-24 px-4 py-20 sm:px-6 sm:py-28">
           <div className="grid gap-4 text-center">
             <h2 className="text-3xl font-black uppercase leading-none tracking-tight sm:text-5xl">{c.pricing.title}</h2>
             <p className="mx-auto max-w-lg leading-relaxed text-[#4a4a46]">{c.pricing.lead}</p>
