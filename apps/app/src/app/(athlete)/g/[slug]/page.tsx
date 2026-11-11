@@ -3,7 +3,9 @@ import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { formatDate, formatMoney } from '@gymbros/core';
 import { createClient } from '@/lib/supabase/server';
+import { MemberCard } from '@/components/member-card';
 import { getMyGyms } from '@/server/athlete';
+import { getMyMemberCard } from '@/server/member-card';
 
 export const metadata: Metadata = { title: 'Mi gimnasio' };
 
@@ -17,6 +19,7 @@ export default async function GymPage({ params }: { params: Promise<{ slug: stri
     if (current) redirect(`/g/${current as unknown as string}`);
     notFound();
   }
+  const card = await getMyMemberCard(gym.gym_id);
 
   return (
     <main className="mx-auto flex w-full max-w-md flex-col gap-6 p-6">
@@ -26,6 +29,8 @@ export default async function GymPage({ params }: { params: Promise<{ slug: stri
         </Link>
         <h1 className="text-2xl font-semibold">{gym.gym_name}</h1>
       </div>
+
+      {card && <MemberCard card={card} />}
 
       <section className="grid gap-2">
         <h2 className="text-lg font-medium">Cuotas</h2>

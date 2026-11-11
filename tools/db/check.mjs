@@ -1497,6 +1497,14 @@ for (let i = 0; i < 35 && !searchLimit?.includes('RATE_LIMITED'); i++) {
 }
 ok(searchLimit?.includes('RATE_LIMITED'), 'el buscador tiene tope por minuto');
 
+// T63 · Carnet del socio
+const card = (await as(joiner, 'aal1', `select public.get_my_member_card($1) c`, [gA])).rows[0].c;
+ok(card.slug === 'iron-club' && card.member_number > 0 && !!card.member_since && !!card.today, 'el socio ve su carnet con número, @ y antigüedad');
+ok(['green', 'yellow', 'red'].includes(card.access_status), 'el carnet trae el semáforo');
+ok(!('phone_hint' in card) && !('balance' in card), 'el carnet no trae teléfono ni montos');
+ok((await err(() => as(joiner, 'aal1', `select public.get_my_member_card($1)`, [gB])))?.includes('FORBIDDEN'), 'no hay carnet de un gimnasio donde no es socio');
+ok((await err(() => as(U.ownerA, 'aal2', `select public.get_my_member_card($1)`, [gA])))?.includes('FORBIDDEN'), 'ni el dueño puede pedir el carnet de otro');
+
 console.log(`\n${pass} OK, ${fail} fallas`);
 process.exit(fail ? 1 : 0);
 

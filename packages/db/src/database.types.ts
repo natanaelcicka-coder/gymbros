@@ -1989,6 +1989,12 @@ export type Database = {
         };
         Returns: string;
       };
+      get_my_member_card: {
+        Args: {
+          p_gym_id: string;
+        };
+        Returns: Json;
+      };
       gym_member_avatars: {
         Args: {
           p_gym_id: string;

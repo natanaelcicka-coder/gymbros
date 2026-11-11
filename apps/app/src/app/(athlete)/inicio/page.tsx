@@ -1,7 +1,9 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { formatDate, formatMoney } from '@gymbros/core';
+import { MemberCard } from '@/components/member-card';
 import { getMyGyms, nextInvoice } from '@/server/athlete';
+import { getMyMemberCard } from '@/server/member-card';
 
 export const metadata: Metadata = { title: 'Inicio' };
 
@@ -23,16 +25,21 @@ export default async function InicioPage() {
     );
   }
 
+  const cards = await Promise.all(gyms.map((gym) => getMyMemberCard(gym.gym_id)));
+
   return (
     <main className="mx-auto flex w-full max-w-md flex-col gap-4 p-6">
       <h1 className="text-2xl font-semibold">Tu gimnasio</h1>
-      <ul className="grid gap-3">
-        {gyms.map((gym) => {
+      <ul className="grid gap-5">
+        {gyms.map((gym, index) => {
           const next = nextInvoice(gym);
+          const card = cards[index];
           return (
-            <li key={gym.gym_member_id}>
+            <li key={gym.gym_member_id} className="grid gap-2">
+              {/* T63: un carnet por gimnasio. El link va abajo: el carnet tiene sus propios controles. */}
+              {card && <MemberCard card={card} />}
               <Link className="grid gap-1 rounded-lg border p-4 hover:bg-accent" href={`/g/${gym.slug}`}>
-                <span className="font-medium">{gym.gym_name}</span>
+                {!card && <span className="font-medium">{gym.gym_name}</span>}
                 {next ? (
                   <span className="text-sm">
                     Cuota del {formatDate(next.period_start)} · vence {formatDate(next.due_date)} ·{' '}
@@ -41,6 +48,7 @@ export default async function InicioPage() {
                 ) : (
                   <span className="text-sm text-success">Sin cuotas pendientes</span>
                 )}
+                <span className="text-sm underline">Ver cuotas y cómo pagar</span>
               </Link>
             </li>
           );
