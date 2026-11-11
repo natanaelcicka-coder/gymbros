@@ -145,7 +145,7 @@ export function MembershipActions({
         </button>
         <Feedback state={cancelState} />
       </form>
-      <p className="text-xs text-muted-foreground">Las cuotas ya emitidas no se borran: la baja corta las próximas.</p>
+      <p className="text-xs text-muted-foreground">La cuota del período en curso queda; las siguientes que ya salieron y no tienen pagos se anulan.</p>
     </div>
   );
 }

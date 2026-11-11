@@ -24,6 +24,8 @@ export const ERROR_MESSAGES: Record<string, string> = {
   NOT_A_MEMBER: 'No figurás como socio de este gimnasio. Consultá en la recepción.',
   RATE_LIMITED: 'Demasiados intentos. Esperá un momento y probá de nuevo.',
   NO_PRICE: 'El plan no tiene un precio vigente para esa fecha.',
+  PRICE_IN_LEAD_WINDOW:
+    'Las cuotas de esos días ya salieron con el precio actual. Elegí una fecha posterior a los días de anticipación de Configuración.',
   IMMUTABLE_ROW: 'Este registro no se puede modificar.',
   INVOICE_HAS_PAYMENTS: 'La cuota tiene pagos. Anulá los pagos primero.',
   DISCOUNT_EXCEEDS_BALANCE: 'El descuento supera el saldo de la cuota.',

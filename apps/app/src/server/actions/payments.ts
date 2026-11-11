@@ -50,7 +50,8 @@ export async function registerPaymentAction(_prev: PaymentState, formData: FormD
     p_gym_member_id: parsed.data.memberId,
     p_amount: amount as unknown as number,
     p_method: parsed.data.method,
-    p_paid_at: new Date(`${parsed.data.paidAt}T12:00:00-03:00`).toISOString(),
+    // Mediodía del día elegido, pero nunca en el futuro: la base rechaza pagos futuros (a las 9 todavía no son las 12).
+    p_paid_at: new Date(Math.min(Date.parse(`${parsed.data.paidAt}T12:00:00-03:00`), Date.now())).toISOString(),
     p_idempotency_key: parsed.data.idempotencyKey,
     p_reference: parsed.data.reference || (null as unknown as string),
     p_notes: null as unknown as string,
@@ -68,7 +69,7 @@ export async function voidPaymentAction(_prev: PaymentState, formData: FormData)
       slug: z.string(),
       memberId: z.uuid(),
       paymentId: z.uuid(),
-      reason: z.string().trim().min(3).max(300),
+      reason: z.string().trim().min(5).max(300),
     })
     .safeParse({
       gymId: field(formData, 'gymId'),
@@ -77,7 +78,7 @@ export async function voidPaymentAction(_prev: PaymentState, formData: FormData)
       paymentId: field(formData, 'paymentId'),
       reason: field(formData, 'reason'),
     });
-  if (!parsed.success) return { error: 'Escribí el motivo (3 caracteres o más).' };
+  if (!parsed.success) return { error: 'Escribí el motivo (5 caracteres o más).' };
 
   const supabase = await createClient();
   const { error } = await supabase.rpc('void_payment', {

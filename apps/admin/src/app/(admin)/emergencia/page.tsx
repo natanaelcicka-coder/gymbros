@@ -19,7 +19,8 @@ export default async function EmergencyPage() {
   const { supabase, platformRole } = await requirePlatformStaff();
   const [grantsResult, gymsResult] = await Promise.all([
     supabase.rpc('admin_list_access_grants'),
-    supabase.rpc('admin_list_gyms', {}),
+    // atajo: hasta 200 gimnasios en el desplegable (tope de la RPC); pasado eso, un buscador.
+    supabase.rpc('admin_list_gyms', { p_limit: 200 }),
   ]);
 
   const grants = (grantsResult.data as unknown as Grant[] | null) ?? [];

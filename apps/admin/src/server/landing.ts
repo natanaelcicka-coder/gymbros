@@ -7,12 +7,18 @@ type Supabase = Awaited<ReturnType<typeof createClient>>;
 const BUCKET = 'landing';
 const DAY = 24 * 60 * 60 * 1000;
 
-/** Lo publicado, o el de fábrica si todavía no se publicó nada. */
+/**
+ * Lo publicado, o el de fábrica si todavía no se publicó nada.
+ * Si la lectura falla o lo publicado no valida, lanza: publicar encima el de fábrica borraría textos y fotos.
+ */
 export async function readLanding(supabase: Supabase): Promise<LandingContent> {
-  const { data } = await supabase.storage.from(BUCKET).download('content.json');
-  if (!data) return LANDING_DEFAULT;
-  const parsed = landingSchema.safeParse(JSON.parse(await data.text()));
-  return parsed.success ? parsed.data : LANDING_DEFAULT;
+  const { data, error } = await supabase.storage.from(BUCKET).download('content.json');
+  if (error) {
+    const notFound = 'statusCode' in error && (error.statusCode === '404' || error.status === 404);
+    if (notFound) return LANDING_DEFAULT;
+    throw new Error('No pudimos leer la landing publicada.');
+  }
+  return landingSchema.parse(JSON.parse(await data.text()));
 }
 
 const imagesOf = (c: LandingContent) =>

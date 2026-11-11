@@ -6,6 +6,22 @@ import { saveLandingAction, uploadLandingImageAction, type LandingState } from '
 
 type Edit = (fn: (draft: LandingContent) => void) => void;
 
+/** Re-dibuja la foto en un <canvas>: el JPEG que sale no trae EXIF (ubicación GPS) y pesa menos. */
+async function reencode(file: File): Promise<Blob> {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, 2400 / bitmap.width);
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('canvas');
+  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  return new Promise((resolve, reject) =>
+    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('blob'))), 'image/jpeg', 0.85),
+  );
+}
+
 const field = 'w-full rounded-md border bg-background px-2 py-1.5 text-sm';
 const small = 'h-8 rounded-md border px-2.5 text-sm disabled:opacity-40';
 
@@ -518,10 +534,17 @@ function Photo({
             const file = e.target.files?.[0];
             e.target.value = '';
             if (!file) return;
-            const data = new FormData();
-            data.set('image', file);
             setError(undefined);
             startUpload(async () => {
+              let clean: Blob;
+              try {
+                clean = await reencode(file);
+              } catch {
+                setError('No pudimos leer la imagen. Tiene que ser JPG, PNG o WebP.');
+                return;
+              }
+              const data = new FormData();
+              data.set('image', clean, 'foto.jpg');
               try {
                 const result = await uploadLandingImageAction(data);
                 if (result.path) onChange(result.path);

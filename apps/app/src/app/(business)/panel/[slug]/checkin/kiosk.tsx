@@ -12,6 +12,8 @@ export function CheckinKiosk({ gymId, branchId }: { gymId: string; branchId: str
   const [error, setError] = useState<string | null>(null);
   const [last, setLast] = useState<RecentCheckin | null>(null);
   const shownAt = useRef(0);
+  // El último ingreso visto, aparte de lo que está en pantalla: al borrarlo a los 6 s no se tiene que volver a mostrar.
+  const seen = useRef<string | null>(null);
 
   const refreshToken = useCallback(async () => {
     const result = await issueTokenAction(gymId, branchId);
@@ -33,14 +35,15 @@ export function CheckinKiosk({ gymId, branchId }: { gymId: string; branchId: str
       const rows = await recentCheckinsAction(branchId);
       const newest = rows[0];
       // Se muestra 6 s cada ingreso nuevo; el mismo no se repite.
-      if (newest && newest.created_at !== last?.created_at && Date.now() - shownAt.current > 6_000) {
+      if (newest && newest.created_at !== seen.current && Date.now() - shownAt.current > 6_000) {
+        seen.current = newest.created_at;
         shownAt.current = Date.now();
         setLast(newest);
         setTimeout(() => setLast(null), 6_000);
       }
     }, 2_000);
     return () => clearInterval(timer);
-  }, [branchId, last?.created_at]);
+  }, [branchId]);
 
   async function fullscreen() {
     if (document.fullscreenElement) await document.exitFullscreen();
