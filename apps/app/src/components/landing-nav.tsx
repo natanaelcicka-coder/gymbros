@@ -96,14 +96,8 @@ export function LandingNav({ items, cta }: { items: Item[]; cta: string }) {
   const floating = scrolled || open;
 
   return (
-    // Al bajar: barra de lado a lado con blur y una línea fina abajo (sin cápsula alrededor).
-    <header
-      className={`fixed inset-x-0 top-0 z-50 border-b transition-[background-color,border-color,box-shadow] duration-500 motion-reduce:transition-none ${
-        floating
-          ? 'border-white/10 bg-[#0b0b0b]/90 shadow-[0_8px_40px_-16px_rgba(0,0,0,0.9)] backdrop-blur-xl'
-          : 'border-transparent bg-transparent'
-      }`}
-    >
+    // Barra negra sólida siempre: transparente no se leía sobre las secciones claras.
+    <header className="fixed inset-x-0 top-0 z-50 border-b border-white/10 bg-[#0b0b0b] shadow-[0_8px_40px_-16px_rgba(0,0,0,0.9)]">
       <div
         className={`mx-auto flex max-w-[75rem] items-center justify-between gap-4 px-4 transition-[padding] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none sm:px-6 ${
           floating ? 'py-2.5' : 'py-5'
