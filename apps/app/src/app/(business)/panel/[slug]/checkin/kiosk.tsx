@@ -53,7 +53,7 @@ export function CheckinKiosk({ gymId, branchId }: { gymId: string; branchId: str
   const Icon = last ? (ICONS[last.access_status as keyof typeof ICONS] ?? ICONS.red) : null;
 
   return (
-    <div className="grid min-h-screen place-items-center gap-6 bg-[#0b0f0c] p-6 text-center text-white">
+    <div className="grid min-h-screen place-items-center gap-6 bg-[#0b0b0b] p-6 text-center text-white">
       {last && Icon ? (
         <div className="grid gap-3">
           <Icon className={`mx-auto size-24 ${COLORS[last.access_status as keyof typeof COLORS] ?? COLORS.red}`} />
@@ -68,12 +68,14 @@ export function CheckinKiosk({ gymId, branchId }: { gymId: string; branchId: str
         </div>
       ) : qr ? (
         <div className="grid gap-3">
-          <p className="text-2xl">Escaneá para registrar tu ingreso</p>
+          <p className="text-2xl font-black uppercase tracking-tight">
+            Escaneá para <span className="text-brand">registrar tu ingreso</span>
+          </p>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={qr}
             alt="Código QR para el check-in"
-            className="mx-auto rounded-lg bg-white p-3"
+            className="mx-auto rounded-3xl bg-white p-4"
             width={320}
             height={320}
           />
@@ -83,7 +85,11 @@ export function CheckinKiosk({ gymId, branchId }: { gymId: string; branchId: str
         <p className="text-xl">{error ?? 'Generando el código…'}</p>
       )}
 
-      <button type="button" onClick={fullscreen} className="rounded-md border border-white/30 px-4 py-2 text-sm">
+      <button
+        type="button"
+        onClick={fullscreen}
+        className="rounded-full border border-white/30 px-5 py-2.5 text-sm font-bold hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+      >
         Pantalla completa
       </button>
     </div>

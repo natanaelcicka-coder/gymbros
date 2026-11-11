@@ -20,8 +20,8 @@ export default function GymHomePage() {
 
       <ol className="grid gap-2">
         {STEPS.map((step, index) => (
-          <li key={step} className="flex items-start gap-3 rounded-lg border p-3">
-            <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-medium">
+          <li key={step} className="flex items-center gap-3 rounded-2xl border bg-card p-4">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-brand text-sm font-bold text-brand-foreground">
               {index + 1}
             </span>
             <span className="text-sm">{step}</span>
