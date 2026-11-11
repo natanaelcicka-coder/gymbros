@@ -134,6 +134,10 @@ export function IncreaseForm({
         <form action={saveAction} className="grid gap-2">
           <input type="hidden" name="gymId" value={gymId} />
           <input type="hidden" name="slug" value={slug} />
+          {/* Se confirma lo mismo que se previsualizó, aunque después cambien los campos de arriba. */}
+          <input type="hidden" name="percent" value={previewState.params?.percent ?? ''} />
+          <input type="hidden" name="roundTo" value={previewState.params?.roundTo ?? ''} />
+          <input type="hidden" name="validFrom" value={previewState.params?.validFrom ?? ''} />
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b text-left">
