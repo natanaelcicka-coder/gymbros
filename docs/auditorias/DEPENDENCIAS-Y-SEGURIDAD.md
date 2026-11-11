@@ -1,6 +1,8 @@
 # Dependencias y seguridad de la cadena de suministro
 
-Fecha: 11/11/2026 · Rama auditada: `feat/landing` · Nada commiteado · Nada tocado en staging ni en producción.
+Fecha: 11/11/2026 · Rama auditada: `feat/landing` · Nada tocado en staging ni en producción.
+
+> **Actualizado tras la segunda ronda, 11/11/2026.** La segunda ronda (ejecución del plan de mejoras) **tampoco actualizó ninguna dependencia**: `pnpm-lock.yaml` y los `package.json` siguen sin cambios (`git status`). Lo que cambia en este documento son los conteos de tests (§3 y §6.1), el estado de P2-18 y el origen del aviso de `getSession()`, que ya se ubicó (§2.2). La primera ronda está commiteada y subida (commits `2e064c2` a `17ea7e5`); la segunda está sin commitear. Los dos hallazgos nuevos de la segunda ronda, **P2-27** (la plataforma podía quedar sin superadmin activo) y **P3-63** (`toUserError`), los dos **Corregido**, no son de dependencias ni de cadena de suministro: están en `AUDITORIA-INTEGRAL.md`.
 
 Documento hermano de `docs/auditorias/AUDITORIA-INTEGRAL.md`. Usa los mismos códigos de hallazgo (P1-xx, P2-xx, P3-xx).
 
@@ -23,7 +25,7 @@ Sobre la verificación de los hallazgos: los P1 y P2 pasaron por un verificador 
 - **Una sola vulnerabilidad conocida** en las dependencias, de severidad moderada, en una herramienta de lint (`minimatch`). No llega al código que corre en producción. No tiene arreglo limpio hoy (ver §2.1).
 - **Ningún secreto en el repo ni en el historial** (**Confirmado** por búsqueda manual; gitleaks no se corrió en esta máquina).
 - Las versiones están ordenadas: Next, React y TypeScript fijos; el resto con el lockfile respetado en el CI. Hay 13 paquetes con parche o menor disponible, de bajo riesgo, y 5 con salto mayor que conviene planificar o no aplicar.
-- Se endureció el CI (**Corregido**, P3-57), se crearon los `.env.example` (**Corregido**, P2-17) y se cerró el caso en que la Admin dejaba de validar la audiencia de Cloudflare Access (**Corregido**, P3-27). El CI modificado **no se corrió**: solo se valida en GitHub.
+- Se endureció el CI (**Corregido**, P3-57), se crearon los `.env.example` (**Corregido**, P2-17) y se cerró el caso en que la Admin dejaba de validar la audiencia de Cloudflare Access (**Corregido**, P3-27). El CI modificado ya está subido con la primera ronda, pero **su resultado no se pudo consultar** (`gh` sin sesión): sigue sin confirmarse.
 - Quedan del lado del dueño: instalar gitleaks y activar el hook en este clon (P3-56), no cargar la secret key de Supabase en el proyecto de la Admin (P3-30) y revisar los cinco PR de Dependabot pendientes.
 - No se pudo verificar nada de GitHub (protección de ramas, secret scanning), Vercel, Cloudflare ni staging.
 
@@ -213,7 +215,7 @@ En el lockfile hay una segunda copia, `minimatch@3.1.5`, que está fuera del ran
 | P2-15 | La rotación de claves no recifraba `gym_join_requests.phone_encrypted`; al retirar la clave vieja esos teléfonos quedaban ilegibles | Confirmado | **Corregido** (`tools/keys/rotate.mts`). El script no se corrió contra la base | sí |
 | P2-16 | El simulacro de restore daba "Recifrados: 0" sin descifrar nada: pasaba aunque las claves fueran incorrectas | Confirmado | **Corregido en parte**: se agregó el modo `--verify`, no corrido. Falta que el dueño defina frecuencia y dónde se registra | sí |
 | P2-17 | No existía ningún `.env.example` y el `.gitignore` de cada app lo habría ignorado | Confirmado | **Corregido**: `apps/app/.env.example`, `apps/admin/.env.example`, sin valores reales | sí |
-| P2-18 | Sin tests de Server Actions, Route Handlers ni de la Admin; 4 RPC sin ningún test de base | Confirmado | **Pendiente** (se sumaron tests, pero no los que pide el hallazgo) | sí |
+| P2-18 | Sin tests de Server Actions, Route Handlers ni de la Admin; 4 RPC sin ningún test de base | Confirmado | **Corregido en parte** (segunda ronda): escenarios de base para las RPC que faltaban, tests del worker de avisos, de `toUserError`, de `getMyGyms` y del apto, y 4 E2E nuevos. La mayoría de las Server Actions y la pantalla de error siguen sin test | sí |
 | P3-27 | `jwtVerify` sin algoritmo fijado; si faltaba `CF_ACCESS_AUD`, `jose` 6.2.15 no validaba la audiencia del token de Cloudflare Access | Confirmado | **Corregido** (`apps/admin/src/proxy.ts:26-29`: falla cerrado y fija `RS256`). Sin test unitario; lo cubre el E2E 04, que pasó | sí |
 | P3-30 | `SUPABASE_SECRET_KEY` está definida en el entorno local de la Admin aunque su código no la lee | Confirmado | **Pendiente** (tarea del dueño). El `.env.example` nuevo de la Admin no la incluye | no |
 | P3-39 | El worker de avisos usa `EMAIL_FROM` y `VAPID_SUBJECT` sin validarlas | Probable | **Pendiente** | no |
@@ -235,7 +237,7 @@ En el lockfile hay una segunda copia, `minimatch@3.1.5`, que está fuera del ran
 - Siguen por tag mayor las acciones de GitHub: `actions/checkout@v4`, `actions/setup-node@v4`, `actions/upload-artifact@v4`.
 - El verificador **refutó** una parte del hallazgo original: el CLI de Supabase no estaba en `latest`; ya estaba fijo en 3.0.0 desde el commit 77886a4.
 
-**Observación sin investigar — Potencial:** durante los E2E el servidor de la app imprimió varias veces el aviso de supabase-js sobre usar el objeto `user` de `getSession()`. AGENTS.md §2.4 prohíbe `getSession()` para decidir permisos. En el código de las apps no hay ninguna llamada a `getSession()` (**Confirmado** con grep: solo aparece en dos comentarios). Falta ubicar qué llamada dispara el aviso y confirmar que ese objeto no se usa para autorizar. Candidatos: una llamada interna de `@supabase/ssr` al refrescar cookies en el proxy, o `mfa.getAuthenticatorAssuranceLevel()` (`apps/app/src/app/seguridad/mfa/page.tsx:14` y `apps/app/src/app/auth/reset/page.tsx:11`).
+**Aviso de `getSession()` en el log de los E2E — ubicado en la segunda ronda:** lo dispara `supabase.auth.mfa.getAuthenticatorAssuranceLevel()` llamado sin JWT en `apps/app/src/app/seguridad/mfa/page.tsx:14` y `apps/app/src/app/auth/reset/page.tsx:11`: `auth-js` 2.119.0 lee `session.user.factors` de la cookie y ese acceso emite el aviso. `@supabase/ssr` 0.12.7 no lee `session.user` y el proxy usa `getClaims`. **No decide ningún permiso** (AGENTS.md §2.4): en una pantalla elige qué formulario mostrar y en la otra una redirección de comodidad; el `aal2` lo exigen la base y Supabase Auth. Coincidieron el agente de corrección y su revisor. Sale de leer el código de la librería: **el aviso no se reprodujo en ejecución**. Sin cambios de código. En las apps sigue sin haber ninguna llamada literal a `getSession()`.
 
 ### 2.3 Lo que los auditores encontraron bien
 
@@ -265,14 +267,14 @@ Ninguna de estas se aplicó. Las fuentes no traen el detalle de qué corrige cad
 pnpm install                 # regenera el lockfile
 pnpm lint
 pnpm typecheck
-pnpm test                    # hoy: 111 tests
-pnpm db:check                # hoy: 384 OK
+pnpm test                    # hoy: 131 tests
+pnpm db:check                # hoy: 462 OK
 pnpm build
-pnpm e2e                     # hoy: 9 de 9; necesita Supabase local y el puerto 3000 libre
+pnpm e2e                     # hoy: 13 de 13; necesita Supabase local y los puertos 3000 y 3001 libres (o E2E_APP_PORT / E2E_ADMIN_PORT)
 pnpm audit --prod --audit-level=high
 ```
 
-Si la actualización toca la base o el CLI de Supabase, sumar `pnpm db:test` (pgTAP, hoy 40 aserciones) y `pnpm db:concurrencia`.
+Si la actualización toca la base o el CLI de Supabase, sumar `pnpm db:test` (pgTAP, hoy 87 aserciones en 4 archivos) y `pnpm db:concurrencia`.
 
 Conviene que estos cambios entren por los PR de Dependabot, que corren el CI completo, y no a mano. No se pudo comprobar si hay PR de npm abiertos (solo se ven cinco ramas de github-actions).
 
@@ -288,7 +290,7 @@ Conviene que estos cambios entren por los PR de Dependabot, que corren el CI com
 | `tailwindcss` y `@tailwindcss/postcss` 4.3.4 → 4.3.5 | Lockfile | Parche | Bajo; es build de estilos | `pnpm build` y mirar una pantalla a 375 px y 1280 px |
 | `typescript-eslint` 8.72.1 → 8.72.2 | Lockfile | Parche de lint | Muy bajo | `pnpm lint`; volver a correr `pnpm audit` para ver si cambia lo de `minimatch` |
 | `prettier` 3.9.10 → 3.10.0 | Lockfile (raíz) | Menor | Muy bajo; puede cambiar formato | `pnpm format` y revisar que el diff sea solo de formato |
-| `@electric-sql/pglite` 0.5.15 → 0.5.16 | Versión exacta en la raíz | Parche del Postgres en WASM de las pruebas | Bajo; solo pruebas | `pnpm db:check` (384 OK) y `pnpm db:types:local` sin diferencias en `packages/db/src/database.types.ts` |
+| `@electric-sql/pglite` 0.5.15 → 0.5.16 | Versión exacta en la raíz | Parche del Postgres en WASM de las pruebas | Bajo; solo pruebas | `pnpm db:check` (462 OK) y `pnpm db:types:local` sin diferencias en `packages/db/src/database.types.ts` |
 | Supabase CLI 3.0.0 → 3.1.0 | Lockfile **y** `.github/workflows/ci.yml:43` y `:67` | Menor del CLI | Medio-bajo: el CLI levanta el stack local y aplica migraciones | `pnpm db:start`, `pnpm db:test`, `pnpm db:concurrencia`, `pnpm e2e`. `pnpm db:reset` borra los datos de demo locales |
 
 Orden sugerido: primero las de lint y pruebas (no tocan producción), después `jose`, `libphonenumber-js` y `resend`, y al final `next` y `react` juntas.
@@ -375,7 +377,7 @@ P3-50 (**Pendiente**, sin verificar): el barrel de `@gymbros/core` mete `zod` en
 | `turbo.json` sin variables de entorno declaradas | Ver P3-58 | Potencial. No se ejecutó contra un deploy |
 | Acciones de GitHub por tag mayor | `actions/checkout`, `actions/setup-node`, `actions/upload-artifact` | Confirmado. Las de terceros ya están por SHA (P3-57) |
 | `runs-on: ubuntu-latest` en cinco de los seis jobs | Solo `e2e` está fijo en `ubuntu-24.04` | Confirmado. La imagen puede cambiar sin ningún commit |
-| Dos generadores de tipos | AGENTS.md §4 pide `pnpm db:types` (CLI de Supabase) y el CI verifica `pnpm db:types:local` (generador propio sobre PGlite). Nadie comparó que den lo mismo | Potencial (P3-60, **Pendiente**) |
+| Dos generadores de tipos | AGENTS.md §4 pide `pnpm db:types` (CLI de Supabase) y el CI verifica `pnpm db:types:local` (generador propio sobre PGlite). Nadie comparó que den lo mismo | Potencial (parte sin hacer de P3-60, que está **Corregido en parte**) |
 | `supabase db reset` desde cero en Postgres real | No se corrió en esta auditoría (habría borrado los datos de demo locales). PGlite sí aplica todas las migraciones desde cero, y el job `database` del CI lo hace en cada corrida | No verificado en local |
 
 ---
@@ -396,7 +398,10 @@ P3-50 (**Pendiente**, sin verificar): el barrel de `@gymbros/core` mete `zod` en
 | `git diff` de `.github/workflows/ci.yml` | Permisos, timeouts y SHA de P3-57 presentes |
 | `apps/admin/src/proxy.ts:26-29` | Falla cerrado sin `CF_ACCESS_AUD` y fija `RS256` (P3-27) |
 | `git config --get core.hooksPath` | Vacío: el hook sigue inactivo (P3-56) |
-| Suites después de los cambios | lint y typecheck pasan; 111 tests unitarios; PGlite 384 OK; pgTAP 40; concurrencia 4 OK; build pasa; E2E 9 de 9 |
+| Suites después de la primera ronda | lint y typecheck pasan; 111 tests unitarios; PGlite 384 OK; pgTAP 40; concurrencia 4 OK; build pasa; E2E 9 de 9 |
+| Suites después de la segunda ronda | lint y typecheck pasan; 131 tests unitarios (core 78, crypto 12, app 39, admin 2); PGlite 462 OK, 0 fallas; pgTAP 87 en 4 archivos; concurrencia 6 OK; build pasa; E2E 13 de 13, corridos contra `next start` en los puertos 3100 y 3101 |
+| Lockfile y `package.json` después de la segunda ronda | Sin cambios (`git status`) |
+| Origen del aviso de `getSession()` | Ubicado leyendo el código de `auth-js`; no decide permisos (§2.2) |
 | Búsqueda de secretos en archivos trackeados e historial | Sin resultados reales. La hizo el auditor de infraestructura, a mano |
 | SHA de las acciones del CI | Resueltos con `git ls-remote` por el agente de corrección y por su revisor |
 
@@ -406,7 +411,7 @@ Nada de esta lista se declara seguro.
 
 | Qué | Por qué |
 |---|---|
-| Correr el CI con el workflow modificado | Nada está commiteado ni subido. Es la única validación real de los permisos, los timeouts y los SHA |
+| Ver el resultado del CI con el workflow modificado | La primera ronda está subida, pero el CI no se pudo consultar (`gh` sin sesión). La segunda ronda no está subida. Es la única validación real de los permisos, los timeouts y los SHA |
 | Correr gitleaks (local o sobre el historial) | No está instalado en esta máquina. La ausencia de secretos sale de búsquedas manuales |
 | Protección de la rama `main`, secret scanning, push protection, permisos por defecto del `GITHUB_TOKEN`, visibilidad del repo | `gh` no está instalado y no se consultó la API de GitHub |
 | Estado de los PR de Dependabot de npm | Solo se ven las cinco ramas remotas de github-actions |
@@ -420,7 +425,7 @@ Nada de esta lista se declara seguro.
 | `supabase db reset` en Postgres real | Habría borrado los datos de demo locales del dueño |
 | Comportamiento de `jose` con `audience` indefinida | Leído en el código de la librería, no ejecutado. Ya no aplica tras la corrección de P3-27 |
 | Efecto del modo estricto de Turborepo sobre `TERMS_VERSION` en Vercel (P3-58) | Razonado desde la documentación, no ejecutado |
-| Origen del aviso de `getSession()` en el log de los E2E | Sin investigar (§2.2) |
+| Reproducir en ejecución el aviso de `getSession()` | El origen se ubicó leyendo la librería (§2.2); no se reprodujo |
 | Bundles del navegador después de las correcciones | La búsqueda de secretos y librerías de servidor en los chunks se hizo sobre builds anteriores |
 | Los P3 de este documento sin verificador | P3-30, P3-39, P3-41, P3-49, P3-50, P3-54, P3-58, P3-59, P3-60, P3-61, P3-62 y P3-35 |
 

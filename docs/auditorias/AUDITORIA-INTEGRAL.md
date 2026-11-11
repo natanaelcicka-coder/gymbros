@@ -1,6 +1,10 @@
 # Auditoría integral de GymBrOS
 
-Fecha: 11/11/2026 · Rama auditada: `feat/landing` · Nada commiteado · Nada tocado en staging ni en producción.
+Fecha: 11/11/2026 · Rama auditada: `feat/landing` · Nada tocado en staging ni en producción.
+
+> **Actualizado tras la segunda ronda (ejecución del plan), 11/11/2026.**
+> La primera ronda (auditoría y correcciones) ya está commiteada y subida (commits `2e064c2` a `17ea7e5`). La segunda ronda está **sin commitear** y sus tres migraciones (`20261117000001`, `20261117000002`, `20261117000003`) están aplicadas **solo en la base local**.
+> Donde una ficha cambió de estado figura "Estado (segunda ronda)" y, debajo, el estado anterior marcado como reemplazado. Hay dos hallazgos nuevos: **P2-27** (último superadmin bajo concurrencia) y **P3-63** (`toUserError`). El detalle de los cambios está en `CAMBIOS-REALIZADOS.md` §8.
 
 Etiquetas que usa este documento:
 
@@ -8,7 +12,7 @@ Etiquetas que usa este documento:
 - **Probable**: sale de leer el código; no se reprodujo en ejecución.
 - **Potencial**: riesgo que depende de una condición que no se pudo comprobar.
 - **Recomendación**: mejora sugerida, no un defecto.
-- **Corregido** / **Corregido en parte** / **Pendiente**: estado del arreglo en el árbol de trabajo. "Corregido" quiere decir que el cambio está escrito y pasó lint, typecheck, tests y build. No quiere decir que se probó a mano en un navegador: eso no se hizo en ningún caso (ver §6).
+- **Corregido** / **Corregido en parte** / **Pendiente**: estado del arreglo en el árbol de trabajo. "Corregido" quiere decir que el cambio está escrito y pasó lint, typecheck, tests y build. No quiere decir que se probó a mano en un navegador: salvo lo poco que se aclara en §6, eso no se hizo.
 
 ---
 
@@ -20,11 +24,22 @@ Lo sólido (comprobado contra la base local y el código): el aislamiento por gi
 
 Lo que no estaba bien: siete funciones visibles estaban rotas o a medio hacer (P1). Las más serias: en producción no habría salido ningún aviso por email ni push; la pantalla de cobro sugería cobrar cuotas ya anuladas; no había forma de anular un pago mal cargado ni de reanudar una pausa; el staff no podía recuperar una contraseña olvidada; y dos pantallas de la Admin fallaban (Planes y el segundo cobro parcial de una factura).
 
-Tras deduplicar los 113 hallazgos brutos quedan **95 hallazgos únicos: 7 P1, 26 P2 y 62 P3**, más 1 descartado por el verificador.
+Tras deduplicar los 113 hallazgos brutos quedaron 95 hallazgos únicos (7 P1, 26 P2 y 62 P3), más 1 descartado por el verificador. La segunda ronda sumó 2 que encontraron los tests nuevos: hoy son **97 hallazgos únicos: 7 P1, 27 P2 y 63 P3**.
 
-Estado después de las correcciones de esta auditoría: 21 **Corregido** (5 P1, 8 P2, 8 P3), 14 **Corregido en parte** (2 P1, 8 P2, 4 P3) y 60 **Pendiente** (10 P2 y 50 P3). De los 10 P2 pendientes, 6 esperan una decisión del dueño (qué se cobra al reanudar una pausa, anulación de facturas con pagos, qué acciones de la Admin piden código, tope de búsquedas, captcha o límite propio en el login, plazo de retención de aptos); los otros 4 se pueden encarar sin consultar.
+**Estado tras la segunda ronda:**
 
-Lo que **no se pudo verificar** y por lo tanto no se declara seguro: la configuración real de staging (Auth, esquemas expuestos por la API, Vault, cron), todo lo de producción (no existe todavía), Vercel, Cloudflare Access real, envíos reales por Resend y push, la protección de ramas en GitHub, y ninguna pantalla se probó a mano en un navegador ni en un celular (el E2E automático posterior pasó 9 de 9, pero no recorre la mayoría de lo corregido). Los P3 originales no pasaron por el verificador.
+| Estado | Total | P1 | P2 | P3 |
+|---|---|---|---|---|
+| **Corregido** | 35 | 7 | 19 | 9 |
+| **Corregido en parte** | 9 | 0 | 4 | 5 |
+| **Pendiente** | 53 | 0 | 4 | 49 |
+
+- Los 7 P1 quedaron **Corregido**, y los cinco que no tenían prueba de punta a punta ahora tienen un E2E que pasa.
+- Los 4 P2 **Pendiente** esperan una decisión del dueño: qué se cobra al reanudar una pausa (P2-04), tope de búsquedas (P2-06), qué acciones de la Admin piden código (P2-09) y captcha o límite propio en el login (P2-11).
+- Los 4 P2 **Corregido en parte**: P2-08 (falta la regla de anulación de facturas con pagos, DEC-06), P2-14 (falta el plazo de retención de aptos, DEC-09), P2-16 (falta correr `--verify` y definir la frecuencia del simulacro) y P2-18 (la mayoría de las Server Actions sigue sin test).
+- Estado tras la primera ronda (reemplazado): 21 Corregido (5 P1, 8 P2, 8 P3), 14 Corregido en parte (2 P1, 8 P2, 4 P3) y 60 Pendiente (10 P2 y 50 P3), sobre 95.
+
+Lo que **no se pudo verificar** y por lo tanto no se declara seguro: la configuración real de staging (Auth, esquemas expuestos por la API, Vault, cron), todo lo de producción (no existe todavía), Vercel, Cloudflare Access real, envíos reales por Resend y push, la protección de ramas en GitHub y el CI con estos cambios. El E2E automático pasó 13 de 13 en la segunda ronda y ahora sí recorre los P1 corregidos, pero las pantallas nuevas de la segunda ronda (ficha del gimnasio en la Admin, `global-error.tsx`, anillo de foco) no se miraron a mano en un navegador. Tampoco se corrió `supabase db reset` desde cero en Postgres real. Los P3 originales no pasaron por el verificador.
 
 ---
 
@@ -38,6 +53,7 @@ Lo que **no se pudo verificar** y por lo tanto no se declara seguro: la configur
 2. Un verificador adversarial por cada hallazgo P0–P2: intentó refutarlo, corrigió evidencia, prioridad y solución. Cuando el verificador corrigió algo, este documento usa la versión del verificador.
 3. Seis agentes de corrección en zonas de archivos disjuntas, y un revisor adversarial por zona.
 4. Corrida completa de las suites antes y después (resultados en §5.8).
+5. Segunda ronda (ejecución del plan de mejoras): seis grupos de corrección (base, importación, tests de base, servidor de la app, pantalla de cobro, Admin) más un grupo de E2E, cada uno con su revisor adversarial y, donde se pudo, prueba por mutación (cambiar el arreglo y ver que el test falla). La migración `20261117000003` (último superadmin) se escribió después y **no tiene informe de revisor**: su evidencia es el escenario de `tools/db/concurrencia.mjs`.
 
 **Límites.**
 
@@ -58,13 +74,13 @@ Lo que **no se pudo verificar** y por lo tanto no se declara seguro: la configur
 |---|---|---|
 | `apps/app` | PWA del socio y panel del gimnasio (Next.js 16.4.5, `proxy.ts`) | Server Components por defecto; 46 archivos `'use client'`, todos con interactividad real. Única ruta de API: `api/internal/deliveries` |
 | `apps/admin` | Panel del equipo de GymBrOS | Detrás de Cloudflare Access + sesión + aal2. No usa la secret key. 27 a 30 RPC `admin_*` según el conteo de cada auditor, todas con `assert_platform_role` |
-| `packages/core` | Esquemas Zod, formato, landing, plantillas de avisos | 77 tests |
-| `packages/crypto` | AES-256-GCM por campo + índice ciego HMAC | `import 'server-only'`; 11 tests |
+| `packages/core` | Esquemas Zod, formato, landing, plantillas de avisos | 78 tests (77 en la primera ronda; se sumó el de `formatDateTime`) |
+| `packages/crypto` | AES-256-GCM por campo + índice ciego HMAC | `import 'server-only'`; 12 tests en la corrida de la segunda ronda (11 en la primera; los informes no dicen de dónde sale el test 12 y la segunda ronda no tocó este paquete) |
 | `packages/db` | Tipos generados | 100 funciones en `public`; 76 devuelven `Json` |
 | `packages/ui` | Componentes shadcn/ui y tokens | Compartido por las dos apps |
 | `supabase/` | Migraciones, pgTAP, `config.toml` (solo local) | 42 tablas con RLS, 3 vistas `security_invoker`, 8 jobs de pg_cron |
 | `tools/` | `db/check.mjs` (PGlite), `db/concurrencia.mjs`, `keys/rotate.mts`, scripts de demo | |
-| `e2e/` | 6 specs de Playwright + axe | 9 tests |
+| `e2e/` | 7 specs de Playwright + axe | 13 tests (6 specs y 9 tests en la primera ronda) |
 
 ### 3.2 Integraciones reales
 
@@ -72,7 +88,7 @@ Lo que **no se pudo verificar** y por lo tanto no se declara seguro: la configur
 |---|---|---|
 | Supabase Auth (GoTrue) | Login con email y contraseña, MFA TOTP, recuperación, confirmación | Local v2.197.0. Configuración de producción no versionada (P3-62) |
 | Supabase Postgres + PostgREST | Datos y RPC | Local, PostgreSQL 17.11. Expone `public` y `graphql_public` |
-| Supabase Storage | Buckets `medical` y `avatars` (privados), `gym-logos` y `landing` (públicos por diseño) | Políticas leídas; sin tests de acceso cruzado (P2-02) |
+| Supabase Storage | Buckets `medical` y `avatars` (privados), `gym-logos` y `landing` (públicos por diseño) | Políticas leídas. Desde la segunda ronda, `medical` y `avatars` tienen test de acceso cruzado (`supabase/tests/03_storage.test.sql`, P2-02); `gym-logos` y `landing` no |
 | pg_cron + pg_net + Vault | 8 jobs; el de avisos llama por HTTP al worker de la app | En local Vault está vacío: el job no llega a ningún lado |
 | Google OAuth | Botón "Entrar con Google" | **No configurado** en local ni probado (P3-35, tarea humana H-05) |
 | Cloudflare Access | Primera capa de la Admin (JWT verificado con `jose`) | Solo probado con un emisor falso en E2E; el real no se pudo ver |
@@ -105,6 +121,10 @@ Son los lugares donde un cambio chico puede romper algo que hoy anda, y por eso 
 - Los dos `loading.tsx` nuevos: cambian de 404 a 200 la respuesta de los `notFound()` de las páginas (no los de los layouts). El test de aislamiento `e2e/03` depende del texto de `not-found.tsx` (pasó en la corrida posterior).
 - Modelo de períodos de cuotas (`periods_emitted`, `unique (membership_id, period_index)`): cualquier arreglo de P2-04 toca dinero.
 - `tools/keys/rotate.mts` y los dos runbooks de `docs/operacion`: procedimientos manuales que todavía no corrieron contra un proyecto real.
+- (Segunda ronda) `get_gym_member.balance_due` y las 16 claves nuevas de `admin_gym_detail`: la pantalla de cobro y la ficha del gimnasio de la Admin dependen de la migración `20261117000001`. Si el código sale antes que la migración, el cobro muestra "sin deuda" y la ficha de la Admin cae en la pantalla de error.
+- (Segunda ronda) `apps/app/src/server/athlete.ts`: `getMyGyms` ahora lanza si falla una consulta; la usan cuatro páginas de `(athlete)`.
+- (Segunda ronda) `apps/admin/src/server/guard.ts`: `requirePlatformStaff` va en `cache()`; la llaman 14 archivos sin argumentos.
+- (Segunda ronda) `tools/db/check.mjs`: el bloque final (`cov*`) asume que al llegar ahí hay dos superadmins activos; un bloque nuevo que cambie eso tiene que ir antes o reordenarse.
 
 ---
 
@@ -127,7 +147,8 @@ Cada ficha de P1 y P2 trae: módulo, descripción, evidencia, impacto, riesgo y 
 - **Complejidad:** baja.
 - **Dependencias y efectos secundarios:** al desplegar en un entorno con cola acumulada salen de golpe todos los avisos viejos: conviene depurar la cola antes. Todo lo que se agregue bajo `/api/internal/` queda fuera de la redirección.
 - **Criterio de aceptación:** `POST /api/internal/deliveries` sin cabecera devuelve 401 (no 307); con el secreto correcto devuelve 200 con `{claimed, ok}`; las rutas privadas siguen redirigiendo al login.
-- **Estado:** **Corregido** en `apps/app/src/proxy.ts`, con test en `apps/app/src/proxy.test.ts`. No verificado: el 401 real por HTTP (no había servidor escuchando cuando se hizo el arreglo).
+- **Estado (segunda ronda):** **Corregido** en `apps/app/src/proxy.ts`, con `apps/app/src/proxy.test.ts` y, desde la segunda ronda, `apps/app/src/app/api/internal/deliveries/route.test.ts` (7 casos: sin cabecera, secreto incorrecto, sin "Bearer", `CRON_SECRET` sin configurar, `isPublic` y secreto correcto con lote vacío). Probado por HTTP contra el servidor de desarrollo: `POST /api/internal/deliveries` sin cabecera devuelve **401, sin redirección**. **No verificado:** la llamada con el secreto real, ni el envío real por Resend o push. Límite del test anotado por el revisor: la guarda `!!process.env.CRON_SECRET` no tiene un caso que falle si se la quita.
+- **Estado tras la primera ronda (reemplazado):** Corregido, sin el 401 real por HTTP verificado.
 
 #### P1-02 · El staff con MFA no puede recuperar una contraseña olvidada
 
@@ -142,7 +163,8 @@ Cada ficha de P1 y P2 trae: módulo, descripción, evidencia, impacto, riesgo y 
 - **Complejidad:** baja.
 - **Dependencias y efectos secundarios:** quien perdió también el autenticador sigue necesitando el procedimiento de soporte. Sin MFA el flujo queda igual.
 - **Criterio de aceptación:** E2E con un usuario con TOTP verificado: pide recuperación, abre el link, ingresa el código, guarda la contraseña nueva y entra con ella.
-- **Estado:** **Corregido en parte** en `apps/app/src/app/auth/reset/page.tsx` y `apps/app/src/server/actions/auth.ts`. **Pendiente:** el E2E con usuario con TOTP. No se probó el flujo en ejecución.
+- **Estado (segunda ronda):** **Corregido** en `apps/app/src/app/auth/reset/page.tsx` y `apps/app/src/server/actions/auth.ts` (primera ronda, sin cambios). La segunda ronda sumó el E2E `e2e/07-recuperar-contrasena.spec.ts`: una cuenta con TOTP verificado pide la recuperación, abre el link del mail, pasa por `/seguridad/mfa?next=/auth/reset`, guarda la contraseña nueva, la vieja deja de servir y con la nueva entra. Pasa contra GoTrue local: el flujo real **funciona** de punta a punta. Sigue pendiente solo lo que ya era un límite: quien perdió también el autenticador necesita soporte. No verificado en staging.
+- **Estado tras la primera ronda (reemplazado):** Corregido en parte; faltaba el E2E y el flujo no se había probado en ejecución.
 
 #### P1-03 · La pantalla de cobro sumaba cuotas anuladas en "Deuda total" y en el monto sugerido
 
@@ -158,7 +180,8 @@ Cada ficha de P1 y P2 trae: módulo, descripción, evidencia, impacto, riesgo y 
 - **Complejidad:** baja (paliativo) / media (completa: migración + tipos).
 - **Dependencias y efectos secundarios:** ninguno con el paliativo. El arreglo completo toca una RPC.
 - **Criterio de aceptación:** un socio con una cuota abierta de 30000 y una anulada de 30000 muestra "Deuda total: $ 30.000" y ese monto sugerido; no queda `Number()` sobre montos en la página.
-- **Estado:** **Corregido en parte** en `apps/app/src/app/(business)/panel/[slug]/cobros/registrar/debt.ts` y `page.tsx`, con `debt.test.ts`. **Pendiente:** `balance_due` desde Postgres; hasta entonces la suma sigue en JS y limitada a 24 cuotas (marcado en el código con un comentario `atajo`).
+- **Estado (segunda ronda):** **Corregido** con la solución completa. `get_gym_member` devuelve `balance_due` (texto `numeric(12,2)`, sumado en Postgres sobre `invoice_balances` con estado `open` o `partial`, sin el tope de 24; solo lo reciben dueño y recepción) en `supabase/migrations/20261117000001_plan_de_mejoras_rpc.sql`. La pantalla lo usa tal cual en `apps/app/src/app/(business)/panel/[slug]/cobros/registrar/page.tsx`, donde ya no queda `Number()` ni sumas. `debt.ts` y `debt.test.ts` **se borraron** (ya no hay lógica en JS). Tests: escenarios en `tools/db/check.mjs` (abierta + anulada da solo la abierta; con 30 cuotas extra las suma todas; coincide con `search_gym_members`; el entrenador no recibe la clave); dos mutaciones de la migración (sin el filtro de estado, con tope de 24) hacen fallar esos tests. **Lo que queda:** `payment-form.tsx:36` conserva `Number(debt) > 0` solo como comparación para saber si hay deuda (no es una cuenta de plata). **Orden de despliegue:** la migración tiene que estar aplicada antes que el código; contra una base sin `balance_due` la pantalla no rompe pero muestra "sin deuda" y no sugiere monto. No verificado: la pantalla con un socio de más de 24 cuotas abiertas; staging.
+- **Estado tras la primera ronda (reemplazado):** Corregido en parte, con el paliativo en `debt.ts` y `debt.test.ts` (archivos que ya no existen); la suma seguía en JS y limitada a 24 cuotas.
 
 #### P1-04 · La pausa no se podía reanudar y una pausa terminada bloqueaba la siguiente
 
@@ -173,7 +196,7 @@ Cada ficha de P1 y P2 trae: módulo, descripción, evidencia, impacto, riesgo y 
 - **Complejidad:** baja.
 - **Dependencias y efectos secundarios:** al quedar visible "Reanudar", se nota que las cuotas anuladas por la pausa no se regeneran (P2-04).
 - **Criterio de aceptación:** con una pausa en curso la ficha muestra "Reanudar" y funciona; con una pausa ya terminada se puede programar otra; el día `until` no figura como pausado.
-- **Estado:** **Corregido** en `socios/[id]/page.tsx` y en `supabase/migrations/20261116000001_arreglos_auditoria_integral.sql` (sección 6), con dos escenarios en `tools/db/check.mjs`. No probado en navegador.
+- **Estado:** **Corregido** en `socios/[id]/page.tsx` y en `supabase/migrations/20261116000001_arreglos_auditoria_integral.sql` (sección 6), con dos escenarios en `tools/db/check.mjs`. Segunda ronda: cubierto por el E2E nuevo de `e2e/01-dueno-y-socio.spec.ts` (el dueño pausa el plan, ve "Pausado del … al …" y lo reanuda con "Reanudar (quitar la pausa)"). La pausa del test se hace con la cuota ya paga, para no cruzarse con P2-04.
 
 #### P1-05 · `/planes` de la Admin estaba roto para el superadmin
 
@@ -188,7 +211,7 @@ Cada ficha de P1 y P2 trae: módulo, descripción, evidencia, impacto, riesgo y 
 - **Complejidad:** baja.
 - **Dependencias y efectos secundarios:** ninguno; los únicos consumidores son `plans.ts` y `plan-forms.tsx`.
 - **Criterio de aceptación:** con un superadmin, `/planes` carga, muestra los 10 checkboxes y guardar funciona; el bundle no contiene `createServerReference(…,"FEATURES")`; el E2E de la Admin abre `/planes`.
-- **Estado:** **Corregido** en `apps/admin/src/lib/plan-features.ts`, `apps/admin/src/server/actions/plans.ts` y `planes/plan-forms.tsx`. El build posterior pasa. **Pendiente:** sumar el paso a `e2e/04-admin.spec.ts`.
+- **Estado:** **Corregido** en `apps/admin/src/lib/plan-features.ts`, `apps/admin/src/server/actions/plans.ts` y `planes/plan-forms.tsx`. El build posterior pasa. Segunda ronda: el paso de E2E ya está en `e2e/04-admin.spec.ts` (el superadmin abre `/planes`, ve el título y "Guardar plan", axe sin violaciones serias). No se verificó por mutación (habría que revertir el arreglo y recompilar).
 
 #### P1-06 · El segundo cobro parcial de una factura SaaS no se guardaba y la pantalla decía "Listo."
 
@@ -203,7 +226,7 @@ Cada ficha de P1 y P2 trae: módulo, descripción, evidencia, impacto, riesgo y 
 - **Complejidad:** baja. Sin migración.
 - **Dependencias y efectos secundarios:** ninguno en la base.
 - **Criterio de aceptación:** en una factura de $100, registrar $40 y, sin recargar, $60: quedan dos filas en `saas_payments` y la factura pasa a "Pagada". Un doble clic sigue creando un solo pago.
-- **Estado:** **Corregido** en `apps/admin/src/lib/payment-result.ts`, `apps/admin/src/server/actions/billing.ts` y `facturacion/billing-forms.tsx`, con `payment-result.test.ts` (2 casos). La rotación de la clave no tiene test automático: falta la prueba manual o un paso de E2E.
+- **Estado:** **Corregido** en `apps/admin/src/lib/payment-result.ts`, `apps/admin/src/server/actions/billing.ts` y `facturacion/billing-forms.tsx`, con `payment-result.test.ts` (2 casos). Segunda ronda: la rotación de la clave quedó cubierta por el E2E nuevo de `e2e/04-admin.spec.ts`: dos cobros parciales seguidos (4000 y 3000) sobre la misma factura SaaS de $10.000 dejan el saldo en 6.000 y después en 3.000, estado "Parcial". No se verificó por mutación.
 
 #### P1-07 · No había pantalla para anular un pago
 
@@ -218,9 +241,9 @@ Cada ficha de P1 y P2 trae: módulo, descripción, evidencia, impacto, riesgo y 
 - **Complejidad:** baja. Sin migración.
 - **Dependencias y efectos secundarios:** recepción también puede anular, porque así lo autoriza la RPC y el contrato (`03_BASE_DE_DATOS_Y_RPC.md:84`). Restringirlo al dueño sería una decisión de producto que hoy no está escrita y exigiría cambiar la RPC.
 - **Criterio de aceptación:** desde la ficha se anula un pago con motivo, la fila pasa a "anulado", vuelve el saldo de la cuota y un segundo intento muestra "Ese pago ya estaba anulado."; probado en 375 px, 1280 px y con teclado.
-- **Estado:** **Corregido** en `socios/[id]/membership-forms.tsx` (`PaymentVoidForm`) y `socios/[id]/page.tsx`. Sin test nuevo ni paso de E2E. No probado en navegador.
+- **Estado:** **Corregido** en `socios/[id]/membership-forms.tsx` (`PaymentVoidForm`) y `socios/[id]/page.tsx`. Segunda ronda: cubierto por el E2E nuevo de `e2e/01-dueno-y-socio.spec.ts` (el dueño anula el pago desde la ficha con confirmación y motivo: el pago queda "anulado" y la cuota vuelve a "abierta"). Sigue sin probar a mano el criterio de 375 px, 1280 px y teclado para este formulario en particular.
 
-### 4.2 P2 (26)
+### 4.2 P2 (27)
 
 #### P2-01 · Funciones `private.*` que escriben eran ejecutables por `authenticated`
 
@@ -235,7 +258,7 @@ Cada ficha de P1 y P2 trae: módulo, descripción, evidencia, impacto, riesgo y 
 - **Complejidad:** baja.
 - **Dependencias y efectos secundarios:** una política futura que use otro helper de `private` falla con "permission denied" hasta sumarlo a la lista. `tools/db/check.mjs` consultaba `private.member_access_status` como `authenticated` en 3 lugares y pasó a hacerlo como superusuario.
 - **Criterio de aceptación:** ninguna función de `private` fuera de la lista de 7 es ejecutable por `authenticated`; pgTAP, PGlite y E2E siguen pasando, incluidas las lecturas por RLS y las políticas de Storage.
-- **Estado:** **Corregido** en `supabase/migrations/20261116000001_arreglos_auditoria_integral.sql` (sección 1), con aserción nueva en `supabase/tests/01_aislamiento.test.sql` (pgTAP pasó de 39 a 40) y dos escenarios en `tools/db/check.mjs`. La migración se aplicó en la base local y el E2E posterior pasó 9 de 9 (incluido el de archivos, que usa Storage). No verificado: staging ni acceso cruzado en Storage.
+- **Estado:** **Corregido** en `supabase/migrations/20261116000001_arreglos_auditoria_integral.sql` (sección 1), con aserción nueva en `supabase/tests/01_aislamiento.test.sql` (pgTAP pasó de 39 a 40) y dos escenarios en `tools/db/check.mjs`. La migración se aplicó en la base local y el E2E posterior pasó 9 de 9 (incluido el de archivos, que usa Storage). No verificado: staging. Segunda ronda: el acceso cruzado en Storage (`medical` y `avatars`) quedó probado con el `revoke` aplicado en `supabase/tests/03_storage.test.sql` (ver P2-02).
 
 #### P2-02 · Las políticas de Storage y varios caminos de RLS no tienen ningún test
 
@@ -250,7 +273,8 @@ Cada ficha de P1 y P2 trae: módulo, descripción, evidencia, impacto, riesgo y 
 - **Complejidad:** media.
 - **Dependencias y efectos secundarios:** ninguno en producción. Límite conocido: omitir `apply_grants` en una migración intermedia no se detecta, porque la siguiente lo tapa.
 - **Criterio de aceptación:** `supabase test db` pasa con los casos nuevos y falla si se elimina una política de Storage o de rol, o si la última migración que crea un objeto en `public` omite `apply_grants`.
-- **Estado:** **Pendiente.**
+- **Estado (segunda ronda):** **Corregido**, solo con tests (ninguna migración). `supabase/tests/00_guardias.test.sql` (plan 16 → 18): `anon` sin ningún privilegio en tablas, vistas y matviews de `public` y sin EXECUTE en funciones de `public` y `private`. `supabase/tests/01_aislamiento.test.sql` (plan 14 → 32): tablas por `user_id` con caso positivo y negativo, un entrenador y un recepcionista sembrados (el entrenador no ve cuotas, pagos ni aptos; recepción ve plata pero no aptos; el dueño sí ve aptos), el dueño no ve avisos, contacto ni push de su socio (caso que agregó el revisor), y `issue_checkin_token`, `recent_checkins`, `update_branch` y `checkin_manual` con la sucursal de otro gimnasio. `supabase/tests/03_storage.test.sql` (nuevo, 27 casos): `medical` y `avatars`, lectura, subida, renombrado y borrado por dueño, dueño sin MFA, otro dueño, recepción, entrenador, socio dueño del archivo, otro socio y `anon`. Verificado por mutación: las 40 mutaciones del implementador y las 9 del revisor hacen fallar al menos un caso. `supabase test db`: 87 tests en 4 archivos, pasa. **Límites:** no cubre los buckets `gym-logos` y `landing`; prueba las políticas por SQL, no la API HTTP de Storage ni las URLs firmadas; los casos de RPC por sucursal no se probaron por mutación; omitir `apply_grants` en una migración intermedia sigue sin detectarse.
+- **Estado tras la primera ronda (reemplazado):** Pendiente.
 
 #### P2-03 · `set_plan_price` estaba rota: sin RETURN ni auditoría
 
@@ -295,7 +319,8 @@ Cada ficha de P1 y P2 trae: módulo, descripción, evidencia, impacto, riesgo y 
 - **Complejidad:** media.
 - **Dependencias y efectos secundarios:** hay que conservar exactamente el formato que consume el asistente; lo cubren `tools/db/check.mjs:945-952` y `:1424-1426`.
 - **Criterio de aceptación:** vista previa de 2000 filas con las tres columnas por debajo de 1 s en local; commit de 2000 filas medido en staging por debajo de 8 s.
-- **Estado:** **Pendiente.**
+- **Estado (segunda ronda):** **Corregido** en `supabase/migrations/20261117000002_import_preview_rapida.sql` (misma firma, misma salida y mismo orden; los repetidos se buscan en tres mapas armados antes del bucle y la salida se acumula en un arreglo). Medido en la base local con 2000 filas: unos 3000 ms antes (2962,6 / 2977,8 / 3199,7) y 71 a 84 ms después; el revisor midió 4839,9 ms antes y 84,0 ms después. Salida idéntica por md5, y el revisor comparó las dos versiones sobre 300 lotes aleatorios: 300 de 300 iguales. Tests: bloque "P2-05" de `tools/db/check.mjs` (son de equivalencia: también pasan con la función vieja; la mejora la respalda la medición, no un test de tiempo). **Aclaración sobre la medición:** el "antes" de esta ronda dio unos 3000 ms y no los 10.583 ms que midió el verificador en la auditoría; los informes no explican la diferencia. **No verificado:** el tiempo de `import_members_commit` con 2000 filas (parte del criterio de aceptación) ni nada en staging.
+- **Estado tras la primera ronda (reemplazado):** Pendiente.
 
 #### P2-06 · El tope de 120 búsquedas de socios por hora puede dejar a la recepción sin listado
 
@@ -325,7 +350,8 @@ Cada ficha de P1 y P2 trae: módulo, descripción, evidencia, impacto, riesgo y 
 - **Complejidad:** baja. Conviene hacerlo en la misma migración que P2-05.
 - **Dependencias y efectos secundarios:** un dueño que reintenta muchas veces una importación grande puede chocar con el tope.
 - **Criterio de aceptación:** la llamada 21 del día devuelve `RATE_LIMITED` y cada vista previa deja una fila de auditoría con el conteo.
-- **Estado:** **Pendiente.**
+- **Estado (segunda ronda):** **Corregido** en `supabase/migrations/20261117000002_import_preview_rapida.sql`: después de autorizar y validar el lote, `private.rate_limit('import_preview:' || auth.uid(), 20, 86400)` y `private.audit('import.preview', …)` con solo la cantidad de filas (`{rows: N}`), sin datos personales. Tests: bloque "P2-07" de `tools/db/check.mjs` (20 llamadas pasan, la 21 da `RATE_LIMITED`, quedan 20 filas de auditoría con una sola clave); sin el tope o sin la auditoría esos tests fallan (mutación del revisor). **Efectos a conocer:** tope de 20 vistas previas por usuario por día, con ventana fija de 24 h UTC (se reinicia a las 21:00 de Argentina); una llamada rechazada por el tope no deja fila de auditoría; `import.preview` no tiene etiqueta propia en las pantallas de auditoría (se ve el código crudo). **Sigue pendiente** lo que la ficha dejaba afuera: los HMAC se siguen devolviendo al navegador y la búsqueda por teléfono de `search_gym_members` no se audita. No se vio el mensaje de tope en la pantalla de importación.
+- **Estado tras la primera ronda (reemplazado):** Pendiente.
 
 #### P2-08 · Anular una factura SaaS bloquea ese período para siempre y permite anular facturas ya cobradas
 
@@ -340,7 +366,8 @@ Cada ficha de P1 y P2 trae: módulo, descripción, evidencia, impacto, riesgo y 
 - **Complejidad:** baja (parte 1).
 - **Dependencias y efectos secundarios:** cambia una restricción; revisar que `tools/db/check.mjs:1269` no anule una factura con pagos si se bloquea.
 - **Criterio de aceptación:** emitir, anular y volver a emitir el mismo período funciona; dos vigentes para el mismo período siguen fallando; la regla de anulación con pagos queda escrita y probada.
-- **Estado:** **Pendiente.**
+- **Estado (segunda ronda):** **Corregido en parte.** Parte 1 hecha en `supabase/migrations/20261117000001_plan_de_mejoras_rpc.sql`: se reemplazó la restricción única `saas_invoices_gym_id_period_start_key` por el índice único parcial `saas_invoices_one_live_per_period` (`where voided_at is null`) y `admin_issue_saas_invoice` chequea `and voided_at is null`. Un período anulado se puede volver a emitir; dos vigentes para el mismo período siguen fallando. Tests en `tools/db/check.mjs` (emitir, repetir, anular, reemitir, repetir, e insert directo duplicado); tres mutaciones los hacen fallar. **Pendiente:** la parte 2 (qué pasa al anular una factura que ya tiene pagos) espera la decisión DEC-06 del dueño. **Riesgo anotado, sin cambiar:** dos emisiones simultáneas del mismo período: la segunda recibe el error crudo de índice único (23505) en vez de `ALREADY_EXISTS`.
+- **Estado tras la primera ronda (reemplazado):** Pendiente.
 
 #### P2-09 · La reautenticación con TOTP de la Admin cubre solo las acciones de gimnasio y solo en la Server Action
 
@@ -370,7 +397,7 @@ Cada ficha de P1 y P2 trae: módulo, descripción, evidencia, impacto, riesgo y 
 - **Complejidad:** baja.
 - **Dependencias y efectos secundarios:** ninguno. El revisor anotó que no se mira el error de `signOut` (riesgo bajo).
 - **Criterio de aceptación:** al tocar "Salir" se borran las cookies `sb-*` y cualquier ruta de la Admin redirige a `/login`.
-- **Estado:** **Corregido** en `apps/admin/src/app/auth/logout/route.ts` y `apps/admin/src/app/(admin)/layout.tsx`. Sin test. No probado en navegador.
+- **Estado:** **Corregido** en `apps/admin/src/app/auth/logout/route.ts` y `apps/admin/src/app/(admin)/layout.tsx`. Segunda ronda: cubierto por el E2E nuevo de `e2e/04-admin.spec.ts` ("Salir" lleva a `/login` y después `/gimnasios` ya no muestra el menú). El revisor anotó que esa última comprobación es débil pero suficiente.
 
 #### P2-11 · El rate limit de login, alta y recuperación es por IP del servidor; no hay captcha
 
@@ -399,7 +426,8 @@ Cada ficha de P1 y P2 trae: módulo, descripción, evidencia, impacto, riesgo y 
 - **Complejidad:** media.
 - **Dependencias y efectos secundarios:** el corte del lote gasta un intento de las filas no procesadas (límite conocido; se puede bajar el lote a 25).
 - **Criterio de aceptación:** una fila `sending` con 5 intentos y lock vencido queda `failed` tras la corrida siguiente y el cron deja de disparar; con un endpoint que no responde, el resto del lote se procesa.
-- **Estado:** **Corregido en parte** en `apps/app/src/app/api/internal/deliveries/route.ts` (los tres cambios del worker). **Pendiente:** la migración de `svc_claim_deliveries` y su test, y revisar el error de `svc_complete_delivery`. Sin la migración el zombi sigue siendo posible. Riesgo residual anotado por el revisor: un aviso con muchas suscripciones lentas puede pasar los 60 s.
+- **Estado (segunda ronda):** **Corregido.** Base: `svc_claim_deliveries`, antes de reclamar, pasa a `failed` las filas `sending` con 5 intentos o más y el lock vencido (`supabase/migrations/20261117000001_plan_de_mejoras_rpc.sql`); tests en `tools/db/check.mjs` (con lock vencido pasa a `failed`; con lock vigente sigue en `sending`) y dos mutaciones que los hacen fallar. Worker: `apps/app/src/app/api/internal/deliveries/route.ts` ahora mira el error de `svc_complete_delivery` en las dos llamadas; si no pudo marcar, registra solo el id del aviso y el código y no lo cuenta como enviado (esta rama no tiene test propio). **Riesgo residual:** un aviso con muchas suscripciones lentas puede pasar los 60 s. No se confirmó leyendo `svc_claim_deliveries` que un aviso enviado y sin marcar se reintente al vencer el lock, como dice el comentario nuevo del worker. El criterio "el cron deja de disparar" no se observó en ejecución.
+- **Estado tras la primera ronda (reemplazado):** Corregido en parte en `apps/app/src/app/api/internal/deliveries/route.ts` (los tres cambios del worker). **Pendiente:** la migración de `svc_claim_deliveries` y su test, y revisar el error de `svc_complete_delivery`. Sin la migración el zombi sigue siendo posible. Riesgo residual anotado por el revisor: un aviso con muchas suscripciones lentas puede pasar los 60 s.
 
 #### P2-13 · El endpoint de push aceptaba cualquier URL https
 
@@ -414,7 +442,8 @@ Cada ficha de P1 y P2 trae: módulo, descripción, evidencia, impacto, riesgo y 
 - **Complejidad:** baja.
 - **Dependencias y efectos secundarios:** un navegador con un servicio de push fuera de la lista no puede activar avisos; hay que mantener la lista.
 - **Criterio de aceptación:** `https://ejemplo.com/x` y `https://fcm.googleapis.com.evil.com/x` devuelven `INVALID_INPUT`; un endpoint de cada servicio real (FCM, Mozilla, Windows, Apple) se acepta.
-- **Estado:** **Corregido en parte**: lista de hosts en el Zod de `apps/app/src/server/actions/profile.ts` y timeout en el worker. **Pendiente:** la misma regla en la RPC. Hasta entonces, quien llame la RPC directo por PostgREST saltea el Zod y **el SSRF ciego sigue abierto por esa vía**.
+- **Estado (segunda ronda):** **Corregido.** `save_push_subscription` valida el host con la misma expresión que el Zod (FCM, Mozilla, `notify.windows.com`, `push.apple.com` y subdominios, con `/` obligatoria después del host) en `supabase/migrations/20261117000001_plan_de_mejoras_rpc.sql`; el SSRF ciego por PostgREST quedó cerrado. La misma migración **borra las suscripciones existentes con host fuera de la lista**. Tests en `tools/db/check.mjs` (`ejemplo.com`, `fcm.googleapis.com.evil.com` y `evil.com/@fcm.googleapis.com` dan `INVALID_INPUT`; los cuatro servicios reales se aceptan); con el chequeo viejo fallan 3 tests. **No verificado:** el borrado de las suscripciones viejas no tiene escenario automático (PGlite arranca vacío).
+- **Estado tras la primera ronda (reemplazado):** Corregido en parte: lista de hosts en el Zod de `apps/app/src/server/actions/profile.ts` y timeout en el worker. **Pendiente:** la misma regla en la RPC. Hasta entonces, quien llame la RPC directo por PostgREST saltea el Zod y **el SSRF ciego sigue abierto por esa vía**.
 
 #### P2-14 · Los archivos del apto físico nunca se borran de Storage
 
@@ -429,7 +458,8 @@ Cada ficha de P1 y P2 trae: módulo, descripción, evidencia, impacto, riesgo y 
 - **Complejidad:** media.
 - **Dependencias y efectos secundarios:** borrar es irreversible; cuidar las claves de cifrado retiradas.
 - **Criterio de aceptación:** un archivo huérfano desaparece; tras cargar dos aptos y correr la limpieza acordada queda lo que diga la regla.
-- **Estado:** **Pendiente.**
+- **Estado (segunda ronda):** **Corregido en parte.** Parte 1 hecha: si `record_medical_clearance` falla con una respuesta de la base, `apps/app/src/server/actions/medical.ts` borra el archivo recién subido con `removeOrphanMedicalFile` (`apps/app/src/server/privileged/medical-storage.ts`, nuevo, con la secret key). Ante un **corte de red no borra**: la base pudo haber guardado el apto y borrar es irreversible (defecto que encontró y corrigió el revisor); en ese caso puede quedar un huérfano. Tests: `apps/app/src/server/actions/medical.test.ts`. Para poder importar desde `privileged`, `apps/app/eslint.config.mjs` apaga `no-restricted-imports` para `medical.ts` (mismo patrón que la Admin con `emergency.ts`): en ese archivo tampoco rigen las otras prohibiciones de esa regla. **Pendiente:** la parte 2 (plazo de retención) espera la decisión DEC-09. **No verificado:** el borrado contra el Storage local real (probado con mocks).
+- **Estado tras la primera ronda (reemplazado):** Pendiente.
 
 #### P2-15 · La rotación de claves no recifraba `gym_join_requests.phone_encrypted`
 
@@ -485,7 +515,8 @@ Cada ficha de P1 y P2 trae: módulo, descripción, evidencia, impacto, riesgo y 
 - **Complejidad:** media.
 - **Dependencias y efectos secundarios:** ninguno.
 - **Criterio de aceptación:** cada RPC de `public` aparece al menos en un escenario; la Admin tiene tests.
-- **Estado:** **Pendiente.** Durante las correcciones se sumaron 10 tests unitarios (5 archivos nuevos: `proxy`, `workspaces`, `debt`, `date-time` y `payment-result`), 16 escenarios de base y 1 aserción pgTAP, pero ninguno de los que pide este hallazgo.
+- **Estado (segunda ronda):** **Corregido en parte.** Lo que se sumó: (1) escenarios en `tools/db/check.mjs` para las RPC que no tenían ninguno: `admin_set_platform_staff`, `admin_list_platform_staff`, `admin_list_access_grants`, `checkin_manual` y `my_workspaces`, más la regla del último superadmin en secuencia; (2) `apps/app/src/lib/errors.test.ts` (8 casos de `toUserError`; encontró el bug P3-63); (3) `apps/app/src/app/api/internal/deliveries/route.test.ts` (7 casos del worker); (4) `apps/app/src/server/athlete.test.ts` y `apps/app/src/server/actions/medical.test.ts`; (5) E2E nuevos: pausar, reanudar y anular un pago (`e2e/01`), `/planes`, ficha del gimnasio con conteo de socios, dos cobros parciales y "Salir" (`e2e/04`), 404 en español (`e2e/06` y `e2e/04`) y recuperar la contraseña con MFA (`e2e/07`). Esos tests encontraron además el hallazgo P2-27. **Pendiente:** la mayoría de las Server Actions de las dos apps y los demás Route Handlers siguen sin test; la pantalla de error no tiene E2E; la Admin sigue con un solo archivo de tests unitarios (2 tests); no se hizo la guardia opcional que cruza `pg_proc` contra `check.mjs`, así que el criterio "cada RPC de `public` aparece al menos en un escenario" no está comprobado de forma automática; la decisión sobre `set_gym_member_email` y `update_gym_plan` sigue abierta. Los E2E nuevos no se verificaron por mutación.
+- **Estado tras la primera ronda (reemplazado):** Pendiente. Durante las correcciones se sumaron 10 tests unitarios (5 archivos nuevos: `proxy`, `workspaces`, `debt`, `date-time` y `payment-result`), 16 escenarios de base y 1 aserción pgTAP, pero ninguno de los que pide este hallazgo.
 
 #### P2-19 · No existía ningún `loading.tsx`, `error.tsx` ni `not-found.tsx`
 
@@ -500,7 +531,8 @@ Cada ficha de P1 y P2 trae: módulo, descripción, evidencia, impacto, riesgo y 
 - **Complejidad:** baja.
 - **Dependencias y efectos secundarios:** con `loading.tsx`, los `notFound()` de las páginas (no los de los layouts) responden 200 con el texto "No encontramos esa página" transmitido. La Admin no lleva `loading.tsx` justamente para conservar su 404. Un error en una página del panel reemplaza también el menú lateral hasta reintentar.
 - **Criterio de aceptación:** una URL inexistente y un error forzado muestran pantallas en español con vuelta; con red lenta aparece "Cargando…"; `e2e/03` y `e2e/04` pasan.
-- **Estado:** **Corregido en parte** en `apps/app/src/app/{not-found,error}.tsx`, `apps/app/src/app/(athlete)/loading.tsx`, `apps/app/src/app/(business)/panel/[slug]/loading.tsx` y `apps/admin/src/app/{not-found,error}.tsx`. Omitido a propósito: `global-error.tsx` (un fallo del layout raíz seguiría saliendo en inglés). El E2E posterior pasó, incluido el test de aislamiento que dependía de estos archivos. No visto a mano en navegador.
+- **Estado (segunda ronda):** **Corregido.** Se agregó `global-error.tsx` en las dos apps (`apps/app/src/app/global-error.tsx` y `apps/admin/src/app/global-error.tsx`): trae su propio `<html lang="es-AR">`, texto fijo en español y botón "Reintentar"; no muestra ni registra el error. El 404 en español quedó cubierto por E2E en la app (`e2e/06-landing.spec.ts`, con sesión: sin sesión el proxy redirige a `/login` por diseño) y en la Admin (`e2e/04-admin.spec.ts`). **No verificado:** la pantalla de error (`error.tsx` y `global-error.tsx`) no tiene E2E ni se forzó un error en el navegador; no se confirmó que haya un `error.tsx` que cubra las rutas de `(athlete)`.
+- **Estado tras la primera ronda (reemplazado):** Corregido en parte en `apps/app/src/app/{not-found,error}.tsx`, `apps/app/src/app/(athlete)/loading.tsx`, `apps/app/src/app/(business)/panel/[slug]/loading.tsx` y `apps/admin/src/app/{not-found,error}.tsx`. Omitido a propósito: `global-error.tsx` (un fallo del layout raíz seguiría saliendo en inglés). El E2E posterior pasó, incluido el test de aislamiento que dependía de estos archivos. No visto a mano en navegador.
 
 #### P2-20 · Los errores de lectura se tragaban
 
@@ -515,7 +547,8 @@ Cada ficha de P1 y P2 trae: módulo, descripción, evidencia, impacto, riesgo y 
 - **Complejidad:** baja.
 - **Dependencias y efectos secundarios:** `getWorkspaces` ahora lanza también en login, `auth/callback`, `auth/confirm` y onboarding: ante una falla se ve la pantalla de error en vez de `/onboarding`. Suma una llamada a `getClaims` por render. Caso no cubierto (anotado por el revisor): si falla `getClaims` por un error transitorio, sigue devolviendo `null`.
 - **Criterio de aceptación:** con `my_workspaces` o `invoice_balances` fallando, el socio ve la pantalla de error en español y no "Sin cuotas pendientes" ni el onboarding.
-- **Estado:** **Corregido en parte** en `apps/app/src/server/workspaces.ts`, con `workspaces.test.ts` (3 casos). **Pendiente:** `getMyGyms` en `apps/app/src/server/athlete.ts` sigue tragándose el error; el texto verde engañoso todavía puede aparecer.
+- **Estado (segunda ronda):** **Corregido.** `getMyGyms` (`apps/app/src/server/athlete.ts`) ahora lanza `getMyGyms failed: <código>` si falla la consulta de gimnasios o la de `invoice_balances`; el socio ve la pantalla de error en vez de "Sin cuotas pendientes". Test: `apps/app/src/server/athlete.test.ts` (3 casos; sin el `throw` fallan 2). **Lo que queda:** una falla transitoria de `getClaims` sigue devolviendo `null` en `getWorkspaces` (caso ya anotado). No visto en navegador.
+- **Estado tras la primera ronda (reemplazado):** Corregido en parte en `apps/app/src/server/workspaces.ts`, con `workspaces.test.ts` (3 casos). **Pendiente:** `getMyGyms` en `apps/app/src/server/athlete.ts` sigue tragándose el error; el texto verde engañoso todavía puede aparecer.
 
 #### P2-21 · `/c/[token]` mostraba siempre "el código venció"
 
@@ -543,7 +576,8 @@ Cada ficha de P1 y P2 trae: módulo, descripción, evidencia, impacto, riesgo y 
 - **Complejidad:** baja.
 - **Dependencias y efectos secundarios:** el foco se ve más marcado en las dos apps.
 - **Criterio de aceptación:** con Tab, el anillo de cualquier botón, input y de los links de Primeros pasos mide >= 3:1 contra su fondo.
-- **Estado:** **Corregido en parte** en `packages/ui/src/styles.css`, `button.tsx` e `input.tsx`. **Pendiente:** `apps/app/src/app/(business)/panel/[slug]/page.tsx:52` sigue con `ring-brand` sobre blanco (1,32:1) y `docs/accesibilidad/revision-pre-piloto.md:16` sigue con la afirmación falsa.
+- **Estado (segunda ronda):** **Corregido.** Los links de "Primeros pasos" pasaron de `ring-brand` a `ring-ring` en `apps/app/src/app/(business)/panel/[slug]/page.tsx`, y la fila "Foco visible" de `docs/accesibilidad/revision-pre-piloto.md` ya no afirma que no hay `outline: none`. Sin test (cambio de clase) y no visto en navegador. **Lo que queda, fuera del criterio de esta ficha:** tres `focus-visible:ring-brand` cuyo contraste contra su fondo no se midió: `panel/[slug]/layout.tsx:63`, `panel/[slug]/panel-nav.tsx:22` y `panel/[slug]/checkin/kiosk.tsx:103`.
+- **Estado tras la primera ronda (reemplazado):** Corregido en parte en `packages/ui/src/styles.css`, `button.tsx` e `input.tsx`. **Pendiente:** `apps/app/src/app/(business)/panel/[slug]/page.tsx:52` sigue con `ring-brand` sobre blanco (1,32:1) y `docs/accesibilidad/revision-pre-piloto.md:16` sigue con la afirmación falsa.
 
 #### P2-23 · Kiosco: sin aria-live, sin manejo de cortes de red, X roja de 2,99:1 y sin "Apto vencido"
 
@@ -585,7 +619,8 @@ Cada ficha de P1 y P2 trae: módulo, descripción, evidencia, impacto, riesgo y 
 - **Complejidad:** baja.
 - **Dependencias y efectos secundarios:** el CSV de reportes pasa de "09:30 p. m." a "21:30".
 - **Criterio de aceptación:** `2026-11-12T00:30:00Z` se muestra con `11/11/2026` y `21:30`; no quedan `toLocale*` sin zona sobre timestamps en Server Components.
-- **Estado:** **Corregido en parte** en `apps/app/src/lib/date-time.ts` (con `date-time.test.ts`) y las 5 páginas de la app. **Pendiente:** las 3 líneas de la Admin (`auditoria/page.tsx:59`, `operacion/page.tsx:52` y `:78`, comprobado que siguen igual) y `plan-gymbros/page.tsx:221`. El helper quedó en la app y no en `packages/core`.
+- **Estado (segunda ronda):** **Corregido.** `formatDateTime` se movió a `packages/core/src/format.ts` (test en `packages/core/src/format.test.ts`); `apps/app/src/lib/date-time.ts` y `date-time.test.ts` **se borraron**. Lo usan ahora también la Admin (`apps/admin/src/app/(admin)/auditoria/page.tsx` y `operacion/page.tsx`, los tres `toLocaleString` reemplazados) y `apps/app/src/app/(business)/panel/[slug]/plan-gymbros/page.tsx`, que ahora muestra fecha **y hora** del pago (antes solo la fecha). No quedan imports de `@/lib/date-time`. No visto en navegador ni contra un hosting en UTC.
+- **Estado tras la primera ronda (reemplazado):** Corregido en parte en `apps/app/src/lib/date-time.ts` (con `date-time.test.ts`, archivos que ya no existen) y las 5 páginas de la app. **Pendiente:** las 3 líneas de la Admin (`auditoria/page.tsx:59`, `operacion/page.tsx:52` y `:78`, comprobado que siguen igual) y `plan-gymbros/page.tsx:221`. El helper quedó en la app y no en `packages/core`.
 
 #### P2-26 · `getWorkspaces()` sin memoizar: `my_workspaces` se pedía 3 veces por pantalla
 
@@ -599,9 +634,27 @@ Cada ficha de P1 y P2 trae: módulo, descripción, evidencia, impacto, riesgo y 
 - **Complejidad:** baja.
 - **Dependencias y efectos secundarios:** `cache()` solo deduplica dentro de un mismo render; el revisor comprobó que ninguna acción llama dos veces en el mismo pedido.
 - **Criterio de aceptación:** con el log de Supabase local, abrir la lista de socios dispara 1 sola llamada a `my_workspaces` y 1 a `my_gym_access`.
-- **Estado:** **Corregido en parte** en `apps/app/src/server/workspaces.ts` y sus tres llamadores. **Pendiente:** `requirePlatformStaff` de la Admin y los opcionales (consultas en paralelo en la ficha, conteos exactos del inicio del panel, `/buscar`). El criterio de aceptación no se midió.
+- **Estado (segunda ronda):** **Corregido.** `requirePlatformStaff` (`apps/admin/src/server/guard.ts`) quedó envuelta en `cache()`: layout y página comparten una sola llamada a `my_workspaces` por pedido. Los 14 archivos que la llaman lo hacen sin argumentos, así que la firma no cambia. Sin test nuevo (lo cubre el typecheck). **No verificado:** el criterio de aceptación sigue sin medirse (no se contaron llamadas en el log de Supabase). Los opcionales (consultas en paralelo en la ficha, conteos exactos del inicio del panel, `/buscar`) no se hicieron.
+- **Estado tras la primera ronda (reemplazado):** Corregido en parte en `apps/app/src/server/workspaces.ts` y sus tres llamadores; faltaba `requirePlatformStaff` de la Admin.
 
-### 4.3 P3 (62)
+#### P2-27 · Dos superadmins que se desactivan a la vez dejaban la plataforma sin superadmin (hallazgo nuevo de la segunda ronda)
+
+- **Ids originales:** ninguno. Lo encontró el agente de tests de base de la segunda ronda al escribir los escenarios de `admin_set_platform_staff` (P2-18), y lo confirmó su revisor leyendo la definición vigente.
+- **Módulo:** Postgres · `public.admin_set_platform_staff` · `platform_staff`
+- **Descripción:** la regla "siempre queda un superadmin activo" era solo el bloqueo del auto-descenso (nadie se desactiva ni se baja de rol a sí mismo). `private.assert_platform_role` lee `platform_staff` sin bloquear. Dos superadmins que se desactivan uno al otro al mismo tiempo pasan los dos la autorización (READ COMMITTED, filas distintas, no se esperan) y, si ambos confirman, quedan cero superadmins activos.
+- **Evidencia:** definición anterior de `admin_set_platform_staff` (única guarda: `if p_user_id = auth.uid() and (not p_active or p_role <> 'superadmin')`). Reproducción manual en la base local: dos sesiones `psql` solapadas, cada una como un superadmin de prueba desactivando al otro; las dos terminaron sin error ni espera (ambas con ROLLBACK, usuarios de prueba borrados). Reproducción automática: el escenario 3 de `tools/db/concurrencia.mjs` **falla sin la migración `20261117000003`** y pasa con ella. `docs/operacion/alta-de-equipo.md` daba la regla por garantizada.
+- **Impacto técnico:** una invariante de seguridad que se sostenía en secuencia pero no bajo concurrencia.
+- **Impacto funcional:** sin ningún superadmin activo nadie puede nombrar equipo de plataforma ni hacer lo que solo ese rol puede desde la Admin; la salida es un cambio directo en la base con la secret key.
+- **Riesgo y confianza:** medio-bajo en probabilidad (hacen falta dos superadmins actuando a la vez uno contra el otro), alto en consecuencia para la operación; sin fuga ni pérdida de datos. **Confirmado** (reproducido). Se le asignó P2 por esa combinación; es un criterio de este documento, no del verificador adversarial.
+- **Solución aplicada:** `admin_set_platform_staff` toma un `pg_advisory_xact_lock` (un cambio de equipo por vez: el segundo espera y ve lo que dejó el primero) y, después de escribir, falla con `INVALID_INPUT` (`last_superadmin`) si no queda ningún superadmin activo. Misma firma.
+- **Complejidad:** baja.
+- **Dependencias y efectos secundarios:** un cambio de equipo que dejaría la plataforma sin superadmin ahora devuelve error (antes pasaba solo en el caso concurrente). No hay protección a nivel de tabla: un `update` directo como `postgres` o con la secret key todavía puede dejar cero superadmins. Un `p_user_id` inexistente sigue cayendo en el error crudo de la clave foránea (P3-23).
+- **Criterio de aceptación:** con dos superadmins que se desactivan entre sí a la vez, entra uno solo y siempre queda uno activo.
+- **Estado:** **Corregido** en `supabase/migrations/20261117000003_ultimo_superadmin.sql`, con el escenario 3 de `tools/db/concurrencia.mjs` (2 aserciones; la corrida pasó de 4 a 6 OK) y los escenarios en secuencia de `tools/db/check.mjs`. Aplicada solo en la base local. **No verificado:** esta migración no tiene informe de revisor adversarial ni prueba por mutación en los informes de la ronda; la evidencia es el escenario que falla sin ella. Nada en staging.
+
+### 4.3 P3 (63)
+
+**Segunda ronda:** cambiaron P3-16 (Corregido en parte) y se sumó P3-63 (Corregido). P3-23, P3-29 y P3-60 llevan una nota y siguen en el mismo estado. El resto no se tocó.
 
 **Aviso:** los P3 no pasaron por el verificador adversarial, salvo los nueve marcados con (V), que son hallazgos que el verificador bajó desde P2. El resto es el reporte de un solo auditor: tomar la evidencia como punto de partida y confirmarla antes de corregir. Complejidad: B = baja, M = media. Para no alargar las tablas, las migraciones se citan solo por nombre de archivo (todas están en `supabase/migrations/`) y las páginas del panel sin el prefijo `apps/app/src/app/(business)/panel/[slug]/`.
 
@@ -629,7 +682,7 @@ Cada ficha de P1 y P2 trae: módulo, descripción, evidencia, impacto, riesgo y 
 | P3-13 | RPC de cuotas y membresías | Orden de bloqueo inconsistente: deadlocks posibles entre ajuste y cobro, y entre emisión y pausa. Postgres aborta una; sin corrupción. **Probable** | Definiciones vivas de `add_invoice_adjustment`, `register_payment`, `emit_invoices_for_membership`, `pause_membership` | Bloquear siempre primero la ficha | B | **Pendiente** |
 | P3-14 (V) | Kiosco | Consulta cada 2 s por Server Action, sin pausa con la pestaña oculta y sin Zod en `branchId`. Son 43.200 llamadas por día por tablet (cálculo, no medición). Los 2 s son decisión documentada | `kiosk.tsx:33-46`; `apps/app/src/server/actions/checkin.ts:69-74`; `04_PLAN_DE_TAREAS.md:229` | `if (document.hidden) return`, `try/catch` y `z.uuid()`. No subir el intervalo sin el dueño | B | **Corregido en parte**: solo el `try/catch` (vino con P2-23). Falta la pausa y el Zod |
 | P3-15 | `job_due_reminders` | Elige cuotas por igualdad exacta de fecha: si el cron no corre un día, esos avisos no salen nunca | Definición viva del job | Usar rangos apoyándose en el dedupe existente | B | **Pendiente** |
-| P3-16 | `tools/db/concurrencia.mjs` | Cubre solo dos carreras (4 aserciones) | `concurrencia.mjs:78-107`; `supabase/tests/02_pagos.test.sql:27-30` | Sumar: misma clave de pago en paralelo, dos emisiones, dos altas | B | **Pendiente** |
+| P3-16 | `tools/db/concurrencia.mjs` | Cubre solo dos carreras (4 aserciones) | `concurrencia.mjs:78-107`; `supabase/tests/02_pagos.test.sql:27-30` | Sumar: misma clave de pago en paralelo, dos emisiones, dos altas | B | **Corregido en parte** (segunda ronda): se sumó una tercera carrera, la de dos superadmins que se desactivan a la vez (P2-27); la corrida pasó de 4 a 6 OK. Las tres que pide esta fila siguen sin hacerse. El revisor anotó que cada corrida deja un usuario `conc-<id>@tap.test` en `auth.users` de la base local (los dos del escenario nuevo sí se borran). Antes: Pendiente |
 | P3-17 | Varios | Menores: violación de unicidad cruda en `resolve_join_request`; `paidAt` sin validar (una fecha inválida da 500, una futura se registra como "ahora"); check-in manual sin ventana de 2 minutos; paginación inestable con nombres iguales; `job_cleanup` no depura fallidos ni auditoría | `apps/app/src/server/actions/payments.ts:24`, `:54`; definiciones vivas | Ver cada punto; la retención de `audit_logs` es decisión del dueño | B | **Pendiente** |
 
 #### RPC y pantallas de la Admin
@@ -641,13 +694,13 @@ Cada ficha de P1 y P2 trae: módulo, descripción, evidencia, impacto, riesgo y 
 | P3-20 | `audit_logs`, `saas_payments`, `gym_status_events` | UPDATE y DELETE bloqueados, TRUNCATE no (alcanzable solo con la secret key) | `pg_trigger` y privilegios de la base local | Trigger `before truncate` | B | **Corregido** en la migración `20261116000001` (sección 4), con test |
 | P3-21 | `admin_search_user` | Las búsquedas sin resultado no quedan auditadas ni tienen tope | `20261111000020_rpc_admin_usuarios.sql:24`, `:46-47` | **Recomendación**: devolver `null` y auditar `found: false` | B | **Pendiente** |
 | P3-22 | Landing | Se publica escribiendo directo en Storage; si la auditoría falla solo queda un `console.error` | `apps/admin/src/server/landing.ts:42-47`, `:57-58` | Auditar primero y abortar si falla | B | **Pendiente** |
-| P3-23 | RPC admin varias | Validaciones menores faltantes (estado NULL, tope de monto, usuario inexistente, plan inactivo, comodines en el buscador). **Probable** | `20261111000018_rpc_admin_facturacion.sql:86-89`; `20261111000007_rpc_admin.sql:105-118`; `20261111000017_rpc_admin_gimnasios.sql:16`, `:50` | Una migración aditiva, junto con otro cambio | B | **Pendiente** |
+| P3-23 | RPC admin varias | Validaciones menores faltantes (estado NULL, tope de monto, usuario inexistente, plan inactivo, comodines en el buscador). **Probable** | `20261111000018_rpc_admin_facturacion.sql:86-89`; `20261111000007_rpc_admin.sql:105-118`; `20261111000017_rpc_admin_gimnasios.sql:16`, `:50` | Una migración aditiva, junto con otro cambio | B | **Pendiente**. Segunda ronda: el revisor de tests confirmó leyendo la definición que `admin_set_platform_staff` con un usuario inexistente cae en el error crudo de la clave foránea; la migración `20261117000003` no lo cambió |
 | P3-24 | Admin · planes | Guardar las funciones de un plan son 10 llamadas sueltas, no una transacción | `apps/admin/src/server/actions/plans.ts:82-90` | Llamar solo para lo que cambió | B | **Pendiente** |
 | P3-25 | Admin · gimnasios | La lista mostraba el estado de suscripción vacío (`subscription_status` contra `saas_status`) | `apps/admin/src/app/(admin)/gimnasios/page.tsx:13`, `:71` | Leer `saas_status` | B | **Corregido** en `gimnasios/page.tsx` |
 | P3-26 | Admin · proxy | No se compara el email de Cloudflare Access con el de la sesión de Supabase | `apps/admin/src/proxy.ts:27`, `:86-100` | Comparar y responder 404 si difieren; confirmar antes con el dueño que los emails coinciden | B | **Pendiente** |
 | P3-27 (V) | Admin · proxy | `jwtVerify` sin algoritmo fijado; con `CF_ACCESS_AUD` ausente `jose` no validaba la audiencia (solo falla abierto si la variable falta del todo) | `apps/admin/src/proxy.ts:11-13`, `:27`; `jose` 6.2.15 `jwt_claims_set.js:66`, `:70` | `algorithms: ['RS256']` y cortar con 404 si falta alguna variable | B | **Corregido** en `apps/admin/src/proxy.ts`; el E2E de la Admin pasó después del cambio. En deploy: si falta alguna de las dos variables, toda la Admin responde 404 a propósito. El esquema Zod de entorno por app no se hizo (el verificador lo consideró más de lo necesario) |
 | P3-28 | Admin · exportar | El Route Handler no valida con Zod y cualquier error responde 403; el tope de 10.000 filas no avisa | `apps/admin/src/app/(admin)/facturacion/exportar/route.ts:25`, `:29-30`, `:42` | Zod, 400 a entrada inválida, distinguir 403 de 500 | B | **Pendiente** |
-| P3-29 | Admin · UX | `/operacion` y `/equipo` ignoran el error de la RPC; `/emergencia` ofrece cerrar accesos ajenos; "Anular" sin confirmación; "Cobrar" en facturas pagadas; sin `error.tsx` | `operacion/page.tsx:33-34`; `equipo/page.tsx:11-12`; `emergencia/emergency-forms.tsx:76`; `facturacion/billing-forms.tsx:60`, `:101-114` | Mostrar el error; confirmar antes de anular; ocultar "Cobrar" si está pagada | B | **Corregido en parte**: solo `apps/admin/src/app/error.tsx` (P2-19) |
+| P3-29 | Admin · UX | `/operacion` y `/equipo` ignoran el error de la RPC; `/emergencia` ofrece cerrar accesos ajenos; "Anular" sin confirmación; "Cobrar" en facturas pagadas; sin `error.tsx` | `operacion/page.tsx:33-34`; `equipo/page.tsx:11-12`; `emergencia/emergency-forms.tsx:76`; `facturacion/billing-forms.tsx:60`, `:101-114` | Mostrar el error; confirmar antes de anular; ocultar "Cobrar" si está pagada | B | **Corregido en parte**: solo `apps/admin/src/app/error.tsx` (P2-19) y, en la segunda ronda, `apps/admin/src/app/global-error.tsx`. El resto sigue igual |
 | P3-30 | Admin · configuración | `SUPABASE_SECRET_KEY` está definida en el entorno local de la Admin aunque el código no la usa | Nombres de variables de `apps/admin/.env.local` (no se leyeron valores) | No cargarla en el hosting de la Admin (tarea del dueño) | B | **Pendiente**. El `.env.example` nuevo de la Admin no la incluye |
 | P3-31 (V) | Admin · sesión | Cookies de sesión sin HttpOnly aunque la Admin no tiene cliente de navegador. **Probable**; hace falta un XSS previo y la CSP es estricta | `apps/admin/src/lib/supabase/server.ts:14-16`; `apps/admin/src/proxy.ts:69` | `httpOnly: true` en los dos clientes de la Admin | B | **Pendiente** |
 
@@ -665,6 +718,7 @@ Cada ficha de P1 y P2 trae: módulo, descripción, evidencia, impacto, riesgo y 
 | P3-39 | Worker | `EMAIL_FROM` y `VAPID_SUBJECT` sin validar; avisos fallidos sin purga; posible límite de Resend (no verificado). **Probable** | `route.ts:76`, `:84`, `:118` | Marcar `skipped` si faltan; sumar `failed` a la limpieza | B | **Pendiente** |
 | P3-40 | CSV exportado | Teléfonos con apóstrofo adelante (defensa contra fórmulas) y descifrados fallidos en blanco sin aviso | `apps/app/src/lib/csv.ts:8`; `reportes/exportar/route.ts:52-59`, `:91` | Escribir el teléfono sin el `+` solo en esa columna; contar fallidos | B | **Pendiente** |
 | P3-41 | Observabilidad | No hay monitoreo de errores ni alertas de la cola de avisos. Documentado como pendiente (H-13; `docs/seguridad/revision-pre-piloto.md:36` lo cita como H-10) | `apps/app/package.json`; `docs/seguridad/revision-pre-piloto.md:36` | Ver §5.3 (integraciones faltantes) | M | **Pendiente** |
+| P3-63 | `toUserError` (`apps/app/src/lib/errors.ts`) | **Hallazgo nuevo de la segunda ronda**, encontrado por el test nuevo. La traducción de errores buscaba el código con `code in ERROR_MESSAGES`: un error `P0001` cuyo mensaje fuera "toString" o "constructor" (propiedades heredadas de todo objeto) devolvía una función como mensaje para el usuario. **Confirmado** por el test. Impacto bajo: los informes no muestran ninguna RPC que emita esos textos como código | `apps/app/src/lib/errors.ts` (línea del `in`, antes del arreglo); el caso "toString" de `errors.test.ts` fallaba antes | `Object.hasOwn(ERROR_MESSAGES, code)` | B | **Corregido** en `apps/app/src/lib/errors.ts`, con `apps/app/src/lib/errors.test.ts` (8 casos); con `in` en vez de `Object.hasOwn` falla 1 test (mutación del revisor). No se revisó si la Admin tiene un traductor propio con el mismo patrón |
 
 #### UX y accesibilidad
 
@@ -698,7 +752,7 @@ Cada ficha de P1 y P2 trae: módulo, descripción, evidencia, impacto, riesgo y 
 | P3-57 (V) | `.github/workflows/ci.yml` | Acciones por tag mutable, sin `permissions` a nivel workflow ni `timeout-minutes`. La parte "Supabase CLI en `latest`" fue refutada: ya estaba en 3.0.0 | `ci.yml` (líneas `:17` a `:129` según el verificador) | `permissions: contents: read`, timeouts, SHA para las tres acciones de terceros | B | **Corregido** en `ci.yml`. **Solo se valida corriendo el CI, que no se corrió.** Las acciones de GitHub siguen por tag mayor |
 | P3-58 | `turbo.json` | No declara variables de entorno: en modo estricto las de servidor no entran al hash de caché. **Potencial**: no se probó contra un deploy | `turbo.json:1-22` | Declarar `env` en la tarea de build | B | **Pendiente** |
 | P3-59 | Dependencias | Varias dependencias de runtime con rango `^`. El lockfile se respeta en CI | `apps/app/package.json`; `package.json:4-7` | Opcional: fijar versiones exactas de las de seguridad | B | **Pendiente** |
-| P3-60 | Documentación operativa | Conteos de escenarios inconsistentes (58, 278, 368), ruta vieja, rotación solo de claves de cifrado (falta secret key, `CRON_SECRET`, Resend, VAPID), `db:types` contra `db:types:local` | `docs/operacion/rotacion-claves.md`; `ci.yml:98-101`; `tools/db/check.mjs:24-35` | Unificar conteos, corregir ruta, sumar la rotación de las otras claves | B | **Corregido en parte**: conteos y ruta en `ci.yml`, `check.mjs`, `README.md` y `docs/planes/estado.md`. Quedan el 58 de `supabase/tests/00_guardias.test.sql:2`, el 278 de `docs/operacion/00_LEEME.md:23` y de `docs/seguridad/revision-pre-piloto.md:12` y `:20`, y la rotación de las otras claves. Ojo: el revisor dejó 383 en README y estado.md, y la corrida final dio 384 |
+| P3-60 | Documentación operativa | Conteos de escenarios inconsistentes (58, 278, 368), ruta vieja, rotación solo de claves de cifrado (falta secret key, `CRON_SECRET`, Resend, VAPID), `db:types` contra `db:types:local` | `docs/operacion/rotacion-claves.md`; `ci.yml:98-101`; `tools/db/check.mjs:24-35` | Unificar conteos, corregir ruta, sumar la rotación de las otras claves | B | **Corregido en parte**: conteos y ruta en `ci.yml`, `check.mjs`, `README.md` y `docs/planes/estado.md`. Quedan el 58 de `supabase/tests/00_guardias.test.sql:2`, el 278 de `docs/operacion/00_LEEME.md:23` y de `docs/seguridad/revision-pre-piloto.md:12` y `:20`, y la rotación de las otras claves. Ojo: el revisor dejó 383 en README y estado.md, y la corrida final dio 384. Segunda ronda: los números volvieron a moverse (462 escenarios, 87 tests pgTAP, 6 de concurrencia, 13 E2E, 131 unitarios). Al cierre de esta actualización, `README.md:144` y `docs/planes/estado.md` ya figuran con 462, 87, 13 y 131 en el árbol de trabajo (cambio de otro paso de la misma ronda, no revisado acá línea por línea). Los otros restos de esta fila (el 58 de `00_guardias.test.sql:2`, el 278, la rotación de las otras claves) no se revisaron de nuevo |
 | P3-61 | `.gitleaks.toml` | Toda la carpeta `docs/implementacion-v1/` excluida; sin reglas propias para `CRON_SECRET` ni Resend. La carpeta está limpia hoy | `.gitleaks.toml:33-39` | Excluir archivos puntuales; sumar las dos reglas | B | **Pendiente** |
 | P3-62 | `supabase/config.toml` | Solo describe el entorno local; la configuración de Auth de producción no está versionada (sin captcha, `secure_password_change = false`, sin límites de sesión) | `supabase/config.toml:160-231`, `:311-318`; `07_TAREAS_HUMANAS.md` H-04 | Checklist de Auth de producción verificado contra el dashboard | B | **Pendiente** |
 
@@ -710,7 +764,7 @@ Las listas "Verificado OK" de esta sección son lo que cada auditor de área inf
 
 ### 5.1 Seguridad y multi-tenant
 
-**Veredicto:** el aislamiento entre gimnasios y entre socios está bien. No se encontró ninguna fuga explotable. Los hallazgos de esta área son de defensa en profundidad (P2-01, corregido), de tests que faltan (P2-02) y de trazabilidad (P2-07, P3-03, P3-08).
+**Veredicto:** el aislamiento entre gimnasios y entre socios está bien. No se encontró ninguna fuga explotable. Los hallazgos de esta área son de defensa en profundidad (P2-01, corregido), de tests que faltaban (P2-02, corregido en la segunda ronda) y de trazabilidad (P2-07, corregido en la segunda ronda; P3-03 y P3-08, pendientes). La segunda ronda encontró y corrigió además P2-27 (último superadmin bajo concurrencia) y cerró en la base el SSRF ciego de push (P2-13).
 
 **Verificado OK** (contra la base local y el código; no contra staging ni producción):
 
@@ -727,14 +781,14 @@ Las listas "Verificado OK" de esta sección son lo que cada auditor de área inf
 - Storage: `medical` y `avatars` privados, con políticas atadas a la carpeta; ningún bucket tiene política para `anon`.
 - Realtime no publica ninguna tabla. PostgREST local expone solo `public` y `graphql_public`.
 - La Admin no lee el dinero de los socios: ninguna `admin_*` nombra tablas de pagos ni de cuotas de socios, ni directa ni indirectamente; hay test. La Admin no usa la secret key.
-- El cliente con la secret key vive en `apps/app/src/server/privileged/supabase-secret.ts` y solo lo importa `apps/app/src/app/api/internal/deliveries/route.ts` (las dos ubicaciones que permite AGENTS §2.3); una regla de ESLint lo impone. Ningún secreto en los bundles del navegador ni en el historial de git.
+- El cliente con la secret key vive en `apps/app/src/server/privileged/supabase-secret.ts` y solo lo importa `apps/app/src/app/api/internal/deliveries/route.ts` (las dos ubicaciones que permite AGENTS §2.3); una regla de ESLint lo impone. Segunda ronda: se sumó `apps/app/src/server/privileged/medical-storage.ts` (borra el apto huérfano, P2-14), que importa `apps/app/src/server/actions/medical.ts`; para eso `apps/app/eslint.config.mjs` apaga esa regla en ese único archivo. La secret key sigue viviendo solo en `privileged`. Ningún secreto en los bundles del navegador ni en el historial de git.
 - Permisos decididos con `getClaims()`; el parámetro `next` solo acepta rutas internas; ninguna escritura directa a tablas desde la app (salvo el borrado de una suscripción de push vencida, con la secret key y en la carpeta permitida).
 - Cabeceras: HSTS, `nosniff`, `X-Frame-Options DENY`, CSP con nonce y `strict-dynamic`. Sin `dangerouslySetInnerHTML`. Sin enumeración de usuarios en login, alta ni recuperación.
 - Cifrado por campo: AES-256-GCM con nonce aleatorio, datos asociados por propósito, id de clave en el formato e índice ciego con clave separada. Archivos del apto cifrados antes de subir; fotos sin EXIF.
 - Sin datos personales en logs; el push siempre dice "Tenés un aviso nuevo"; los errores crudos de Postgres no llegan al usuario.
 - Acceso de emergencia: tope real de 60 minutos (parámetro y restricción de tabla), motivo obligatorio, auditado y con aviso a los dueños.
 
-**Lo que no se declara seguro** (no verificado): esquemas expuestos por la API en staging y producción; pruebas suplantando roles (las conclusiones salen de leer definiciones, políticas y privilegios, y de los tests existentes); las políticas de Storage contra el servicio real; la configuración real de Cloudflare Access y la protección de la URL directa del hosting; el rechazo de un código TOTP ya usado; cabeceras y CSP reales en un deploy.
+**Lo que no se declara seguro** (no verificado): esquemas expuestos por la API en staging y producción; pruebas suplantando roles contra staging (en local, desde la segunda ronda, pgTAP suplanta dueño, recepción, entrenador, socio y `anon` para las tablas, las RPC por sucursal y los buckets `medical` y `avatars`); las políticas de Storage contra el servicio real (API HTTP y URLs firmadas) y las de `gym-logos` y `landing`; la configuración real de Cloudflare Access y la protección de la URL directa del hosting; el rechazo de un código TOTP ya usado; cabeceras y CSP reales en un deploy.
 
 ### 5.2 Integridad de operaciones
 
@@ -753,13 +807,25 @@ Las listas "Verificado OK" de esta sección son lo que cada auditor de área inf
 - **Dinero en `numeric(12,2)`** en todas las columnas de monto.
 - **Cola de avisos:** reclamo con `for update skip locked`.
 
-**Pendiente o a decidir:** qué se cobra al reanudar una pausa o mover una baja (P2-04); anulación de facturas SaaS con pagos (P2-08); deadlocks posibles por orden de bloqueo (P3-13, sin corrupción); cobertura de concurrencia limitada a dos carreras (P3-16); la carrera de último dueño quedó corregida pero sin test (P3-05).
+**Segunda ronda:** la deuda de la pantalla de cobro la suma Postgres (P1-03); un período SaaS anulado se puede volver a emitir (P2-08 parte 1); los avisos zombis pasan a `failed` (P2-12); el cambio de equipo de plataforma quedó serializado (P2-27).
 
-**No verificado:** ninguna carrera nueva se ejecutó con dos conexiones; el tiempo de `import_members_commit` con 2000 filas; qué pasa al borrar una cuenta que registró pagos; si emitir de golpe el atraso de un gimnasio suspendido y reactivado es el comportamiento buscado.
+**Pendiente o a decidir:** qué se cobra al reanudar una pausa o mover una baja (P2-04); anulación de facturas SaaS con pagos (P2-08 parte 2, DEC-06); dos emisiones simultáneas del mismo período SaaS devuelven el error crudo de índice único (anotado en P2-08); deadlocks posibles por orden de bloqueo (P3-13, sin corrupción); cobertura de concurrencia limitada a tres carreras (P3-16); la carrera de último dueño quedó corregida pero sin test (P3-05).
+
+**No verificado:** salvo la de los dos superadmins (P2-27), ninguna carrera nueva se ejecutó con dos conexiones; el tiempo de `import_members_commit` con 2000 filas; qué pasa al borrar una cuenta que registró pagos; si emitir de golpe el atraso de un gimnasio suspendido y reactivado es el comportamiento buscado.
 
 ### 5.3 Integraciones
 
 Una fila por integración, con los nueve puntos resumidos. "n/v" = no verificado.
+
+**Cambios de la segunda ronda que afectan esta tabla** (las celdas de abajo describen el estado tras la primera ronda):
+
+- **Supabase Auth:** la recuperación de contraseña con MFA quedó probada de punta a punta contra GoTrue local (P1-02).
+- **Postgres + PostgREST:** la vista previa de importación ya no se acerca al timeout de 8 s en local (P2-05) y tiene tope de 20 por día y auditoría (P2-07).
+- **Storage:** el apto huérfano se borra cuando la RPC falla con respuesta de la base (P2-14 parte 1); `medical` y `avatars` tienen test de acceso cruzado (P2-02).
+- **pg_cron + worker:** el endpoint responde 401 sin cabecera, probado por HTTP (P1-01); los avisos `sending` agotados pasan a `failed` y el worker mira el error al cerrar cada aviso (P2-12).
+- **web-push:** la lista de hosts permitidos ahora está también en la RPC, y la migración borra las suscripciones fuera de lista (P2-13).
+- **Dominio:** el dueño eligió `gymbros.ar` (en proceso de compra); el contacto por defecto pasó a `info@gymbros.ar` (ver §5.7).
+- Siguen sin verificar los envíos reales por Resend y push, Cloudflare Access real, Vercel y Google OAuth.
 
 | Integración | Configuración y autenticación | Credenciales | Datos que viajan | Errores y timeouts | Reintentos e idempotencia | Límites | Versión | Monitoreo | Dependencia externa |
 |---|---|---|---|---|---|---|---|---|---|
@@ -800,6 +866,8 @@ Solo se citan mediciones reales. Todo lo demás de rendimiento quedó sin medir.
 | Ídem, 2000 filas solo con teléfono | 1.904 ms | Verificador |
 | Chequeo de contactos reescrito en una pasada, 2000 filas | 15,7 ms | Verificador |
 | Concatenación jsonb 2000 veces | 904 ms | Verificador |
+| (Segunda ronda) `import_members_preview`, 2000 filas, versión anterior | 2962,6 / 2977,8 / 3199,7 ms (implementador); 4839,9 ms (revisor) | Base local, `clock_timestamp`. No coincide con los 10.583 ms de arriba; los informes no explican la diferencia |
+| (Segunda ronda) Ídem, versión de la migración `20261117000002` | 84,2 / 79,5 / 71,2 ms (implementador); 84,0 ms (revisor) | Base local. Salida idéntica por md5 y en 300 lotes aleatorios |
 | JS estático del build | App 2,0 MB; Admin 872 KB; chunk mayor de la app 261 KB sin comprimir | `pnpm build` de línea de base, sin warnings |
 | Chunk con zod por el barrel de `@gymbros/core` | 110.489 bytes (31.609 gzip) en 3 rutas de la app | Build existente (P3-50) |
 | Fuentes precargadas | 282.456 bytes en 4 archivos | Tamaños de archivo (P3-51) |
@@ -807,23 +875,23 @@ Solo se citan mediciones reales. Todo lo demás de rendimiento quedó sin medir.
 
 **Verificado OK (estructura):** índices para las consultas reales en cuotas, pagos, imputaciones, check-ins, membresías y socios; el chunk de `supabase-js` del navegador solo se carga en `/perfil` y `/seguridad/mfa`; `papaparse`, `qrcode` y `libphonenumber` no llegan al navegador; la landing se cachea 60 s.
 
-**Sin medir (no usar como dato):** tiempos de respuesta y Core Web Vitals; la cantidad de idas a Supabase por pantalla (10 y 13 son conteos por lectura de código, P2-26); el commit de importación con 2000 filas; `list_debtors`, `report_summary` y `search_gym_members` con volumen (lo que hay está en `docs/rendimiento/seed-carga.md`, que el propio documento dice que falta validar en staging); los `EXPLAIN` locales no son representativos (14 socios); las 43.200 llamadas por día del kiosco son un cálculo, no una medición.
+**Sin medir (no usar como dato):** tiempos de respuesta y Core Web Vitals; la cantidad de idas a Supabase por pantalla (10 y 13 son conteos por lectura de código, P2-26; tampoco se midió después de los `cache()` de las dos rondas); el commit de importación con 2000 filas; `list_debtors`, `report_summary` y `search_gym_members` con volumen (lo que hay está en `docs/rendimiento/seed-carga.md`, que el propio documento dice que falta validar en staging); los `EXPLAIN` locales no son representativos (14 socios); las 43.200 llamadas por día del kiosco son un cálculo, no una medición.
 
 ### 5.5 UX/UI y accesibilidad, con foco en el socio en el celular
 
 **Carnet.** Verificado por lectura: el semáforo va siempre con ícono + texto ("Al día", "Vence pronto", "Vencida / sin plan") y sobre una píldora de fondo claro para conservar el contraste; los nombres largos se cortan. Pendiente: la campanita flota fija y puede tapar la píldora "Socio N°" al desplazar (P3-43, calculado desde las clases, no medido).
 
-**Cuota.** El riesgo principal era leer "Sin cuotas pendientes" en verde cuando en realidad había fallado la consulta (P2-20): quedó **Corregido en parte**; `getMyGyms` todavía puede mostrarlo. Los estados vacíos de `/cuotas` e `/inicio` existen. El socio archivado sigue viendo su historial (P3-01, a decidir).
+**Cuota.** El riesgo principal era leer "Sin cuotas pendientes" en verde cuando en realidad había fallado la consulta (P2-20): quedó **Corregido** en la segunda ronda; `getMyGyms` ahora lanza y el socio ve la pantalla de error. Los estados vacíos de `/cuotas` e `/inicio` existen. El socio archivado sigue viendo su historial (P3-01, a decidir).
 
 **Ingreso.** El check-in por QR es idempotente y lo aclara ("Ya habías registrado tu ingreso hace un rato"). El mensaje de error ahora distingue "no sos socio" de "código vencido" y hay link de vuelta (P2-21, P2-24, **Corregido**). El kiosco ahora avisa si se queda sin conexión en vez de mostrar un QR muerto (P2-23, **Corregido**).
 
 **General, verificado OK:** `lang="es-AR"`, zoom permitido, títulos por página, contraste de texto AA en todos los tokens claros (por cálculo), formularios con etiquetas y `inputMode` correctos, inputs de 16 px en móvil (sin zoom de iOS), `prefers-reduced-motion` respetado, link "Saltar al contenido" en el panel, 33 mensajes con `role="alert"`, errores en voseo. axe corre en los E2E sobre 15 pantallas, incluidas cuotas, inicio y check-in del socio a 375 × 812.
 
-**Corregido en esta auditoría:** estados de carga, de error y 404 en español (P2-19, en parte), contraste del foco en botones e inputs (P2-22, en parte).
+**Corregido en esta auditoría:** estados de carga, de error y 404 en español (P2-19; la segunda ronda sumó `global-error.tsx` en las dos apps), contraste del foco en botones e inputs y en "Primeros pasos" (P2-22, completado en la segunda ronda).
 
-**Pendiente:** anillo de foco lima sobre blanco en "Primeros pasos"; objetivos táctiles chicos del socio; resultado del cobro sin anunciar; buscador que pierde filtros; tabla de cuotas muy ancha en tablet; borde de inputs de 1,33:1.
+**Pendiente:** tres anillos de foco `ring-brand` sin medir (encabezado y menú del panel, botón del kiosco); objetivos táctiles chicos del socio; resultado del cobro sin anunciar; buscador que pierde filtros; tabla de cuotas muy ancha en tablet; borde de inputs de 1,33:1.
 
-**No verificado (importante):** nada se probó en un navegador real ni en un dispositivo. No se probó a 375 px ni a 1280 px, ni con teclado, ni con lector de pantalla, ni zoom al 200 %, ni la PWA instalada en iOS o Android. Riesgo conocido sin probar: en iOS, al escanear el QR con la cámara se abre Safari, que no comparte sesión con la PWA instalada; el socio tendría que iniciar sesión y el token de 45 s vencería.
+**No verificado (importante):** casi nada se probó a mano en un navegador real, y nada en un dispositivo. Según el resumen de la segunda ronda, a mano se miraron solo la ficha del socio (anular y pausar), registrar cobro, la vista a 375 px y las páginas legales (375 px, sin errores de consola); no hay un informe detallado de esa revisión. No se probó con lector de pantalla, ni zoom al 200 %, ni la PWA instalada en iOS o Android, ni las pantallas nuevas de la Admin. Riesgo conocido sin probar: en iOS, al escanear el QR con la cámara se abre Safari, que no comparte sesión con la PWA instalada; el socio tendría que iniciar sesión y el token de 45 s vencería.
 
 ### 5.6 Arquitectura y calidad de código
 
@@ -833,9 +901,9 @@ Solo se citan mediciones reales. Todo lo demás de rendimiento quedó sin medir.
 
 - AGENTS §3 pide React Hook Form; el código usa `useActionState` + Zod en la acción (P3-49). Funciona; hay que actualizar la regla o el código.
 - AGENTS §2.10 pide Zod en cada Server Action y Route Handler; varias validan a mano (P3-33), y `docs/seguridad/revision-pre-piloto.md:28` afirma lo contrario.
-- AGENTS §3 pide que las cuentas de plata las haga Postgres; quedan dos en JS (P1-03 en parte, P3-53).
+- AGENTS §3 pide que las cuentas de plata las haga Postgres; tras la segunda ronda queda una en JS (P3-53, el signo del descuento). La suma de deuda de P1-03 ya la hace Postgres; en `payment-form.tsx:36` queda `Number(debt) > 0` solo como comparación.
 - AGENTS §2.6 prohíbe datos personales en URLs; el buscador de socios usa `?q=` (P3-37).
-- Tres documentos quedaron desactualizados: `03_BASE_DE_DATOS_Y_RPC.md:141` (P2-03) y `docs/accesibilidad/revision-pre-piloto.md:16` (P2-22), que no se tocaron por estar fuera de la zona de los agentes, y `docs/planes/estado.md`, que se corrigió solo en parte (dice 383 escenarios, 39 aserciones pgTAP, 101 tests unitarios y 8 E2E; hoy son 384, 40, 111 y 9). `README.md:144-148` tiene los mismos conteos viejos (P3-60).
+- Documentos desactualizados: `03_BASE_DE_DATOS_Y_RPC.md:141` (P2-03) sigue igual; `docs/accesibilidad/revision-pre-piloto.md` se corrigió en la segunda ronda (P2-22); `docs/planes/estado.md` y `README.md` decían 383 escenarios, 39 aserciones pgTAP, 101 tests unitarios y 8 E2E; al cierre de esta actualización ya figuran con los valores de la segunda ronda (462, 87, 131 y 13) en el árbol de trabajo, por otro paso de la misma ronda. No se revisó si `03_BASE_DE_DATOS_Y_RPC.md` describe las claves nuevas de `get_gym_member` y `admin_gym_detail`, ni si `docs/operacion/alta-de-equipo.md` necesita ajuste por P2-27. `README.md:144-148` tiene los mismos conteos viejos (P3-60).
 
 **Deuda menor:** tipos `Json` con casts (P3-48), duplicación (P3-54), zod en el bundle de cliente (P3-50).
 
@@ -848,54 +916,99 @@ Solo se citan mediciones reales. Todo lo demás de rendimiento quedó sin medir.
 - Una sola base con aislamiento por gimnasio (RLS) y cifrado por campo; se descartó una base por gimnasio.
 - El alcance de "comandar todo" como superadmin está pendiente de definir. Hoy la Admin no puede leer el dinero de los socios (AGENTS §2.7) y eso no se cambió.
 
+**Decisiones del dueño en la segunda ronda (reemplazan lo que estaba abierto arriba):**
+
+- **Dominio: `gymbros.ar`**, en proceso de compra. La app va en `app.gymbros.ar` y la Admin en `admin.gymbros.ar`. El contacto publicado en los textos legales es `info@gymbros.ar`, y ese es ahora el valor por defecto de `SUPPORT_EMAIL` (`apps/app/src/lib/support.ts`). No quedan apariciones de `gymbros.app` en `apps/` ni en `packages/`.
+- **Alcance del superadmin (cierra DEC-20 con la opción A):** desde la Admin quiere dos módulos: manejar la landing, y manejar todas las cuentas de gimnasios viendo cuántos socios tiene cada uno y la información del gimnasio "bien completa", **sin** precios del gimnasio, dinero de los socios ni datos personales de los socios. AGENTS §2.7 queda exactamente igual. Los dos módulos ya existían; se amplió la ficha del gimnasio: `admin_gym_detail` suma 16 claves (solo datos del gimnasio y conteos) y la pantalla las muestra en 5 tarjetas. Las guardias "ninguna `admin_*` lee el dinero de los socios" pasan sin tocarse.
+- **Textos legales definitivos** entregados por el dueño: Términos y condiciones v1.0 y Política de privacidad v1.0, publicados en `/legal/terminos` y `/legal/privacidad` con "Vigencia Noviembre de 2026". A la Política se le agregó una frase sobre pagos ("GymBrOS no procesa pagos con tarjeta ni guarda datos bancarios de los socios. Solo conserva el registro del pago que carga el gimnasio: monto, medio y fecha."); el archivo fuente del dueño no se tocó. **Pendiente del dueño para la Política:** lista de proveedores con país, plazo de conservación en meses y días de preaviso de cambios. `TERMS_VERSION` y `PRIVACY_VERSION` tienen que valer "1.0" en staging y producción (hoy local y CI usan "1").
+- Una sola base con RLS: ya estaba registrada, sin cambios.
+
 **Verificado OK:** ningún secreto versionado ni en el historial; las credenciales de demo no pueden llegar a producción (los scripts abortan si la URL no es local); el salto de Cloudflare Access en desarrollo exige tres condiciones a la vez; el CI instala con lockfile congelado, corre `pnpm audit` con corte en high, gitleaks con historial completo y verifica que los tipos generados estén al día; Dependabot semanal.
 
 **Dependencias (11/11/2026):** `pnpm audit` informa 1 vulnerabilidad moderada (`minimatch`, GHSA-g3hv-75wg-m249), que entra solo por la cadena de herramientas de lint y no llega al runtime; el CI corta en high, así que no falla. Hay parches y menores disponibles (Next 16.4.5 → 16.4.6, React 19.3.0 → 19.3.1, entre otros) y cinco paquetes con salto mayor que no conviene aplicar sin plan (`eslint` y `@eslint/js` 10, `@types/node` 26, `lucide-react` 1.x y TypeScript 7, este último prohibido por AGENTS §6). **No se aplicó ninguna actualización.**
 
-**Corregido:** `.env.example` (P2-17), endurecimiento del CI (P3-57), guardia muerta (P3-55), rotación de claves (P2-15). **Corregido en parte:** simulacro de restore (P2-16), documentación operativa (P3-60).
+**Corregido:** `.env.example` (P2-17), endurecimiento del CI (P3-57), guardia muerta (P3-55), rotación de claves (P2-15). **Corregido en parte:** simulacro de restore (P2-16), documentación operativa (P3-60). Segunda ronda: `playwright.config.ts` y `e2e/ayuda.ts` aceptan `E2E_APP_PORT` y `E2E_ADMIN_PORT` (por defecto 3000 y 3001, sin cambio si no se definen).
 
 **Pendiente del dueño:** activar el hook de gitleaks en este clon (P3-56), decidir si `Logos/` se versiona o se ignora, revisar los cinco PR de Dependabot con saltos mayores de acciones (tocan las mismas líneas que se fijaron por SHA), no cargar la secret key en el hosting de la Admin (P3-30).
 
-**No verificado:** protección de la rama `main`, secret scanning y permisos por defecto del token en GitHub; Vercel; backups, PITR y respaldo de Storage; si el simulacro de restore se hizo alguna vez; el CI con los cambios de esta auditoría.
+**No verificado:** protección de la rama `main`, secret scanning y permisos por defecto del token en GitHub; Vercel; backups, PITR y respaldo de Storage; si el simulacro de restore se hizo alguna vez; el CI con los cambios de esta auditoría (en la segunda ronda no se pudo consultar: `gh` no tenía sesión).
 
 ### 5.8 Pruebas y cobertura real
 
-**Resultados reales, antes y después de los cambios** (sin caché de turbo):
+**Resultados reales** (sin caché de turbo). "Antes" es la línea de base de la auditoría; "Primera ronda" es después de las correcciones de la auditoría; "Segunda ronda" es la corrida final con las tres migraciones nuevas aplicadas en local.
 
-| Verificación | Antes | Después |
-|---|---|---|
-| `pnpm lint` (6 paquetes) | pasa | pasa |
-| `pnpm typecheck` (6 paquetes) | pasa | pasa |
-| `pnpm test` | 101 tests: core 77, crypto 11, app 13 (3 archivos), admin 0 | 111 tests: core 77, crypto 11, app 21 (7 archivos), admin 2 (1 archivo) |
-| `pnpm db:check` (PGlite) | 368 OK, 0 fallas | 384 OK, 0 fallas (16 escenarios nuevos) |
-| `supabase test db` (pgTAP, Postgres local) | 39 aserciones, pasa | 40 aserciones, pasa |
-| `node tools/db/concurrencia.mjs` | 4 OK | 4 OK |
-| `pnpm build` | pasa, 0 warnings | pasa |
-| `supabase migration up` (local) | no aplica | aplicó `20261116000001_arreglos_auditoria_integral.sql` sin error |
-| `pnpm db:types:local` | no aplica | sin cambios en los tipos (no cambió ninguna firma) |
-| E2E (Playwright + axe) | **no corrido** (había un servidor de desarrollo del dueño en el puerto 3000) | **9 de 9 pasan** (3,4 min, 1 worker, sin reintentos), contra Supabase local con la migración nueva aplicada y `next start` del build nuevo de las dos apps. No hay comparación antes/después |
-| `supabase db reset` desde cero en Postgres real | no corrido | **no corrido** (borraría los datos de demo locales); PGlite sí aplica todas las migraciones desde cero |
-| Prueba en navegador a 375 px y 1280 px, teclado y consola | no hecha | **no hecha a mano**; solo lo que cubran los E2E |
+| Verificación | Antes | Primera ronda | Segunda ronda |
+|---|---|---|---|
+| `pnpm lint` (6 paquetes) | pasa | pasa | pasa |
+| `pnpm typecheck` (6 paquetes) | pasa | pasa | pasa |
+| `pnpm test` | 101 tests: core 77, crypto 11, app 13 (3 archivos), admin 0 | 111 tests: core 77, crypto 11, app 21 (7 archivos), admin 2 (1 archivo) | 131 tests: core 78, crypto 12, app 39 (9 archivos), admin 2 |
+| `pnpm db:check` (PGlite) | 368 OK, 0 fallas | 384 OK, 0 fallas | 462 OK, 0 fallas |
+| `supabase test db` (pgTAP, Postgres local) | 39 aserciones, pasa | 40 en 3 archivos, pasa | 87 en 4 archivos, pasa |
+| `node tools/db/concurrencia.mjs` | 4 OK | 4 OK | 6 OK |
+| `pnpm build` | pasa, 0 warnings | pasa | pasa |
+| `supabase migration up` (local) | no aplica | aplicó `20261116000001_arreglos_auditoria_integral.sql` | aplicó `20261117000001`, `20261117000002` y `20261117000003` |
+| `pnpm db:types:local` | no aplica | sin cambios en los tipos | sin cambios en los tipos (las RPC tocadas devuelven lo mismo con la misma firma) |
+| E2E (Playwright + axe) | **no corrido** (había un servidor de desarrollo del dueño en el puerto 3000) | **9 de 9 pasan** (3,4 min) | **13 de 13 pasan** (4,9 min), contra `next start` en los puertos 3100 y 3101 porque el dueño tenía servidores de desarrollo abiertos en 3000 y 3001 |
+| Pruebas por mutación | no hechas | 1 (la migración por secciones) | Base: 8 de 8 (migración `…0001`), 5 de 5 (migración `…0002`), 40 de 40 y 9 de 9 (pgTAP). App: 4 de 5; la que sobrevive es la guarda de `CRON_SECRET` sin configurar. Sin mutación: `admin_gym_detail`, la migración `…0003` y los E2E nuevos |
+| `supabase db reset` desde cero en Postgres real | no corrido | **no corrido** | **no corrido**; PGlite sí aplica todas las migraciones desde cero |
+| Prueba en navegador a 375 px y 1280 px, teclado y consola | no hecha | no hecha a mano | a mano, solo lo que se detalla en §6; el resto, lo que cubran los E2E |
+| CI en GitHub | no corrido | no corrido | no se pudo consultar (`gh` sin sesión) |
+
+Sobre la corrida de E2E de la segunda ronda: la base local no se reseteó, y el build usado es el del árbol en el momento de compilar. La migración `20261117000003` se escribió después de los informes de E2E que constan; el resumen de la ronda da los 13 de 13 como corrida final con todo aplicado.
 
 **Qué cubre cada suite, en concreto:**
 
-- **Unitarios:** librerías puras (formato, landing, plantillas, cifrado, CSV, tipos de archivo, JPEG) y, desde esta auditoría, `isPublic` del proxy, `getWorkspaces`, la suma de deuda, el formato de fecha y hora, y el resultado del cobro SaaS.
-- **PGlite (`tools/db/check.mjs`):** escenarios de comportamiento de las RPC. No aplica las migraciones de cron ni de Storage.
-- **pgTAP:** guardias genéricas (RLS en todas las tablas, `search_path`, grants) y aislamiento genérico sobre toda tabla con `gym_id` y toda RPC con `p_gym_id` primero.
-- **Concurrencia:** dos carreras con conexiones reales.
-- **E2E:** 9 tests de recorridos felices (dueño y socio con check-in por QR, importación, aislamiento entre gimnasios, teclado, Admin con y sin token, archivos, menú de la landing) con axe.
+- **Unitarios:** librerías puras (formato, landing, plantillas, cifrado, CSV, tipos de archivo, JPEG), `isPublic` del proxy, `getWorkspaces`, el formato de fecha y hora (ahora en `packages/core`) y el resultado del cobro SaaS. Segunda ronda: `toUserError`, el handler del worker, `getMyGyms` y el borrado del apto huérfano. El test de la suma de deuda (`debt.test.ts`) se borró junto con el código que probaba.
+- **PGlite (`tools/db/check.mjs`):** escenarios de comportamiento de las RPC. No aplica las migraciones de cron ni de Storage. Segunda ronda: `balance_due`, hosts de push, avisos zombis, reemisión de período SaaS, claves cerradas de `admin_gym_detail`, vista previa de importación (equivalencia, tope y auditoría), `checkin_manual`, `my_workspaces`, equipo de plataforma y accesos de emergencia.
+- **pgTAP:** guardias genéricas (RLS en todas las tablas, `search_path`, grants) y aislamiento genérico sobre toda tabla con `gym_id` y toda RPC con `p_gym_id` primero. Segunda ronda: guardias de `anon`, tablas por `user_id`, diferencias por rol, RPC por sucursal y Storage (`medical` y `avatars`).
+- **Concurrencia:** tres carreras con conexiones reales (la tercera, los dos superadmins, es de la segunda ronda).
+- **E2E:** 13 tests con axe. Los 9 de antes (dueño y socio con check-in por QR, importación, aislamiento entre gimnasios, teclado, Admin con y sin token, archivos, menú de la landing) y 4 nuevos: pausar, reanudar y anular un pago; `/planes`, ficha del gimnasio con "Fichas activas" y sin nombres de socios, dos cobros parciales, 404 de la Admin y "Salir"; 404 en español de la app; recuperar la contraseña con MFA.
 
-**Lo que ninguna suite cubre** (P2-02, P2-18, P3-16): Server Actions y Route Handlers (incluido el worker por HTTP), casi toda la Admin (Planes, Equipo, Emergencia y el flujo de cobro de Facturación; el E2E solo recorre gimnasios y la suspensión), las políticas de Storage con acceso cruzado, las diferencias por rol dentro del gimnasio, la recuperación de contraseña, y las carreras que no sean las dos probadas. De los arreglos de esta auditoría quedaron **sin test automático**: anular pago, reanudar pausa en la ficha, logout de la Admin, rotación de la clave de cobro, kiosco, `--verify` del restore y los timeouts del worker.
+**Lo que ninguna suite cubre tras la segunda ronda** (P2-18, P3-16): la mayoría de las Server Actions y los demás Route Handlers; en la Admin, Equipo y Emergencia por pantalla (sus RPC sí tienen escenarios de base); los buckets `gym-logos` y `landing`; la API HTTP de Storage; la pantalla de error (`error.tsx` y `global-error.tsx`); el worker con el secreto real; y las carreras que no sean las tres probadas. **Sin test automático** siguen: kiosco, `--verify` del restore, los timeouts del worker, la rama del worker que mira el error al cerrar un aviso, el borrado de suscripciones de push fuera de lista y las páginas legales.
 
-**Observación del E2E (Potencial, sin investigar; no es un hallazgo verificado):** durante la corrida el servidor de la app imprimió varias veces el aviso de `supabase-js` sobre usar el usuario devuelto por `getSession()`. AGENTS §2.4 prohíbe `getSession()` para decidir permisos, y los auditores comprobaron que la autorización usa `getClaims()`. Falta ubicar qué llamada dispara el aviso y confirmar que ese objeto no se usa para autorizar. Candidatos: una llamada interna de `@supabase/ssr` al refrescar cookies en el proxy, o `mfa.getAuthenticatorAssuranceLevel()`, que se usa en `seguridad/mfa/page.tsx:14` y, desde el arreglo de P1-02, en `auth/reset/page.tsx:11` (en ambos casos para decidir qué mostrar, no un permiso).
+Estado tras la primera ronda (reemplazado): ninguna suite cubría Server Actions ni Route Handlers, casi nada de la Admin, las políticas de Storage, las diferencias por rol ni la recuperación de contraseña; y quedaban sin test anular pago, reanudar pausa, logout de la Admin y la rotación de la clave de cobro.
 
-**Lo que el E2E no cubre de lo corregido:** la pantalla Planes de la Admin, el segundo cobro parcial de una factura SaaS, cerrar sesión en la Admin, anular un pago desde la ficha, reanudar una pausa, recuperar la contraseña con MFA, el worker de avisos sin sesión (solo tiene el test unitario del proxy) y el kiosco sin red.
+**Aviso de `getSession()` en el log del E2E: ubicado en la segunda ronda, no decide permisos.** Lo dispara `supabase.auth.mfa.getAuthenticatorAssuranceLevel()` cuando se llama sin pasarle un JWT, en dos lugares: `apps/app/src/app/seguridad/mfa/page.tsx:14` y `apps/app/src/app/auth/reset/page.tsx:11`. En `auth-js` 2.119.0 esa función lee `session.user.factors` de la cookie, y ese acceso es el que emite el aviso en el servidor. `@supabase/ssr` 0.12.7 no lee `session.user` y el proxy usa `getClaims()`. No hay llamadas literales a `getSession()` en `apps/` ni en `packages/`. Qué decide ese valor: en `/seguridad/mfa`, solo qué formulario mostrar (alta del factor o ingreso del código); en `/auth/reset`, solo una redirección de comodidad hacia la pantalla del código. El aal2 lo exigen la base (`private.has_gym_role`, con el JWT verificado) y Supabase Auth al cambiar la contraseña. Quien falsifique su cookie solo cambia su propia pantalla. Implementador y revisor coinciden. **No se cambió nada**, así que el aviso sigue apareciendo en el log. **Límite:** el origen sale de leer el código de la librería; no se reprodujo el aviso en ejecución aislando esas llamadas. Etiqueta: **Confirmado** por lectura que no hay incumplimiento de AGENTS §2.4.
+
+Texto de la primera ronda (reemplazado): Potencial, sin investigar. Candidatos: una llamada interna de `@supabase/ssr` al refrescar cookies en el proxy, o `mfa.getAuthenticatorAssuranceLevel()`, que se usa en `seguridad/mfa/page.tsx:14` y, desde el arreglo de P1-02, en `auth/reset/page.tsx:11` (en ambos casos para decidir qué mostrar, no un permiso).
+
+**Lo que el E2E no cubre de lo corregido, tras la segunda ronda:** el worker de avisos (tiene tests unitarios y la prueba por HTTP del 401), el kiosco sin red, la pantalla de error, la pantalla de cobro con `balance_due`, la vista previa de importación con el tope, y las tarjetas nuevas de la ficha del gimnasio más allá del conteo "Fichas activas". Los E2E nuevos no se verificaron por mutación: no consta que fallen sin su arreglo. Ya cubiertos (antes no): Planes de la Admin, segundo cobro parcial, "Salir", anular un pago, reanudar una pausa y recuperar la contraseña con MFA.
 
 ---
 
 ## 6. Lo que no se pudo verificar
 
 Lista consolidada. Nada de lo que figura acá se declara seguro ni funcionando.
+
+**Qué cambió con la segunda ronda**
+
+Dejó de estar sin verificar (en local):
+
+- El 401 del worker por HTTP sin cabecera (P1-01). Con el secreto real sigue sin probar.
+- La recuperación de contraseña con MFA de punta a punta contra GoTrue local (P1-02, E2E).
+- Planes, segundo cobro parcial y "Salir" de la Admin; anular un pago y reanudar una pausa (E2E).
+- El acceso cruzado en los buckets `medical` y `avatars` con el `revoke` de P2-01 (pgTAP, por SQL).
+- El origen del aviso de `getSession()` (ubicado por lectura de la librería; ver §5.8).
+- La carrera de los dos superadmins (P2-27, con dos conexiones reales).
+- A mano en navegador, según el resumen de la ronda y sin informe detallado: ficha del socio (anular, pausar), registrar cobro, vista a 375 px y páginas legales (375 px, sin errores de consola).
+
+Sigue o queda sin verificar, propio de la segunda ronda:
+
+- `supabase db reset` desde cero en Postgres real con las tres migraciones nuevas (PGlite sí las aplica desde cero).
+- Las pantallas nuevas vistas a mano: ficha del gimnasio en la Admin (5 tarjetas, 375 px y 1280 px, teclado, consola), lista `/gimnasios` con "12 de 50", `global-error.tsx` en las dos apps, anillo de foco de "Primeros pasos", fecha y hora en `plan-gymbros`, mensaje del tope en la pantalla de importación.
+- `rotate-keys --verify` (P2-16): sigue sin correrse.
+- Nada en staging: las tres migraciones están solo en la base local.
+- El CI de GitHub: no se pudo consultar (`gh` sin sesión).
+- El borrado del apto huérfano contra el Storage local real (probado con mocks) y el borrado de suscripciones de push fuera de lista (sin escenario automático).
+- La migración `20261117000003` no tiene informe de revisor ni prueba por mutación.
+- Que los E2E nuevos fallen sin su arreglo (no se verificaron por mutación); la pantalla de error no tiene E2E.
+- Si `last_activity_at` de la ficha del gimnasio cuenta un acceso de emergencia de la plataforma como actividad del gimnasio (sale de `audit_logs` con `actor_kind = 'user'`; no se comprobó cómo se audita ese acceso).
+- La medición de llamadas a `my_workspaces` tras los `cache()` (P2-26).
+- El tiempo de `import_members_commit` con 2000 filas (P2-05).
+- Los tres `ring-brand` que quedan, sin medir (P2-22).
+- Los E2E corrieron en los puertos 3100 y 3101, no en 3000 y 3001; con servidores de desarrollo abiertos, `npx playwright test` a secas los reutilizaría y el spec de la Admin no probaría el Access real.
+
+El resto de esta sección es la lista de la primera ronda; los puntos que la segunda ronda resolvió están marcados arriba.
 
 **Ambientes e infraestructura**
 
@@ -956,7 +1069,7 @@ No son hallazgos descartados, pero conviene saber qué parte no se sostuvo:
 |---|---|---|
 | P3-57 (infra#6) | "El CLI de Supabase usa `version: latest`" | Ya estaba fijado en 3.0.0 por el commit `77886a4` |
 | P3-55 (infra#0) | "Cambiar la regex a `\b(…)\b` no tiene efectos" | Esa regex matchea la clave JSON `'invoices'` de `admin_gym_detail` y rompería el test; se usó la versión calificada |
-| P2-18 (infra#7) | "7 RPC sin ningún test de base" | Son 4: tres sí entran en el barrido genérico de autorización. Y la regla "último superadmin" no existe como chequeo propio |
+| P2-18 (infra#7) | "7 RPC sin ningún test de base" | Son 4: tres sí entran en el barrido genérico de autorización. Y la regla "último superadmin" no existe como chequeo propio. Segunda ronda: al escribir esos tests apareció que la regla además se rompía bajo concurrencia (P2-27, corregido); desde la migración `20261117000003` sí existe como chequeo propio |
 | P2-11 (app-auth#2) | "Fuerza bruta sin freno" | El cupo compartido también frena al atacante; el riesgo real es de disponibilidad |
 | P2-15 (app-datos#3) | "Pérdida irreversible del teléfono" | El original sigue en `user_contacts`; se pierde la copia de la ficha y es recuperable a mano |
 | P2-07 (app-datos#4) | "El entrenador puede usar el oráculo" | No: la RPC le devuelve `FORBIDDEN` |
