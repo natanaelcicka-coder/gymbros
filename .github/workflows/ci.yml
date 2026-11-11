@@ -46,7 +46,8 @@ jobs:
 
   e2e:
     name: E2E (Playwright + axe)
-    runs-on: ubuntu-latest
+    # ubuntu-latest pasó a 26.04 y ahí Playwright no logra instalar las dependencias del navegador (apt sale con 100)
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
