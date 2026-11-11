@@ -1,6 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { toAmountString } from '@gymbros/core';
 import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
 
@@ -62,8 +63,15 @@ export async function gymAction(_prev: GymActionState, formData: FormData): Prom
     if (!fecha) return { error: 'Elegí hasta cuándo se extiende la prueba.' };
     ({ error } = await supabase.rpc('admin_extend_trial', { p_gym_id: gymId, p_until: fecha, p_reason: motivo }));
   } else if (tipo === 'precio') {
-    const price = precio?.trim() ? Number(precio.replace(',', '.')) : null;
-    if (price !== null && (!Number.isFinite(price) || price < 0)) return { error: 'Precio inválido.' };
+    // Vacío quita el precio especial. "50.000" son cincuenta mil: toAmountString lo lee como en Argentina.
+    let price: string | null = null;
+    if (precio?.trim()) {
+      try {
+        price = toAmountString(precio);
+      } catch {
+        return { error: 'Precio inválido. Escribilo como 50.000 o 50000,50.' };
+      }
+    }
     ({ error } = await supabase.rpc('admin_set_price_override', {
       p_gym_id: gymId,
       p_price: price as unknown as number,

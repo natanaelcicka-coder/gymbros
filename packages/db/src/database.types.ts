@@ -2130,6 +2130,7 @@ export type Database = {
           p_status?: string;
           p_limit?: number;
           p_offset?: number;
+          p_filter?: string;
         };
         Returns: Json;
       };

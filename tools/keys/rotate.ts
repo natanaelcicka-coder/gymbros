@@ -29,6 +29,7 @@ if (!url || !key) {
 
 const db = createClient(url, key, { auth: { persistSession: false } });
 let rotated = 0;
+let changed = 0; // filas que la app modificó mientras corría el script
 const failed: string[] = [];
 
 for (const target of TARGETS) {
@@ -57,11 +58,19 @@ for (const target of TARGETS) {
       try {
         const next = encryptField(decryptField(value, target.purpose), target.purpose);
         if (!dryRun) {
-          const { error: updateError } = await db
+          // Solo si el valor sigue siendo el que leímos: si la app lo cambió en el medio,
+          // no se pisa con el viejo recifrado; queda para la próxima corrida.
+          const { data: updated, error: updateError } = await db
             .from(target.table)
             .update({ [target.column]: next })
-            .eq('id', row.id);
+            .eq('id', row.id)
+            .eq(target.column, value)
+            .select('id');
           if (updateError) throw updateError;
+          if (!updated || updated.length === 0) {
+            changed++;
+            continue;
+          }
         }
         rotated++;
       } catch {
@@ -73,6 +82,7 @@ for (const target of TARGETS) {
 }
 
 console.log(`${dryRun ? '[dry-run] ' : ''}Recifrados: ${rotated}`);
+if (changed > 0) console.log(`Cambiaron durante la corrida (se recifran en la próxima): ${changed}`);
 if (failed.length > 0) {
   console.error(`Fallaron ${failed.length} filas (se pueden reintentar):`);
   for (const id of failed.slice(0, 20)) console.error(`  ${id}`);

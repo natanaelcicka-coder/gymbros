@@ -1,6 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { toAmountString, toPositiveInteger } from '@gymbros/core';
 import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
 
@@ -26,27 +27,34 @@ const HUMAN: Record<string, string> = {
   MFA_REQUIRED: 'Volvé a verificar el segundo factor.',
 };
 
-const limit = (value: FormDataEntryValue | null) => {
-  const text = String(value ?? '').trim();
-  return text ? Number(text) : null;
-};
-
 export async function savePlanAction(_prev: PlanState, formData: FormData): Promise<PlanState> {
   const parsed = z
     .object({ code: z.string().min(1), reason: z.string().trim().min(5, 'El motivo necesita 5 caracteres.') })
     .safeParse({ code: formData.get('code'), reason: formData.get('reason') });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? 'Revisá los datos.' };
 
-  const price = Number(String(formData.get('price') ?? '').replace(',', '.'));
-  if (!Number.isFinite(price) || price < 0) return { error: 'Precio inválido.' };
+  // "50.000" son cincuenta mil y "1.000" socios son mil: antes Number() los leía como 50 y 1,
+  // y "1,000" daba NaN, que viaja como null (sin límite).
+  let price: string;
+  let limits: (number | null)[];
+  try {
+    price = toAmountString(String(formData.get('price') ?? ''));
+  } catch {
+    return { error: 'Precio inválido. Escribilo como 50.000 o 50000,50.' };
+  }
+  try {
+    limits = ['maxMembers', 'maxStaff', 'maxBranches'].map((key) => toPositiveInteger(String(formData.get(key) ?? '')));
+  } catch {
+    return { error: 'Los límites son números enteros (por ejemplo 100 o 1.000). Vacío es sin límite.' };
+  }
 
   const supabase = await createClient();
   const { error } = await supabase.rpc('admin_update_saas_plan', {
     p_code: parsed.data.code,
-    p_max_active_members: limit(formData.get('maxMembers')) as unknown as number,
-    p_max_staff: limit(formData.get('maxStaff')) as unknown as number,
-    p_max_branches: limit(formData.get('maxBranches')) as unknown as number,
-    p_monthly_price: price,
+    p_max_active_members: limits[0] as unknown as number,
+    p_max_staff: limits[1] as unknown as number,
+    p_max_branches: limits[2] as unknown as number,
+    p_monthly_price: price as unknown as number,
     p_reason: parsed.data.reason,
   });
   if (error) return { error: HUMAN[error.message ?? ''] ?? 'No pudimos guardar el plan.' };

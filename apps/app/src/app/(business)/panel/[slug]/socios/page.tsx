@@ -48,6 +48,9 @@ export default async function MembersPage({
   const gym = workspace?.staff.find((s) => s.slug === slug);
   if (!gym) notFound();
   const isOwner = gym.role === 'owner';
+  const isTrainer = gym.role === 'trainer';
+  // El entrenador no ve plata: el filtro de deuda no aplica para él (la RPC además lo rechaza).
+  const filter = filtro === 'apto' || (filtro === 'deuda' && !isTrainer) ? filtro : null;
 
   const supabase = await createClient();
   const { data: accessData } = await supabase.rpc('my_gym_access', { p_gym_id: gym.gym_id });
@@ -64,47 +67,22 @@ export default async function MembersPage({
     p_status: estado === 'archived' ? 'archived' : 'active',
     p_limit: PAGE_SIZE,
     p_offset: offset,
+    // "Apto" trae los vencidos; al dueño también los que vencen en 30 días (es dato de salud).
+    p_filter: filter as unknown as string,
   });
 
-  const all = (data as unknown as Row[] | null) ?? [];
-
-  // "Por vencer (30 días)": el vencimiento del apto es dato de salud y solo lo ve el dueño.
-  const expiry = new Map<string, string>();
-  if (isOwner && filtro === 'apto' && all.length > 0) {
-    const { data: clearances } = await supabase
-      .from('medical_clearances')
-      .select('gym_member_id, expires_on')
-      .in(
-        'gym_member_id',
-        all.map((row) => row.gym_member_id),
-      );
-    for (const clearance of clearances ?? []) {
-      const current = expiry.get(clearance.gym_member_id);
-      if (!current || clearance.expires_on > current) expiry.set(clearance.gym_member_id, clearance.expires_on);
-    }
-  }
-  // "en-CA" da YYYY-MM-DD, comparable como texto con expires_on.
-  const in30Days = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' }).format(
-    new Date(new Date().getTime() + 30 * 86_400_000),
-  );
-
-  // atajo: los filtros recorren la página traída; pasarlos a la RPC cuando haya 5000 socios.
-  const rows = all.filter((row) => {
-    if (filtro === 'deuda') return Number(row.balance_due ?? 0) > 0;
-    if (filtro !== 'apto') return true;
-    if (!row.medical_valid) return true;
-    const expiresOn = expiry.get(row.gym_member_id);
-    return Boolean(expiresOn && expiresOn <= in30Days);
-  });
+  const rows = (data as unknown as Row[] | null) ?? [];
 
   const base = `/panel/${slug}/socios`;
   const withParams = (next: Record<string, string>) => {
-    const params = new URLSearchParams({
+    const merged: Record<string, string> = {
       ...(query ? { q: query } : {}),
       ...(estado !== 'active' ? { estado } : {}),
       ...(filtro ? { filtro } : {}),
       ...next,
-    });
+    };
+    // Un valor vacío borra el parámetro: así "Todos" saca el filtro en vez de heredarlo.
+    const params = new URLSearchParams(Object.entries(merged).filter(([, value]) => value !== ''));
     return `${base}${params.size ? `?${params.toString()}` : ''}`;
   };
 
@@ -132,12 +110,12 @@ export default async function MembersPage({
       <div className="flex flex-wrap gap-2 text-sm">
         {[
           { id: '', label: 'Todos' },
-          { id: 'deuda', label: 'Con deuda' },
+          ...(isTrainer ? [] : [{ id: 'deuda', label: 'Con deuda' }]),
           { id: 'apto', label: isOwner ? 'Apto vencido o por vencer' : 'Apto vencido' },
         ].map((item) => (
           <Link
             key={item.id || 'todos'}
-            href={withParams(item.id ? { filtro: item.id } : {})}
+            href={withParams({ filtro: item.id, page: '1' })}
             className={`rounded-md border px-2.5 py-1 ${filtro === item.id ? 'bg-accent font-medium' : 'hover:bg-accent'}`}
           >
             {item.label}

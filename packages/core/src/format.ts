@@ -59,6 +59,20 @@ export function toAmountString(input: string): string {
   return `${significant || '0'}.${decRaw.padEnd(2, '0')}`;
 }
 
+/**
+ * Cantidades enteras que escribe una persona (límites de socios, staff, sucursales): "1000" o "1.000".
+ * Una coma se rechaza en vez de adivinar: en Argentina "1,000" es uno con decimales.
+ * Devuelve null si viene vacío (sin límite) y tira InvalidAmountError si no es un entero positivo.
+ */
+export function toPositiveInteger(input: string): number | null {
+  const raw = input.trim().replace(/\s/g, '');
+  if (!raw) return null;
+  if (!/^(\d+|\d{1,3}(\.\d{3})+)$/.test(raw)) throw new InvalidAmountError();
+  const value = Number(raw.split('.').join(''));
+  if (!Number.isSafeInteger(value) || value < 1) throw new InvalidAmountError();
+  return value;
+}
+
 /** "15000.5" → "$ 15.000,50" */
 export function formatMoney(amount: string | number): string {
   return new Intl.NumberFormat('es-AR', {

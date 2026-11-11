@@ -1,10 +1,10 @@
 // Exportaciones CSV del panel (T38). Las filas llegan con los contactos cifrados:
 // se descifran acá, se arma el CSV para Excel en español y se audita en la RPC.
 import 'server-only';
-import Papa from 'papaparse';
 import { decryptField } from '@gymbros/crypto';
 import { formatDate } from '@gymbros/core';
 import { z } from 'zod';
+import { toCsv } from '@/lib/csv';
 import { toUserError } from '@/lib/errors';
 import { createClient } from '@/lib/supabase/server';
 import { getWorkspaces } from '@/server/workspaces';
@@ -118,7 +118,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
   }
 
   // BOM + punto y coma: Excel en español abre el archivo con las columnas en su lugar.
-  const csv = `\uFEFF${Papa.unparse({ fields, data: rows }, { delimiter: ';' })}`;
+  const csv = toCsv(fields, rows);
   return new Response(csv, {
     headers: {
       'Content-Type': 'text/csv; charset=utf-8',

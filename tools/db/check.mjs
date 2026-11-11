@@ -17,6 +17,9 @@ const files = readdirSync(MIGRATIONS)
   .sort();
 
 const db = new PGlite();
+// Las RPC calculan "hoy" en la zona del gimnasio: si la sesión queda en UTC, entre las 21 y las 24
+// de Argentina current_date ya es mañana y los escenarios con fechas fallan según la hora.
+await db.exec(`set timezone = 'America/Argentina/Buenos_Aires'`);
 await db.exec(
   readFileSync(
     join(
@@ -1030,7 +1033,7 @@ ok((await err(() => as(U.recA, 'aal2', `select public.pause_membership($1,$2,cur
 await as(U.recA, 'aal2', `select public.pause_membership($1,$2,current_date + 10,current_date + 20)`, [gA, msImported]);
 ok((await db.query(`select paused_from from public.memberships where id=$1`, [msImported])).rows[0].paused_from !== null, 'programa la pausa');
 await as(U.recA, 'aal2', `select public.pause_membership($1,$2,current_date + 30,current_date + 40)`, [gA, msImported]);
-ok((await db.query(`select paused_from from public.memberships where id=$1`, [msImported])).rows[0].paused_from.toISOString().slice(0,10) === new Date(Date.now() + 30*86400e3).toISOString().slice(0,10), 'una pausa futura se puede reprogramar');
+ok((await db.query(`select paused_from = current_date + 30 as ok from public.memberships where id=$1`, [msImported])).rows[0].ok === true, 'una pausa futura se puede reprogramar');
 await as(U.recA, 'aal2', `select public.clear_membership_pause($1,$2)`, [gA, msImported]);
 ok((await db.query(`select paused_from from public.memberships where id=$1`, [msImported])).rows[0].paused_from === null, 'reanuda la membresía');
 
@@ -1346,6 +1349,52 @@ await db.query(`update public.admin_access_grants
   set starts_at = now() - interval '10 minutes', expires_at = now() - interval '1 minute' where id=$1`, [expiredGrant]);
 ok((await err(() => as(U.admin, 'aal2', `select public.admin_reveal_user_phone($1,$2)`, [expiredGrant, U.athlete])))?.includes('FORBIDDEN'), 'a los 60 minutos el acceso deja de servir solo');
 ok((await db.query(`select count(*)::int n from public.audit_logs where action='admin.reveal_phone' and actor_kind='platform'`)).rows[0].n === 1, 'ver un teléfono queda auditado');
+
+// Revisión externa · arreglos 1 a 7
+// 1. Los filtros "deuda" y "apto" van en SQL: cuentan sobre todos los socios, no sobre la página.
+const debtSql = (await db.query(`select count(*)::int n from public.gym_members m
+  where m.gym_id=$1 and m.status='active' and exists (select 1 from public.invoice_balances b
+    where b.gym_member_id=m.id and b.status in ('open','partial') and b.balance > 0)`, [gA])).rows[0].n;
+const debtRows = (await as(U.recA, 'aal2', `select public.search_gym_members($1,null,null,'active',100,0,'deuda') r`, [gA])).rows[0].r;
+ok(debtRows.length === debtSql && debtRows.every((row) => Number(row.balance_due) > 0), 'el filtro de deuda trae a todos los que deben y solo a ellos');
+const onePerPage = (await as(U.recA, 'aal2', `select public.search_gym_members($1,null,null,'active',1,1,'deuda') r`, [gA])).rows[0].r;
+ok(debtSql < 2 || (onePerPage.length === 1 && Number(onePerPage[0].balance_due) > 0), 'la paginación del filtro cuenta sobre el total');
+ok((await err(() => as(invited, 'aal2', `select public.search_gym_members($1,null,null,'active',30,0,'deuda')`, [gA])))?.includes('FORBIDDEN'), 'el entrenador no filtra por deuda');
+const aptoRows = (await as(U.ownerA, 'aal2', `select public.search_gym_members($1,null,null,'active',100,0,'apto') r`, [gA])).rows[0].r;
+const aptoSql = (await db.query(`select count(*)::int n from public.gym_members m where m.gym_id=$1 and m.status='active'
+  and not exists (select 1 from public.medical_clearances c where c.gym_member_id=m.id
+    and c.expires_on >= private.gym_today($1) + 31)`, [gA])).rows[0].n;
+ok(aptoRows.length === aptoSql, 'el filtro de apto incluye vencidos y por vencer en 30 días');
+ok((await err(() => as(U.ownerA, 'aal2', `select public.search_gym_members($1,null,null,'active',30,0,'otro')`, [gA])))?.includes('INVALID_INPUT'), 'rechaza filtros desconocidos');
+
+// 3. El archivo del apto tiene que ser de ese gimnasio y ese socio.
+const foreignApto = `${gB}/${m1id}/${'00000000-0000-4000-8000-000000000999'}.bin`;
+ok((await err(() => as(U.recA, 'aal2', `select public.record_medical_clearance($1,$2,current_date,current_date + 30,$3)`, [gA, m1id, foreignApto])))?.includes('INVALID_INPUT'), 'no acepta un archivo de apto de otra carpeta');
+
+// 4. La Admin no ve el motivo ni los datos de lo que hacen los gimnasios.
+const auditRows = (await as(U.admin, 'aal2', `select public.admin_audit_search(null,$1,100,0) r`, [gA])).rows[0].r;
+ok(auditRows.some((row) => row.actor_kind !== 'platform') && auditRows.filter((row) => row.actor_kind !== 'platform').every((row) => row.reason === null && row.metadata === null), 'la auditoría de la Admin oculta motivos y datos de los gimnasios');
+ok(auditRows.some((row) => row.actor_kind === 'platform' && row.reason !== null), 'los motivos de la plataforma se siguen viendo');
+
+// 5. Pedir ingreso tiene tope y no entra en un gimnasio suspendido.
+const joiner4 = '00000000-0000-0000-0000-0000000000d4';
+await db.query(`insert into auth.users(id,email,email_confirmed_at) values ($1,'joiner4@x.com',now())`, [joiner4]);
+await as(joiner4, 'aal1', `select public.upsert_my_profile('joiner4',true,'t1','p1')`);
+await db.query(`update public.gyms set status='suspended' where id=$1`, [gA]);
+ok((await err(() => as(joiner4, 'aal1', `select public.request_join($1,false)`, [second])))?.includes('GYM_NOT_WRITABLE'), 'un gimnasio suspendido no recibe solicitudes');
+await db.query(`update public.gyms set status='active' where id=$1`, [gA]);
+let joinLimit = null;
+for (let i = 0; i < 12 && !joinLimit?.includes('RATE_LIMITED'); i++) {
+  joinLimit = await err(() => as(joiner4, 'aal1', `select public.request_join($1,false)`, [second]));
+}
+ok(joinLimit?.includes('RATE_LIMITED'), 'repetir pedidos de ingreso choca con el tope');
+
+// 6 y 7. Facturas SaaS anuladas: ni pagos ni CAE.
+ok((await err(() => as(finUser, 'aal2', `select public.admin_register_saas_payment($1,1000,'transfer',now(),null,gen_random_uuid())`, [invoiceId])))?.includes('ALREADY_VOIDED'), 'no se cobra una factura anulada');
+ok((await as(finUser, 'aal2', `select public.admin_register_saas_payment($1,20000,'transfer',now(),null,$2) r`, [invoiceId, payKey])).rows[0].r.duplicate === true, 'el reintento de un pago viejo sigue siendo duplicado');
+ok((await err(() => as(finUser, 'aal2', `select public.admin_set_arca_cae($1,'99999999999999')`, [invoiceId])))?.includes('ALREADY_VOIDED'), 'no se carga CAE en una factura anulada');
+ok((await err(() => as(finUser, 'aal2', `select public.admin_set_arca_cae($1,'99999999999999')`, [overdueInvoice]))) === null, 'una factura vigente acepta su CAE');
+ok((await err(() => as(finUser, 'aal2', `select public.admin_set_arca_cae($1,'11111111111111')`, [overdueInvoice])))?.includes('ALREADY_EXISTS'), 'el CAE no se pisa');
 
 console.log(`\n${pass} OK, ${fail} fallas`);
 process.exit(fail ? 1 : 0);

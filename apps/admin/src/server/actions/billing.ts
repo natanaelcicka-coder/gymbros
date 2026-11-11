@@ -1,6 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { toAmountString } from '@gymbros/core';
 import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
 
@@ -15,6 +16,8 @@ const HUMAN: Record<string, string> = {
   MFA_REQUIRED: 'Volvé a verificar el segundo factor.',
 };
 
+const AMOUNT_HELP = 'Monto inválido. Escribilo como 50.000 o 50000,50.';
+
 export async function issueInvoiceAction(_prev: BillingState, formData: FormData): Promise<BillingState> {
   const parsed = z
     .object({
@@ -27,8 +30,15 @@ export async function issueInvoiceAction(_prev: BillingState, formData: FormData
     .safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? 'Revisá los datos.' };
 
-  const amount = parsed.data.amount?.trim() ? Number(parsed.data.amount.replace(',', '.')) : null;
-  if (amount !== null && (!Number.isFinite(amount) || amount < 0)) return { error: 'Monto inválido.' };
+  // Vacío = precio del plan. El monto viaja como string y lo valida Postgres (AGENTS.md §3).
+  let amount: string | null = null;
+  if (parsed.data.amount?.trim()) {
+    try {
+      amount = toAmountString(parsed.data.amount);
+    } catch {
+      return { error: AMOUNT_HELP };
+    }
+  }
 
   const supabase = await createClient();
   const { error } = await supabase.rpc('admin_issue_saas_invoice', {
@@ -65,13 +75,18 @@ export async function invoiceAction(_prev: BillingState, formData: FormData): Pr
   let error: { message?: string } | null = null;
 
   if (tipo === 'pago') {
-    const amount = Number((parsed.data.monto ?? '').replace(',', '.'));
-    if (!Number.isFinite(amount) || amount <= 0) return { error: 'Monto inválido.' };
+    let amount: string;
+    try {
+      amount = toAmountString(parsed.data.monto ?? '');
+    } catch {
+      return { error: AMOUNT_HELP };
+    }
+    if (amount === '0.00') return { error: AMOUNT_HELP };
     if (!parsed.data.medio) return { error: 'Elegí el medio.' };
     if (!parsed.data.clave) return { error: 'Faltó la clave del formulario: recargá la página.' };
     ({ error } = await supabase.rpc('admin_register_saas_payment', {
       p_invoice_id: invoiceId,
-      p_amount: amount,
+      p_amount: amount as unknown as number,
       p_method: parsed.data.medio,
       p_paid_at: (parsed.data.fecha || new Date().toISOString().slice(0, 10)) as unknown as string,
       p_reference: (parsed.data.referencia || null) as unknown as string,

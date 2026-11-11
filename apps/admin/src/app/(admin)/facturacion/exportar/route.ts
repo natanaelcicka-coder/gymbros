@@ -1,5 +1,6 @@
 // CSV para el contador (T42): facturas SaaS del filtro actual, con BOM y punto y coma.
 import 'server-only';
+import Papa from 'papaparse';
 import { formatDate } from '@gymbros/core';
 import { createClient } from '@/lib/supabase/server';
 
@@ -20,6 +21,8 @@ type Invoice = {
 
 const STATUS: Record<string, string> = { open: 'Abierta', partial: 'Parcial', paid: 'Pagada', void: 'Anulada' };
 const decimal = (value: string) => value.replace('.', ',');
+const PAGE = 200; // el máximo que acepta admin_list_saas_invoices
+const MAX_PAGES = 50; // 10.000 facturas: de sobra para el contador y acota el trabajo de una descarga
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
@@ -27,14 +30,22 @@ export async function GET(request: Request) {
   const vencidas = url.searchParams.get('vencidas') === '1';
 
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc('admin_list_saas_invoices', {
-    p_status: (estado || null) as unknown as string,
-    p_overdue: vencidas,
-    p_limit: 200,
-  });
-  if (error) return new Response('No pudimos exportar.', { status: 403 });
+  // Antes cortaba en 200 sin avisar: se recorren todas las páginas.
+  const invoices: Invoice[] = [];
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const { data, error } = await supabase.rpc('admin_list_saas_invoices', {
+      p_status: (estado || null) as unknown as string,
+      p_overdue: vencidas,
+      p_limit: PAGE,
+      p_offset: page * PAGE,
+    });
+    if (error) return new Response('No pudimos exportar.', { status: 403 });
+    const batch = (data as unknown as Invoice[] | null) ?? [];
+    invoices.push(...batch);
+    if (batch.length < PAGE) break;
+  }
 
-  const rows = ((data as unknown as Invoice[] | null) ?? []).map((invoice) => [
+  const rows = invoices.map((invoice) => [
     invoice.gym_name,
     formatDate(invoice.period_start),
     formatDate(invoice.period_end),
@@ -47,8 +58,8 @@ export async function GET(request: Request) {
   ]);
 
   const fields = ['Gimnasio', 'Período desde', 'Período hasta', 'Vence', 'Monto', 'Pagado', 'Saldo', 'Estado', 'CAE'];
-  const cell = (value: string) => (/[";\n\r]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value);
-  const csv = `\uFEFF${[fields, ...rows].map((row) => row.map(cell).join(';')).join('\r\n')}`;
+  // escapeFormulae: el nombre del gimnasio lo escribe su dueño; "=HYPERLINK(...)" no se ejecuta en Excel.
+  const csv = `\uFEFF${Papa.unparse({ fields, data: rows }, { delimiter: ';', escapeFormulae: true })}`;
 
   return new Response(csv, {
     headers: {
