@@ -1,6 +1,6 @@
 # Estado del proyecto (handoff)
 
-> Actualizado al cierre de la ronda 39. Manda `AGENTS.md` y `docs/implementacion-v1/`.
+> Actualizado el 10/11/2026: arreglos de la revisión externa y T60–T63 (los hizo Claude; DeepSeek no estaba disponible). Manda `AGENTS.md` y `docs/implementacion-v1/`.
 
 ## Cómo retomar
 
@@ -40,6 +40,11 @@ Los pgTAP de guardias están escritos y los corre el CI.
 | **Pre-piloto · T56** | ✅ `docs/operacion/`: rotación de claves (`pnpm rotate-keys`, reanudable), backup/restore, incidentes, alta de equipo y facturación SaaS. El script no se probó contra una base real. |
 | **Pre-piloto · T53** | 🟡 Revisión de accesibilidad de código en `docs/accesibilidad/`: labels, ícono+texto en el semáforo, alt del QR y "Saltar al contenido" en panel y Admin. Falta axe y teclado (van con T51). |
 | **Pre-piloto · T54** | 🟡 Seed de carga (`pnpm db:carga`: 5000 socios, 60.000 cuotas, 200.000 check-ins) con `EXPLAIN ANALYZE` en PGlite y estimación nativa en `docs/rendimiento/`. **Sin veredicto**: los 300 ms se miden en Postgres real. |
+| **Revisión externa (10/11)** | ✅ Arreglos 1–13 en `20261112000001`: filtros de socios en SQL, bloqueos en anulaciones y pagos SaaS, apto en su carpeta, auditoría de la Admin (además fallaba siempre por columnas inexistentes), tope en pedidos de ingreso, montos y límites de la Admin, CSV sin fórmulas, búsqueda de usuarios por POST y rotación de claves sin pisar cambios. |
+| **T60 · Número de socio** | ✅ Correlativo por gimnasio con trigger, `set_member_number`, búsqueda por #número, columna en la importación y "socio desde". |
+| **T61 · Foto de perfil** | ✅ Opcional, bucket privado `avatars`, sin EXIF (canvas + `lib/jpeg.ts`), URL firmada de 10 min. Sin probar contra Storage real. |
+| **T62 · @usuario y buscador** | ✅ `set_gym_handle` (30 días, reservados, alias 90 días), `search_gyms`, `request_join_by_handle`, logo en `gym-logos` y pestaña Perfil público. |
+| **T63 · Carnet** | ✅ `get_my_member_card` + `components/member-card.tsx` en /inicio y /g/[slug]. |
 | **Pre-piloto · T51/T55** | ⬜ E2E con Playwright y staging. **Bloqueados**: Docker (H-02) para E2E; infra y dominio (H-01) para staging. |
 
 ## Números al día
