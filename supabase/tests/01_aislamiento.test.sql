@@ -2,7 +2,7 @@
 -- cada RPC), 2 (el socio solo ve lo suyo), 3 (sin aal2 no ve nada), 4 y 5 (sin escrituras directas
 -- ni svc_/job_). Los recorridos son genéricos: una tabla o RPC nueva queda cubierta sola.
 begin;
-select plan(13);
+select plan(14);
 
 -- Esquema auxiliar (se descarta con el rollback). Las funciones son invoker: corren con el RLS del rol activo.
 create schema tap;
@@ -137,6 +137,15 @@ select is(
     where ((n.nspname = 'public' and p.proname like 'svc\_%') or (n.nspname = 'private' and p.proname like 'job\_%'))
       and (has_function_privilege('authenticated', p.oid, 'EXECUTE') or has_function_privilege('anon', p.oid, 'EXECUTE'))),
   null, 'authenticated y anon no ejecutan svc_* ni private.job_*');
+
+-- 6. De private, los clientes solo ejecutan los helpers que usan las políticas RLS.
+select is(
+  (select array_agg(p.oid::regprocedure::text order by 1) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'private' and p.prokind = 'f'
+      and p.proname not in ('has_gym_role', 'is_gym_staff', 'is_linked_member', 'owns_gym_member',
+                            'can_view_avatar', 'is_platform_superadmin', 'try_uuid')
+      and (has_function_privilege('authenticated', p.oid, 'EXECUTE') or has_function_privilege('anon', p.oid, 'EXECUTE'))),
+  null, 'authenticated y anon no ejecutan los helpers de private que escriben');
 
 select * from finish();
 rollback;

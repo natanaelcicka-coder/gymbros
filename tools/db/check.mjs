@@ -1,4 +1,4 @@
-// Prueba de las migraciones en PGlite (Postgres 17 en WASM): los 58 escenarios del
+// Prueba de las migraciones en PGlite (Postgres 17 en WASM): los escenarios del
 // paquete de instrucciones + las guardias de seguridad. NO reemplaza a pgTAP sobre
 // Supabase local (que necesita Docker): lo complementa donde no hay Docker.
 // Uso: pnpm db:check
@@ -306,7 +306,7 @@ ok(
 );
 ok(
   (
-    await as(U.recA, "aal2", `select private.member_access_status($1) s`, [
+    await db.query(`select private.member_access_status($1) s`, [
       m1id,
     ])
   ).rows[0].s === "yellow",
@@ -375,7 +375,7 @@ ok(
 );
 ok(
   (
-    await as(U.recA, "aal2", `select private.member_access_status($1) s`, [
+    await db.query(`select private.member_access_status($1) s`, [
       m1id,
     ])
   ).rows[0].s === "green",
@@ -660,7 +660,7 @@ ok(
 );
 ok(
   (
-    await as(U.recA, "aal2", `select private.member_access_status($1) s`, [
+    await db.query(`select private.member_access_status($1) s`, [
       m2.gym_member_id,
     ])
   ).rows[0].s === "red",
@@ -1323,7 +1323,8 @@ ok((await err(() => as(finUser, 'aal2', `select public.admin_job_runs(10)`)))?.i
 const adminFns = (await db.query(`select p.proname, p.prosrc from pg_proc p
   join pg_namespace n on n.oid = p.pronamespace
  where n.nspname = 'public' and p.proname like 'admin!_%' escape '!'`)).rows;
-const memberMoney = /\m(payments|payment_allocations|payment_voids|invoices|invoice_balances|invoice_adjustments|member_credits|gym_plan_prices)\M/;
+// Calificado con public. como la guardia SQL: 'invoices' suelto es una clave JSON legítima de admin_gym_detail.
+const memberMoney = /public\.(payments|payment_allocations|payment_voids|invoices|invoice_balances|invoice_adjustments|member_credits|gym_plan_prices)\b/i;
 ok(adminFns.length >= 10 && adminFns.every((fn) => !memberMoney.test(fn.prosrc)), 'ninguna función admin_* lee el dinero de los socios');
 
 // T50 · Acceso de emergencia
@@ -1561,6 +1562,41 @@ ok((await as(finUser, 'aal2', `select public.admin_register_saas_payment($1,1000
 
 const listed = (await as(finUser, 'aal2', `select public.admin_list_saas_invoices(null,null,200,0) r`)).rows[0].r;
 ok(listed.length > 1 && listed[0].due_date >= listed[listed.length - 1].due_date, 'las facturas SaaS salen de la más nueva a la más vieja');
+
+// Arreglos de la auditoría integral (migración 20261116000001)
+const privateOpen = (await db.query(`select p.oid::regprocedure::text f from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+  where n.nspname = 'private' and p.prokind = 'f'
+    and p.proname not in ('has_gym_role','is_gym_staff','is_linked_member','owns_gym_member','can_view_avatar','is_platform_superadmin','try_uuid')
+    and has_function_privilege('authenticated', p.oid, 'EXECUTE')`)).rows.map((r) => r.f);
+ok(privateOpen.length === 0, 'authenticated solo ejecuta los helpers de private que usan las políticas: ' + privateOpen.join(', '));
+ok((await err(() => as(U.recA, 'aal2', `select private.audit('x.y', $1, 'gym', $1)`, [gA])))?.includes('permission denied'), 'un usuario no escribe auditoría a mano');
+
+const priceId = (await as(U.ownerA, 'aal2', `select public.set_plan_price($1,$2,12345.67,current_date + 60) id`, [gA, monthly])).rows[0].id;
+ok(!!priceId, 'set_plan_price devuelve el id del precio');
+ok((await db.query(`select count(*)::int n from public.audit_logs where action='plan.price_set' and target_id=$1`, [priceId])).rows[0].n === 1, 'y queda auditado');
+ok((await err(() => as(U.ownerA, 'aal2', `select public.set_plan_price($1,$2,12000,current_date + 3)`, [gA, monthly])))?.includes('PRICE_IN_LEAD_WINDOW'), 'set_plan_price respeta la ventana de emisión');
+ok((await err(() => as(U.ownerA, 'aal2', `select public.set_plan_price($1,$2,10000000000,current_date + 61)`, [gA, monthly])))?.includes('INVALID_INPUT'), 'set_plan_price acota el monto');
+
+ok((await err(() => as(U.recA, 'aal2', `select public.reveal_member_contact($1,$2,null)`, [gA, m1id])))?.includes('INVALID_INPUT'), 'revelar un contacto sin decir cuál se rechaza');
+ok((await err(() => as(U.ownerB, 'aal1', `select public.set_my_phone('v1:k:n:c:t',null,null)`)))?.includes('INVALID_INPUT'), 'set_my_phone con nulos da INVALID_INPUT');
+const nullRound = (await as(U.ownerA, 'aal2', `select public.preview_price_increase($1,array[$2]::uuid[],10,current_date + 20,null) r`, [gA, monthly])).rows[0].r;
+ok(nullRound[0].new_amount != null, 'la vista previa con redondeo nulo calcula el monto');
+const nullRoundSaved = (await as(U.ownerA, 'aal2', `select public.schedule_price_increase($1,array[$2]::uuid[],10,current_date + 90,null,false) r`, [gA, monthly])).rows[0].r;
+ok(nullRoundSaved[0].new_amount != null, 'y el aumento con redondeo nulo se guarda con monto');
+
+for (const t of ['audit_logs', 'saas_payments', 'gym_status_events'])
+  ok((await err(() => db.query(`truncate public.${t} cascade`)))?.includes('IMMUTABLE_ROW'), t + ' no se vacía con TRUNCATE');
+
+const archivedMember = await newMember('Archivada con invitación');
+const archivedToken = (await as(U.recA, 'aal2', `select public.create_member_invite($1,$2) t`, [gA, archivedMember])).rows[0].t;
+await as(U.recA, 'aal2', `select public.archive_gym_member($1,$2,'se dio de baja')`, [gA, archivedMember]);
+ok((await err(() => as(U.ownerB, 'aal1', `select public.accept_member_invite($1)`, [archivedToken])))?.includes('TOKEN_INVALID'), 'la invitación de una ficha archivada ya no vincula');
+
+await db.query(`update public.memberships set paused_from = current_date - 20, paused_until = current_date - 10 where id=$1`, [pauseMs]);
+await as(U.recA, 'aal2', `select public.pause_membership($1,$2,current_date + 50,current_date + 60)`, [gA, pauseMs]);
+ok((await db.query(`select paused_from = current_date + 50 as ok from public.memberships where id=$1`, [pauseMs])).rows[0].ok === true, 'una pausa ya terminada no bloquea la siguiente');
+await db.query(`update public.memberships set paused_from = current_date - 1, paused_until = current_date + 5 where id=$1`, [pauseMs]);
+ok((await err(() => as(U.recA, 'aal2', `select public.pause_membership($1,$2,current_date + 50,current_date + 60)`, [gA, pauseMs])))?.includes('ALREADY_EXISTS'), 'una pausa en curso no se pisa');
 
 console.log(`\n${pass} OK, ${fail} fallas`);
 process.exit(fail ? 1 : 0);
