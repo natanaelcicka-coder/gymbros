@@ -1,7 +1,7 @@
 'use server';
 
 import Papa from 'papaparse';
-import { protectEmail, protectPhone } from '@gymbros/crypto';
+import { protectEmail, protectPhone, rethrowConfigError } from '@gymbros/crypto';
 import { createClient } from '@/lib/supabase/server';
 import { toUserError } from '@/lib/errors';
 
@@ -115,12 +115,14 @@ export async function previewImportAction(_prev: ImportState, formData: FormData
     let emailValues: { encrypted: string; hmac: string; hint: string } | null = null;
     try {
       if (phone) phoneValues = protectPhone(phone);
-    } catch {
+    } catch (error) {
+      rethrowConfigError(error);
       /* queda sin teléfono: la vista previa lo marca como "sin_contacto" si tampoco hay email */
     }
     try {
       if (email) emailValues = protectEmail(email);
-    } catch {
+    } catch (error) {
+      rethrowConfigError(error);
       /* idem */
     }
     const planName = mapping.plan ? (row[mapping.plan] ?? '').trim().toLowerCase() : '';

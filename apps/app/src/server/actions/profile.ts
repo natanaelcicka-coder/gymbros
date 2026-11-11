@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { homeFor, onboardingSchema, safeNextPath } from '@gymbros/core';
-import { protectPhone } from '@gymbros/crypto';
+import { protectPhone, rethrowConfigError } from '@gymbros/crypto';
 import { createClient } from '@/lib/supabase/server';
 import { toUserError } from '@/lib/errors';
 import { getWorkspaces } from '@/server/workspaces';
@@ -36,7 +36,8 @@ export async function completeOnboarding(_prev: OnboardingState, formData: FormD
   let phone: { encrypted: string; hmac: string; hint: string };
   try {
     phone = protectPhone(parsed.data.phone);
-  } catch {
+  } catch (error) {
+    rethrowConfigError(error);
     return { error: 'Revisá el número.', field: 'phone' };
   }
 
@@ -104,7 +105,8 @@ export async function changePhoneAction(_prev: ProfileState, formData: FormData)
   let phone: { encrypted: string; hmac: string; hint: string };
   try {
     phone = protectPhone(value(formData, 'phone'));
-  } catch {
+  } catch (error) {
+    rethrowConfigError(error);
     return { error: 'Revisá el número.' };
   }
   if (!password) return { error: 'Escribí tu contraseña para cambiarlo.' };

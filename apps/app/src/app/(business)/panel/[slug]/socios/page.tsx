@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { blindIndex, normalizePhone } from '@gymbros/crypto';
+import { blindIndex, normalizePhone, rethrowConfigError } from '@gymbros/crypto';
 import { formatMemberNumber, formatMoney } from '@gymbros/core';
 import { Button, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@gymbros/ui';
 import { AccessBadge } from '@/components/access-badge';
@@ -32,7 +32,8 @@ const PAGE_SIZE = 30;
 function asPhoneHmac(query: string): string | null {
   try {
     return blindIndex(normalizePhone(query).indexKey);
-  } catch {
+  } catch (error) {
+    rethrowConfigError(error);
     return null;
   }
 }

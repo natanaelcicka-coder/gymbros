@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
+  CryptoConfigError,
   _resetKeyRing,
   blindIndex,
   decryptField,
@@ -11,6 +12,7 @@ import {
   normalizeEmail,
   normalizePhone,
   protectPhone,
+  rethrowConfigError,
 } from './index';
 
 const k1 = randomBytes(32).toString('base64');
@@ -51,6 +53,16 @@ describe('crypto', () => {
     process.env.FIELD_ENC_KEYS = `{"k1":"${k1}"`;
     _resetKeyRing();
     expect(() => encryptField('x', 'phone')).toThrow(/^crypto: FIELD_ENC_KEYS no es un JSON válido$/);
+  });
+
+  it('claves mal cargadas: se distinguen de un teléfono inválido', () => {
+    process.env.FIELD_ENC_KEYS = '{"k1":"corta"}';
+    _resetKeyRing();
+    expect(() => protectPhone('11 2345-6789')).toThrow(CryptoConfigError);
+    expect(() => rethrowConfigError(new Error('INVALID_PHONE'))).not.toThrow();
+    setEnv('k1', { k1 });
+    expect(() => protectPhone('123')).not.toThrow(CryptoConfigError);
+    expect(() => protectPhone('123')).toThrow();
   });
 
   it('rechaza descifrar con otro propósito (no se puede mover un cifrado de columna)', () => {

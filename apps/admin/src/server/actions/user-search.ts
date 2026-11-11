@@ -1,6 +1,6 @@
 'use server';
 
-import { blindIndex, decryptField, normalizePhone } from '@gymbros/crypto';
+import { blindIndex, decryptField, normalizePhone, rethrowConfigError } from '@gymbros/crypto';
 import { z } from 'zod';
 import { requirePlatformStaff } from '@/server/guard';
 
@@ -37,7 +37,8 @@ export async function searchUserAction(_prev: UserSearchState, formData: FormDat
   } else {
     try {
       args = { p_phone_hmac: blindIndex(normalizePhone(term).indexKey) };
-    } catch {
+    } catch (error) {
+      rethrowConfigError(error);
       return { error: 'Ese teléfono no es válido (usá +54 9 11 … o 11 …).' };
     }
   }

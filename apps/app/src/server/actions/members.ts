@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
-import { decryptField, normalizeEmail, protectEmail, protectPhone } from '@gymbros/crypto';
+import { decryptField, normalizeEmail, protectEmail, protectPhone, rethrowConfigError } from '@gymbros/crypto';
 import { createClient } from '@/lib/supabase/server';
 import { toUserError } from '@/lib/errors';
 
@@ -45,7 +45,8 @@ export async function createMemberAction(_prev: MemberFormState, formData: FormD
   let email: { encrypted: string; hmac: string; hint: string } | null = null;
   try {
     if (parsed.data.phone) phone = protectPhone(parsed.data.phone);
-  } catch {
+  } catch (error) {
+    rethrowConfigError(error);
     return { error: 'Revisá el número.' };
   }
   try {
@@ -53,7 +54,8 @@ export async function createMemberAction(_prev: MemberFormState, formData: FormD
       const normalized = normalizeEmail(parsed.data.email);
       email = protectEmail(normalized.email);
     }
-  } catch {
+  } catch (error) {
+    rethrowConfigError(error);
     return { error: 'Revisá el email.' };
   }
   if (!phone && !email) return { error: 'Cargá un teléfono o un email para poder identificarlo.' };
