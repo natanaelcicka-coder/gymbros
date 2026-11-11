@@ -310,7 +310,7 @@ export default async function MemberPage({ params }: { params: Promise<{ slug: s
                 ))}
               </TableBody>
             </Table>
-            {member.credit && Number(member.credit) > 0 && (
+            {member.credit != null && Number(member.credit) > 0 && (
               <p className="mt-2 text-sm">Saldo a favor: {formatMoney(member.credit)}</p>
             )}
           </CardContent>
