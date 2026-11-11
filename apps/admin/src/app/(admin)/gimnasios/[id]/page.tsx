@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { formatDate, formatMoney } from '@gymbros/core';
+import { formatDate, formatDateTime, formatMoney } from '@gymbros/core';
+import { Card, CardContent, CardHeader, CardTitle } from '@gymbros/ui';
 import { requirePlatformStaff } from '@/server/guard';
 import { GymActions } from './gym-actions';
 
@@ -22,8 +23,51 @@ type Detail = {
   max_active_members: number | null;
   staff_count: number;
   branch_count: number;
+  timezone: string;
+  created_at: string;
+  city: string | null;
+  currency: string;
+  listed: boolean;
+  join_from_search: boolean;
+  has_logo: boolean;
+  member_records_active: number;
+  member_records_archived: number;
+  members_linked: number;
+  members_new_30d: number;
+  checkins_7d: number;
+  checkins_30d: number;
+  last_checkin_at: string | null;
+  join_requests_pending: number;
+  active_plans: number;
+  staff_by_role: { owner: number; reception: number; trainer: number };
+  last_activity_at: string | null;
   invoices: { id: string; period_start: string; amount: string; status: string; due_date: string }[];
 };
+
+function InfoCard({ title, rows }: { title: string; rows: [string, React.ReactNode][] }) {
+  return (
+    <Card className="gap-3 py-4">
+      <CardHeader className="px-4">
+        <CardTitle>
+          <h2>{title}</h2>
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="px-4">
+        <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-sm">
+          {rows.map(([label, value]) => (
+            <div key={label} className="contents">
+              <dt className="text-muted-foreground">{label}</dt>
+              <dd className="text-right font-medium">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      </CardContent>
+    </Card>
+  );
+}
+
+const yesNo = (value: boolean) => (value ? 'Sí' : 'No');
+const when = (value: string | null) => (value ? formatDateTime(value) : 'Nunca');
 
 export default async function GymDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -48,19 +92,68 @@ export default async function GymDetailPage({ params }: { params: Promise<{ id: 
         </p>
       </div>
 
-      <section className="grid gap-1 text-sm">
-        <p>
-          Socios activos: {gym.active_members}
-          {gym.max_active_members ? ` de ${gym.max_active_members}` : ' (sin límite)'} · Equipo: {gym.staff_count} ·
-          Sucursales: {gym.branch_count}
-        </p>
-        <p>
-          Precio mensual: {formatMoney(gym.price_override ?? gym.monthly_price)}
-          {gym.price_override && ' (precio especial)'}
-        </p>
-        {gym.trial_ends_on && <p>Prueba hasta: {formatDate(gym.trial_ends_on)}</p>}
-        {gym.current_period_end && <p>Período hasta: {formatDate(gym.current_period_end)}</p>}
-      </section>
+      {/* Solo conteos y datos del gimnasio: nunca montos ni datos personales de los socios. */}
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <InfoCard
+          title="Suscripción a GymBrOS"
+          rows={[
+            ['Plan', `${gym.plan_name} (${gym.subscription_status})`],
+            [
+              'Precio mensual',
+              `${formatMoney(gym.price_override ?? gym.monthly_price)}${gym.price_override ? ' (precio especial)' : ''}`,
+            ],
+            ['Prueba hasta', gym.trial_ends_on ? formatDate(gym.trial_ends_on) : '—'],
+            ['Período hasta', gym.current_period_end ? formatDate(gym.current_period_end) : '—'],
+            ['Alta en GymBrOS', formatDateTime(gym.created_at)],
+          ]}
+        />
+        <InfoCard
+          title="Socios"
+          rows={[
+            [
+              'Activos con plan',
+              `${gym.active_members}${gym.max_active_members ? ` de ${gym.max_active_members}` : ' (sin límite)'}`,
+            ],
+            ['Fichas activas', gym.member_records_active],
+            ['Fichas archivadas', gym.member_records_archived],
+            ['Con la app vinculada', gym.members_linked],
+            ['Altas en 30 días', gym.members_new_30d],
+            ['Pedidos de ingreso pendientes', gym.join_requests_pending],
+          ]}
+        />
+        <InfoCard
+          title="Actividad"
+          rows={[
+            ['Check-ins en 7 días', gym.checkins_7d],
+            ['Check-ins en 30 días', gym.checkins_30d],
+            ['Último check-in', when(gym.last_checkin_at)],
+            ['Última acción del equipo', when(gym.last_activity_at)],
+          ]}
+        />
+        <InfoCard
+          title="Equipo y estructura"
+          rows={[
+            ['Equipo activo', gym.staff_count],
+            ['Dueños', gym.staff_by_role.owner],
+            ['Recepción', gym.staff_by_role.reception],
+            ['Entrenadores', gym.staff_by_role.trainer],
+            ['Sucursales', gym.branch_count],
+            ['Planes que ofrece', gym.active_plans],
+          ]}
+        />
+        <InfoCard
+          title="Perfil público"
+          rows={[
+            ['Usuario', `@${gym.slug}`],
+            ['Ciudad', gym.city ?? '—'],
+            ['Aparece en el buscador', yesNo(gym.listed)],
+            ['Acepta pedidos desde el buscador', yesNo(gym.join_from_search)],
+            ['Logo cargado', yesNo(gym.has_logo)],
+            ['Moneda', gym.currency],
+            ['Zona horaria', gym.timezone],
+          ]}
+        />
+      </div>
 
       <section className="grid gap-2">
         <h2 className="text-lg font-medium">Acciones</h2>
@@ -76,7 +169,7 @@ export default async function GymDetailPage({ params }: { params: Promise<{ id: 
         {gym.invoices.length === 0 ? (
           <p className="text-sm text-muted-foreground">Todavía no hay facturas.</p>
         ) : (
-          <table className="w-full text-sm">
+          <table className="block w-full overflow-x-auto text-sm sm:table">
             <thead>
               <tr className="border-b text-left">
                 <th className="p-2">Período</th>

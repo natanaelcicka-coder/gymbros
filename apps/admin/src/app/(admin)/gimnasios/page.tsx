@@ -12,6 +12,7 @@ type Row = {
   plan_code: string;
   saas_status: string;
   active_members: number;
+  max_active_members: number | null;
   created_at: string;
 };
 
@@ -70,7 +71,10 @@ export default async function GymsPage({ searchParams }: { searchParams: Promise
                 <td className="p-2">
                   {row.plan_code} · {row.saas_status}
                 </td>
-                <td className="p-2">{row.active_members}</td>
+                <td className="p-2">
+                  {row.active_members}
+                  {row.max_active_members ? ` de ${row.max_active_members}` : ''}
+                </td>
               </tr>
             ))}
           </tbody>
