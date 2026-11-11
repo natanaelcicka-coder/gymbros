@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
-import { homeFor, onboardingSchema } from '@gymbros/core';
+import { homeFor, onboardingSchema, safeNextPath } from '@gymbros/core';
 import { protectPhone } from '@gymbros/crypto';
 import { createClient } from '@/lib/supabase/server';
 import { toUserError } from '@/lib/errors';
@@ -58,7 +58,9 @@ export async function completeOnboarding(_prev: OnboardingState, formData: FormD
   });
   if (contact.error) return { error: toUserError(contact.error).message, field: 'phone' };
 
-  redirect(homeFor(await getWorkspaces()));
+  // El dueño que viene de "Soy dueño" sigue a crear su gimnasio; el resto, a su inicio.
+  const next = safeNextPath(field(formData, 'next'), '');
+  redirect(next || homeFor(await getWorkspaces()));
 }
 
 // ---------------------------------------------------------------------------

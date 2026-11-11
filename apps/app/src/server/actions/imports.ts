@@ -24,6 +24,7 @@ export type ImportState = {
     skipped: number;
     linked: number;
     limit_reached: number;
+    no_plan?: number;
   };
   step?: 'map' | 'preview' | 'done';
 };

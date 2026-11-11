@@ -17,6 +17,8 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // La "N" flotante de Next en desarrollo tapa la landing; en producción nunca aparece.
+  devIndicators: false,
   transpilePackages: ['@gymbros/core', '@gymbros/crypto', '@gymbros/db', '@gymbros/ui'],
   // El apto físico se sube como archivo (≤ 5 MB) dentro de una Server Action.
   experimental: { serverActions: { bodySizeLimit: '6mb' } },

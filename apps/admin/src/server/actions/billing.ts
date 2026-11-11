@@ -1,7 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { toAmountString } from '@gymbros/core';
+import { gymToday, toAmountString } from '@gymbros/core';
 import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
 
@@ -12,6 +12,7 @@ const HUMAN: Record<string, string> = {
   NOT_FOUND: 'No encontramos esa factura o gimnasio.',
   ALREADY_EXISTS: 'Ya hay una factura para ese período.',
   ALREADY_VOIDED: 'Esa factura ya estaba anulada.',
+  PAYMENT_EXCEEDS_BALANCE: 'El pago supera el saldo de la factura.',
   FORBIDDEN: 'Tu rol no puede hacer esta acción.',
   MFA_REQUIRED: 'Volvé a verificar el segundo factor.',
 };
@@ -88,7 +89,7 @@ export async function invoiceAction(_prev: BillingState, formData: FormData): Pr
       p_invoice_id: invoiceId,
       p_amount: amount as unknown as number,
       p_method: parsed.data.medio,
-      p_paid_at: (parsed.data.fecha || new Date().toISOString().slice(0, 10)) as unknown as string,
+      p_paid_at: (parsed.data.fecha || gymToday()) as unknown as string,
       p_reference: (parsed.data.referencia || null) as unknown as string,
       p_idempotency_key: parsed.data.clave,
     }));

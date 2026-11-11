@@ -1505,6 +1505,63 @@ ok(!('phone_hint' in card) && !('balance' in card), 'el carnet no trae teléfono
 ok((await err(() => as(joiner, 'aal1', `select public.get_my_member_card($1)`, [gB])))?.includes('FORBIDDEN'), 'no hay carnet de un gimnasio donde no es socio');
 ok((await err(() => as(U.ownerA, 'aal2', `select public.get_my_member_card($1)`, [gA])))?.includes('FORBIDDEN'), 'ni el dueño puede pedir el carnet de otro');
 
+// Landing editable desde la Admin
+ok((await as(U.admin, 'aal2', `select private.is_platform_superadmin() v`)).rows[0].v === true, 'el superadmin con MFA puede escribir el bucket de la landing');
+ok((await as(U.admin, 'aal1', `select private.is_platform_superadmin() v`)).rows[0].v === false, 'sin MFA no');
+ok((await as(finUser, 'aal2', `select private.is_platform_superadmin() v`)).rows[0].v === false, 'finanzas no');
+ok((await as(U.ownerA, 'aal2', `select private.is_platform_superadmin() v`)).rows[0].v === false, 'un dueño de gimnasio no');
+await as(U.admin, 'aal2', `select public.admin_landing_published(3)`);
+ok((await db.query(`select count(*)::int n from public.audit_logs where action='admin.landing_publish' and actor_id=$1`, [U.admin])).rows[0].n === 1, 'cada publicación queda auditada');
+ok((await err(() => as(finUser, 'aal2', `select public.admin_landing_published(0)`)))?.includes('FORBIDDEN'), 'finanzas no publica la landing');
+ok((await err(() => as(U.admin, 'aal1', `select public.admin_landing_published(0)`)))?.includes('MFA_REQUIRED'), 'publicar pide MFA');
+ok((await err(() => as(U.admin, 'aal2', `select public.admin_landing_published(-1)`)))?.includes('INVALID_INPUT'), 'el conteo de imágenes se valida');
+
+// Arreglos de la auditoría del 11/11/2026
+await db.query(`update public.gyms set status='active' where id=$1`, [gA]);
+await db.query(`update public.gym_settings set invoice_lead_days=7 where gym_id=$1`, [gA]);
+const { randomBytes } = await import('node:crypto');
+const newMember = async (name) =>
+  (await as(U.recA, 'aal2', `select public.create_gym_member($1,$2,'v1:k:n:c:t',$3,'12') r`, [gA, name, randomBytes(32).toString('hex')])).rows[0].r.gym_member_id;
+const liveInvoices = async (ms) =>
+  (await db.query(`select count(*)::int n from public.invoices where membership_id=$1 and voided_at is null`, [ms])).rows[0].n;
+
+const fixedPlan = (await as(U.ownerA, 'aal2', `select public.create_gym_plan($1,'Día 1',null,'month',1,'fixed_day',1,20000,current_date) id`, [gA])).rows[0].id;
+const fixedMs = (await as(U.recA, 'aal2', `select public.create_membership($1,$2,$3,current_date) id`, [gA, await newMember('Día fijo'), fixedPlan])).rows[0].id;
+ok((await liveInvoices(fixedMs)) >= 1, 'un plan de día fijo creado hoy da de alta y emite la primera cuota');
+
+const monthly = (await as(U.ownerA, 'aal2', `select public.create_gym_plan($1,'Mensual auditoría',null,'month',1,'start_date',null,10000,current_date - 30) id`, [gA])).rows[0].id;
+const cancelMs = (await as(U.recA, 'aal2', `select public.create_membership($1,$2,$3,current_date - 25) id`, [gA, await newMember('Se va'), monthly])).rows[0].id;
+ok((await liveInvoices(cancelMs)) === 2, 'con 7 días de anticipación ya salió la cuota del período siguiente');
+await as(U.recA, 'aal2', `select public.cancel_membership($1,$2,current_date,'se mudó')`, [gA, cancelMs]);
+ok((await liveInvoices(cancelMs)) === 1, 'la baja anula la cuota sin pagos del período siguiente y deja la del período en curso');
+const pauseMs = (await as(U.recA, 'aal2', `select public.create_membership($1,$2,$3,current_date - 25) id`, [gA, await newMember('Se pausa'), monthly])).rows[0].id;
+await as(U.recA, 'aal2', `select public.pause_membership($1,$2,current_date + 1,current_date + 40)`, [gA, pauseMs]);
+ok((await liveInvoices(pauseMs)) === 1, 'la pausa anula la cuota ya emitida de un período que cae adentro');
+
+ok((await err(() => as(U.ownerA, 'aal2', `select public.schedule_price_increase($1,array[$2]::uuid[],10,current_date + 3,1,false)`, [gA, monthly])))?.includes('PRICE_IN_LEAD_WINDOW'), 'un aumento dentro de la ventana de emisión se rechaza');
+ok((await err(() => as(U.ownerA, 'aal2', `select public.preview_price_increase($1,array[$2]::uuid[],10,current_date + 3,1)`, [gA, monthly])))?.includes('PRICE_IN_LEAD_WINDOW'), 'la vista previa también lo avisa');
+ok(!!(await as(U.ownerA, 'aal2', `select public.schedule_price_increase($1,array[$2]::uuid[],10,current_date + 8,1,false) r`, [gA, monthly])).rows[0].r, 'después de la ventana sí se programa');
+
+const bigNumber = await newMember('Número máximo');
+await as(U.ownerA, 'aal2', `select public.set_member_number($1,$2,9999999,'el de papel')`, [gA, bigNumber]);
+const afterMax = await newMember('Después del máximo');
+ok((await db.query(`select member_number from public.gym_members where id=$1`, [afterMax])).rows[0].member_number < 9999999, 'con el 9999999 cargado se puede seguir dando de alta');
+
+const oldDue = JSON.stringify([
+  { row: 1, display_name: 'Debe desde agosto', phone_hmac: randomBytes(32).toString('hex'), phone_enc: 'v1:k:n:c:t', phone_hint: '5555',
+    plan_id: monthly, next_due_date: '2001-08-01', decision: 'create' },
+  { row: 2, display_name: 'Al día', phone_hmac: randomBytes(32).toString('hex'), phone_enc: 'v1:k:n:c:t', phone_hint: '6666', decision: 'create' },
+]);
+const oldImport = (await as(U.recA, 'aal2', `select public.import_members_commit($1,gen_random_uuid(),$2::jsonb) r`, [gA, oldDue])).rows[0].r;
+ok(oldImport.created === 2 && oldImport.no_plan === 1, 'una fecha de pago vieja deja la ficha sin plan y no corta la importación: ' + JSON.stringify(oldImport));
+
+const smallInvoice = (await as(finUser, 'aal2', `select public.admin_issue_saas_invoice($1,'2001-05-01','2001-05-31','2001-06-10',1000) r`, [gA])).rows[0].r.invoice_id;
+ok((await err(() => as(finUser, 'aal2', `select public.admin_register_saas_payment($1,1500,'transfer',now(),null,gen_random_uuid())`, [smallInvoice])))?.includes('PAYMENT_EXCEEDS_BALANCE'), 'un pago SaaS no supera el saldo de la factura');
+ok((await as(finUser, 'aal2', `select public.admin_register_saas_payment($1,1000,'transfer',now(),null,gen_random_uuid()) r`, [smallInvoice])).rows[0].r.duplicate === false, 'el saldo exacto sí entra');
+
+const listed = (await as(finUser, 'aal2', `select public.admin_list_saas_invoices(null,null,200,0) r`)).rows[0].r;
+ok(listed.length > 1 && listed[0].due_date >= listed[listed.length - 1].due_date, 'las facturas SaaS salen de la más nueva a la más vieja');
+
 console.log(`\n${pass} OK, ${fail} fallas`);
 process.exit(fail ? 1 : 0);
 

@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
-import { formatDate, formatMoney } from '@gymbros/core';
+import { formatDate, formatMoney, invoiceStatusLabel } from '@gymbros/core';
 import { createClient } from '@/lib/supabase/server';
 import { MemberCard } from '@/components/member-card';
 import { getMyGyms } from '@/server/athlete';
@@ -48,7 +48,7 @@ export default async function GymPage({ params }: { params: Promise<{ slug: stri
                   {Number(invoice.balance) > 0 && Number(invoice.balance) !== Number(invoice.amount) && (
                     <span className="ml-2 text-muted-foreground">saldo {formatMoney(invoice.balance)}</span>
                   )}
-                  <span className="ml-2 text-muted-foreground">{invoice.status}</span>
+                  <span className="ml-2 text-muted-foreground">{invoiceStatusLabel(invoice.status)}</span>
                 </span>
               </li>
             ))}

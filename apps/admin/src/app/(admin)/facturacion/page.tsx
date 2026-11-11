@@ -48,8 +48,11 @@ export default async function BillingPage({
     supabase.rpc('admin_list_saas_invoices', {
       p_status: (estado || null) as unknown as string,
       p_overdue: vencidas === '1',
+      // atajo: las 200 más nuevas (el CSV trae todas); paginar cuando haga falta ver más atrás en pantalla.
+      p_limit: 200,
     }),
-    supabase.rpc('admin_list_gyms', {}),
+    // atajo: el desplegable muestra hasta 200 gimnasios, el tope de la RPC; pasado eso, cambiarlo por un buscador.
+    supabase.rpc('admin_list_gyms', { p_limit: 200 }),
   ]);
 
   const invoices = (invoicesResult.data as unknown as Invoice[] | null) ?? [];

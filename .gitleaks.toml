@@ -1,6 +1,10 @@
 # Gitleaks: además de las reglas de fábrica, los secretos propios de GymBrOS (AGENTS.md §2.9).
 title = "GymBrOS"
 
+# Sin esto gitleaks usa solo las reglas de abajo y deja pasar tokens de GitHub, claves privadas, etc.
+[extend]
+useDefault = true
+
 [[rules]]
 id = "gymbros-supabase-secret-key"
 description = "Secret key de Supabase"

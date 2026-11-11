@@ -31,7 +31,13 @@ function loadRing(env: NodeJS.ProcessEnv = process.env): KeyRing {
   if (!raw || !active || !index)
     throw new Error('crypto: faltan FIELD_ENC_KEYS, FIELD_ENC_ACTIVE_KEY o BLIND_INDEX_KEY');
 
-  const parsed = JSON.parse(raw) as Record<string, string>;
+  let parsed: Record<string, string>;
+  try {
+    parsed = JSON.parse(raw) as Record<string, string>;
+  } catch {
+    // El mensaje de JSON.parse cita el texto: con un error de tipeo, terminaría un pedazo de clave en los logs.
+    throw new Error('crypto: FIELD_ENC_KEYS no es un JSON válido');
+  }
   const keys = new Map<string, Buffer>();
   for (const [id, b64] of Object.entries(parsed)) {
     const key = Buffer.from(b64, 'base64');
@@ -75,7 +81,8 @@ export function decryptField(value: string, purpose: Purpose): string {
   const [, keyId, nonce, ct, tag] = parts as [string, string, string, string, string];
   const key = loadRing().keys.get(keyId);
   if (!key) throw new Error(`crypto: clave desconocida "${keyId}"`);
-  const decipher = createDecipheriv('aes-256-gcm', key, fromB64u(nonce));
+  // authTagLength: sin él, GCM acepta etiquetas recortadas (4 bytes) y es más fácil falsificar un valor.
+  const decipher = createDecipheriv('aes-256-gcm', key, fromB64u(nonce), { authTagLength: 16 });
   decipher.setAAD(aad(purpose));
   decipher.setAuthTag(fromB64u(tag));
   return Buffer.concat([decipher.update(fromB64u(ct)), decipher.final()]).toString('utf8');
@@ -112,7 +119,7 @@ export function decryptFile(blob: Buffer, purpose: Purpose = 'medical_file'): Bu
   let p = 5 + idLen;
   const nonce = blob.subarray(p, (p += 12));
   const tag = blob.subarray(p, (p += 16));
-  const decipher = createDecipheriv('aes-256-gcm', key, nonce);
+  const decipher = createDecipheriv('aes-256-gcm', key, nonce, { authTagLength: 16 });
   decipher.setAAD(aad(purpose));
   decipher.setAuthTag(tag);
   return Buffer.concat([decipher.update(blob.subarray(p)), decipher.final()]);

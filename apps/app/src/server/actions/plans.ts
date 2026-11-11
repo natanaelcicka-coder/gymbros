@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
-import { toAmountString } from '@gymbros/core';
+import { gymToday, toAmountString } from '@gymbros/core';
 import { createClient } from '@/lib/supabase/server';
 import { toUserError } from '@/lib/errors';
 
@@ -56,7 +56,7 @@ export async function createPlanAction(_prev: PlanState, formData: FormData): Pr
     p_billing_anchor: parsed.data.anchor,
     p_fixed_day: (parsed.data.anchor === 'fixed_day' ? Number(parsed.data.fixedDay ?? 0) : null) as unknown as number,
     p_amount: amount as unknown as number,
-    p_valid_from: new Date().toISOString().slice(0, 10),
+    p_valid_from: gymToday(),
   });
   if (error) return { error: toUserError(error).message };
 

@@ -2,3 +2,15 @@
 @import '@gymbros/ui/styles.css';
 
 @source "../../../../packages/ui/src";
+
+/* Entrada de los links del menú del celular (landing). */
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

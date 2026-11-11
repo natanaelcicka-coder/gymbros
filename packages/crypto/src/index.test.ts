@@ -41,6 +41,18 @@ describe('crypto', () => {
     expect(() => decryptField(parts.join(':'), 'phone')).toThrow();
   });
 
+  it('rechaza una etiqueta recortada', () => {
+    const parts = encryptField('hola', 'phone').split(':');
+    parts[4] = Buffer.from(parts[4]!, 'base64url').subarray(0, 4).toString('base64url');
+    expect(() => decryptField(parts.join(':'), 'phone')).toThrow();
+  });
+
+  it('un FIELD_ENC_KEYS mal escrito no cita la clave en el error', () => {
+    process.env.FIELD_ENC_KEYS = `{"k1":"${k1}"`;
+    _resetKeyRing();
+    expect(() => encryptField('x', 'phone')).toThrow(/^crypto: FIELD_ENC_KEYS no es un JSON válido$/);
+  });
+
   it('rechaza descifrar con otro propósito (no se puede mover un cifrado de columna)', () => {
     expect(() => decryptField(encryptField('x', 'phone'), 'email')).toThrow();
   });

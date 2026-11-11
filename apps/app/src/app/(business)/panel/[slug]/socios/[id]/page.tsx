@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { formatDate, formatMoney, memberTenure } from '@gymbros/core';
+import { formatDate, formatMoney, gymToday, invoiceStatusLabel, memberTenure } from '@gymbros/core';
 import {
   Card,
   CardContent,
@@ -75,7 +75,7 @@ export default async function MemberPage({ params }: { params: Promise<{ slug: s
   const member = data as unknown as Member;
   const canEdit = member.viewer_role === 'owner' || member.viewer_role === 'reception';
   const isOwner = member.viewer_role === 'owner';
-  const today = new Date().toISOString().slice(0, 10);
+  const today = gymToday();
   const activePlans = isOwner
     ? ((await supabase.from('gym_plans').select('id, name').eq('gym_id', gym.gym_id).eq('active', true).order('name'))
         .data ?? [])
@@ -98,7 +98,6 @@ export default async function MemberPage({ params }: { params: Promise<{ slug: s
     supabase.from('gym_members').select('member_number, created_at').eq('id', id).eq('gym_id', gym.gym_id).single(),
     supabase.from('memberships').select('start_date').eq('gym_member_id', id).order('start_date').limit(1),
   ]);
-  const gymToday = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' }).format(new Date());
   const sinceDate =
     firstMembership?.[0]?.start_date ??
     (numberRow
@@ -106,7 +105,7 @@ export default async function MemberPage({ params }: { params: Promise<{ slug: s
           new Date(numberRow.created_at),
         )
       : null);
-  const tenure = sinceDate ? memberTenure(sinceDate, gymToday) : null;
+  const tenure = sinceDate ? memberTenure(sinceDate, today) : null;
   // T61: la foto ayuda a la recepción a reconocer al socio. Si no subió ninguna, van las iniciales.
   const avatarUrl = member.linked ? ((await memberAvatarUrls(supabase, gym.gym_id, [id])).get(id) ?? null) : null;
 
@@ -279,7 +278,7 @@ export default async function MemberPage({ params }: { params: Promise<{ slug: s
                     <TableCell>{formatDate(invoice.due_date)}</TableCell>
                     <TableCell>{formatMoney(invoice.amount)}</TableCell>
                     <TableCell>{formatMoney(invoice.balance)}</TableCell>
-                    <TableCell>{invoice.status}</TableCell>
+                    <TableCell>{invoiceStatusLabel(invoice.status)}</TableCell>
                     <TableCell>
                       {isOwner && invoice.status !== 'void' && (
                         <InvoiceActions

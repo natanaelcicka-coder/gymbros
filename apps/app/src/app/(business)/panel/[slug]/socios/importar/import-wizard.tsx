@@ -94,6 +94,12 @@ export function ImportWizard({ gymId, slug }: { gymId: string; slug: string }) {
             Esas fichas se crearon igual, pero sin membresía. Pasate a un plan más grande para sumarles el plan.
           </p>
         )}
+        {(state.result.no_plan ?? 0) > 0 && (
+          <p className="text-sm text-muted-foreground">
+            {state.result.no_plan} quedaron sin plan porque «pagó hasta» es de hace más de 31 días (o el plan no tenía
+            precio a esa fecha). Asignáselo desde la ficha de cada socio.
+          </p>
+        )}
         <Button asChild>
           <Link href={`/panel/${slug}/socios`}>Ver socios</Link>
         </Button>

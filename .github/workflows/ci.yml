@@ -38,6 +38,50 @@ jobs:
       - run: supabase start
       - run: supabase db reset
       - run: supabase test db
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Concurrencia (dos conexiones reales)
+        run: node tools/db/concurrencia.mjs
+
+  e2e:
+    name: E2E (Playwright + axe)
+    # ubuntu-latest pasó a 26.04 y ahí Playwright no logra instalar las dependencias del navegador (apt sale con 100)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - run: pnpm install --frozen-lockfile
+      - run: supabase start
+      - name: Variables locales (claves de cifrado de un solo uso)
+        run: |
+          eval "$(supabase status -o env)"
+          ENC=$(openssl rand -base64 32); IDX=$(openssl rand -base64 32)
+          common="NEXT_PUBLIC_SUPABASE_URL=$API_URL
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$PUBLISHABLE_KEY
+          SUPABASE_SECRET_KEY=$SECRET_KEY
+          FIELD_ENC_KEYS={\"kci\":\"$ENC\"}
+          FIELD_ENC_ACTIVE_KEY=kci
+          BLIND_INDEX_KEY=$IDX"
+          printf '%s\nNEXT_PUBLIC_APP_URL=http://localhost:3000\nTERMS_VERSION=1\nPRIVACY_VERSION=1\n' "$common" | sed 's/^ *//' > apps/app/.env.local
+          printf '%s\nCF_ACCESS_TEAM_DOMAIN=http://127.0.0.1:3999\nCF_ACCESS_AUD=e2e\n' "$common" | sed 's/^ *//' > apps/admin/.env.local
+      - run: pnpm build
+      - name: Navegador de Playwright (reintenta si falla la red de apt)
+        run: for i in 1 2 3; do npx playwright install --with-deps chromium && exit 0; sleep 30; done; exit 1
+      - run: pnpm e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7
 
   database-pglite:
     name: Base de datos sin Docker (58 escenarios)
@@ -58,6 +102,10 @@ jobs:
   secrets:
     name: Secretos (gitleaks)
     runs-on: ubuntu-latest
+    # En un PR la acción lee sus commits y comenta los hallazgos: sin esto, "Resource not accessible by integration".
+    permissions:
+      contents: read
+      pull-requests: write
     steps:
       - uses: actions/checkout@v4
         with:

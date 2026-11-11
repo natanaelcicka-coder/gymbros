@@ -18,6 +18,8 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   transpilePackages: ['@gymbros/core', '@gymbros/db', '@gymbros/ui'],
+  // Las fotos de la landing (≤ 5 MB) llegan en una Server Action; el tope de fábrica es 1 MB.
+  experimental: { serverActions: { bodySizeLimit: '6mb' } },
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];
   },

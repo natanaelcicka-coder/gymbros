@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { gymToday } from '@gymbros/core';
 import { createClient } from '@/lib/supabase/server';
 import { SUPPORT_EMAIL } from '@/lib/support';
 import { getWorkspaces } from '@/server/workspaces';
@@ -69,7 +70,7 @@ export default async function RegisterPaymentPage({
         memberId={member.gym_member_id}
         memberName={member.display_name}
         debt={debt}
-        today={new Date().toISOString().slice(0, 10)}
+        today={gymToday()}
       />
     </div>
   );

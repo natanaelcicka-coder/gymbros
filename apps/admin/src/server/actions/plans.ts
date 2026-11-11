@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { toAmountString, toPositiveInteger } from '@gymbros/core';
 import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
+import { publishLanding, readLanding } from '@/server/landing';
 
 export type PlanState = { error?: string; ok?: string };
 
@@ -60,7 +61,13 @@ export async function savePlanAction(_prev: PlanState, formData: FormData): Prom
   if (error) return { error: HUMAN[error.message ?? ''] ?? 'No pudimos guardar el plan.' };
 
   revalidatePath('/planes');
-  return { ok: 'Plan guardado.' };
+  // La landing muestra los precios: se vuelve a publicar con los nuevos.
+  try {
+    await publishLanding(supabase, await readLanding(supabase));
+  } catch {
+    return { ok: 'Plan guardado, pero la landing no se actualizó. Publicala desde «Landing».' };
+  }
+  return { ok: 'Plan guardado. La landing muestra el precio nuevo en menos de un minuto.' };
 }
 
 export async function saveFeaturesAction(_prev: PlanState, formData: FormData): Promise<PlanState> {

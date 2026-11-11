@@ -34,7 +34,7 @@ export function MemberCard({ card }: { card: MemberCardData }) {
     <article
       aria-label={`Carnet de ${card.display_name} en ${card.gym_name}`}
       // min-w-0 y grid-cols-1: sin esto, un nombre largo ensancha el carnet en vez de cortarse.
-      className="grid min-w-0 grid-cols-1 gap-6 overflow-hidden rounded-3xl bg-primary px-6 pb-6 pt-5 text-primary-foreground shadow-lg"
+      className="grid min-w-0 grid-cols-1 gap-6 overflow-hidden rounded-3xl bg-primary p-6 text-primary-foreground shadow-lg"
     >
       <header className="flex items-center justify-between gap-4 border-b border-primary-foreground/15 pb-4">
         <span className="flex min-w-0 items-center gap-2.5">
@@ -76,7 +76,7 @@ export function MemberCard({ card }: { card: MemberCardData }) {
 
       <footer className="grid gap-3">
         {/* El semáforo va sobre fondo claro para que sus colores se lean igual que en el resto de la app. */}
-        <span className="w-fit rounded-full bg-background px-3 py-1.5">
+        <span className="flex w-fit items-center rounded-full bg-background px-3 py-1.5">
           <AccessBadge status={card.access_status} />
         </span>
         <details className="group rounded-2xl bg-primary-foreground/10 text-sm">

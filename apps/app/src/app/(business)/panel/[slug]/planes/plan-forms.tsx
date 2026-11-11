@@ -100,7 +100,7 @@ export function IncreaseForm({
             </label>
           ))}
         </fieldset>
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid gap-3 sm:grid-cols-3">
           <label className="grid gap-1.5 text-sm">
             Aumento %
             <input name="percent" defaultValue="8" inputMode="decimal" className="h-9 rounded-md border px-3" />

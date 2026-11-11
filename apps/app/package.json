@@ -30,7 +30,6 @@
   "devDependencies": {
     "@gymbros/config": "workspace:*",
     "@tailwindcss/postcss": "^4.3.4",
-    "@tailwindcss/turbopack": "^4",
     "@types/node": "^24.9.0",
     "@types/papaparse": "^5.5.2",
     "@types/qrcode": "^1.5.6",

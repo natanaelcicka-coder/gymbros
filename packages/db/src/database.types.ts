@@ -1708,6 +1708,12 @@ export type Database = {
         };
         Returns: Json;
       };
+      admin_landing_published: {
+        Args: {
+          p_images: number;
+        };
+        Returns: Json;
+      };
       admin_list_access_grants: {
         Args: never;
         Returns: Json;

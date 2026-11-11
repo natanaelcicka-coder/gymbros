@@ -10,7 +10,23 @@ Aplica las migraciones en PGlite (como `pnpm db:check`), carga los datos con `ge
 
 > **PGlite no es Supabase.** Corre Postgres compilado a WASM en un solo hilo: es entre 10 y 15 veces más lento que el motor nativo (ver la referencia de abajo). Los números de acá sirven para detectar consultas que explotan y para ver si el plan usa índices; **el veredicto de "menos de 300 ms" hay que darlo sobre Postgres real** (staging, cuando esté H-01).
 
-## Resultado de la última corrida (6/11/2026)
+## Veredicto en Postgres real (11/11/2026, Supabase local en Docker)
+
+| Consulta                              | Antes    | Ahora    | Meta   |
+| ------------------------------------- | -------- | -------- | ------ |
+| `search_gym_members`                  | 13 ms    | 13 ms    | 300 ms |
+| `list_debtors`                        | 169 ms   | 169 ms   | 300 ms |
+| `report_summary` (todo un año)        | ~410 ms  | ~135 ms  | 300 ms |
+| `job_emit_invoices` (5000 membresías) | 1,6 s    | 1,6 s    | 60 s   |
+
+**Las cuatro entran.** `report_summary` no entraba: recorría `invoice_balances` cuatro veces y filtraba fechas con
+`(x at time zone tz)::date`, que no usa índices. La migración `20261115000001_reporte_rapido.sql` hace una sola pasada por
+las cuotas y usa rangos `[desde, hasta)` en `timestamptz` sobre los índices `(gym_id, fecha)` que ya existían.
+Se comparó contra la versión anterior en tres rangos (un día, un mes y un año): mismo resultado.
+
+Docker corre en una PC de escritorio; Supabase (São Paulo) puede dar otros números, pero con margen de 2×.
+
+## Corrida en PGlite (6/11/2026, referencia)
 
 | Consulta                                     | PGlite   | Estimado nativo¹ |
 | -------------------------------------------- | -------- | ---------------- |
@@ -22,7 +38,6 @@ Aplica las migraciones en PGlite (como `pnpm db:check`), carga los datos con `ge
 
 ¹ Regla de tres contra la fila de referencia. Es una estimación gruesa, no una medición.
 
-Con ese orden de magnitud, las cuatro deberían entrar en el objetivo (300 ms, y el job en 60 s), pero **no está verificado**.
 
 ## Índices que ya existen y son los que importan
 
@@ -33,11 +48,8 @@ Con ese orden de magnitud, las cuatro deberían entrar en el objetivo (300 ms, y
 
 No se agregaron índices: `list_debtors` y `report_summary` agregan **todo** el gimnasio (60.000 cuotas), así que el recorrido completo es el plan esperado, y no apareció ningún `Seq Scan` sobre `gym_members` que se pueda evitar.
 
-## Qué hacer cuando haya staging
+## Si en producción algo pasa los 300 ms
 
-1. Correr el mismo SQL contra Postgres real con datos equivalentes.
-2. `EXPLAIN (ANALYZE, BUFFERS)` de las cuatro; anotar `Execution Time`.
-3. Si alguna pasa los 300 ms, mirar primero:
-   - `report_summary`: hoy hace cinco subconsultas sobre `invoice_balances`, y la vista vuelve a calcular los laterales en cada una. Candidato a pasar a un solo `CTE` con los totales del período.
-   - `list_debtors`: agrupa por socio; si molesta, un índice parcial `(gym_id, due_date) where due_date < current_date` no sirve (la fecha no es inmutable), pero sí materializar el vencido en una vista.
-4. Recién ahí, migración nueva con el índice (`create index concurrently` en producción).
+1. `EXPLAIN (ANALYZE, BUFFERS)` de la consulta en staging con datos equivalentes.
+2. `list_debtors` es la siguiente más pesada (agrupa todas las cuotas abiertas por socio): si molesta, materializar el vencido.
+3. Índices nuevos en una migración nueva (`create index concurrently` en producción).

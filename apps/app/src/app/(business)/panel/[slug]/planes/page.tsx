@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { formatMoney } from '@gymbros/core';
+import { formatMoney, gymToday } from '@gymbros/core';
 import { createClient } from '@/lib/supabase/server';
 import { getWorkspaces } from '@/server/workspaces';
 import { CreatePlanForm, IncreaseForm } from './plan-forms';
@@ -25,7 +25,7 @@ export default async function PlansPage({ params }: { params: Promise<{ slug: st
     supabase.from('gym_plan_prices').select('plan_id, amount, valid_from').eq('gym_id', gym.gym_id).order('valid_from'),
   ]);
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = gymToday();
   const byPlan = new Map<string, Price[]>();
   for (const price of prices.data ?? []) {
     const list = byPlan.get(price.plan_id) ?? [];

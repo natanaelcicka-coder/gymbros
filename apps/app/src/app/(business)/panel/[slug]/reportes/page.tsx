@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { formatMoney } from '@gymbros/core';
+import { formatMoney, gymToday } from '@gymbros/core';
 import { Card, CardContent, CardHeader, CardTitle } from '@gymbros/ui';
 import { createClient } from '@/lib/supabase/server';
 import { getWorkspaces } from '@/server/workspaces';
@@ -45,7 +45,7 @@ export default async function ReportsPage({
   const gym = workspace?.staff.find((s) => s.slug === slug);
   if (!gym || gym.role !== 'owner') notFound();
 
-  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' }).format(new Date());
+  const today = gymToday();
   const [year, month] = today.split('-').map(Number) as [number, number];
   const thisMonth = { from: `${today.slice(0, 7)}-01`, to: today };
   // Día 0 del mes en curso = último día del mes anterior.

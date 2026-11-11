@@ -112,6 +112,11 @@ export function formatMoney(amount: string | number): string {
   }).format(Number(amount));
 }
 
+/** La fecha de hoy ("2026-11-06") en la zona del gimnasio; en UTC después de las 21 ya sería mañana. */
+export function gymToday(now: Date = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' }).format(now);
+}
+
 /** "2026-11-06" o Date → "06/11/2026". Las fechas de negocio se leen en UTC. */
 export function formatDate(value: string | Date): string {
   const date = typeof value === 'string' ? new Date(`${value.slice(0, 10)}T12:00:00Z`) : value;
@@ -122,4 +127,9 @@ export function formatDate(value: string | Date): string {
     year: 'numeric',
     timeZone: 'UTC',
   }).format(date);
+}
+
+/** Estado de una cuota en palabras (la base guarda open/partial/paid/void). */
+export function invoiceStatusLabel(status: string): string {
+  return status === 'paid' ? 'pagada' : status === 'partial' ? 'pago parcial' : status === 'void' ? 'anulada' : 'abierta';
 }

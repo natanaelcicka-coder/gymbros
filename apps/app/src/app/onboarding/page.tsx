@@ -1,9 +1,11 @@
 import type { Metadata } from 'next';
+import { safeNextPath } from '@gymbros/core';
 import { OnboardingForm } from './onboarding-form';
 
 export const metadata: Metadata = { title: 'Tus datos' };
 
-export default function OnboardingPage() {
+export default async function OnboardingPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
+  const next = safeNextPath((await searchParams).next, '');
   return (
     <main className="mx-auto flex w-full max-w-sm flex-col gap-6 p-6">
       <div className="grid gap-1">
@@ -11,6 +13,7 @@ export default function OnboardingPage() {
         <p className="text-sm text-muted-foreground">Los usamos para identificarte ante tu gimnasio.</p>
       </div>
       <OnboardingForm
+        next={next}
         termsVersion={process.env.TERMS_VERSION ?? '2026-11-01'}
         privacyVersion={process.env.PRIVACY_VERSION ?? '2026-11-01'}
       />

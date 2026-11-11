@@ -12,6 +12,8 @@ export function CheckinKiosk({ gymId, branchId }: { gymId: string; branchId: str
   const [error, setError] = useState<string | null>(null);
   const [last, setLast] = useState<RecentCheckin | null>(null);
   const shownAt = useRef(0);
+  // El último ingreso visto, aparte de lo que está en pantalla: al borrarlo a los 6 s no se tiene que volver a mostrar.
+  const seen = useRef<string | null>(null);
 
   const refreshToken = useCallback(async () => {
     const result = await issueTokenAction(gymId, branchId);
@@ -33,14 +35,15 @@ export function CheckinKiosk({ gymId, branchId }: { gymId: string; branchId: str
       const rows = await recentCheckinsAction(branchId);
       const newest = rows[0];
       // Se muestra 6 s cada ingreso nuevo; el mismo no se repite.
-      if (newest && newest.created_at !== last?.created_at && Date.now() - shownAt.current > 6_000) {
+      if (newest && newest.created_at !== seen.current && Date.now() - shownAt.current > 6_000) {
+        seen.current = newest.created_at;
         shownAt.current = Date.now();
         setLast(newest);
         setTimeout(() => setLast(null), 6_000);
       }
     }, 2_000);
     return () => clearInterval(timer);
-  }, [branchId, last?.created_at]);
+  }, [branchId]);
 
   async function fullscreen() {
     if (document.fullscreenElement) await document.exitFullscreen();
@@ -53,7 +56,7 @@ export function CheckinKiosk({ gymId, branchId }: { gymId: string; branchId: str
   const Icon = last ? (ICONS[last.access_status as keyof typeof ICONS] ?? ICONS.red) : null;
 
   return (
-    <div className="grid min-h-screen place-items-center gap-6 bg-[#0b0f0c] p-6 text-center text-white">
+    <div className="grid min-h-screen place-items-center gap-6 bg-[#0b0b0b] p-6 text-center text-white">
       {last && Icon ? (
         <div className="grid gap-3">
           <Icon className={`mx-auto size-24 ${COLORS[last.access_status as keyof typeof COLORS] ?? COLORS.red}`} />
@@ -68,12 +71,14 @@ export function CheckinKiosk({ gymId, branchId }: { gymId: string; branchId: str
         </div>
       ) : qr ? (
         <div className="grid gap-3">
-          <p className="text-2xl">Escaneá para registrar tu ingreso</p>
+          <p className="text-2xl font-black uppercase tracking-tight">
+            Escaneá para <span className="text-brand">registrar tu ingreso</span>
+          </p>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={qr}
             alt="Código QR para el check-in"
-            className="mx-auto rounded-lg bg-white p-3"
+            className="mx-auto rounded-3xl bg-white p-4"
             width={320}
             height={320}
           />
@@ -83,7 +88,11 @@ export function CheckinKiosk({ gymId, branchId }: { gymId: string; branchId: str
         <p className="text-xl">{error ?? 'Generando el código…'}</p>
       )}
 
-      <button type="button" onClick={fullscreen} className="rounded-md border border-white/30 px-4 py-2 text-sm">
+      <button
+        type="button"
+        onClick={fullscreen}
+        className="rounded-full border border-white/30 px-5 py-2.5 text-sm font-bold hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+      >
         Pantalla completa
       </button>
     </div>

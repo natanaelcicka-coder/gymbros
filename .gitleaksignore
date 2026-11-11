@@ -1,0 +1,5 @@
+# Falsos positivos revisados a mano (11/11/2026). Ninguno es una credencial real.
+# Contraseña de las cuentas que el E2E crea en la base local de prueba.
+a5abd9cb6ee83ec9e25ad78e1a2ec2aa61a5e210:e2e/01-dueno-y-socio.spec.ts:generic-api-key:7
+# Token de Cloudflare Access falsificado a propósito: la prueba verifica que la Admin lo rechace.
+a5abd9cb6ee83ec9e25ad78e1a2ec2aa61a5e210:e2e/04-admin.spec.ts:generic-api-key:10
