@@ -137,7 +137,7 @@ export default async function Home() {
           </h1>
           <p className="mt-6 max-w-xl text-base leading-relaxed text-white/80 sm:text-lg">{c.hero.lead}</p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-            <Link href="/signup" className={`${BTN} ${LIME} hover:bg-[#d6f55c]`}>
+            <Link href="/signup?next=/panel/nuevo" className={`${BTN} ${LIME} hover:bg-[#d6f55c]`}>
               {c.hero.primaryCta} <ArrowRight aria-hidden className="size-4" />
             </Link>
             <Link href="/buscar" className={`${BTN} bg-white/10 text-white backdrop-blur hover:bg-white/20`}>
@@ -193,7 +193,7 @@ export default async function Home() {
               {c.dark.titleLead} <span className="text-[#c8f032]">{c.dark.titleAccent}</span>
             </h2>
             <p className="leading-relaxed text-white/75">{c.dark.text}</p>
-            <Link href="/signup" className={`${BTN} ${LIME} w-fit hover:bg-[#d6f55c]`}>
+            <Link href="/signup?next=/panel/nuevo" className={`${BTN} ${LIME} w-fit hover:bg-[#d6f55c]`}>
               {c.dark.cta} <ArrowRight aria-hidden className="size-4" />
             </Link>
           </div>
@@ -284,7 +284,7 @@ export default async function Home() {
                 <p className="flex items-center gap-2 text-sm font-medium text-[#4a4a46]">
                   <Users aria-hidden className="size-4" /> {p.members}
                 </p>
-                <Link href="/signup" className={`${BTN} bg-[#0b0b0b] text-white hover:bg-[#2a2a2a]`}>
+                <Link href="/signup?next=/panel/nuevo" className={`${BTN} bg-[#0b0b0b] text-white hover:bg-[#2a2a2a]`}>
                   Elegir {p.name}
                 </Link>
               </li>
@@ -323,7 +323,7 @@ export default async function Home() {
             </h2>
             <p className="max-w-md leading-relaxed text-white/75">{c.closing.text}</p>
             <div className="flex flex-col gap-3 sm:flex-row">
-              <Link href="/signup" className={`${BTN} ${LIME} hover:bg-[#d6f55c]`}>
+              <Link href="/signup?next=/panel/nuevo" className={`${BTN} ${LIME} hover:bg-[#d6f55c]`}>
                 {c.closing.primaryCta} <ArrowRight aria-hidden className="size-4" />
               </Link>
               <Link href="/login" className={`${BTN} border border-white/25 text-white hover:bg-white/10`}>
@@ -362,7 +362,7 @@ export default async function Home() {
             </a>
           </nav>
         </div>
-        <p className="mx-auto mt-8 max-w-6xl border-t border-white/10 pt-6 text-xs text-white/40">© 2026 GymBrOS</p>
+        <p className="mx-auto mt-8 max-w-6xl border-t border-white/10 pt-6 text-xs text-white/60">© 2026 GymBrOS</p>
       </footer>
 
       {/* WhatsApp flotante: aparece cuando la Admin carga el número */}

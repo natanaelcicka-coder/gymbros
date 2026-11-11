@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { formatDate, formatMoney } from '@gymbros/core';
+import { formatDate, formatMoney, invoiceStatusLabel } from '@gymbros/core';
 import { getMyGyms } from '@/server/athlete';
 
 export const metadata: Metadata = { title: 'Mis cuotas' };
@@ -31,15 +31,7 @@ export default async function InvoicesPage() {
               <span>
                 Vence {formatDate(invoice.due_date)} · {formatMoney(invoice.balance)}{' '}
                 <span className="text-muted-foreground">
-                  (
-                  {invoice.status === 'paid'
-                    ? 'pagada'
-                    : invoice.status === 'partial'
-                      ? 'pago parcial'
-                      : invoice.status === 'void'
-                        ? 'anulada'
-                        : 'abierta'}
-                  )
+                  ({invoiceStatusLabel(invoice.status)})
                 </span>
               </span>
             </li>

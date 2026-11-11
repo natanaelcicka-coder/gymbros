@@ -128,3 +128,8 @@ export function formatDate(value: string | Date): string {
     timeZone: 'UTC',
   }).format(date);
 }
+
+/** Estado de una cuota en palabras (la base guarda open/partial/paid/void). */
+export function invoiceStatusLabel(status: string): string {
+  return status === 'paid' ? 'pagada' : status === 'partial' ? 'pago parcial' : status === 'void' ? 'anulada' : 'abierta';
+}

@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { formatDate, formatMoney, gymToday, memberTenure } from '@gymbros/core';
+import { formatDate, formatMoney, gymToday, invoiceStatusLabel, memberTenure } from '@gymbros/core';
 import {
   Card,
   CardContent,
@@ -278,7 +278,7 @@ export default async function MemberPage({ params }: { params: Promise<{ slug: s
                     <TableCell>{formatDate(invoice.due_date)}</TableCell>
                     <TableCell>{formatMoney(invoice.amount)}</TableCell>
                     <TableCell>{formatMoney(invoice.balance)}</TableCell>
-                    <TableCell>{invoice.status}</TableCell>
+                    <TableCell>{invoiceStatusLabel(invoice.status)}</TableCell>
                     <TableCell>
                       {isOwner && invoice.status !== 'void' && (
                         <InvoiceActions

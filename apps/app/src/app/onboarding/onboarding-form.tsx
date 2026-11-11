@@ -7,11 +7,20 @@ import { completeOnboarding, type OnboardingState } from '@/server/actions/profi
 
 const initial: OnboardingState = {};
 
-export function OnboardingForm({ termsVersion, privacyVersion }: { termsVersion: string; privacyVersion: string }) {
+export function OnboardingForm({
+  next,
+  termsVersion,
+  privacyVersion,
+}: {
+  next: string;
+  termsVersion: string;
+  privacyVersion: string;
+}) {
   const [state, action, pending] = useActionState(completeOnboarding, initial);
 
   return (
     <form action={action} className="grid gap-4">
+      <input type="hidden" name="next" value={next} />
       <div className="grid gap-1.5">
         <Label htmlFor="displayName">Tu nombre</Label>
         <Input id="displayName" name="displayName" autoComplete="name" required maxLength={80} />

@@ -1,6 +1,6 @@
 # Estado del proyecto (handoff)
 
-> Actualizado el 10/11/2026: arreglos de la revisión externa y T60–T63 (los hizo Claude; DeepSeek no estaba disponible). Manda `AGENTS.md` y `docs/implementacion-v1/`.
+> Actualizado el 11/11/2026: E2E, pgTAP, concurrencia, velocidad en Postgres real y rotación de claves probada, con Docker (H-02 ya resuelto). Manda `AGENTS.md` y `docs/implementacion-v1/`.
 
 ## Cómo retomar
 
@@ -8,11 +8,13 @@
 cd "D:\Claude Code\GymBrOS\app\gymbros"
 pnpm install
 pnpm lint && pnpm typecheck && pnpm test && pnpm build
-node tools/db/check.mjs        # 278 escenarios de base en PGlite (sin Docker)
+node tools/db/check.mjs        # 368 escenarios de base en PGlite (sin Docker)
+npx supabase start && npx supabase db reset && npx supabase test db   # pgTAP sobre Postgres real
+node tools/db/concurrencia.mjs # dos conexiones a la vez
+pnpm build && pnpm e2e         # Playwright + axe (necesita supabase start y apps/*/.env.local)
 ```
 
-Sin Docker no se puede correr `supabase db reset` / `supabase test db` (H-02 pendiente).
-Los pgTAP de guardias están escritos y los corre el CI.
+Las variables locales las arma `probar-local.cmd`; el CI las genera solo (job `e2e`).
 
 ## Fases
 
@@ -37,21 +39,23 @@ Los pgTAP de guardias están escritos y los corre el CI.
 | **F2 · T45** | ✅ `/` con `admin_overview` y `/operacion` con `admin_job_runs` y `admin_delivery_stats`; test de que ninguna `admin_*` lee el dinero de los socios. |
 | **Pre-piloto · T50** | ✅ Acceso de emergencia: abrir/cerrar con motivo, tope de 60 minutos, aviso a los dueños y teléfono revelado solo con acceso vigente (auditado). |
 | **Pre-piloto · T52** | ✅ Revisión de seguridad en `docs/seguridad/revision-pre-piloto.md`: CSP sin `unsafe-eval`, rate limits, logs sin datos personales, cookies con `Secure` en producción y `pnpm audit` que corta en alto. `HttpOnly` queda en false (lo explicamos ahí). |
-| **Pre-piloto · T56** | ✅ `docs/operacion/`: rotación de claves (`pnpm rotate-keys`, reanudable), backup/restore, incidentes, alta de equipo y facturación SaaS. El script no se probó contra una base real. |
-| **Pre-piloto · T53** | 🟡 Revisión de accesibilidad de código en `docs/accesibilidad/`: labels, ícono+texto en el semáforo, alt del QR y "Saltar al contenido" en panel y Admin. Falta axe y teclado (van con T51). |
-| **Pre-piloto · T54** | 🟡 Seed de carga (`pnpm db:carga`: 5000 socios, 60.000 cuotas, 200.000 check-ins) con `EXPLAIN ANALYZE` en PGlite y estimación nativa en `docs/rendimiento/`. **Sin veredicto**: los 300 ms se miden en Postgres real. |
+| **Pre-piloto · T56** | ✅ `docs/operacion/`: rotación de claves (`pnpm rotate-keys`, reanudable), backup/restore, incidentes, alta de equipo y facturación SaaS. Rotación **probada contra Supabase local** (11/11): 900 valores en lotes, `--dry-run` no escribe, la segunda corrida recifra 0 y todo descifra con la clave nueva. |
+| **Pre-piloto · T53** | ✅ axe en 15 pantallas dentro de los E2E sin violaciones serias ni críticas (arregló el contraste del pie de la landing) y test de teclado del panel. Falta zoom 200 % y lector de pantalla real (`docs/accesibilidad/`). |
+| **Pre-piloto · T54** | ✅ Medido en Postgres real (`pnpm db:carga -- --local`): búsqueda 13 ms, morosos 169 ms, reporte 135 ms (era 410: `20261115000001_reporte_rapido.sql`), job de cuotas 1,6 s. Ver `docs/rendimiento/`. |
 | **Revisión externa (10/11)** | ✅ Arreglos 1–13 en `20261112000001`: filtros de socios en SQL, bloqueos en anulaciones y pagos SaaS, apto en su carpeta, auditoría de la Admin (además fallaba siempre por columnas inexistentes), tope en pedidos de ingreso, montos y límites de la Admin, CSV sin fórmulas, búsqueda de usuarios por POST y rotación de claves sin pisar cambios. |
 | **T60 · Número de socio** | ✅ Correlativo por gimnasio con trigger, `set_member_number`, búsqueda por #número, columna en la importación y "socio desde". |
 | **T61 · Foto de perfil** | ✅ Opcional, bucket privado `avatars`, sin EXIF (canvas + `lib/jpeg.ts`), URL firmada de 10 min. Sin probar contra Storage real. |
 | **T62 · @usuario y buscador** | ✅ `set_gym_handle` (30 días, reservados, alias 90 días), `search_gyms`, `request_join_by_handle`, logo en `gym-logos` y pestaña Perfil público. |
 | **T63 · Carnet** | ✅ `get_my_member_card` + `components/member-card.tsx` en /inicio y /g/[slug]. |
-| **Pre-piloto · T51/T55** | ⬜ E2E con Playwright y staging. **Bloqueados**: Docker (H-02) para E2E; infra y dominio (H-01) para staging. |
+| **Pre-piloto · T51** | ✅ 8 E2E con Playwright contra Supabase local + `next start` (`e2e/`, job `e2e` del CI): dueño de punta a punta + socio invitado con check-in por QR en dos navegadores, importación de CSV, aislamiento (11 URLs de A para el dueño B), teclado, Admin detrás de un Cloudflare Access falso con firma real + suspensión, y subidas a Storage (apto cifrado y foto). El token del QR se pide por RPC: decodificar la imagen pedía otra dependencia. |
+| **pgTAP (03 §6)** | ✅ 39 aserciones: guardias, aislamiento genérico (toda tabla con `gym_id` y toda RPC con `p_gym_id`), socio solo ve lo suyo, sin aal2 no ve nada, pagos (idempotencia, FIFO, saldo a favor, anulación, inmutabilidad). Concurrencia real en `tools/db/concurrencia.mjs`. No se portaron uno por uno los 368 escenarios: siguen en PGlite. |
+| **Arreglos que salieron de los E2E (11/11)** | ✅ Un dueño nuevo no podía crear su gimnasio (`/panel/nuevo` pasó al grupo `(alta)`, "logueado + MFA"); la landing manda a `/signup?next=/panel/nuevo`; el onboarding respeta `next`; `/i`, `/j` y `/equipo/aceptar` piden onboarding (antes se aceptaba sin términos); plantillas de mail locales con `token_hash` (confirmar en local fallaba); estado de cuota en español; "Primeros pasos" se tildan solos. |
+| **Pre-piloto · T55** | ⬜ Staging. **Bloqueado**: infra y dominio (H-01, H-03 a H-11). |
 
 ## Números al día
 
-- **278 escenarios** de base en verde, 61 tests unitarios, 2 apps compilando.
+- **368 escenarios** de base en PGlite, **39 aserciones pgTAP**, 4 de concurrencia, **8 E2E**, 101 tests unitarios, 2 apps compilando.
 - **68 RPC**; tipos generados con `pnpm db:types:local` (no requiere Docker).
-- 15 aserciones pgTAP de guardias en `supabase/tests/00_guardias.test.sql`.
 
 ## Trampas ya pagadas (no repetir)
 
@@ -66,7 +70,6 @@ Los pgTAP de guardias están escritos y los corre el CI.
 
 ## Pendientes que necesitan al dueño
 
-- **Docker Desktop** (H-02): Supabase local y pgTAP.
 - Claves reales: `FIELD_ENC_KEYS`, `BLIND_INDEX_KEY`, `CRON_SECRET`, `RESEND_API_KEY`, VAPID, Sentry.
 - Textos legales definitivos (`/legal/*` son provisorios: **no** aceptarlos en un piloto).
 

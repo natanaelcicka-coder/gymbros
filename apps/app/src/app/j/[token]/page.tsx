@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { requireProfile } from '@/server/workspaces';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/server';
 import { RequestJoinForm } from './request-form';
@@ -7,6 +8,7 @@ export const metadata: Metadata = { title: 'Ingresar a un gimnasio' };
 
 export default async function JoinPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
+  await requireProfile(`/j/${token}`);
   const supabase = await createClient();
   const { data, error } = await supabase.rpc('preview_join_link', { p_token: token });
   const gymName = (data as { gym_name?: string } | null)?.gym_name;

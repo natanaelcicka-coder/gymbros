@@ -5,8 +5,10 @@
 // ver el plan (¿usa índices?) y detectar consultas que explotan; el veredicto de los
 // 300 ms hay que darlo sobre Postgres real.
 //
-// Uso: pnpm db:carga
+// Uso: pnpm db:carga            (PGlite)
+//      pnpm db:carga --local    (Supabase local en Docker: el veredicto real; después, `supabase db reset`)
 import { PGlite } from '@electric-sql/pglite';
+import { execFileSync } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -19,24 +21,68 @@ const OWNER = '00000000-0000-0000-0000-0000000000c1';
 const MEMBERS = 5000;
 const PERIODS = 12;
 const CHECKINS = 40;
+const CLAIMS = JSON.stringify({ sub: OWNER, aal: 'aal2', role: 'authenticated' });
+const local = process.argv.includes('--local');
 
-const db = new PGlite();
-await db.exec(readFileSync(join(DOCS_SQL, 'prueba-rapida', 'stubs.sql'), 'utf8'));
-for (const file of readdirSync(MIGRATIONS)
-  .filter((f) => f.endsWith('.sql') && !f.includes('cron_storage') && !f.endsWith('_storage.sql'))
-  .sort()) {
-  await db.exec(readFileSync(join(MIGRATIONS, file), 'utf8'));
-}
-await db.exec(readFileSync(join(ROOT, 'supabase', 'seed.sql'), 'utf8'));
-
-async function as(sql, params = []) {
-  return db.transaction(async (tx) => {
-    await tx.query(`select set_config('request.jwt.claims', $1, true)`, [
-      JSON.stringify({ sub: OWNER, aal: 'aal2', role: 'authenticated' }),
-    ]);
-    await tx.query('set local role authenticated');
-    return tx.query(sql, params);
-  });
+let db, as;
+if (local) {
+  // Postgres real por psql dentro del contenedor. Los parámetros son constantes de este script, no entrada de usuarios.
+  const project = /^project_id\s*=\s*"([^"]+)"/m.exec(readFileSync(join(ROOT, 'supabase', 'config.toml'), 'utf8'))[1];
+  const psql = (sql) =>
+    execFileSync(
+      'docker',
+      ['exec', '-i', `supabase_db_${project}`, 'psql', '-U', 'postgres', '-Atq', '-v', 'ON_ERROR_STOP=1'],
+      {
+        input: sql,
+        encoding: 'utf8',
+        maxBuffer: 64 * 1024 * 1024,
+      },
+    );
+  const lit = (v) => (typeof v === 'number' ? String(v) : `'${String(v).replaceAll("'", "''")}'`);
+  // Un select vuelve como JSON; un explain, línea por línea; lo demás no devuelve filas.
+  const statement = (sql, params) => {
+    const text = sql.replace(/\$(\d+)/g, (_, i) => lit(params[i - 1]));
+    if (/^\s*explain/i.test(text))
+      return {
+        text,
+        parse: (out) =>
+          out
+            .trimEnd()
+            .split('\n')
+            .map((l) => ({ 'QUERY PLAN': l })),
+      };
+    if (/^\s*select/i.test(text))
+      return { text: `select coalesce(json_agg(t), '[]') from (${text}) t`, parse: (out) => JSON.parse(out) };
+    return { text, parse: () => [] };
+  };
+  db = {
+    query: async (sql, params = []) => {
+      const s = statement(sql, params);
+      return { rows: s.parse(psql(s.text + ';')) };
+    },
+  };
+  as = async (sql, params = []) => {
+    const s = statement(sql, params);
+    const out = psql(
+      `begin; set local request.jwt.claims = ${lit(CLAIMS)}; set local role authenticated;\n${s.text};\ncommit;`,
+    );
+    return { rows: s.parse(out) };
+  };
+} else {
+  db = new PGlite();
+  await db.exec(readFileSync(join(DOCS_SQL, 'prueba-rapida', 'stubs.sql'), 'utf8'));
+  for (const file of readdirSync(MIGRATIONS)
+    .filter((f) => f.endsWith('.sql') && !f.includes('cron_storage') && !f.endsWith('_storage.sql'))
+    .sort()) {
+    await db.exec(readFileSync(join(MIGRATIONS, file), 'utf8'));
+  }
+  await db.exec(readFileSync(join(ROOT, 'supabase', 'seed.sql'), 'utf8'));
+  as = (sql, params = []) =>
+    db.transaction(async (tx) => {
+      await tx.query(`select set_config('request.jwt.claims', $1, true)`, [CLAIMS]);
+      await tx.query('set local role authenticated');
+      return tx.query(sql, params);
+    });
 }
 
 await db.query(`insert into auth.users(id,email,email_confirmed_at) values ($1,'carga@x.com',now())`, [OWNER]);
@@ -121,5 +167,5 @@ console.log(
 );
 
 // Recordatorio para quien lea la salida: esto es WASM, no Postgres.
-console.log('\nRecordá: PGlite no es Supabase. El veredicto de "menos de 300 ms" va sobre Postgres real.');
+if (!local) console.log('\nRecordá: PGlite no es Supabase. El veredicto de "menos de 300 ms" va con --local.');
 process.exit(failed ? 1 : 0);

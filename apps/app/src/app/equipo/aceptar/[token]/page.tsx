@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { requireProfile } from '@/server/workspaces';
 import Link from 'next/link';
 import { AcceptInviteForm } from './accept-form';
 
@@ -6,6 +7,7 @@ export const metadata: Metadata = { title: 'Invitación al equipo' };
 
 export default async function AcceptInvitePage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
+  await requireProfile(`/equipo/aceptar/${token}`);
 
   return (
     <main className="mx-auto flex w-full max-w-sm flex-col gap-6 p-6">

@@ -19,12 +19,18 @@
     "db:types:local": "node tools/db/gen-types.mjs",
     "db:check": "node tools/db/check.mjs",
     "db:carga": "node tools/db/seed-carga.mjs",
-    "rotate-keys": "node --conditions=react-server tools/keys/rotate.ts"
+    "db:concurrencia": "node tools/db/concurrencia.mjs",
+    "rotate-keys": "node --conditions=react-server tools/keys/rotate.mts",
+    "e2e": "playwright test"
   },
   "devDependencies": {
-    "@gymbros/crypto": "workspace:*",
+    "@axe-core/playwright": "4.14.0",
     "@electric-sql/pglite": "0.5.15",
+    "@gymbros/crypto": "workspace:*",
+    "@playwright/test": "1.65.0",
     "@supabase/supabase-js": "^2.119.0",
+    "jose": "^6.2.15",
+    "otpauth": "9.6.0",
     "prettier": "^3.6.2",
     "supabase": "^3.0.0",
     "turbo": "^2.11.0",

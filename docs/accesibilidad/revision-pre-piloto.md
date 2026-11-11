@@ -1,6 +1,6 @@
 # Accesibilidad: revisión previa al piloto (T53)
 
-> Estado: **revisión de código hecha; la verificación con navegador (axe + teclado) queda para T51**, que necesita Supabase local.
+> Estado: **hecha (11/11/2026)**. axe corre dentro de los E2E (`pnpm e2e`) sobre 15 pantallas, sin violaciones serias ni críticas, y el recorrido con teclado del panel es un test.
 
 ## Lo que ya está en el código
 
@@ -16,15 +16,17 @@
 | Foco visible             | No hay `outline: none` en el repo: el foco del navegador se mantiene.                                                                 |
 | Botones con texto        | Los íconos van acompañados de texto o de `sr-only` (campanita: "Avisos").                                                             |
 
-## Lo que falta verificar (necesita navegador)
+## Verificado en navegador (E2E)
 
-1. **axe**: `@axe-core/playwright` en los cinco flujos de T51 (login, panel, ficha, cobro, kiosco). Criterio: **0 violaciones serias o críticas**.
-2. **Contraste AA**: los tokens `text-muted-foreground`, `text-warning`, `text-success` y `text-destructive` sobre fondo claro y sobre el kiosco oscuro. Hay que medirlo con una herramienta, no a ojo.
-3. **Teclado**: recorrido completo del panel (menú → tabla → acciones → formularios) sin ratón; trampa de foco en el kiosco (es una pantalla de TV, no se navega).
-4. **Anuncios de cambios**: "Copiar aviso" ya tiene `aria-live="polite"`; falta revisar que los mensajes de éxito de los formularios se anuncien.
-5. **Zoom 200 %** y reflow a 320 px.
-6. **PWA**: que el manifest no dependa de imágenes con texto.
+- **axe** (WCAG 2.1 A y AA, sin violaciones serias ni críticas) en: landing, onboarding, alta del MFA, primeros pasos,
+  planes, ficha del socio, registrar cobro, importar y su vista previa, invitación, cuotas e inicio del socio (a 375 px),
+  check-in del socio, y en la Admin la lista y la ficha de un gimnasio. `expectAccessible()` en `e2e/ayuda.ts`.
+- **Arreglado por axe:** el pie de la landing tenía contraste 3,8:1 (`text-white/40` sobre negro); ahora `text-white/60`.
+- **Teclado** (`e2e/03-aislamiento-y-teclado.spec.ts`): el primer Tab del panel es "Saltar al contenido" y Enter lleva a
+  `#contenido`; con Tab se llega a cada sección del menú, con anillo de foco visible, y Enter navega.
 
-## Cómo se cierra
+## Lo que sigue sin verificar
 
-T53 se marca terminado cuando el job de E2E corre axe sobre las cinco pantallas y no hay violaciones serias ni críticas, y el recorrido por teclado está documentado con el resultado.
+- Zoom 200 % y reflow a 320 px (se probó a 375 px).
+- Lectores de pantalla reales (NVDA, VoiceOver): axe no reemplaza una prueba con personas.
+- El kiosco oscuro no se pasó por axe (es una pantalla de TV sin interacción; su texto es blanco sobre negro).
