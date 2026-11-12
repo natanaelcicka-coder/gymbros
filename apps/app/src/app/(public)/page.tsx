@@ -24,6 +24,7 @@ import {
 import { Highlight } from '@gymbros/ui';
 import { whatsappUrl, type LandingIcon } from '@gymbros/core';
 import { LandingNav } from '@/components/landing-nav';
+import { appHref } from '@/lib/app-href';
 import { MemberCard } from '@/components/member-card';
 import { getLanding, landingImageUrl } from '@/lib/landing';
 import { SUPPORT_EMAIL } from '@/lib/support';
@@ -123,10 +124,10 @@ export default async function Home() {
             <Highlight text={c.hero.lead} />
           </p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-            <Link href="/signup?next=/panel/nuevo" className={`${BTN} ${LIME} hover:bg-[#d6f55c]`}>
+            <Link href={appHref('/signup?next=/panel/nuevo')} className={`${BTN} ${LIME} hover:bg-[#d6f55c]`}>
               {c.hero.primaryCta} <ArrowRight aria-hidden className="size-4" />
             </Link>
-            <Link href="/buscar" className={`${BTN} bg-white/10 text-white backdrop-blur hover:bg-white/20`}>
+            <Link href={appHref('/buscar')} className={`${BTN} bg-white/10 text-white backdrop-blur hover:bg-white/20`}>
               {c.hero.secondaryCta}
             </Link>
           </div>
@@ -189,7 +190,7 @@ export default async function Home() {
             <p className="leading-relaxed text-white/75">
               <Highlight text={c.dark.text} />
             </p>
-            <Link href="/signup?next=/panel/nuevo" className={`${BTN} ${LIME} w-fit hover:bg-[#d6f55c]`}>
+            <Link href={appHref('/signup?next=/panel/nuevo')} className={`${BTN} ${LIME} w-fit hover:bg-[#d6f55c]`}>
               {c.dark.cta} <ArrowRight aria-hidden className="size-4" />
             </Link>
           </div>
@@ -294,7 +295,10 @@ export default async function Home() {
                 <p className="flex items-center gap-2 text-sm font-medium text-[#4a4a46]">
                   <Users aria-hidden className="size-4" /> {p.members}
                 </p>
-                <Link href="/signup?next=/panel/nuevo" className={`${BTN} bg-[#0b0b0b] text-white hover:bg-[#2a2a2a]`}>
+                <Link
+                  href={appHref('/signup?next=/panel/nuevo')}
+                  className={`${BTN} bg-[#0b0b0b] text-white hover:bg-[#2a2a2a]`}
+                >
                   Elegir {p.name}
                 </Link>
               </li>
@@ -341,10 +345,10 @@ export default async function Home() {
               <Highlight text={c.closing.text} />
             </p>
             <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-              <Link href="/signup?next=/panel/nuevo" className={`${BTN} ${LIME} hover:bg-[#d6f55c]`}>
+              <Link href={appHref('/signup?next=/panel/nuevo')} className={`${BTN} ${LIME} hover:bg-[#d6f55c]`}>
                 {c.closing.primaryCta} <ArrowRight aria-hidden className="size-4" />
               </Link>
-              <Link href="/login" className={`${BTN} border border-white/25 text-white hover:bg-white/10`}>
+              <Link href={appHref('/login')} className={`${BTN} border border-white/25 text-white hover:bg-white/10`}>
                 {c.closing.secondaryCta}
               </Link>
             </div>

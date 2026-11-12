@@ -121,39 +121,40 @@ Archivo `.env.example` en cada app (sin valores reales). Las de servidor se carg
 
 ### apps/app
 
-| Variable                                              | Dónde        | Qué es                                                              |
-| ----------------------------------------------------- | ------------ | ------------------------------------------------------------------- |
-| `NEXT_PUBLIC_APP_URL`                                 | cliente      | `https://app.<dominio>` (en local, `http://localhost:3000`)         |
-| `NEXT_PUBLIC_SUPABASE_URL`                            | cliente      | URL del proyecto                                                    |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`                | cliente      | `sb_publishable_…`                                                  |
-| `SUPABASE_SECRET_KEY`                                 | **servidor** | `sb_secret_…` (salta el RLS)                                        |
-| `FIELD_ENC_KEYS`                                      | **servidor** | JSON `{"k2026a":"<base64 32 bytes>"}`                               |
-| `FIELD_ENC_ACTIVE_KEY`                                | **servidor** | `k2026a`                                                            |
-| `BLIND_INDEX_KEY`                                     | **servidor** | base64 de 32 bytes, distinta de las anteriores                      |
-| `CRON_SECRET`                                         | **servidor** | El mismo valor que el secreto `cron_secret` del Vault de Supabase   |
-| `RESEND_API_KEY`                                      | **servidor** |                                                                     |
-| `EMAIL_FROM`                                          | servidor     | `GymBrOS <avisos@<dominio>>`                                        |
-| `NEXT_PUBLIC_VAPID_PUBLIC_KEY`                        | cliente      | Clave pública de Web Push                                           |
-| `VAPID_PRIVATE_KEY`                                   | **servidor** |                                                                     |
-| `VAPID_SUBJECT`                                       | servidor     | `mailto:soporte@<dominio>`                                          |
-| `NEXT_PUBLIC_SENTRY_DSN`                              | cliente      | El DSN no es secreto. Sin él, Sentry queda apagado                  |
-| `SENTRY_AUTH_TOKEN` / `SENTRY_ORG` / `SENTRY_PROJECT` | **build**    | Opcionales: suben los source maps a Sentry y los borran del deploy  |
-| `TERMS_VERSION` / `PRIVACY_VERSION`                   | servidor     | Por ejemplo `2026-11-01`; se guarda qué versión aceptó cada persona |
+| Variable                                              | Dónde        | Qué es                                                                                                                                  |
+| ----------------------------------------------------- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_APP_URL`                                 | cliente      | `https://app.<dominio>` (en local, `http://localhost:3000`)                                                                             |
+| `NEXT_PUBLIC_SITE_URL`                                | cliente      | Solo en producción: `https://www.<dominio>`. Ahí se sirven la portada y lo legal; el resto redirige a la app. Vacía en local y previews |
+| `NEXT_PUBLIC_SUPABASE_URL`                            | cliente      | URL del proyecto                                                                                                                        |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`                | cliente      | `sb_publishable_…`                                                                                                                      |
+| `SUPABASE_SECRET_KEY`                                 | **servidor** | `sb_secret_…` (salta el RLS)                                                                                                            |
+| `FIELD_ENC_KEYS`                                      | **servidor** | JSON `{"k2026a":"<base64 32 bytes>"}`                                                                                                   |
+| `FIELD_ENC_ACTIVE_KEY`                                | **servidor** | `k2026a`                                                                                                                                |
+| `BLIND_INDEX_KEY`                                     | **servidor** | base64 de 32 bytes, distinta de las anteriores                                                                                          |
+| `CRON_SECRET`                                         | **servidor** | El mismo valor que el secreto `cron_secret` del Vault de Supabase                                                                       |
+| `RESEND_API_KEY`                                      | **servidor** |                                                                                                                                         |
+| `EMAIL_FROM`                                          | servidor     | `GymBrOS <avisos@<dominio>>`                                                                                                            |
+| `NEXT_PUBLIC_VAPID_PUBLIC_KEY`                        | cliente      | Clave pública de Web Push                                                                                                               |
+| `VAPID_PRIVATE_KEY`                                   | **servidor** |                                                                                                                                         |
+| `VAPID_SUBJECT`                                       | servidor     | `mailto:soporte@<dominio>`                                                                                                              |
+| `NEXT_PUBLIC_SENTRY_DSN`                              | cliente      | El DSN no es secreto. Sin él, Sentry queda apagado                                                                                      |
+| `SENTRY_AUTH_TOKEN` / `SENTRY_ORG` / `SENTRY_PROJECT` | **build**    | Opcionales: suben los source maps a Sentry y los borran del deploy                                                                      |
+| `TERMS_VERSION` / `PRIVACY_VERSION`                   | servidor     | Por ejemplo `2026-11-01`; se guarda qué versión aceptó cada persona                                                                     |
 
 ### apps/admin
 
 Las mismas de Supabase y Sentry, más:
 
-| Variable                                                    | Qué es                                                                                                                                          |
-| ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `NEXT_PUBLIC_ADMIN_URL`                                     | `https://admin.<dominio>`                                                                                                                       |
-| `CF_ACCESS_TEAM_DOMAIN`                                     | `https://<equipo>.cloudflareaccess.com`                                                                                                         |
-| `CF_ACCESS_AUD`                                             | Application Audience (AUD) Tag de la app de Access                                                                                              |
-| `FIELD_ENC_KEYS`, `FIELD_ENC_ACTIVE_KEY`, `BLIND_INDEX_KEY` | Solo para buscar por teléfono (índice ciego), notas de soporte y el acceso de emergencia. Se usan **únicamente** en `src/server/privileged/**`. |
-| `ADMIN_DEV_BYPASS_ACCESS`                                   | `1` **solo en local**. Nunca en Vercel.                                                                                                         |
+| Variable                                                    | Qué es                                                                                                                                                       |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `NEXT_PUBLIC_ADMIN_URL`                                     | `https://admin.<dominio>`                                                                                                                                    |
+| `CF_ACCESS_TEAM_DOMAIN`                                     | `https://<equipo>.cloudflareaccess.com`                                                                                                                      |
+| `CF_ACCESS_AUD`                                             | Application Audience (AUD) Tag de la app de Access                                                                                                           |
+| `FIELD_ENC_KEYS`, `FIELD_ENC_ACTIVE_KEY`, `BLIND_INDEX_KEY` | Solo para buscar por teléfono (índice ciego), notas de soporte y el acceso de emergencia. Se usan **únicamente** en `src/server/privileged/**`.              |
+| `ADMIN_DEV_BYPASS_ACCESS`                                   | `1` **solo en local**. Nunca en Vercel.                                                                                                                      |
 | `NEXT_PUBLIC_APP_URL`                                       | La misma URL de la app de socios; no es secreta (lleva `NEXT_PUBLIC_`). En la Admin la lee `src/server/app-ping.ts` para ver en `/estado` si la app responde |
-| `SENTRY_API_TOKEN`                                          | **Servidor.** Token de solo lectura de Sentry (`org:read`, `project:read`, `event:read`) para `/estado`. Sin él, la pantalla dice cómo conectarlo |
-| `SENTRY_ORG`                                                | Además de servir al build, `/estado` la usa para leer la API de Sentry. Si falta, `gymbros-mw`                                                   |
+| `SENTRY_API_TOKEN`                                          | **Servidor.** Token de solo lectura de Sentry (`org:read`, `project:read`, `event:read`) para `/estado`. Sin él, la pantalla dice cómo conectarlo            |
+| `SENTRY_ORG`                                                | Además de servir al build, `/estado` la usa para leer la API de Sentry. Si falta, `gymbros-mw`                                                               |
 
 **La Admin no tiene** `SUPABASE_SECRET_KEY`: lee todo por funciones `admin_*` con la sesión del miembro del equipo.
 
