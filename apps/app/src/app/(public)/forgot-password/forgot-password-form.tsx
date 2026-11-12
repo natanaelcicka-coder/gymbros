@@ -25,7 +25,7 @@ export function ForgotPasswordForm() {
           {state.notice}
         </p>
       )}
-      <Button type="submit" disabled={pending}>
+      <Button type="submit" variant="brand" disabled={pending}>
         {pending ? 'Mandando…' : 'Mandame el link'}
       </Button>
     </form>

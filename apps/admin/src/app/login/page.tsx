@@ -6,7 +6,9 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const { error } = await searchParams;
   return (
     <main className="mx-auto flex w-full max-w-sm flex-col gap-6 p-6">
-      <h1 className="text-2xl font-semibold">GymBrOS Admin</h1>
+      <h1 className="text-2xl font-semibold">
+        GymBrOS <span className="text-highlight">Admin</span>
+      </h1>
       <form action="/auth/login" method="post" className="grid gap-3">
         <label className="grid gap-1.5 text-sm">
           Email

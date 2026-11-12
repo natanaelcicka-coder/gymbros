@@ -46,7 +46,9 @@ export default async function AdminHome() {
     <div className="grid gap-4">
       <div className="grid gap-1">
         <h1 className="text-2xl font-semibold">Inicio</h1>
-        <p className="text-sm text-muted-foreground">El negocio de GymBrOS de un vistazo. Sin datos de socios.</p>
+        <p className="text-sm text-muted-foreground">
+          El negocio de GymBrOS de un vistazo. <span className="text-highlight">Sin datos de socios</span>.
+        </p>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

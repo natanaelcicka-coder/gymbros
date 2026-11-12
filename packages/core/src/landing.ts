@@ -1,4 +1,5 @@
-// Contenido editable de la landing pública. Lo publica la Admin como landing/content.json en Storage
+// Contenido editable de la landing pública. Lo que va *entre asteriscos* se ve en el naranja de apoyo.
+// Lo publica la Admin como landing/content.json en Storage
 // y la app lo lee y lo valida con este mismo esquema; si no hay o no valida, usa LANDING_DEFAULT.
 import { z } from 'zod';
 
@@ -101,14 +102,14 @@ export const LANDING_DEFAULT: LandingContent = {
     eyebrow: 'Para gimnasios de Argentina',
     titleLead: 'Tu gimnasio,',
     titleAccent: 'en orden.',
-    lead: 'Cuotas, check-in con QR y avisos en un solo lugar. Vos cobrás como siempre: GymBrOS te ayuda a saber quién pagó, quién debe y quién entró.',
+    lead: 'Cuotas, check-in con QR y avisos en un solo lugar. Vos *cobrás como siempre*: GymBrOS te ayuda a saber quién pagó, quién debe y quién entró.',
     primaryCta: 'Crear mi gimnasio gratis',
     secondaryCta: 'Soy socio, busco mi gimnasio',
     image: null,
   },
   strip: ['Sin comisiones por cobro', 'Tus socios no instalan nada', 'Empezás gratis'],
   features: {
-    title: 'Todo lo de la recepción, en una pantalla',
+    title: 'Todo lo de la recepción, en *una pantalla*',
     lead: 'Dejá el cuaderno y las planillas. GymBrOS ordena socios, cuotas y asistencia para que vos te ocupes del gimnasio.',
     items: [
       {
@@ -144,19 +145,19 @@ export const LANDING_DEFAULT: LandingContent = {
   dark: {
     titleLead: 'Vos cobrás.',
     titleAccent: 'Nosotros llevamos la cuenta.',
-    text: 'GymBrOS no toca la plata de tus socios: no hay pasarela ni comisión. Te pagan en efectivo o por transferencia, como siempre, y vos lo registrás. El pago se aplica a la cuota más vieja y el socio ve su estado al instante.',
+    text: 'GymBrOS *no toca la plata* de tus socios: no hay pasarela ni comisión. Te pagan en efectivo o por transferencia, como siempre, y vos lo registrás. El pago se aplica a la cuota más vieja y el socio ve su estado al instante.',
     cta: 'Empezar ahora',
     image: null,
   },
   member: {
     eyebrow: 'Para el socio',
-    title: 'Su carnet, siempre en el bolsillo',
+    title: 'Su carnet, siempre *en el bolsillo*',
     text: 'Cada socio tiene su carnet en el celular: ve su plan, cuándo vence y si está al día. Entra al sitio desde el navegador y lo agrega a la pantalla de inicio, sin bajar nada de ninguna tienda.',
     bullets: ['Su cuota y el próximo vencimiento', 'Check-in con la cámara del celular', 'Los avisos del gimnasio'],
     image: null,
   },
   steps: {
-    title: 'Arrancás en una tarde',
+    title: 'Arrancás en *una tarde*',
     items: [
       { title: 'Creá tu gimnasio', text: 'Cargá tus planes y precios: mensual, trimestral, pase libre o lo que uses.' },
       {
@@ -168,7 +169,7 @@ export const LANDING_DEFAULT: LandingContent = {
   },
   pricing: {
     title: 'Un plan para cada tamaño',
-    lead: 'Todas las funciones en todos los planes. Solo cambia cuántos socios activos tenés.',
+    lead: '*Todas las funciones* en todos los planes. Solo cambia cuántos socios activos tenés.',
     note: 'Precios en pesos argentinos.',
     // Los del seed (05/11/2026): se reemplazan por los de la base la primera vez que se publica.
     plans: [

@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
+import { AuthShell } from '@/components/auth-shell';
 import { createClient } from '@/lib/supabase/server';
 import { ResetPasswordForm } from './reset-password-form';
 
@@ -12,9 +13,8 @@ export default async function ResetPasswordPage() {
   if (data?.currentLevel === 'aal1' && data.nextLevel === 'aal2') redirect('/seguridad/mfa?next=/auth/reset');
 
   return (
-    <main className="mx-auto flex w-full max-w-sm flex-col gap-6 p-6">
-      <h1 className="text-2xl font-semibold">Elegí una contraseña nueva</h1>
+    <AuthShell title="Elegí una contraseña nueva">
       <ResetPasswordForm />
-    </main>
+    </AuthShell>
   );
 }

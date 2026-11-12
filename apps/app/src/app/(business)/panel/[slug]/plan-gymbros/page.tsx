@@ -88,7 +88,8 @@ export default async function GymPlanPage({ params }: { params: Promise<{ slug: 
       <div className="grid gap-1">
         <h1 className="text-2xl font-semibold">Plan de GymBrOS</h1>
         <p className="text-sm text-muted-foreground">
-          Lo que GymBrOS te cobra por el gimnasio. Los cobros a tus socios no pasan por acá.
+          Lo que GymBrOS te cobra por el gimnasio. Los cobros a tus socios{' '}
+          <span className="text-highlight">no pasan por acá</span>.
         </p>
       </div>
 

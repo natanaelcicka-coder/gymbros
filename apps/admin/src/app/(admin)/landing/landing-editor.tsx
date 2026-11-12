@@ -38,6 +38,11 @@ export function LandingEditor({ initial, imageBase }: { initial: LandingContent;
   return (
     <form action={action} className="grid gap-6">
       <input type="hidden" name="content" value={JSON.stringify(c)} />
+      <p className="text-sm text-muted-foreground">
+        Para resaltar una palabra o frase en <span className="font-semibold text-highlight">naranja</span>, escribila
+        entre asteriscos: <code>Arrancás en *una tarde*</code>. Funciona en los títulos y textos de la página; no en
+        botones, títulos lima, la franja ni en Buscadores.
+      </p>
 
       <Section title="Buscadores y pestaña del navegador">
         <Text label="Título" value={c.meta.title} max={90} onChange={(v) => edit((d) => void (d.meta.title = v))} />

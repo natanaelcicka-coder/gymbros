@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from 'react';
 import { Button, Input, Label } from '@gymbros/ui';
+import { PasswordInput } from '@/components/password-input';
 import {
   changePhoneAction,
   savePreferencesAction,
@@ -59,7 +60,7 @@ export function PhoneForm({ phoneHint }: { phoneHint: string | null }) {
       </div>
       <div className="grid gap-1.5">
         <Label htmlFor="profile-password">Tu contraseña</Label>
-        <Input id="profile-password" name="password" type="password" autoComplete="current-password" required />
+        <PasswordInput id="profile-password" name="password" autoComplete="current-password" required />
         <p className="text-xs text-muted-foreground">
           Te la pedimos para confirmar. Si entraste con Google, creá una contraseña desde “Olvidé mi contraseña”.
         </p>
