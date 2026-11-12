@@ -29,6 +29,9 @@ import { MemberCard } from '@/components/member-card';
 import { getLanding, landingImageUrl } from '@/lib/landing';
 import { SUPPORT_EMAIL } from '@/lib/support';
 import hero from '@/assets/landing/hero.jpg';
+import hero2 from '@/assets/landing/hero-2.jpg';
+import hero3 from '@/assets/landing/hero-3.jpg';
+import hero4 from '@/assets/landing/hero-4.jpg';
 import banco from '@/assets/landing/banco.jpg';
 import bici from '@/assets/landing/bici.jpg';
 import mancuerna from '@/assets/landing/mancuerna.jpg';
@@ -100,14 +103,21 @@ export default async function Home() {
       />
       {/* Portada */}
       <section className="dark relative isolate flex min-h-[92svh] flex-col overflow-hidden bg-[#0b0b0b] text-white">
-        <Image
-          {...photo(c.hero.image, hero)}
-          alt=""
-          priority
-          fill
-          sizes="100vw"
-          className="-z-10 object-cover object-[60%_center] opacity-70"
-        />
+        <div aria-hidden className="absolute inset-0 -z-10 opacity-70">
+          {[photo(c.hero.image, hero), ...[hero2, hero3, hero4].map((src) => photo(null, src))].map((img, i) => (
+            <Image
+              key={i}
+              {...img}
+              alt=""
+              priority={i === 0}
+              fill
+              sizes="100vw"
+              // Arranca en -1,2 s para que la primera foto ya esté visible al cargar.
+              style={{ animationDelay: `${i * 6 - 1.2}s` }}
+              className="hero-slide object-cover object-[60%_center]"
+            />
+          ))}
+        </div>
         <div
           aria-hidden
           className="absolute inset-0 -z-10 bg-gradient-to-t from-[#0b0b0b] via-[#0b0b0b]/60 to-[#0b0b0b]/30"
