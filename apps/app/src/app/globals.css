@@ -14,3 +14,33 @@
     transform: translateY(0);
   }
 }
+
+/* Fondo de la portada: 4 fotos en fundido, 6 s cada una (24 s el ciclo). El retraso de cada foto va en línea. */
+@keyframes hero-slide {
+  0% {
+    opacity: 0;
+  }
+  5%,
+  25% {
+    opacity: 1;
+  }
+  30%,
+  100% {
+    opacity: 0;
+  }
+}
+.hero-slide {
+  opacity: 0;
+  animation: hero-slide 24s infinite both;
+}
+.hero-slide:first-child {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-slide {
+    animation: none;
+  }
+  .hero-slide:not(:first-child) {
+    display: none;
+  }
+}
