@@ -2,6 +2,7 @@
 
 import { useActionState } from 'react';
 import { Button, Input, Label } from '@gymbros/ui';
+import { EmailSentNotice } from '@/components/email-sent-notice';
 import { PasswordInput } from '@/components/password-input';
 import { signUp, type AuthState } from '@/server/actions/auth';
 
@@ -12,9 +13,9 @@ export function SignUpForm({ next }: { next: string }) {
 
   if (state.notice) {
     return (
-      <p role="status" className="text-sm">
+      <EmailSentNotice title="Revisá tu correo" retryHref={`/signup?next=${encodeURIComponent(next)}`}>
         {state.notice}
-      </p>
+      </EmailSentNotice>
     );
   }
 
