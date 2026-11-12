@@ -9,13 +9,18 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# Mínimo por defecto: el job que necesita más (secrets) lo declara él mismo.
+permissions:
+  contents: read
+
 jobs:
   quality:
     name: Lint, tipos y tests
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -30,9 +35,10 @@ jobs:
   database:
     name: Base de datos (migraciones + pgTAP)
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - uses: supabase/setup-cli@v1
+      - uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb # v1.7.3
         with:
           version: 3.0.0 # fija: "latest" consulta la API de GitHub y a veces corta por límite de pedidos
       - run: supabase start
@@ -48,14 +54,15 @@ jobs:
     name: E2E (Playwright + axe)
     # Fijo en 24.04: esa imagen ya trae las librerías que necesita Chromium (ver el paso del navegador)
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: pnpm
-      - uses: supabase/setup-cli@v1
+      - uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb # v1.7.3
         with:
           version: 3.0.0 # fija: "latest" consulta la API de GitHub y a veces corta por límite de pedidos
       - run: pnpm install --frozen-lockfile
@@ -85,11 +92,12 @@ jobs:
           retention-days: 7
 
   database-pglite:
-    name: Base de datos sin Docker (58 escenarios)
+    name: Base de datos sin Docker (PGlite)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -103,6 +111,7 @@ jobs:
   secrets:
     name: Secretos (gitleaks)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     # En un PR la acción lee sus commits y comenta los hallazgos: sin esto, "Resource not accessible by integration".
     permissions:
       contents: read
@@ -111,13 +120,14 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: gitleaks/gitleaks-action@v2
+      - uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2.3.9
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   build:
     name: Build
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     env:
       NEXT_PUBLIC_APP_URL: http://localhost:3000
       NEXT_PUBLIC_ADMIN_URL: http://localhost:3001
@@ -125,7 +135,7 @@ jobs:
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_de_prueba
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
       - uses: actions/setup-node@v4
         with:
           node-version: 24

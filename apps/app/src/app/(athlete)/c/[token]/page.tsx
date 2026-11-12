@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { AlertTriangle, CheckCircle2, XCircle } from 'lucide-react';
+import { toUserError } from '@/lib/errors';
 import { createClient } from '@/lib/supabase/server';
 
 export const metadata: Metadata = { title: 'Check-in' };
@@ -24,14 +26,19 @@ export default async function CheckinPage({ params }: { params: Promise<{ token:
   const result = (data ?? {}) as Result;
 
   if (error) {
+    const { code, message } = toUserError(error);
     return (
       <main className="flex min-h-screen flex-col items-center justify-center gap-4 p-6 text-center">
         <XCircle aria-hidden className="size-16 text-destructive" />
         <h1 className="text-2xl font-semibold">No pudimos registrar el ingreso</h1>
         <p className="text-sm text-muted-foreground">
-          El código puede haber vencido (dura 45 segundos). Escaneá el QR de nuevo o pedile a la recepción que lo
-          registre a mano.
+          {code === 'TOKEN_INVALID' || code === 'UNKNOWN'
+            ? 'El código puede haber vencido (dura 45 segundos). Escaneá el QR de nuevo o pedile a la recepción que lo registre a mano.'
+            : message}
         </p>
+        <Link className="text-sm underline" href="/inicio">
+          Ir a mi inicio
+        </Link>
       </main>
     );
   }
@@ -47,6 +54,14 @@ export default async function CheckinPage({ params }: { params: Promise<{ token:
       {result.repeated && (
         <p className="text-sm text-muted-foreground">Ya habías registrado tu ingreso hace un rato.</p>
       )}
+      {view === VIEW.red && (
+        <Link className="text-sm underline" href="/cuotas">
+          Ver mis cuotas
+        </Link>
+      )}
+      <Link className="text-sm underline" href="/inicio">
+        Ir a mi inicio
+      </Link>
     </main>
   );
 }

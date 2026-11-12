@@ -29,7 +29,7 @@ export async function getMyGyms(): Promise<AthleteGym[]> {
   if (memberships.length === 0) return [];
 
   const supabase = await createClient();
-  const [{ data: gyms }, { data: invoices }] = await Promise.all([
+  const [{ data: gyms, error: gymsError }, { data: invoices, error: invoicesError }] = await Promise.all([
     supabase
       .from('gyms')
       .select('id, name, slug, payment_instructions')
@@ -46,6 +46,9 @@ export async function getMyGyms(): Promise<AthleteGym[]> {
       )
       .order('due_date'),
   ]);
+  // Una lectura fallida no puede verse como "sin cuotas pendientes": va a error.tsx. Solo el código, sin datos.
+  const error = gymsError ?? invoicesError;
+  if (error) throw new Error(`getMyGyms failed: ${error.code}`);
 
   return memberships.map((membership) => {
     const gym = (gyms ?? []).find((g) => g.id === membership.gym_id);

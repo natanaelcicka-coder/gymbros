@@ -2,7 +2,7 @@
 // se descifran acá, se arma el CSV para Excel en español y se audita en la RPC.
 import 'server-only';
 import { decryptField } from '@gymbros/crypto';
-import { formatDate } from '@gymbros/core';
+import { formatDate, formatDateTime } from '@gymbros/core';
 import { z } from 'zod';
 import { toCsv } from '@/lib/csv';
 import { toUserError } from '@/lib/errors';
@@ -39,15 +39,6 @@ const METHOD: Record<string, string> = {
   card: 'Tarjeta',
   other: 'Otro',
 };
-
-const dateTime = new Intl.DateTimeFormat('es-AR', {
-  day: '2-digit',
-  month: '2-digit',
-  year: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-  timeZone: 'America/Argentina/Buenos_Aires',
-});
 
 function plain(value: string | null, purpose: 'phone' | 'email'): string {
   if (!value) return '';
@@ -94,7 +85,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
       formatDate(member.joined_on),
       member.plan_name ?? '',
       decimal(member.balance_due),
-      member.last_checkin_at ? dateTime.format(new Date(member.last_checkin_at)) : '',
+      member.last_checkin_at ? formatDateTime(member.last_checkin_at) : '',
     ]);
     filename = `socios-${slug}.csv`;
   } else {
@@ -108,7 +99,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
     const payments = (data as unknown as PaymentRow[] | null) ?? [];
     fields = ['Fecha', 'Socio', 'Monto', 'Medio', 'Referencia'];
     rows = payments.map((payment) => [
-      dateTime.format(new Date(payment.paid_at)),
+      formatDateTime(payment.paid_at),
       payment.display_name,
       decimal(payment.amount),
       METHOD[payment.method] ?? payment.method,

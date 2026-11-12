@@ -10,6 +10,8 @@ export type PlanState = {
   error?: string;
   ok?: boolean;
   preview?: { plan_id: string; plan_name: string; old_amount: string; new_amount: string }[];
+  // Lo que se usó en la vista previa: el formulario de confirmación lo reenvía tal cual.
+  params?: { percent: string; roundTo: string; validFrom: string };
 };
 
 const field = (formData: FormData, key: string) =>
@@ -64,49 +66,72 @@ export async function createPlanAction(_prev: PlanState, formData: FormData): Pr
   return { ok: true };
 }
 
+const increaseSchema = z.object({
+  gymId: z.uuid({ error: 'Revisá los datos.' }),
+  slug: z.string(),
+  planIds: z
+    .array(z.uuid({ error: 'Revisá los datos.' }))
+    .min(1, 'Elegí al menos un plan.')
+    .max(100),
+  percent: z.coerce
+    .number({ error: 'Escribí el porcentaje, por ejemplo 8.' })
+    .min(-50, 'El porcentaje va de -50 a 300.')
+    .max(300, 'El porcentaje va de -50 a 300.'),
+  roundTo: z.coerce.number({ error: 'Elegí el redondeo.' }).int().positive().max(100000),
+  validFrom: z.iso.date('Elegí desde cuándo.'),
+});
+
+function parseIncrease(formData: FormData) {
+  return increaseSchema.safeParse({
+    gymId: field(formData, 'gymId'),
+    slug: field(formData, 'slug'),
+    planIds: formData.getAll('planIds').map(String).filter(Boolean),
+    // El porcentaje es un número de interfaz, no plata: la base calcula los precios.
+    percent: field(formData, 'percent').replace(',', '.') || 'x',
+    roundTo: field(formData, 'roundTo') || '1',
+    validFrom: field(formData, 'validFrom'),
+  });
+}
+
 export async function previewIncreaseAction(_prev: PlanState, formData: FormData): Promise<PlanState> {
-  const gymId = field(formData, 'gymId');
-  const percent = Number(field(formData, 'percent').replace(',', '.'));
-  const roundTo = Number(field(formData, 'roundTo') || '1');
-  const from = field(formData, 'validFrom');
-  const planIds = formData.getAll('planIds').map(String).filter(Boolean);
-  if (!gymId || planIds.length === 0) return { error: 'Elegí al menos un plan.' };
-  if (!Number.isFinite(percent) || percent < -50 || percent > 300) return { error: 'El porcentaje va de -50 a 300.' };
-  if (!from) return { error: 'Elegí desde cuándo.' };
+  const parsed = parseIncrease(formData);
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? 'Revisá los datos.' };
 
   const supabase = await createClient();
   const { data, error } = await supabase.rpc('preview_price_increase', {
-    p_gym_id: gymId,
-    p_plan_ids: planIds,
-    p_percent: percent,
-    p_valid_from: from,
-    p_round_to: roundTo,
+    p_gym_id: parsed.data.gymId,
+    p_plan_ids: parsed.data.planIds,
+    p_percent: parsed.data.percent,
+    p_valid_from: parsed.data.validFrom,
+    p_round_to: parsed.data.roundTo,
   });
   if (error) return { error: toUserError(error).message };
 
-  return { preview: data as unknown as PlanState['preview'] };
+  return {
+    preview: data as unknown as PlanState['preview'],
+    params: {
+      percent: String(parsed.data.percent),
+      roundTo: String(parsed.data.roundTo),
+      validFrom: parsed.data.validFrom,
+    },
+  };
 }
 
 export async function scheduleIncreaseAction(_prev: PlanState, formData: FormData): Promise<PlanState> {
-  const gymId = field(formData, 'gymId');
-  const slug = field(formData, 'slug');
-  const percent = Number(field(formData, 'percent').replace(',', '.'));
-  const roundTo = Number(field(formData, 'roundTo') || '1');
-  const from = field(formData, 'validFrom');
-  const planIds = formData.getAll('planIds').map(String).filter(Boolean);
-  if (!gymId || planIds.length === 0 || !from) return { error: 'Revisá los datos.' };
+  const parsed = parseIncrease(formData);
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? 'Revisá los datos.' };
 
   const supabase = await createClient();
   const { error } = await supabase.rpc('schedule_price_increase', {
-    p_gym_id: gymId,
-    p_plan_ids: planIds,
-    p_percent: percent,
-    p_valid_from: from,
-    p_round_to: roundTo,
+    p_gym_id: parsed.data.gymId,
+    p_plan_ids: parsed.data.planIds,
+    p_percent: parsed.data.percent,
+    p_valid_from: parsed.data.validFrom,
+    p_round_to: parsed.data.roundTo,
     p_notify: formData.get('notify') === 'on',
   });
   if (error) return { error: toUserError(error).message };
 
-  revalidatePath(`/panel/${slug}/planes`);
+  revalidatePath(`/panel/${parsed.data.slug}/planes`);
   return { ok: true };
 }

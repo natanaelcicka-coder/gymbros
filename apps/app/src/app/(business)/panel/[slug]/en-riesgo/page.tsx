@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { formatDate, gymToday } from '@gymbros/core';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@gymbros/ui';
 import { createClient } from '@/lib/supabase/server';
 import { getWorkspaces } from '@/server/workspaces';
@@ -65,7 +66,7 @@ export default async function AtRiskPage({ params }: { params: Promise<{ slug: s
                 </TableCell>
                 <TableCell>{member.plan_name ?? '—'}</TableCell>
                 <TableCell>
-                  {member.last_checkin_at ? new Date(member.last_checkin_at).toLocaleDateString('es-AR') : 'nunca vino'}
+                  {member.last_checkin_at ? formatDate(gymToday(new Date(member.last_checkin_at))) : 'nunca vino'}
                 </TableCell>
                 <TableCell>{member.phone_hint ? `•••• ${member.phone_hint}` : '—'}</TableCell>
               </TableRow>

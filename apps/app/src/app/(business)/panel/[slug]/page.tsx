@@ -49,7 +49,7 @@ export default async function GymHomePage({ params }: { params: Promise<{ slug: 
           <li key={step.label}>
             <Link
               href={`/panel/${slug}${step.href}`}
-              className="flex items-center gap-3 rounded-2xl border bg-card p-4 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+              className="flex items-center gap-3 rounded-2xl border bg-card p-4 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {step.done ? (
                 <CheckCircle2 aria-hidden className="size-8 shrink-0 text-success" />

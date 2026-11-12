@@ -6,9 +6,18 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 
-const PUBLIC_PREFIXES = ['/login', '/signup', '/forgot-password', '/auth/', '/legal/', '/monitoring'];
+// /api/internal/ no lleva cookies (lo llama pg_cron): cada ruta de ahí valida su propio CRON_SECRET.
+const PUBLIC_PREFIXES = [
+  '/login',
+  '/signup',
+  '/forgot-password',
+  '/auth/',
+  '/legal/',
+  '/monitoring',
+  '/api/internal/',
+];
 
-function isPublic(path: string) {
+export function isPublic(path: string) {
   return path === '/' || PUBLIC_PREFIXES.some((p) => path === p || path.startsWith(p.endsWith('/') ? p : p + '/'));
 }
 

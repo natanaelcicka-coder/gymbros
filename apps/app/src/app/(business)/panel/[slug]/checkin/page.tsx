@@ -18,7 +18,8 @@ export default async function KioskPage({
   const { sucursal } = await searchParams;
   const workspace = await getWorkspaces();
   const gym = workspace?.staff.find((s) => s.slug === slug);
-  if (!gym) notFound();
+  // El kiosco es de dueño y recepción (la RPC lo exige): al resto, el 404 en español.
+  if (!gym || (gym.role !== 'owner' && gym.role !== 'reception')) notFound();
 
   const supabase = await createClient();
   const { data: branches } = await supabase
@@ -46,6 +47,7 @@ export default async function KioskPage({
             <Link
               key={item.id}
               href={`/panel/${slug}/checkin?sucursal=${item.id}`}
+              aria-current={item.id === branch ? 'page' : undefined}
               className={`rounded-md border px-2.5 py-1 ${item.id === branch ? 'bg-accent font-medium' : ''}`}
             >
               {item.name}

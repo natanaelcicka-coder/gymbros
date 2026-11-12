@@ -4,12 +4,12 @@ import { notFound } from 'next/navigation';
 import { gymToday } from '@gymbros/core';
 import { createClient } from '@/lib/supabase/server';
 import { SUPPORT_EMAIL } from '@/lib/support';
-import { getWorkspaces } from '@/server/workspaces';
+import { getGymWritable, getWorkspaces } from '@/server/workspaces';
 import { PaymentForm } from './payment-form';
 
 export const metadata: Metadata = { title: 'Registrar cobro' };
 
-type Member = { gym_member_id: string; display_name: string; invoices?: { balance: string }[] };
+type Member = { gym_member_id: string; display_name: string; balance_due: string };
 
 export default async function RegisterPaymentPage({
   params,
@@ -24,9 +24,7 @@ export default async function RegisterPaymentPage({
   const gym = workspace?.staff.find((s) => s.slug === slug);
   if (!gym || gym.role === 'trainer') notFound();
 
-  const supabase = await createClient();
-  const { data: accessData } = await supabase.rpc('my_gym_access', { p_gym_id: gym.gym_id });
-  if ((accessData as { writable?: boolean } | null)?.writable === false) {
+  if (!(await getGymWritable(gym.gym_id))) {
     return (
       <div className="grid max-w-md gap-3">
         <Link className="text-sm underline" href={`/panel/${slug}`}>
@@ -53,10 +51,10 @@ export default async function RegisterPaymentPage({
     );
   }
 
+  const supabase = await createClient();
   const { data, error } = await supabase.rpc('get_gym_member', { p_gym_id: gym.gym_id, p_member_id: socio });
   if (error || !data) notFound();
   const member = data as unknown as Member;
-  const debt = (member.invoices ?? []).reduce((total, invoice) => total + Number(invoice.balance), 0).toFixed(2);
 
   return (
     <div className="grid gap-4">
@@ -69,7 +67,7 @@ export default async function RegisterPaymentPage({
         slug={slug}
         memberId={member.gym_member_id}
         memberName={member.display_name}
-        debt={debt}
+        debt={member.balance_due}
         today={gymToday()}
       />
     </div>

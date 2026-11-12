@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { formatDate, formatMoney, gymToday, invoiceStatusLabel, memberTenure } from '@gymbros/core';
+import { formatDate, formatDateTime, formatMoney, gymToday, invoiceStatusLabel, memberTenure } from '@gymbros/core';
 import {
   Card,
   CardContent,
@@ -24,7 +24,7 @@ import { MemberInvite } from './member-invite';
 import { ManualCheckin } from './manual-checkin';
 import { MedicalForm } from './medical-form';
 import { MemberNumber } from './member-number';
-import { AssignPlanForm, InvoiceActions, MembershipActions } from './membership-forms';
+import { AssignPlanForm, InvoiceActions, MembershipActions, PaymentVoidForm } from './membership-forms';
 import { VerifyPhone } from './verify-phone';
 import { RevealPhone } from './reveal-phone';
 
@@ -42,7 +42,14 @@ type Member = {
   medical_expires_on?: string | null;
   viewer_role: string;
   credit?: string;
-  memberships?: { membership_id: string; plan_name: string; status: string; start_date: string }[];
+  memberships?: {
+    membership_id: string;
+    plan_name: string;
+    status: string;
+    start_date: string;
+    paused_from?: string | null;
+    paused_until?: string | null;
+  }[];
   invoices?: {
     invoice_id: string;
     period_start: string;
@@ -54,6 +61,10 @@ type Member = {
   payments?: { id: string; amount: string; method: string; paid_at: string; voided: boolean }[];
   checkins: { created_at: string; method: string }[];
 };
+
+// La pausa rige hasta el día anterior a paused_until; una programada a futuro también se puede quitar.
+const isPaused = (ms: { paused_from?: string | null; paused_until?: string | null }, today: string) =>
+  !!ms.paused_from && !!ms.paused_until && ms.paused_until > today;
 
 const METHOD: Record<string, string> = {
   cash: 'Efectivo',
@@ -159,22 +170,27 @@ export default async function MemberPage({ params }: { params: Promise<{ slug: s
           <CardTitle>Contacto</CardTitle>
         </CardHeader>
         <CardContent className="grid gap-3 text-sm">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-muted-foreground">Teléfono:</span>
-            {member.phone_hint ? (
-              <span className="font-mono">•••• {member.phone_hint}</span>
-            ) : (
-              <span className="text-muted-foreground">sin cargar</span>
-            )}
-            {canEdit && member.phone_hint && <RevealPhone gymId={gym.gym_id} memberId={member.gym_member_id} />}
-            {canEdit && member.linked && member.phone_hint && (
-              <VerifyPhone gymId={gym.gym_id} memberId={member.gym_member_id} />
-            )}
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-muted-foreground">Email:</span>
-            <span>{member.email_hint ?? 'sin cargar'}</span>
-          </div>
+          {/* El entrenador no recibe datos de contacto (03 §5.3). */}
+          {canEdit && (
+            <>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-muted-foreground">Teléfono:</span>
+                {member.phone_hint ? (
+                  <span className="font-mono">•••• {member.phone_hint}</span>
+                ) : (
+                  <span className="text-muted-foreground">sin cargar</span>
+                )}
+                {canEdit && member.phone_hint && <RevealPhone gymId={gym.gym_id} memberId={member.gym_member_id} />}
+                {canEdit && member.linked && member.phone_hint && (
+                  <VerifyPhone gymId={gym.gym_id} memberId={member.gym_member_id} />
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-muted-foreground">Email:</span>
+                <span>{member.email_hint ?? 'sin cargar'}</span>
+              </div>
+            </>
+          )}
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-muted-foreground">Apto físico:</span>
             <span>{member.medical_valid ? 'vigente' : 'vencido o sin cargar'}</span>
@@ -237,6 +253,11 @@ export default async function MemberPage({ params }: { params: Promise<{ slug: s
                   <span className="text-muted-foreground">
                     {ms.status === 'active' ? 'activo' : 'dado de baja'} · desde {formatDate(ms.start_date)}
                   </span>
+                  {ms.status === 'active' && isPaused(ms, today) && (
+                    <span className="font-medium">
+                      Pausado del {formatDate(ms.paused_from!)} al {formatDate(ms.paused_until!)}
+                    </span>
+                  )}
                 </div>
                 {isOwner && ms.status === 'active' && (
                   <MembershipActions
@@ -244,7 +265,7 @@ export default async function MemberPage({ params }: { params: Promise<{ slug: s
                     slug={slug}
                     memberId={member.gym_member_id}
                     membershipId={ms.membership_id}
-                    paused={false}
+                    paused={isPaused(ms, today)}
                     today={today}
                   />
                 )}
@@ -293,7 +314,7 @@ export default async function MemberPage({ params }: { params: Promise<{ slug: s
                 ))}
               </TableBody>
             </Table>
-            {member.credit && Number(member.credit) > 0 && (
+            {member.credit != null && Number(member.credit) > 0 && (
               <p className="mt-2 text-sm">Saldo a favor: {formatMoney(member.credit)}</p>
             )}
           </CardContent>
@@ -308,10 +329,18 @@ export default async function MemberPage({ params }: { params: Promise<{ slug: s
           <CardContent className="grid gap-1 text-sm">
             {member.payments.map((payment) => (
               <div key={payment.id} className="flex flex-wrap items-center gap-2">
-                <span>{formatDate(payment.paid_at)}</span>
+                <span>{formatDate(gymToday(new Date(payment.paid_at)))}</span>
                 <span>{formatMoney(payment.amount)}</span>
                 <span className="text-muted-foreground">{METHOD[payment.method] ?? payment.method}</span>
                 {payment.voided && <span className="text-sm text-destructive">anulado</span>}
+                {canEdit && !payment.voided && (
+                  <PaymentVoidForm
+                    gymId={gym.gym_id}
+                    slug={slug}
+                    memberId={member.gym_member_id}
+                    paymentId={payment.id}
+                  />
+                )}
               </div>
             ))}
           </CardContent>
@@ -328,15 +357,13 @@ export default async function MemberPage({ params }: { params: Promise<{ slug: s
           ) : (
             member.checkins.map((checkin) => (
               <div key={checkin.created_at} className="flex gap-2">
-                <span>{new Date(checkin.created_at).toLocaleString('es-AR')}</span>
+                <span>{formatDateTime(checkin.created_at)}</span>
                 <span className="text-muted-foreground">{checkin.method === 'qr' ? 'QR' : 'manual'}</span>
               </div>
             ))
           )}
         </CardContent>
       </Card>
-
-      {canEdit && <ManualCheckin gymId={gym.gym_id} memberId={member.gym_member_id} />}
 
       {canEdit && (
         <Card>

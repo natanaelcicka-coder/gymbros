@@ -5,10 +5,10 @@
 ## Cómo retomar
 
 ```bash
-cd "D:\Claude Code\GymBrOS\app\gymbros"
+# desde la raíz del repo
 pnpm install
 pnpm lint && pnpm typecheck && pnpm test && pnpm build
-node tools/db/check.mjs        # 368 escenarios de base en PGlite (sin Docker)
+node tools/db/check.mjs        # 467 escenarios de base en PGlite (sin Docker)
 npx supabase start && npx supabase db reset && npx supabase test db   # pgTAP sobre Postgres real
 node tools/db/concurrencia.mjs # dos conexiones a la vez
 pnpm build && pnpm e2e         # Playwright + axe (necesita supabase start y apps/*/.env.local)
@@ -47,14 +47,16 @@ Las variables locales las arma `probar-local.cmd`; el CI las genera solo (job `e
 | **T61 · Foto de perfil** | ✅ Opcional, bucket privado `avatars`, sin EXIF (canvas + `lib/jpeg.ts`), URL firmada de 10 min. Sin probar contra Storage real. |
 | **T62 · @usuario y buscador** | ✅ `set_gym_handle` (30 días, reservados, alias 90 días), `search_gyms`, `request_join_by_handle`, logo en `gym-logos` y pestaña Perfil público. |
 | **T63 · Carnet** | ✅ `get_my_member_card` + `components/member-card.tsx` en /inicio y /g/[slug]. |
-| **Pre-piloto · T51** | ✅ 8 E2E con Playwright contra Supabase local + `next start` (`e2e/`, job `e2e` del CI): dueño de punta a punta + socio invitado con check-in por QR en dos navegadores, importación de CSV, aislamiento (11 URLs de A para el dueño B), teclado, Admin detrás de un Cloudflare Access falso con firma real + suspensión, y subidas a Storage (apto cifrado y foto). El token del QR se pide por RPC: decodificar la imagen pedía otra dependencia. |
-| **pgTAP (03 §6)** | ✅ 39 aserciones: guardias, aislamiento genérico (toda tabla con `gym_id` y toda RPC con `p_gym_id`), socio solo ve lo suyo, sin aal2 no ve nada, pagos (idempotencia, FIFO, saldo a favor, anulación, inmutabilidad). Concurrencia real en `tools/db/concurrencia.mjs`. No se portaron uno por uno los 368 escenarios: siguen en PGlite. |
+| **Pre-piloto · T51** | ✅ 13 E2E (eran 8; ver la fila de la auditoría integral) con Playwright contra Supabase local + `next start` (`e2e/`, job `e2e` del CI): dueño de punta a punta + socio invitado con check-in por QR en dos navegadores, importación de CSV, aislamiento (11 URLs de A para el dueño B), teclado, Admin detrás de un Cloudflare Access falso con firma real + suspensión, y subidas a Storage (apto cifrado y foto). El token del QR se pide por RPC: decodificar la imagen pedía otra dependencia. |
+| **pgTAP (03 §6)** | ✅ 87 aserciones en 4 archivos: guardias (incluye `anon` sin privilegios ni EXECUTE), aislamiento genérico (toda tabla con `gym_id` y toda RPC con `p_gym_id`), roles de entrenador y recepción, tablas por `user_id`, socio solo ve lo suyo, sin aal2 no ve nada, Storage (`medical` y `avatars`, acceso cruzado) y pagos (idempotencia, FIFO, saldo a favor, anulación, inmutabilidad). Concurrencia real en `tools/db/concurrencia.mjs` (6 casos). No se portaron uno por uno los 462 escenarios: siguen en PGlite. |
 | **Arreglos que salieron de los E2E (11/11)** | ✅ Un dueño nuevo no podía crear su gimnasio (`/panel/nuevo` pasó al grupo `(alta)`, "logueado + MFA"); la landing manda a `/signup?next=/panel/nuevo`; el onboarding respeta `next`; `/i`, `/j` y `/equipo/aceptar` piden onboarding (antes se aceptaba sin términos); plantillas de mail locales con `token_hash` (confirmar en local fallaba); estado de cuota en español; "Primeros pasos" se tildan solos. |
+| **Auditoría integral y plan de mejoras (11/11/2026)** | ✅ Auditoría completa del repo: 95 hallazgos únicos (7 P1, 26 P2, 62 P3, ningún P0), más dos nuevos que encontraron los tests (P2-27, último superadmin; P3-63, `toUserError`), ya corregidos. Los 7 P1 quedaron corregidos; el detalle y lo que sigue pendiente están en [`docs/auditorias/`](../auditorias/).<br>Segunda ronda (ejecución del plan): migraciones `20261117000001` a `20261117000003`, aplicadas **solo en local** y con la segunda ronda todavía sin commitear. En staging van antes que el código.<br>Sin verificar: `supabase db reset` desde cero, las pantallas nuevas de la Admin a mano, el CI en GitHub y todo staging. Decisiones del dueño cerradas: dominio `gymbros.ar`, alcance del superadmin y textos legales v1.0. |
+| **Tercera ronda (11/11/2026)** | ✅ Pulidos de §2 del plan de mejoras sin decisiones del dueño (buscador sin datos en la URL, Zod, entrenador sin pistas de contacto, kiosco, Admin, recordatorios por rango, worker, gitleaks, turbo). Migración `20261118000001`, solo en local. Detalle en `docs/auditorias/PLAN-DE-MEJORAS.md`. |
 | **Pre-piloto · T55** | ⬜ Staging. **Bloqueado**: infra y dominio (H-01, H-03 a H-11). |
 
 ## Números al día
 
-- **368 escenarios** de base en PGlite, **39 aserciones pgTAP**, 4 de concurrencia, **8 E2E**, 101 tests unitarios, 2 apps compilando.
+- **467 escenarios** de base en PGlite, **87 aserciones pgTAP** en 4 archivos, 6 de concurrencia, **13 E2E**, 136 tests unitarios (core 78, crypto 12, app 44, admin 2), 2 apps compilando.
 - **68 RPC**; tipos generados con `pnpm db:types:local` (no requiere Docker).
 
 ## Trampas ya pagadas (no repetir)

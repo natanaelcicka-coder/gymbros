@@ -97,6 +97,8 @@ export async function resetPassword(_prev: AuthState, formData: FormData): Promi
   const { error } = await supabase.auth.updateUser({
     password: parsed.data.password,
   });
+  // Con MFA activo, Auth exige aal2 para cambiar la contraseña: falta el código, no venció el link.
+  if (error?.code === 'insufficient_aal') redirect('/seguridad/mfa?next=/auth/reset');
   if (error)
     return {
       error: 'El link venció. Pedí uno nuevo desde "Olvidé mi contraseña".',

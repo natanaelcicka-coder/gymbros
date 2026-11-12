@@ -1,6 +1,7 @@
 'use server';
 
 import Papa from 'papaparse';
+import { z } from 'zod';
 import { protectEmail, protectPhone, rethrowConfigError } from '@gymbros/crypto';
 import { createClient } from '@/lib/supabase/server';
 import { toUserError } from '@/lib/errors';
@@ -96,6 +97,7 @@ export async function previewImportAction(_prev: ImportState, formData: FormData
   const file = formData.get('file');
   const mapping = readMapping(formData);
   if (!(file instanceof File) || !mapping.name) return { error: 'Elegí el archivo y la columna del nombre.' };
+  if (!z.uuid().safeParse(gymId).success) return { error: 'No pudimos identificar el gimnasio.' };
 
   let rows: Record<string, string>[];
   try {
@@ -153,23 +155,37 @@ export async function previewImportAction(_prev: ImportState, formData: FormData
   return { preview, payload: JSON.stringify(prepared), step: 'preview' };
 }
 
+// La base vuelve a validar cada campo de la fila; acá solo se corta lo que no tiene forma de importación.
+const commitSchema = z.object({
+  gymId: z.uuid(),
+  importId: z.uuid(),
+  rows: z
+    .array(z.looseObject({ row: z.number().int().positive() }))
+    .min(1)
+    .max(2000),
+  decisions: z.record(z.string(), z.union([z.enum(['create', 'skip']), z.string().regex(/^link:[0-9a-f-]{36}$/)])),
+});
+
 /** Paso 4: confirma con la decisión de cada fila. Idempotente por importId. */
 export async function commitImportAction(_prev: ImportState, formData: FormData): Promise<ImportState> {
-  const gymId = field(formData, 'gymId');
-  const importId = field(formData, 'importId');
-  const payload = field(formData, 'payload');
-  const decisions = JSON.parse(field(formData, 'decisions') || '{}') as Record<string, string>;
-  if (!gymId || !importId || !payload) return { error: 'Faltan datos para confirmar.' };
+  let input: z.infer<typeof commitSchema>;
+  try {
+    input = commitSchema.parse({
+      gymId: field(formData, 'gymId'),
+      importId: field(formData, 'importId'),
+      rows: JSON.parse(field(formData, 'payload') || 'null'),
+      decisions: JSON.parse(field(formData, 'decisions') || '{}'),
+    });
+  } catch {
+    return { error: 'Faltan datos para confirmar. Volvé a cargar el archivo.' };
+  }
 
-  const rows = (JSON.parse(payload) as (Record<string, unknown> & { row: number })[]).map((row) => ({
-    ...row,
-    decision: decisions[String(row.row)] ?? 'create',
-  }));
+  const rows = input.rows.map((row) => ({ ...row, decision: input.decisions[String(row.row)] ?? 'create' }));
 
   const supabase = await createClient();
   const { data, error } = await supabase.rpc('import_members_commit', {
-    p_gym_id: gymId,
-    p_import_id: importId,
+    p_gym_id: input.gymId,
+    p_import_id: input.importId,
     p_rows: rows as unknown as never,
   });
   if (error) return { error: toUserError(error).message };

@@ -47,6 +47,11 @@ export default async function AdminLayout({ children }: { children: React.ReactN
             Emergencia
           </Link>
         </nav>
+        <form action="/auth/logout" method="post" className="ml-auto">
+          <button type="submit" className="text-sm underline">
+            Salir
+          </button>
+        </form>
       </header>
       <main id="contenido" className="flex-1 p-4">{children}</main>
     </div>

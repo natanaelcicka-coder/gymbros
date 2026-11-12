@@ -3,3 +3,5 @@
 a5abd9cb6ee83ec9e25ad78e1a2ec2aa61a5e210:e2e/01-dueno-y-socio.spec.ts:generic-api-key:7
 # Token de Cloudflare Access falsificado a propósito: la prueba verifica que la Admin lo rechace.
 a5abd9cb6ee83ec9e25ad78e1a2ec2aa61a5e210:e2e/04-admin.spec.ts:generic-api-key:10
+# El mismo token falsificado, que cambió de línea al sumar pruebas (commit 9d75af4).
+9d75af4b8ab8f8582db9c2b61cbcfec6dfbd0e64:e2e/04-admin.spec.ts:generic-api-key:44

@@ -106,4 +106,29 @@ const onVoided = (
 ).out;
 check(onVoided === '0', 'ningún peso del cobro quedó en la cuota anulada', onVoided);
 
+// 3. Dos superadmins que se desactivan entre sí a la vez: uno corta y siempre queda uno activo.
+const [sa1, sa2] = [randomUUID(), randomUUID()];
+const others = (
+  await psql(`insert into auth.users (id, email, email_confirmed_at, aud, role)
+                select u, 'conc-sa-' || left(u::text, 8) || '@tap.test', now(), 'authenticated', 'authenticated'
+                  from unnest(array['${sa1}', '${sa2}']::uuid[]) u;
+              insert into public.platform_staff (user_id, role, active) values ('${sa1}', 'superadmin', true), ('${sa2}', 'superadmin', true);
+              with o as (update public.platform_staff set active = false
+                          where role = 'superadmin' and active and user_id not in ('${sa1}', '${sa2}') returning user_id)
+              select 'o:' || coalesce(string_agg(user_id::text, ','), '') from o;`)
+).out
+  .split('\n')
+  .at(-1)
+  .slice(2);
+const off = (me, other) =>
+  psql(as(me, `select public.admin_set_platform_staff('${other}', 'superadmin', false); select pg_sleep(1);`));
+const [x, y] = await Promise.all([off(sa1, sa2), sleep(200).then(() => off(sa2, sa1))]);
+const left = (await psql(`select count(*) from public.platform_staff where role = 'superadmin' and active`)).out;
+// Se devuelve el equipo local a como estaba y se borran los dos usuarios de la prueba.
+await psql(`delete from public.platform_staff where user_id in ('${sa1}', '${sa2}');
+            update public.platform_staff set active = true where user_id = any(string_to_array('${others}', ',')::uuid[]);
+            delete from auth.users where id in ('${sa1}', '${sa2}');`);
+check([x, y].filter((r) => r.ok).length === 1, 'dos superadmins que se desactivan a la vez: entra uno solo', `${x.out} | ${y.out}`);
+check(left === '1', 'siempre queda un superadmin activo', left);
+
 process.exit(failed ? 1 : 0);

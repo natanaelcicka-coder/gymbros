@@ -8,9 +8,9 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
 
-const TEAM_DOMAIN = process.env.CF_ACCESS_TEAM_DOMAIN!; // https://<equipo>.cloudflareaccess.com
-const AUDIENCE = process.env.CF_ACCESS_AUD!; // "Application Audience (AUD) Tag" de la app en Access
-const JWKS = createRemoteJWKSet(new URL(`${TEAM_DOMAIN}/cdn-cgi/access/certs`));
+const TEAM_DOMAIN = process.env.CF_ACCESS_TEAM_DOMAIN; // https://<equipo>.cloudflareaccess.com
+const AUDIENCE = process.env.CF_ACCESS_AUD; // "Application Audience (AUD) Tag" de la app en Access
+let jwks: ReturnType<typeof createRemoteJWKSet> | undefined;
 
 async function passedCloudflareAccess(request: NextRequest) {
   // Solo en desarrollo local, y solo con la variable explícita
@@ -22,9 +22,11 @@ async function passedCloudflareAccess(request: NextRequest) {
     return true;
   }
   const token = request.headers.get('cf-access-jwt-assertion');
-  if (!token) return false;
+  // Sin audiencia configurada jose no la exigiría: se corta antes (falla cerrado).
+  if (!token || !TEAM_DOMAIN || !AUDIENCE) return false;
   try {
-    await jwtVerify(token, JWKS, { issuer: TEAM_DOMAIN, audience: AUDIENCE });
+    jwks ??= createRemoteJWKSet(new URL(`${TEAM_DOMAIN}/cdn-cgi/access/certs`));
+    await jwtVerify(token, jwks, { issuer: TEAM_DOMAIN, audience: AUDIENCE, algorithms: ['RS256'] });
     return true;
   } catch {
     return false;
@@ -66,7 +68,7 @@ export async function proxy(request: NextRequest) {
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
     {
-      cookieOptions: { secure: process.env.NODE_ENV === 'production' },
+      cookieOptions: { secure: process.env.NODE_ENV === 'production', httpOnly: true },
       cookies: {
         getAll() {
           return request.cookies.getAll();

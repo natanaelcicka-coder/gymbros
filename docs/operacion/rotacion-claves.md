@@ -1,6 +1,6 @@
 # Rotar las claves de cifrado
 
-Se rotan los teléfonos, los emails de las fichas y las notas de soporte. Los **archivos del apto físico no se rotan** con este script: están cifrados en Storage y hay que volver a subirlos (ver al final).
+Se rotan los teléfonos (fichas, contactos y pedidos de ingreso), los emails de las fichas y las notas de soporte. Los **archivos del apto físico no se rotan** con este script: están cifrados en Storage y hay que volver a subirlos (ver al final).
 
 ## 1. Preparar la clave nueva
 
@@ -33,7 +33,7 @@ pnpm rotate-keys -- --dry-run
 
 Sin `--dry-run` recifra de verdad. Se puede cortar y volver a correr: solo toca las filas que todavía están con una clave vieja (`needsRotation`). Los logs muestran la cantidad y, si algo falla, `tabla:id` (nunca el valor).
 
-Tablas que toca: `gym_members.phone_encrypted`, `gym_members.email_encrypted`, `user_contacts.value_encrypted`, `support_notes.body_encrypted`.
+Tablas que toca: `gym_members.phone_encrypted`, `gym_members.email_encrypted`, `user_contacts.value_encrypted`, `gym_join_requests.phone_encrypted`, `support_notes.body_encrypted`.
 
 Si una fila falla con `clave desconocida`, falta esa clave en `FIELD_ENC_KEYS`: no la borres hasta que el script termine sin errores.
 

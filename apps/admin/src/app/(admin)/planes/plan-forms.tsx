@@ -1,7 +1,8 @@
 'use client';
 
 import { useActionState } from 'react';
-import { FEATURES, saveFeaturesAction, savePlanAction, type PlanState } from '@/server/actions/plans';
+import { FEATURES } from '@/lib/plan-features';
+import { saveFeaturesAction, savePlanAction, type PlanState } from '@/server/actions/plans';
 
 const initial: PlanState = {};
 const field = 'h-8 w-full rounded-md border px-2 text-sm';

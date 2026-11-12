@@ -149,7 +149,17 @@ export async function savePushSubscriptionAction(input: {
   auth: string;
 }): Promise<ProfileState> {
   const parsed = z
-    .object({ endpoint: z.url().max(1000), p256dh: z.string().min(20).max(200), auth: z.string().min(8).max(100) })
+    .object({
+      // Solo servicios de push reales: el worker hace un POST a esta URL desde el servidor (SSRF).
+      endpoint: z
+        .url()
+        .max(1000)
+        .regex(
+          /^https:\/\/([a-z0-9-]+\.)*(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|notify\.windows\.com|push\.apple\.com)\//,
+        ),
+      p256dh: z.string().min(20).max(200),
+      auth: z.string().min(8).max(100),
+    })
     .safeParse(input);
   if (!parsed.success) return { error: 'No pudimos guardar los avisos en este dispositivo.' };
 

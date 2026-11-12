@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { formatDateTime } from '@gymbros/core';
 import { requirePlatformStaff } from '@/server/guard';
 
 export const metadata: Metadata = { title: 'Operación' };
@@ -40,6 +41,12 @@ export default async function OperationsPage() {
         <p className="text-sm text-muted-foreground">Tareas programadas y cola de avisos.</p>
       </div>
 
+      {(runsResult.error || statsResult.error) && (
+        <p role="alert" className="text-sm text-destructive">
+          No pudimos leer todo el estado de la operación. Probá de nuevo.
+        </p>
+      )}
+
       {stats && (
         <section className="grid gap-1 text-sm">
           <h2 className="text-lg font-medium">Avisos</h2>
@@ -48,9 +55,7 @@ export default async function OperationsPage() {
             {stats.skipped} · Fallidos: {stats.failed}
           </p>
           {stats.last_attempt_at && (
-            <p className="text-muted-foreground">
-              Último intento: {new Date(stats.last_attempt_at).toLocaleString('es-AR')}
-            </p>
+            <p className="text-muted-foreground">Último intento: {formatDateTime(stats.last_attempt_at)}</p>
           )}
         </section>
       )}
@@ -75,7 +80,7 @@ export default async function OperationsPage() {
                 {runs.map((run) => (
                   <tr key={run.id} className="border-b">
                     <td className="p-2">{run.job}</td>
-                    <td className="p-2">{new Date(run.started_at).toLocaleString('es-AR')}</td>
+                    <td className="p-2">{formatDateTime(run.started_at)}</td>
                     <td className="p-2">{run.ok === null ? 'corriendo' : run.ok ? 'ok' : (run.detail ?? 'error')}</td>
                     <td className="p-2">{run.processed}</td>
                     <td className="p-2">{run.errors}</td>

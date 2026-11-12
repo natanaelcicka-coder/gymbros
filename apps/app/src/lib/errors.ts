@@ -43,7 +43,8 @@ const FALLBACK = 'Algo salió mal. Probá de nuevo en un momento.';
 /** Recibe el error de supabase-js (.rpc) y devuelve { code, message } para la UI. */
 export function toUserError(error: { message?: string; code?: string } | null | undefined) {
   const code = error?.message?.trim() ?? '';
-  if (error?.code === 'P0001' && code in ERROR_MESSAGES) {
+  // hasOwn y no `in`: "toString" o "constructor" no son códigos.
+  if (error?.code === 'P0001' && Object.hasOwn(ERROR_MESSAGES, code)) {
     return { code, message: ERROR_MESSAGES[code]! };
   }
   return { code: 'UNKNOWN', message: FALLBACK };

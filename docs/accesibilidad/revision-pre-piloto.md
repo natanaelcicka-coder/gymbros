@@ -13,7 +13,7 @@
 | QR del kiosco            | `<img alt="Código QR para el check-in">` y el resultado del ingreso repite el estado en texto.                                        |
 | Tablas                   | Encabezados con `<th>`; las tablas son simples (sin celdas combinadas).                                                               |
 | Salto al contenido       | Agregado en el panel del gimnasio y en la Admin: enlace "Saltar al contenido" que solo aparece con foco.                              |
-| Foco visible             | No hay `outline: none` en el repo: el foco del navegador se mantiene.                                                                 |
+| Foco visible             | Varios controles quitan el outline del navegador (`outline-none`) y lo reemplazan por un anillo propio (`focus-visible:ring-*`); el resto conserva el del navegador. |
 | Botones con texto        | Los íconos van acompañados de texto o de `sr-only` (campanita: "Avisos").                                                             |
 
 ## Verificado en navegador (E2E)

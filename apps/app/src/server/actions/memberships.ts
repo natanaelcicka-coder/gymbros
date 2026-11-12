@@ -145,9 +145,10 @@ export async function adjustInvoiceAction(_prev: ActionState, formData: FormData
     });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? 'Revisá los datos.' };
 
-  let amount: number;
+  let amount: string;
   try {
-    amount = Number(toAmountString(parsed.data.amount)) * (parsed.data.kind === 'discount' ? -1 : 1);
+    // El descuento viaja con signo negativo; sin cuentas de plata en JS (AGENTS §3).
+    amount = (parsed.data.kind === 'discount' ? '-' : '') + toAmountString(parsed.data.amount);
   } catch {
     return { error: 'Revisá el monto.' };
   }
@@ -157,7 +158,7 @@ export async function adjustInvoiceAction(_prev: ActionState, formData: FormData
     p_gym_id: parsed.data.gymId,
     p_invoice_id: parsed.data.invoiceId,
     p_kind: parsed.data.kind,
-    p_amount: amount,
+    p_amount: amount as unknown as number,
     p_reason: parsed.data.reason,
   });
   if (error) return { error: toUserError(error).message };

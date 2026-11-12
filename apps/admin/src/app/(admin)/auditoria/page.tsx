@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { formatDateTime } from '@gymbros/core';
 import { requirePlatformStaff } from '@/server/guard';
 
 export const metadata: Metadata = { title: 'Auditoría' };
@@ -56,7 +57,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
         <tbody>
           {rows.map((row) => (
             <tr key={row.id} className="border-b">
-              <td className="p-2">{new Date(row.created_at).toLocaleString('es-AR')}</td>
+              <td className="p-2">{formatDateTime(row.created_at)}</td>
               <td className="p-2">{row.action}</td>
               <td className="p-2">{row.actor_kind}</td>
               <td className="p-2">{row.gym_id ?? '—'}</td>

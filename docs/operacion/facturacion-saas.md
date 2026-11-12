@@ -35,7 +35,7 @@ El CAE se carga en la fila de la factura (14 dígitos). Queda guardado en `saas_
 
 ## 5. Correcciones
 
-- **Monto mal**: no se edita. Anular con motivo (`ALREADY_VOIDED` si ya estaba anulada) y emitir de nuevo; el período queda libre si se anuló.
+- **Monto mal**: no se edita. Anular con motivo (`ALREADY_VOIDED` si ya estaba anulada) y emitir de nuevo: una factura anulada deja libre su período y se puede emitir otra para el mismo mes. Sigue sin poder haber dos facturas vigentes para el mismo gimnasio y período (`ALREADY_EXISTS`). Esto vale desde la migración `20261117000001_plan_de_mejoras_rpc.sql`; en un ambiente que todavía no la tenga aplicada, el período anulado queda bloqueado.
 - **Pago mal cargado**: no se puede borrar (`saas_payments` es inmutable). Se registra el ajuste que corresponda y se deja el motivo en la nota de soporte del gimnasio.
 
 ## 6. Cierre

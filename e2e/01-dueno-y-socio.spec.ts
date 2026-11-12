@@ -1,8 +1,19 @@
 // T51 flujos 1 y 2: el dueño se da de alta desde la landing, activa el MFA, crea el gimnasio, un plan
 // y un socio, le asigna el plan y le cobra; después lo invita, el socio se registra, ve su cuota y
 // hace el check-in por QR (dos navegadores: la tablet del kiosco y el celular del socio).
+import { randomBytes } from 'node:crypto';
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { APP, expectAccessible, linkFromMail, rpc, totpCode, unique, userClient } from './ayuda';
+import {
+  APP,
+  createOwnerWithGym,
+  expectAccessible,
+  linkFromMail,
+  rpc,
+  signInApp,
+  totpCode,
+  unique,
+  userClient,
+} from './ayuda';
 
 const password = 'clave-de-prueba-123';
 
@@ -132,4 +143,45 @@ test('dueño de punta a punta y socio con check-in por QR', async ({ browser }: 
 
   await phoneContext.close();
   await tabletContext.close();
+});
+
+// P1-04 y P1-07: desde la ficha se pausa y se reanuda el plan, y se anula un pago (la cuota vuelve a deber).
+test('el dueño pausa y reanuda el plan y anula un pago desde la ficha', async ({ page }) => {
+  const owner = await createOwnerWithGym('Ajustes');
+  const member = await rpc<{ gym_member_id: string }>(owner.client, 'create_gym_member', {
+    p_gym_id: owner.gymId,
+    p_display_name: 'Lucas Pereyra',
+    // El teléfono es obligatorio; acá no se descifra nunca, alcanza con la forma.
+    p_phone_encrypted: 'v1:k:n:c:t',
+    p_phone_hmac: randomBytes(32).toString('hex'),
+    p_phone_hint: '1234',
+  });
+  const memberUrl = `${APP}/panel/${owner.slug}/socios/${member.gym_member_id}`;
+
+  await signInApp(page, owner, `/panel/${owner.slug}`);
+  await page.goto(memberUrl);
+  await page.getByRole('button', { name: 'Asignar plan' }).click();
+  await expect(page.getByText(/activo · desde/)).toBeVisible();
+  await page.goto(`${APP}/panel/${owner.slug}/cobros/registrar?socio=${member.gym_member_id}`);
+  await page.getByRole('button', { name: 'Confirmar cobro' }).click();
+  await expect(page.getByText(/Comprobante interno de Lucas Pereyra/)).toBeVisible();
+  await page.goto(memberUrl);
+  await expect(page.getByRole('cell', { name: 'pagada' })).toBeVisible();
+
+  // Pausa (con la cuota ya paga, para que la pausa no la anule) y "Reanudar".
+  await page.getByLabel('Hasta', { exact: true }).fill(new Date(Date.now() + 10 * 864e5).toISOString().slice(0, 10));
+  await page.getByRole('button', { name: 'Pausar', exact: true }).click();
+  await expect(page.getByText(/Pausado del \d{2}\/\d{2}\/\d{4} al \d{2}\/\d{2}\/\d{4}/)).toBeVisible();
+  await page.getByRole('button', { name: /Reanudar/ }).click();
+  await expect(page.getByRole('button', { name: 'Pausar', exact: true })).toBeVisible();
+  await expect(page.getByText(/Pausado del/)).toHaveCount(0);
+
+  // Anular el pago: pide confirmación y motivo; la cuota vuelve a quedar abierta.
+  page.on('dialog', (dialog) => dialog.accept());
+  await page.getByText('Anular', { exact: true }).click();
+  await page.getByLabel('Motivo para anular el pago').fill('Cobro cargado por error (E2E)');
+  await page.getByRole('button', { name: 'Anular pago' }).click();
+  await expect(page.getByText('anulado', { exact: true })).toBeVisible();
+  await expect(page.getByRole('cell', { name: 'abierta' })).toBeVisible();
+  await expect(page.getByRole('cell', { name: 'pagada' })).toHaveCount(0);
 });

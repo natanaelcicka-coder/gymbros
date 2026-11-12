@@ -13,11 +13,13 @@ const field = (formData: FormData, key: string) =>
 
 /** Check-in manual desde la ficha: el socio no tiene app o no puede escanear. */
 export async function manualCheckinAction(_prev: CheckinState, formData: FormData): Promise<CheckinState> {
-  const parsed = z.object({ gymId: z.uuid(), memberId: z.uuid(), branchId: z.string().optional() }).safeParse({
-    gymId: field(formData, 'gymId'),
-    memberId: field(formData, 'memberId'),
-    branchId: field(formData, 'branchId'),
-  });
+  const parsed = z
+    .object({ gymId: z.uuid(), memberId: z.uuid(), branchId: z.union([z.uuid(), z.literal('')]).optional() })
+    .safeParse({
+      gymId: field(formData, 'gymId'),
+      memberId: field(formData, 'memberId'),
+      branchId: field(formData, 'branchId'),
+    });
   if (!parsed.success) return { error: 'No pudimos identificar al socio.' };
 
   const supabase = await createClient();
@@ -49,7 +51,12 @@ export async function manualCheckinAction(_prev: CheckinState, formData: FormDat
 }
 
 export type KioskToken = { qr?: string; error?: string };
-export type RecentCheckin = { display_name: string; access_status: string; created_at: string };
+export type RecentCheckin = {
+  display_name: string;
+  access_status: string;
+  created_at: string;
+  medical_valid?: boolean;
+};
 
 /** El kiosco pide un token nuevo cada 30 s y lo dibuja (T35). */
 export async function issueTokenAction(gymId: string, branchId: string): Promise<KioskToken> {
@@ -67,6 +74,7 @@ export async function issueTokenAction(gymId: string, branchId: string): Promise
 
 /** Últimos ingresos de la sucursal para mostrar en grande. */
 export async function recentCheckinsAction(branchId: string): Promise<RecentCheckin[]> {
+  if (!z.uuid().safeParse(branchId).success) return [];
   const supabase = await createClient();
   const since = new Date(Date.now() - 2 * 60 * 1000).toISOString();
   const { data } = await supabase.rpc('recent_checkins', { p_branch_id: branchId, p_since: since });
