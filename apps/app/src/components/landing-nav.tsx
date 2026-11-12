@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { appHref } from '@/lib/app-href';
 import { ArrowRight } from 'lucide-react';
 
 type Item = { href: `#${string}`; label: string };
@@ -155,7 +156,7 @@ export function LandingNav({ items, cta }: { items: Item[]; cta: string }) {
 
         <div className="flex items-center gap-2">
           <Link
-            href="/signup?next=/panel/nuevo"
+            href={appHref('/signup?next=/panel/nuevo')}
             tabIndex={pastHero ? undefined : -1}
             aria-hidden={pastHero ? undefined : true}
             className={`group hidden h-10 items-center gap-1.5 rounded-full bg-[#c8f032] px-4 text-sm font-bold text-[#0b0b0b] transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[#d6f55c] motion-reduce:transition-none lg:inline-flex ${FOCUS} ${
@@ -166,7 +167,7 @@ export function LandingNav({ items, cta }: { items: Item[]; cta: string }) {
             <ArrowRight aria-hidden className="size-4 transition-transform group-hover:translate-x-0.5" />
           </Link>
           <Link
-            href="/login"
+            href={appHref('/login')}
             className={`inline-flex h-10 items-center rounded-full border border-white/25 px-5 text-sm font-bold text-white transition-colors hover:border-white/50 hover:bg-white/10 ${FOCUS}`}
           >
             Ingresar
@@ -230,7 +231,7 @@ export function LandingNav({ items, cta }: { items: Item[]; cta: string }) {
               style={{ animationDelay: `${items.length * 60}ms` }}
             >
               <Link
-                href="/signup?next=/panel/nuevo"
+                href={appHref('/signup?next=/panel/nuevo')}
                 className={`flex h-12 items-center justify-center gap-2 rounded-full bg-[#c8f032] text-sm font-bold text-[#0b0b0b] ${FOCUS}`}
               >
                 {cta} <ArrowRight aria-hidden className="size-4" />

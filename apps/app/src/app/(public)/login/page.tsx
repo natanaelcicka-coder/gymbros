@@ -1,7 +1,10 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { safeNextPath } from '@gymbros/core';
+import { redirect } from 'next/navigation';
+import { homeFor, safeNextPath } from '@gymbros/core';
 import { AuthShell } from '@/components/auth-shell';
+import { getClaims } from '@/lib/supabase/server';
+import { getWorkspaces } from '@/server/workspaces';
 import { LoginForm } from './login-form';
 
 export const metadata: Metadata = { title: 'Entrar' };
@@ -13,6 +16,8 @@ export default async function LoginPage({
 }) {
   const { next, error } = await searchParams;
   const safeNext = safeNextPath(next, '');
+  // app.gymbros.ar/ cae acá: quien ya entró va directo a su inicio.
+  if (await getClaims()) redirect(safeNext || homeFor(await getWorkspaces()));
 
   return (
     <AuthShell title="Entrá a tu cuenta" lead="Con tu email y contraseña, o con Google.">

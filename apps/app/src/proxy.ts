@@ -7,18 +7,34 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 
 // /api/internal/ no lleva cookies (lo llama pg_cron): cada ruta de ahí valida su propio CRON_SECRET.
-const PUBLIC_PREFIXES = [
-  '/login',
-  '/signup',
-  '/forgot-password',
-  '/auth/',
-  '/legal/',
-  '/monitoring',
-  '/api/internal/',
-];
+const PUBLIC_PREFIXES = ['/login', '/signup', '/forgot-password', '/auth/', '/legal/', '/monitoring', '/api/internal/'];
 
 export function isPublic(path: string) {
   return path === '/' || PUBLIC_PREFIXES.some((p) => path === p || path.startsWith(p.endsWith('/') ? p : p + '/'));
+}
+
+/**
+ * Con NEXT_PUBLIC_SITE_URL (solo en producción) www muestra la portada y lo legal; todo lo demás vive en la app,
+ * así la sesión queda siempre en un solo dominio. Sin esa variable (local, previews) no cambia nada.
+ */
+export function siteRedirect(
+  url: URL,
+  siteUrl = process.env.NEXT_PUBLIC_SITE_URL,
+  appUrl = process.env.NEXT_PUBLIC_APP_URL,
+): URL | null {
+  if (!siteUrl || !appUrl) return null;
+  const site = new URL(siteUrl);
+  const app = new URL(appUrl);
+  if (site.host === app.host) return null;
+  const path = url.pathname;
+  if (url.host === site.host) {
+    // /monitoring: túnel de Sentry de la portada (un POST no puede seguir un redirect a otro dominio).
+    if (path === '/' || path.startsWith('/legal/') || path === '/monitoring') return null;
+    return new URL(path + url.search, app);
+  }
+  // En la app, la raíz es el login (que manda a su inicio a quien ya entró).
+  if (url.host === app.host && path === '/') return new URL('/login', app);
+  return null;
 }
 
 function buildCsp(nonce: string) {
@@ -42,6 +58,9 @@ function buildCsp(nonce: string) {
 }
 
 export async function proxy(request: NextRequest) {
+  const moved = siteRedirect(request.nextUrl);
+  if (moved) return NextResponse.redirect(moved, 308);
+
   const nonce = btoa(crypto.randomUUID());
   const csp = buildCsp(nonce);
 
