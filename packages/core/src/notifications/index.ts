@@ -34,12 +34,23 @@ const fmtMoney = (n: unknown) =>
   }).format(Number(n ?? 0));
 
 function layout(title: string, lines: string[], cta?: { label: string; path: string }): EmailMessage['html'] {
+  // Mismo diseño que las plantillas de Auth (supabase/templates): tablas y estilos en línea para que Gmail y Outlook lo respeten.
+  const font = "-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
   const button = cta
-    ? `<p><a href="${esc(APP_URL() + cta.path)}" style="display:inline-block;padding:12px 20px;background:#111;color:#fff;border-radius:8px;text-decoration:none">${esc(cta.label)}</a></p>`
+    ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:12px"><tr><td style="border-radius:999px;background:#c8f032"><a href="${esc(APP_URL() + cta.path)}" style="display:inline-block;padding:15px 28px;font-size:16px;font-weight:800;color:#0b0b0b;text-decoration:none;border-radius:999px">${esc(cta.label)}</a></td></tr></table>`
     : '';
-  return `<!doctype html><html lang="es"><body style="font-family:system-ui,sans-serif;line-height:1.5;color:#111;max-width:560px;margin:auto;padding:24px">
-<h1 style="font-size:20px">${esc(title)}</h1>${lines.map((l) => `<p>${esc(l)}</p>`).join('')}${button}
-<p style="color:#666;font-size:12px">Recibís este aviso porque sos socio o staff de un gimnasio que usa GymBrOS. Podés elegir qué avisos recibir desde tu perfil.</p>
+  return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"></head>
+<body style="margin:0;padding:0;background:#f2f2ee">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f2f2ee"><tr><td align="center" style="padding:32px 16px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#fff;border-radius:20px;overflow:hidden;font-family:${font};color:#0b0b0b">
+<tr><td style="background:#0b0b0b;padding:28px 32px"><img src="${esc(APP_URL())}/brand/email-logo.png" width="160" height="31" alt="GymBrOS" style="display:block;border:0;color:#c8f032;font-size:22px;font-weight:900"></td></tr>
+<tr><td style="padding:36px 32px 32px">
+<h1 style="margin:0 0 16px;font-size:26px;line-height:1.15;font-weight:900;text-transform:uppercase;letter-spacing:-0.3px">${esc(title)}</h1>
+${lines.map((l) => `<p style="margin:0 0 14px;font-size:16px;line-height:1.55;color:#3a3a3a">${esc(l)}</p>`).join('')}${button}
+<p style="margin:28px 0 0;padding-top:20px;border-top:1px solid #e6e6e0;font-size:12px;line-height:1.55;color:#8a8a8a">Recibís este aviso porque sos socio o staff de un gimnasio que usa GymBrOS. Podés elegir qué avisos recibir desde tu perfil.</p>
+</td></tr></table>
+<p style="margin:20px 0 0;font-family:${font};font-size:12px;color:#8a8a8a">GymBrOS · Gestión para gimnasios</p>
+</td></tr></table>
 </body></html>`;
 }
 

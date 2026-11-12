@@ -17,7 +17,7 @@ export type AuthState = { error?: string; notice?: string };
 // Mensajes genéricos: nunca revelan si un email existe (AGENTS.md §2 y 05 §4).
 const LOGIN_ERROR = 'Email o contraseña incorrectos.';
 const RESET_NOTICE = 'Si el email está registrado, te mandamos un link para crear una contraseña nueva.';
-const SIGNUP_NOTICE = 'Si el email es nuevo, te mandamos un link para confirmar la cuenta. Revisá tu correo y el spam.';
+const SIGNUP_NOTICE = 'Si el email es nuevo, te mandamos un link para confirmar la cuenta.';
 
 const appUrl = () => (process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000').replace(/\/$/, '');
 const field = (formData: FormData, key: string) =>
