@@ -272,7 +272,7 @@ Una línea por decisión, en lenguaje de negocio. El detalle y las opciones est�
 | DEC-07 | Cuántas búsquedas de socios puede hacer recepción. Hoy son 120 por hora y en un día movido se puede quedar sin buscador; la propuesta es 60 por minuto |
 | DEC-08 | Qué acciones del equipo de GymBrOS piden volver a ingresar el código del autenticador. Hoy solo las que cambian algo de un gimnasio; la propuesta suma nombrar gente del equipo y abrir un acceso de emergencia |
 | DEC-09 | Cuánto tiempo se guardan los archivos de apto físico viejos o reemplazados antes de borrarlos. Son datos de salud: conviene que lo mire el abogado |
-| DEC-10 | Si se contrata un servicio que avise cuando la app falla (Sentry), o si el piloto arranca solo con la alerta de avisos sin enviar. Sumarlo es un proveedor más con datos fuera del país |
+| DEC-10 | **Decidida (11/11/2026): Sentry.** Ya está en el código y se enciende con `NEXT_PUBLIC_SENTRY_DSN`. Sigue en pie la alerta de la cola de avisos (P3-41 parte a). Es un proveedor más con datos fuera del país: sumarlo a la revisión legal (H-16) |
 | DEC-12 | Cada cuánto se ensaya recuperar la base desde una copia de seguridad (un documento dice una vez por mes y otro cada tres meses) y dónde se anota cada ensayo |
 | DEC-13 | Desde qué fecha puede regir un precio nuevo de un plan. Hoy tiene que ser posterior a hoy más los días de anticipación con que se emiten las cuotas (7 por defecto), para no cambiar cuotas ya emitidas. Confirmar que esa es la regla |
 | DEC-14 | Una regla interna de programación (usar una librería de formularios) que el código no sigue. Se recomienda cambiar la regla y no el código. No afecta al usuario |

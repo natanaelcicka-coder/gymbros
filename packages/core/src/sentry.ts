@@ -1,0 +1,57 @@
+// Reglas de privacidad de Sentry compartidas por la app y la Admin (02 §5.5, AGENTS.md §2.6).
+// En la v11 de @sentry/nextjs `sendDefaultPii` ya no existe y, sin `dataCollection`, se manda de más
+// (cookies, headers, cuerpos, variables locales): por eso se apaga todo explícitamente.
+
+type Crumb = { category?: string; message?: string; data?: Record<string, unknown> };
+type ScrubbableEvent = {
+  request?: { url?: string; data?: unknown; cookies?: unknown; headers?: unknown; query_string?: unknown };
+  user?: { id?: string | number } & Record<string, unknown>;
+  breadcrumbs?: Crumb[];
+};
+
+// Lo que va después del "?" puede traer texto que escribió alguien.
+const withoutQuery = (value: unknown) => (typeof value === 'string' ? value.split(/[?#]/)[0] : value);
+
+export function scrubSentryEvent<E extends ScrubbableEvent>(event: E): E {
+  if (event.request) {
+    const { url } = event.request;
+    event.request = { url: withoutQuery(url) as string | undefined };
+  }
+  // Solo el UUID de la persona: nada de email, IP ni nombre.
+  if (event.user) event.user = event.user.id === undefined ? {} : { id: event.user.id };
+  if (event.breadcrumbs) event.breadcrumbs = event.breadcrumbs.map(scrubBreadcrumb).filter((b) => b !== null);
+  return event;
+}
+
+export function scrubBreadcrumb<B extends Crumb>(crumb: B): B | null {
+  // Un console.log puede imprimir cualquier objeto.
+  if (crumb.category === 'console') return null;
+  if (crumb.data) {
+    crumb.data = Object.fromEntries(
+      Object.entries(crumb.data).map(([key, value]) =>
+        ['url', 'to', 'from'].includes(key) ? [key, withoutQuery(value)] : [key, value],
+      ),
+    );
+  }
+  return crumb;
+}
+
+export const sentryPrivacy = {
+  dataCollection: {
+    userInfo: false,
+    cookies: false,
+    httpHeaders: false,
+    httpBodies: [],
+    urlQueryParams: false,
+    databaseQueryData: false,
+    queues: false,
+    stackFrameVariables: false,
+    graphQL: { document: false, variables: false },
+    genAI: { inputs: false, outputs: false },
+    mcp: { inputs: false, outputs: false },
+  },
+  beforeSend: scrubSentryEvent,
+  beforeBreadcrumb: scrubBreadcrumb,
+  // Solo errores: sin logs ni trazas, que arrastran textos y URLs.
+  beforeSendLog: () => null,
+};

@@ -87,7 +87,8 @@ export async function proxy(request: NextRequest) {
 
   const { data } = await supabase.auth.getClaims();
   const path = request.nextUrl.pathname;
-  const isAuthPage = path === '/login' || path.startsWith('/auth/') || path === '/mfa';
+  // /monitoring (errores para Sentry) ya pasó por Cloudflare Access: no exige sesión, así llegan también los del login.
+  const isAuthPage = path === '/login' || path.startsWith('/auth/') || path === '/mfa' || path === '/monitoring';
 
   if (!data?.claims && !isAuthPage) {
     const redirect = NextResponse.redirect(new URL('/login', request.url));

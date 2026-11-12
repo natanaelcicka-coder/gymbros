@@ -30,7 +30,7 @@
 | Email       | resend                                                                                                           | 6.x                      | Soporta `idempotencyKey`                                                                            |
 | Push        | web-push                                                                                                         | **4.x**                  | ESM con exports con nombre (`import { sendNotification } from 'web-push'`); sumar `@types/web-push` |
 | JWT (Admin) | jose                                                                                                             | 6.x                      | Verificar el JWT de Cloudflare Access                                                               |
-| Errores     | @sentry/nextjs                                                                                                   | 11.x                     | `sendDefaultPii: false` + `tunnelRoute: '/monitoring'`                                              |
+| Errores     | @sentry/nextjs                                                                                                   | 11.x                     | `dataCollection` todo apagado + `tunnelRoute: '/monitoring'`                                        |
 | Tests       | vitest 5.x · @playwright/test 1.65.x · pgTAP (incluido en Supabase) · otpauth 9.x (solo E2E, para el código MFA) |                          |                                                                                                     |
 | Calidad     | eslint 10.x (flat config) + eslint-config-next 16.4.x · prettier · gitleaks                                      |                          | `next lint` ya no existe: se usa `eslint` directo                                                   |
 
@@ -121,23 +121,24 @@ Archivo `.env.example` en cada app (sin valores reales). Las de servidor se carg
 
 ### apps/app
 
-| Variable                               | Dónde        | Qué es                                                              |
-| -------------------------------------- | ------------ | ------------------------------------------------------------------- |
-| `NEXT_PUBLIC_APP_URL`                  | cliente      | `https://app.<dominio>` (en local, `http://localhost:3000`)         |
-| `NEXT_PUBLIC_SUPABASE_URL`             | cliente      | URL del proyecto                                                    |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | cliente      | `sb_publishable_…`                                                  |
-| `SUPABASE_SECRET_KEY`                  | **servidor** | `sb_secret_…` (salta el RLS)                                        |
-| `FIELD_ENC_KEYS`                       | **servidor** | JSON `{"k2026a":"<base64 32 bytes>"}`                               |
-| `FIELD_ENC_ACTIVE_KEY`                 | **servidor** | `k2026a`                                                            |
-| `BLIND_INDEX_KEY`                      | **servidor** | base64 de 32 bytes, distinta de las anteriores                      |
-| `CRON_SECRET`                          | **servidor** | El mismo valor que el secreto `cron_secret` del Vault de Supabase   |
-| `RESEND_API_KEY`                       | **servidor** |                                                                     |
-| `EMAIL_FROM`                           | servidor     | `GymBrOS <avisos@<dominio>>`                                        |
-| `NEXT_PUBLIC_VAPID_PUBLIC_KEY`         | cliente      | Clave pública de Web Push                                           |
-| `VAPID_PRIVATE_KEY`                    | **servidor** |                                                                     |
-| `VAPID_SUBJECT`                        | servidor     | `mailto:soporte@<dominio>`                                          |
-| `SENTRY_DSN` / `SENTRY_AUTH_TOKEN`     | servidor/CI  |                                                                     |
-| `TERMS_VERSION` / `PRIVACY_VERSION`    | servidor     | Por ejemplo `2026-11-01`; se guarda qué versión aceptó cada persona |
+| Variable                                              | Dónde        | Qué es                                                              |
+| ----------------------------------------------------- | ------------ | ------------------------------------------------------------------- |
+| `NEXT_PUBLIC_APP_URL`                                 | cliente      | `https://app.<dominio>` (en local, `http://localhost:3000`)         |
+| `NEXT_PUBLIC_SUPABASE_URL`                            | cliente      | URL del proyecto                                                    |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`                | cliente      | `sb_publishable_…`                                                  |
+| `SUPABASE_SECRET_KEY`                                 | **servidor** | `sb_secret_…` (salta el RLS)                                        |
+| `FIELD_ENC_KEYS`                                      | **servidor** | JSON `{"k2026a":"<base64 32 bytes>"}`                               |
+| `FIELD_ENC_ACTIVE_KEY`                                | **servidor** | `k2026a`                                                            |
+| `BLIND_INDEX_KEY`                                     | **servidor** | base64 de 32 bytes, distinta de las anteriores                      |
+| `CRON_SECRET`                                         | **servidor** | El mismo valor que el secreto `cron_secret` del Vault de Supabase   |
+| `RESEND_API_KEY`                                      | **servidor** |                                                                     |
+| `EMAIL_FROM`                                          | servidor     | `GymBrOS <avisos@<dominio>>`                                        |
+| `NEXT_PUBLIC_VAPID_PUBLIC_KEY`                        | cliente      | Clave pública de Web Push                                           |
+| `VAPID_PRIVATE_KEY`                                   | **servidor** |                                                                     |
+| `VAPID_SUBJECT`                                       | servidor     | `mailto:soporte@<dominio>`                                          |
+| `NEXT_PUBLIC_SENTRY_DSN`                              | cliente      | El DSN no es secreto. Sin él, Sentry queda apagado                  |
+| `SENTRY_AUTH_TOKEN` / `SENTRY_ORG` / `SENTRY_PROJECT` | **build**    | Opcionales: suben los source maps a Sentry y los borran del deploy  |
+| `TERMS_VERSION` / `PRIVACY_VERSION`                   | servidor     | Por ejemplo `2026-11-01`; se guarda qué versión aceptó cada persona |
 
 ### apps/admin
 
@@ -175,17 +176,17 @@ Las mismas de Supabase y Sentry, más:
 
 ```ts
 // apps/app/src/server/actions/payments.ts
-"use server";
-import { z } from "zod";
-import { revalidatePath } from "next/cache";
-import { createClient } from "@/lib/supabase/server";
-import { toUserError } from "@/lib/errors";
+'use server';
+import { z } from 'zod';
+import { revalidatePath } from 'next/cache';
+import { createClient } from '@/lib/supabase/server';
+import { toUserError } from '@/lib/errors';
 
 const RegisterPayment = z.object({
   gymId: z.uuid(),
   gymMemberId: z.uuid(),
   amount: z.string().regex(/^\d{1,10}(\.\d{1,2})?$/), // ya normalizado: "15000.50"
-  method: z.enum(["cash", "transfer", "mercadopago_gym", "card", "other"]),
+  method: z.enum(['cash', 'transfer', 'mercadopago_gym', 'card', 'other']),
   paidAt: z.iso.datetime({ offset: true }),
   idempotencyKey: z.uuid(), // lo genera el formulario al abrirse
   reference: z.string().max(120).optional(),
@@ -194,12 +195,11 @@ const RegisterPayment = z.object({
 
 export async function registerPayment(input: unknown) {
   const parsed = RegisterPayment.safeParse(input);
-  if (!parsed.success)
-    return { ok: false as const, error: "Revisá los datos ingresados." };
+  if (!parsed.success) return { ok: false as const, error: 'Revisá los datos ingresados.' };
   const v = parsed.data;
 
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("register_payment", {
+  const { data, error } = await supabase.rpc('register_payment', {
     p_gym_id: v.gymId,
     p_gym_member_id: v.gymMemberId,
     p_amount: v.amount as unknown as number,
@@ -211,7 +211,7 @@ export async function registerPayment(input: unknown) {
   });
   if (error) return { ok: false as const, error: toUserError(error).message };
 
-  revalidatePath(`/panel`, "layout");
+  revalidatePath(`/panel`, 'layout');
   return { ok: true as const, paymentId: data };
 }
 ```
@@ -221,9 +221,9 @@ export async function registerPayment(input: unknown) {
 ### 5.2 Teléfonos y emails: siempre por `@gymbros/crypto`
 
 ```ts
-import { protectPhone, protectEmail } from "@gymbros/crypto";
+import { protectPhone, protectEmail } from '@gymbros/crypto';
 const phone = protectPhone(input.phone); // { encrypted, hmac, hint } → lanza INVALID_PHONE si no es válido
-await supabase.rpc("create_gym_member", {
+await supabase.rpc('create_gym_member', {
   p_gym_id,
   p_display_name,
   p_phone_encrypted: phone.encrypted,
@@ -267,7 +267,13 @@ Para **buscar** por teléfono: `blindIndex(normalizePhone(q).indexKey)` y se com
 
 ### 5.5 Sentry
 
-`sendDefaultPii: false`, `tunnelRoute: '/monitoring'` (así el CSP no abre dominios de terceros), y un `beforeSend` que borra `request.data`, `request.cookies`, `request.headers.authorization`, `user.email` y `user.ip_address`. Solo se manda `user.id` (UUID).
+Las reglas viven en `packages/core/src/sentry.ts` y las usan las dos apps (`instrumentation.ts` e `instrumentation-client.ts`):
+
+- `dataCollection` con todo apagado: en la v11 `sendDefaultPii` ya no existe y, sin esto, Sentry manda cookies, headers, cuerpos y variables locales.
+- `beforeSend` deja del request solo la URL sin query y del usuario solo el `id` (UUID). `beforeBreadcrumb` borra los `console.*` y saca la query de las URLs. No se mandan logs ni trazas: solo errores.
+- `tunnelRoute: '/monitoring'` en modo handler (`src/app/sentry-tunnel/route.ts`): el envío es al mismo dominio, así el CSP no abre terceros. En la Admin, `/monitoring` pasa por Cloudflare Access pero no exige sesión.
+- Los errores que atrapan `error.tsx` y `global-error.tsx` van a Sentry; los del servidor, por `onRequestError`.
+- Además, en sentry.io hay que dejar activado el scrubbing de datos sensibles (H-13).
 
 ### 5.6 Tareas programadas y avisos
 

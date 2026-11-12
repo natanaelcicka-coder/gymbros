@@ -1,10 +1,16 @@
 'use client';
 
 import Link from 'next/link';
+import { useEffect } from 'react';
+import * as Sentry from '@sentry/nextjs';
 import { Button } from '@gymbros/ui';
 
-// Nunca se muestra ni se loguea el error: puede traer el mensaje crudo de Postgres o datos personales.
-export default function ErrorPage({ retry }: { error: unknown; retry: () => void }) {
+// El error no se muestra (puede traer el mensaje crudo de Postgres): va a Sentry, que limpia los datos personales.
+export default function ErrorPage({ error, retry }: { error: unknown; retry: () => void }) {
+  useEffect(() => {
+    Sentry.captureException(error);
+  }, [error]);
+
   return (
     <main className="mx-auto grid w-full max-w-sm flex-1 content-center justify-items-center gap-4 p-6 text-center">
       <h1 className="text-2xl font-semibold">Algo salió mal</h1>
