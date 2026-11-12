@@ -34,7 +34,8 @@ export function AuthShell({
           className="absolute inset-0 -z-10 bg-gradient-to-t from-[#0b0b0b] via-[#0b0b0b]/50 to-[#0b0b0b]/20"
         />
         <Link
-          href="/"
+          // Con la portada en www, "/" de la app es el login: el logo tiene que ir a la portada.
+          href={process.env.NEXT_PUBLIC_SITE_URL || '/'}
           className="w-fit rounded-md focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#c8f032]/50"
         >
           {/* eslint-disable-next-line @next/next/no-img-element -- SVG de marca, sin optimizar */}
