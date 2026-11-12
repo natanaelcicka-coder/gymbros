@@ -41,7 +41,9 @@ export default async function GymHomePage({ params }: { params: Promise<{ slug: 
     <div className="grid gap-6">
       <div className="grid gap-1">
         <h1 className="text-2xl font-semibold">Primeros pasos</h1>
-        <p className="text-sm text-muted-foreground">Un gimnasio vacío no sirve: hagamos lo mínimo para cobrar.</p>
+        <p className="text-sm text-muted-foreground">
+          Un gimnasio vacío no sirve: hagamos <span className="text-highlight">lo mínimo para cobrar</span>.
+        </p>
       </div>
 
       <ol className="grid gap-2">

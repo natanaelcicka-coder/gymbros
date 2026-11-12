@@ -21,6 +21,7 @@ import {
   Users,
   Wallet,
 } from 'lucide-react';
+import { Highlight } from '@gymbros/ui';
 import { whatsappUrl, type LandingIcon } from '@gymbros/core';
 import { LandingNav } from '@/components/landing-nav';
 import { MemberCard } from '@/components/member-card';
@@ -97,7 +98,7 @@ export default async function Home() {
         ]}
       />
       {/* Portada */}
-      <section className="relative isolate flex min-h-[92svh] flex-col overflow-hidden bg-[#0b0b0b] text-white">
+      <section className="dark relative isolate flex min-h-[92svh] flex-col overflow-hidden bg-[#0b0b0b] text-white">
         <Image
           {...photo(c.hero.image, hero)}
           alt=""
@@ -113,12 +114,14 @@ export default async function Home() {
 
         <div className="mx-auto flex w-full max-w-[75rem] flex-1 flex-col justify-end px-4 pb-14 pt-28 sm:px-6 sm:pb-20">
           <p className="mb-5 w-fit rounded-full border border-white/20 px-4 py-1.5 text-xs font-medium uppercase tracking-[0.2em] text-white/80">
-            {c.hero.eyebrow}
+            <Highlight text={c.hero.eyebrow} />
           </p>
           <h1 className="max-w-3xl text-[2.6rem] font-black uppercase leading-[0.95] tracking-tight sm:text-6xl lg:text-7xl">
-            {c.hero.titleLead} <span className="block text-[#c8f032]">{c.hero.titleAccent}</span>
+            <Highlight text={c.hero.titleLead} /> <span className="block text-[#c8f032]">{c.hero.titleAccent}</span>
           </h1>
-          <p className="mt-6 max-w-xl text-base leading-relaxed text-white/80 sm:text-lg">{c.hero.lead}</p>
+          <p className="mt-6 max-w-xl text-base leading-relaxed text-white/80 sm:text-lg">
+            <Highlight text={c.hero.lead} />
+          </p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
             <Link href="/signup?next=/panel/nuevo" className={`${BTN} ${LIME} hover:bg-[#d6f55c]`}>
               {c.hero.primaryCta} <ArrowRight aria-hidden className="size-4" />
@@ -149,8 +152,12 @@ export default async function Home() {
       {/* Funciones */}
       <section id="funciones" className="mx-auto w-full max-w-[75rem] scroll-mt-24 px-4 py-20 sm:px-6 sm:py-28">
         <div className="grid gap-4 md:grid-cols-[1fr_1fr] md:items-end">
-          <h2 className="text-3xl font-black uppercase leading-none tracking-tight sm:text-5xl">{c.features.title}</h2>
-          <p className="max-w-md text-base leading-relaxed text-[#4a4a46] md:justify-self-end">{c.features.lead}</p>
+          <h2 className="text-3xl font-black uppercase leading-none tracking-tight sm:text-5xl">
+            <Highlight text={c.features.title} />
+          </h2>
+          <p className="max-w-md text-base leading-relaxed text-[#4a4a46] md:justify-self-end">
+            <Highlight text={c.features.lead} />
+          </p>
         </div>
         <ul className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {c.features.items.map((item, i) => {
@@ -160,8 +167,12 @@ export default async function Home() {
                 <span className={`grid size-12 place-items-center rounded-2xl ${LIME}`}>
                   <Icon aria-hidden className="size-6" />
                 </span>
-                <h3 className="text-lg font-bold">{item.title}</h3>
-                <p className="text-sm leading-relaxed text-[#4a4a46]">{item.text}</p>
+                <h3 className="text-lg font-bold">
+                  <Highlight text={item.title} />
+                </h3>
+                <p className="text-sm leading-relaxed text-[#4a4a46]">
+                  <Highlight text={item.text} />
+                </p>
               </li>
             );
           })}
@@ -170,12 +181,14 @@ export default async function Home() {
 
       {/* Bloque oscuro con foto */}
       <section className="px-4 sm:px-6">
-        <div className="mx-auto grid max-w-6xl overflow-hidden rounded-[2rem] bg-[#0b0b0b] text-white lg:grid-cols-2">
+        <div className="dark mx-auto grid max-w-6xl overflow-hidden rounded-[2rem] bg-[#0b0b0b] text-white lg:grid-cols-2">
           <div className="grid content-center gap-6 p-8 sm:p-12">
             <h2 className="text-3xl font-black uppercase leading-none tracking-tight sm:text-5xl">
-              {c.dark.titleLead} <span className="text-[#c8f032]">{c.dark.titleAccent}</span>
+              <Highlight text={c.dark.titleLead} /> <span className="text-[#c8f032]">{c.dark.titleAccent}</span>
             </h2>
-            <p className="leading-relaxed text-white/75">{c.dark.text}</p>
+            <p className="leading-relaxed text-white/75">
+              <Highlight text={c.dark.text} />
+            </p>
             <Link href="/signup?next=/panel/nuevo" className={`${BTN} ${LIME} w-fit hover:bg-[#d6f55c]`}>
               {c.dark.cta} <ArrowRight aria-hidden className="size-4" />
             </Link>
@@ -198,15 +211,21 @@ export default async function Home() {
         className="mx-auto grid w-full max-w-[75rem] scroll-mt-24 items-center gap-12 px-4 py-20 sm:px-6 sm:py-28 lg:grid-cols-[1fr_24rem]"
       >
         <div className="grid gap-6">
-          <p className="text-sm font-bold uppercase tracking-[0.2em] text-[#4a4a46]">{c.member.eyebrow}</p>
-          <h2 className="text-3xl font-black uppercase leading-none tracking-tight sm:text-5xl">{c.member.title}</h2>
-          <p className="max-w-lg leading-relaxed text-[#4a4a46]">{c.member.text}</p>
+          <p className="text-sm font-bold uppercase tracking-[0.2em] text-[#4a4a46]">
+            <Highlight text={c.member.eyebrow} />
+          </p>
+          <h2 className="text-3xl font-black uppercase leading-none tracking-tight sm:text-5xl">
+            <Highlight text={c.member.title} />
+          </h2>
+          <p className="max-w-lg leading-relaxed text-[#4a4a46]">
+            <Highlight text={c.member.text} />
+          </p>
           {c.member.bullets.length > 0 && (
             <ul className="grid gap-3 text-sm font-medium">
               {c.member.bullets.map((t, i) => (
                 <li key={i} className="flex items-center gap-3">
                   <span aria-hidden className="size-2 shrink-0 rounded-full bg-[#0b0b0b]" />
-                  {t}
+                  <Highlight text={t} />
                 </li>
               ))}
             </ul>
@@ -232,17 +251,21 @@ export default async function Home() {
       </section>
 
       {/* Cómo funciona */}
-      <section className="bg-[#0b0b0b] px-4 py-20 text-white sm:px-6 sm:py-28">
+      <section className="dark bg-[#0b0b0b] px-4 py-20 text-white sm:px-6 sm:py-28">
         <div className="mx-auto max-w-6xl">
           <h2 className="max-w-2xl text-3xl font-black uppercase leading-none tracking-tight sm:text-5xl">
-            {c.steps.title}
+            <Highlight text={c.steps.title} />
           </h2>
           <ol className="mt-12 grid gap-4 md:grid-cols-3">
             {c.steps.items.map((s, i) => (
               <li key={i} className="grid content-start gap-4 rounded-3xl bg-white/5 p-6 ring-1 ring-white/10 sm:p-8">
                 <span className="text-5xl font-black text-[#c8f032]">{String(i + 1).padStart(2, '0')}</span>
-                <h3 className="text-xl font-bold">{s.title}</h3>
-                <p className="text-sm leading-relaxed text-white/70">{s.text}</p>
+                <h3 className="text-xl font-bold">
+                  <Highlight text={s.title} />
+                </h3>
+                <p className="text-sm leading-relaxed text-white/70">
+                  <Highlight text={s.text} />
+                </p>
               </li>
             ))}
           </ol>
@@ -253,8 +276,12 @@ export default async function Home() {
       {c.pricing.plans.length > 0 && (
         <section id="precios" className="mx-auto w-full max-w-[75rem] scroll-mt-24 px-4 py-20 sm:px-6 sm:py-28">
           <div className="grid gap-4 text-center">
-            <h2 className="text-3xl font-black uppercase leading-none tracking-tight sm:text-5xl">{c.pricing.title}</h2>
-            <p className="mx-auto max-w-lg leading-relaxed text-[#4a4a46]">{c.pricing.lead}</p>
+            <h2 className="text-3xl font-black uppercase leading-none tracking-tight sm:text-5xl">
+              <Highlight text={c.pricing.title} />
+            </h2>
+            <p className="mx-auto max-w-lg leading-relaxed text-[#4a4a46]">
+              <Highlight text={c.pricing.lead} />
+            </p>
           </div>
           <ul className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {c.pricing.plans.map((p, i) => (
@@ -273,7 +300,9 @@ export default async function Home() {
               </li>
             ))}
           </ul>
-          <p className="mt-6 text-center text-xs text-[#6b6b66]">{c.pricing.note}</p>
+          <p className="mt-6 text-center text-xs text-[#6b6b66]">
+            <Highlight text={c.pricing.note} />
+          </p>
         </section>
       )}
 
@@ -287,8 +316,12 @@ export default async function Home() {
                 <li key={i} className="flex gap-4">
                   <Icon aria-hidden className="mt-0.5 size-6 shrink-0" />
                   <div className="grid gap-1">
-                    <h3 className="font-bold">{item.title}</h3>
-                    <p className="text-sm leading-relaxed text-[#4a4a46]">{item.text}</p>
+                    <h3 className="font-bold">
+                      <Highlight text={item.title} />
+                    </h3>
+                    <p className="text-sm leading-relaxed text-[#4a4a46]">
+                      <Highlight text={item.text} />
+                    </p>
                   </div>
                 </li>
               );
@@ -299,12 +332,14 @@ export default async function Home() {
 
       {/* Cierre */}
       <section className="px-4 py-20 sm:px-6 sm:py-28">
-        <div className="relative isolate mx-auto grid max-w-6xl overflow-hidden rounded-[2rem] bg-[#0b0b0b] text-white md:grid-cols-[1fr_320px]">
+        <div className="dark relative isolate mx-auto grid max-w-6xl overflow-hidden rounded-[2rem] bg-[#0b0b0b] text-white md:grid-cols-[1fr_320px]">
           <div className="grid content-center gap-6 p-8 sm:p-12">
             <h2 className="text-3xl font-black uppercase leading-none tracking-tight sm:text-5xl">
-              {c.closing.titleLead} <span className="text-[#c8f032]">{c.closing.titleAccent}</span>
+              <Highlight text={c.closing.titleLead} /> <span className="text-[#c8f032]">{c.closing.titleAccent}</span>
             </h2>
-            <p className="max-w-md leading-relaxed text-white/75">{c.closing.text}</p>
+            <p className="max-w-md leading-relaxed text-white/75">
+              <Highlight text={c.closing.text} />
+            </p>
             <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
               <Link href="/signup?next=/panel/nuevo" className={`${BTN} ${LIME} hover:bg-[#d6f55c]`}>
                 {c.closing.primaryCta} <ArrowRight aria-hidden className="size-4" />
@@ -320,7 +355,7 @@ export default async function Home() {
         </div>
       </section>
 
-      <footer className="bg-[#0b0b0b] px-4 py-12 text-white sm:px-6">
+      <footer className="dark bg-[#0b0b0b] px-4 py-12 text-white sm:px-6">
         <div className="mx-auto grid max-w-6xl gap-8 md:grid-cols-[1fr_auto] md:items-center">
           <div className="grid gap-3">
             {/* eslint-disable-next-line @next/next/no-img-element -- SVG de marca, sin optimizar */}
@@ -331,7 +366,9 @@ export default async function Home() {
               height={31}
               className="h-7 w-auto self-start justify-self-start"
             />
-            <p className="text-sm text-white/60">{c.footer.tagline}</p>
+            <p className="text-sm text-white/60">
+              <Highlight text={c.footer.tagline} />
+            </p>
           </div>
           <nav aria-label="Legales y contacto" className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-white/70">
             <Link href="/legal/terminos" className="hover:text-white">

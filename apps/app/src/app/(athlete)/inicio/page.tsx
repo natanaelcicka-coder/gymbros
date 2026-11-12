@@ -15,8 +15,8 @@ export default async function InicioPage() {
       <main className="mx-auto flex w-full max-w-md flex-col gap-5 px-5 py-8">
         <h1 className="text-2xl font-semibold">Tu gimnasio</h1>
         <p className="text-sm leading-relaxed text-muted-foreground">
-          Pedile a tu gimnasio el link o el QR para vincularte, o buscalo por su nombre. Cuando te acepten, acá vas a
-          ver tus cuotas y tu check-in.
+          Pedile a tu gimnasio <span className="text-highlight">el link o el QR</span> para vincularte, o buscalo por su
+          nombre. Cuando te acepten, acá vas a ver tus cuotas y tu check-in.
         </p>
         <Link
           className="w-fit rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground"
