@@ -2,6 +2,7 @@
 
 import { useActionState } from 'react';
 import { Button, Input, Label } from '@gymbros/ui';
+import { PasswordInput } from '@/components/password-input';
 import { signUp, type AuthState } from '@/server/actions/auth';
 
 const initial: AuthState = {};
@@ -26,7 +27,7 @@ export function SignUpForm({ next }: { next: string }) {
       </div>
       <div className="grid gap-1.5">
         <Label htmlFor="password">Contraseña</Label>
-        <Input id="password" name="password" type="password" autoComplete="new-password" required minLength={10} />
+        <PasswordInput id="password" name="password" autoComplete="new-password" required minLength={10} />
         <p className="text-xs text-muted-foreground">Al menos 10 caracteres.</p>
       </div>
       {state.error && (
@@ -34,7 +35,7 @@ export function SignUpForm({ next }: { next: string }) {
           {state.error}
         </p>
       )}
-      <Button type="submit" disabled={pending}>
+      <Button type="submit" variant="brand" disabled={pending}>
         {pending ? 'Creando…' : 'Crear cuenta'}
       </Button>
     </form>

@@ -21,7 +21,8 @@ const password = 'clave-de-prueba-123';
 async function signUp(page: Page, email: string, next: string, name: string) {
   await page.goto(`${APP}/signup?next=${encodeURIComponent(next)}`);
   await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Contraseña').fill(password);
+  // exact: el botón "Mostrar contraseña" también contiene la palabra.
+  await page.getByLabel('Contraseña', { exact: true }).fill(password);
   await page.getByRole('button', { name: /crear/i }).click();
   await expect(page.getByRole('status')).toContainText('te mandamos un link');
 

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { safeNextPath } from '@gymbros/core';
+import { AuthShell } from '@/components/auth-shell';
 import { SignUpForm } from './signup-form';
 
 export const metadata: Metadata = { title: 'Crear cuenta' };
@@ -10,18 +11,24 @@ export default async function SignUpPage({ searchParams }: { searchParams: Promi
   const safeNext = safeNextPath(next, '');
 
   return (
-    <main className="mx-auto flex w-full max-w-sm flex-col gap-6 p-6">
-      <div className="grid gap-1">
-        <h1 className="text-2xl font-semibold">Creá tu cuenta</h1>
-        <p className="text-sm text-muted-foreground">Después te pedimos tu nombre y tu teléfono.</p>
-      </div>
+    <AuthShell
+      title="Creá tu cuenta"
+      lead={
+        <>
+          Después te pedimos <span className="text-highlight">tu nombre y tu teléfono</span>.
+        </>
+      }
+    >
       <SignUpForm next={safeNext} />
       <p className="text-sm text-muted-foreground">
         ¿Ya tenés cuenta?{' '}
-        <Link className="underline" href={safeNext ? `/login?next=${encodeURIComponent(safeNext)}` : '/login'}>
+        <Link
+          className="font-semibold text-foreground underline underline-offset-4"
+          href={safeNext ? `/login?next=${encodeURIComponent(safeNext)}` : '/login'}
+        >
           Entrá
         </Link>
       </p>
-    </main>
+    </AuthShell>
   );
 }
