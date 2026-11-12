@@ -43,7 +43,9 @@
 
 ### GymBrOS Admin (`apps/admin`)
 
-`/login` · `/mfa` · `/` (dashboard) · `/gimnasios` · `/gimnasios/[id]` · `/facturacion` · `/planes` · `/usuarios` · `/auditoria` · `/emergencia` · `/operacion` · `/equipo`
+`/login` · `/mfa` · `/` (dashboard) · `/gimnasios` · `/gimnasios/[id]` · `/facturacion` · `/planes` · `/usuarios` · `/auditoria` · `/emergencia` · `/equipo` · `/estado` · `/operacion`
+
+`/estado` muestra de un vistazo si todo anda: semáforo general, chequeos (base, app pública, tareas programadas, cola de avisos, Sentry), errores por hora de las últimas 24 h y los errores sin resolver de Sentry.
 
 Todas con `noindex`, sin scripts de terceros y con la barra superior en **color distinto** a la app (por ejemplo, rojo oscuro) y la leyenda "ADMIN", para no confundirlas nunca.
 

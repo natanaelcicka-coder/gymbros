@@ -15,6 +15,7 @@
         "FIELD_ENC_KEYS",
         "PRIVACY_VERSION",
         "RESEND_API_KEY",
+        "SENTRY_API_TOKEN",
         "SENTRY_AUTH_TOKEN",
         "SENTRY_ORG",
         "SENTRY_PROJECT",

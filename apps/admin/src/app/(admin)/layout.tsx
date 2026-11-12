@@ -40,6 +40,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           <Link className="underline" href="/equipo">
             Equipo
           </Link>
+          <Link className="underline" href="/estado">
+            Estado
+          </Link>
           <Link className="underline" href="/operacion">
             Operación
           </Link>
