@@ -1,4 +1,5 @@
 import type { NextConfig } from 'next';
+import { withSentryConfig } from '@sentry/nextjs/config';
 
 // Encabezados fijos de seguridad. El Content-Security-Policy (con nonce) lo pone src/proxy.ts.
 const securityHeaders = [
@@ -25,4 +26,10 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+// Con SENTRY_AUTH_TOKEN, SENTRY_ORG y SENTRY_PROJECT sube los source maps (y los borra del deploy).
+export default withSentryConfig(nextConfig, {
+  tunnelRoute: '/monitoring',
+  silent: !process.env.CI,
+  widenClientFileUpload: true,
+  telemetry: false,
+});

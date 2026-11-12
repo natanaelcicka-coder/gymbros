@@ -6,7 +6,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./notifications": "./src/notifications/index.ts",
-    "./schemas": "./src/schemas/index.ts"
+    "./schemas": "./src/schemas/index.ts",
+    "./sentry": "./src/sentry.ts"
   },
   "scripts": {
     "lint": "eslint .",

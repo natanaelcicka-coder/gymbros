@@ -219,7 +219,7 @@ En el lockfile hay una segunda copia, `minimatch@3.1.5`, que está fuera del ran
 | P3-27 | `jwtVerify` sin algoritmo fijado; si faltaba `CF_ACCESS_AUD`, `jose` 6.2.15 no validaba la audiencia del token de Cloudflare Access | Confirmado | **Corregido** (`apps/admin/src/proxy.ts:26-29`: falla cerrado y fija `RS256`). Sin test unitario; lo cubre el E2E 04, que pasó | sí |
 | P3-30 | `SUPABASE_SECRET_KEY` está definida en el entorno local de la Admin aunque su código no la lee | Confirmado | **Pendiente** (tarea del dueño). El `.env.example` nuevo de la Admin no la incluye | no |
 | P3-39 | El worker de avisos usa `EMAIL_FROM` y `VAPID_SUBJECT` sin validarlas | Probable | **Pendiente** | no |
-| P3-41 | No hay monitoreo de errores: ningún paquete `@sentry/*` instalado | Confirmado | **Pendiente** (necesita cuenta y DSN: tarea del dueño) | no |
+| P3-41 | No hay monitoreo de errores: ningún paquete `@sentry/*` instalado | Confirmado | **Hecho en código** (11/11/2026, `@sentry/nextjs` 11.11.0 sin datos personales, ver 02 §5.5). Se activa cuando el dueño carga `NEXT_PUBLIC_SENTRY_DSN` en Vercel | no |
 | P3-55 | Test en falso: la guardia JS de "las `admin_*` no leen dinero de socios" no podía fallar nunca | Confirmado | **Corregido** (`tools/db/check.mjs`). No se vio fallar el escenario con una función mala inyectada | sí |
 | P3-56 | El hook de gitleaks no está activo en este clon y gitleaks no está instalado: el único control de secretos corre en el CI, después del push | Confirmado | **Pendiente** (lo hace el dueño) | sí |
 | P3-57 | CI: acciones de terceros por tag mutable, sin permisos mínimos ni timeouts | Confirmado | **Corregido** (ver detalle abajo). **El CI no se corrió** | sí |
