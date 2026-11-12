@@ -15,7 +15,6 @@ const issueSchema = z.object({
   level: z.string(),
   substatus: z.string().nullish(),
   count: z.coerce.number(),
-  userCount: z.number(),
   firstSeen: sentryDate,
   lastSeen: sentryDate,
   permalink: sentryUrl,

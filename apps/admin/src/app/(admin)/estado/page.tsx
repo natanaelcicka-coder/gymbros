@@ -191,7 +191,6 @@ export default async function StatusPage({ searchParams }: { searchParams: Promi
                       <th className="p-2">Proyecto</th>
                       <th className="p-2">Estado</th>
                       <th className="p-2">Veces</th>
-                      <th className="p-2">Personas</th>
                       <th className="p-2">Última vez</th>
                       <th className="p-2">
                         <span className="sr-only">Enlace</span>
@@ -208,7 +207,6 @@ export default async function StatusPage({ searchParams }: { searchParams: Promi
                         <td className="p-2">{projectLabel(issue.project.slug)}</td>
                         <td className="p-2 whitespace-nowrap">{substatusLabel(issue.substatus)}</td>
                         <td className="p-2">{issue.count}</td>
-                        <td className="p-2">{issue.userCount}</td>
                         <td className="p-2 whitespace-nowrap">{formatDateTime(issue.lastSeen)}</td>
                         <td className="p-2 whitespace-nowrap">
                           <a className="underline" href={issue.permalink} target="_blank" rel="noopener noreferrer">

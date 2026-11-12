@@ -12,7 +12,6 @@ const rawIssue = (over: Record<string, unknown> = {}) => ({
   substatus: 'ongoing',
   isUnhandled: true,
   count: '42',
-  userCount: 3,
   firstSeen: '2026-11-01T10:00:00.000Z',
   lastSeen: '2026-11-12T14:05:00.000Z',
   permalink: 'https://gymbros-mw.sentry.io/issues/7012345678/',
@@ -36,7 +35,7 @@ describe('issuesSchema', () => {
 
   it('rechaza si Sentry cambia el formato', () => {
     expect(issuesSchema.safeParse({ detail: 'Invalid token' }).success).toBe(false);
-    expect(issuesSchema.safeParse([rawIssue({ userCount: 'muchos' })]).success).toBe(false);
+    expect(issuesSchema.safeParse([rawIssue({ count: 'muchos' })]).success).toBe(false);
     expect(issuesSchema.safeParse([rawIssue({ lastSeen: 'ayer' })]).success).toBe(false);
     expect(eventsStatsSchema.safeParse({ data: [[1e20, [{ count: 1 }]]] }).success).toBe(false);
   });
