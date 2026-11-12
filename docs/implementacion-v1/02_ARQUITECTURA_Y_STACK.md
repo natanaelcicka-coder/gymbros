@@ -151,6 +151,9 @@ Las mismas de Supabase y Sentry, más:
 | `CF_ACCESS_AUD`                                             | Application Audience (AUD) Tag de la app de Access                                                                                              |
 | `FIELD_ENC_KEYS`, `FIELD_ENC_ACTIVE_KEY`, `BLIND_INDEX_KEY` | Solo para buscar por teléfono (índice ciego), notas de soporte y el acceso de emergencia. Se usan **únicamente** en `src/server/privileged/**`. |
 | `ADMIN_DEV_BYPASS_ACCESS`                                   | `1` **solo en local**. Nunca en Vercel.                                                                                                         |
+| `NEXT_PUBLIC_APP_URL`                                       | La misma URL de la app de socios; no es secreta (lleva `NEXT_PUBLIC_`). En la Admin la lee `src/server/app-ping.ts` para ver en `/estado` si la app responde |
+| `SENTRY_API_TOKEN`                                          | **Servidor.** Token de solo lectura de Sentry (`org:read`, `project:read`, `event:read`) para `/estado`. Sin él, la pantalla dice cómo conectarlo |
+| `SENTRY_ORG`                                                | Además de servir al build, `/estado` la usa para leer la API de Sentry. Si falta, `gymbros-mw`                                                   |
 
 **La Admin no tiene** `SUPABASE_SECRET_KEY`: lee todo por funciones `admin_*` con la sesión del miembro del equipo.
 
@@ -274,6 +277,7 @@ Las reglas viven en `packages/core/src/sentry.ts` y las usan las dos apps (`inst
 - `tunnelRoute: '/monitoring'` en modo handler (`src/app/sentry-tunnel/route.ts`): el envío es al mismo dominio, así el CSP no abre terceros. En la Admin, `/monitoring` pasa por Cloudflare Access pero no exige sesión.
 - Los errores que atrapan `error.tsx` y `global-error.tsx` van a Sentry; los del servidor, por `onRequestError`.
 - Además, en sentry.io hay que dejar activado el scrubbing de datos sensibles (H-13).
+- La pantalla `/estado` de la Admin lee issues y errores por hora con `SENTRY_API_TOKEN` (solo lectura: `org:read`, `project:read`, `event:read`; solo en `src/server/sentry-api.ts`). **No es** el `SENTRY_AUTH_TOKEN` de los source maps: ese tiene scope `org:ci` y no puede leer issues.
 
 ### 5.6 Tareas programadas y avisos
 

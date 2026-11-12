@@ -71,6 +71,11 @@ export default async function AdminHome() {
         <Card title="Gimnasios ≥ 90% del límite">{overview.gyms_at_limit}</Card>
         <Card title="Sin check-ins en 7 días">{overview.gyms_without_checkins_7d}</Card>
         <Card title="Accesos de emergencia activos">{overview.active_access_grants}</Card>
+        <Card title="Estado del sistema">
+          <Link className="underline" href="/estado">
+            Ver si todo funciona
+          </Link>
+        </Card>
         <Card title="Tareas con error (24 h)">
           <Link className="underline" href="/operacion">
             {overview.jobs_with_error_24h}

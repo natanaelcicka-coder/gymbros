@@ -129,3 +129,23 @@ test('superadmin: planes, socios del gimnasio, dos cobros parciales y salir', as
   await expect(page.getByRole('navigation', { name: 'Secciones' })).toHaveCount(0);
   await context.close();
 });
+
+// /estado: semáforo y los cinco chequeos se ven aunque Sentry o la app no estén conectados; usable en 375 px.
+test('superadmin ve el estado del sistema', async ({ browser }) => {
+  const staff = await createSuperadmin();
+  const { context, page } = await signInAdmin(browser, staff);
+
+  await page.goto(`${ADMIN}/estado`);
+  await expect(page.getByRole('heading', { name: 'Estado', exact: true })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: /Todo funcionando|Hay algo para mirar|Algo no anda/ })).toBeVisible();
+  const checks = page.getByRole('region', { name: 'Chequeos' }).getByRole('listitem');
+  await expect(checks).toHaveCount(5);
+  await expect(checks.filter({ hasText: 'Base de datos' })).toContainText('OK');
+  await expectAccessible(page, 'admin: estado');
+  await page.screenshot({ path: test.info().outputPath('estado-1280.png'), fullPage: true });
+
+  await page.setViewportSize({ width: 375, height: 812 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+  await page.screenshot({ path: test.info().outputPath('estado-375.png'), fullPage: true });
+  await context.close();
+});
