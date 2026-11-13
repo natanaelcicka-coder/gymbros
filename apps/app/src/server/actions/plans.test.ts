@@ -4,6 +4,7 @@ const rpc = vi.fn();
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('@gymbros/core', () => ({ gymToday: () => '2026-11-11', toAmountString: (v: string) => v }));
 vi.mock('@/lib/errors', () => import('../../lib/errors'));
+vi.mock('@/lib/form', () => import('../../lib/form'));
 vi.mock('@/lib/supabase/server', () => ({ createClient: async () => ({ rpc }) }));
 
 const { movePlanMembersAction, planRowAction, previewIncreaseAction, scheduleIncreaseAction } = await import('./plans');

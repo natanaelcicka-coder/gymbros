@@ -12,6 +12,7 @@ import {
 import { ERROR_MESSAGES } from '@/lib/errors';
 import { PRIVACY_VERSION, TERMS_VERSION } from '@/lib/legal';
 import { createClient } from '@/lib/supabase/server';
+import { field } from '@/lib/form';
 import { getWorkspaces } from '@/server/workspaces';
 
 export type AuthState = { error?: string; notice?: string };
@@ -23,8 +24,6 @@ const RESET_NOTICE = 'Si el email está registrado, te mandamos un link para cre
 const SIGNUP_NOTICE = 'Si el email es nuevo, te mandamos un link para confirmar la cuenta.';
 
 const appUrl = () => (process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000').replace(/\/$/, '');
-const field = (formData: FormData, key: string) =>
-  typeof formData.get(key) === 'string' ? String(formData.get(key)) : '';
 const requestedNext = (formData: FormData) => safeNextPath(field(formData, 'next'), '/inicio');
 
 export async function signIn(_prev: AuthState, formData: FormData): Promise<AuthState> {

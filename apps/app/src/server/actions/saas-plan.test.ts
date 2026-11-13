@@ -4,6 +4,7 @@ const rpc = vi.fn();
 const revalidatePath = vi.fn();
 vi.mock('next/cache', () => ({ revalidatePath }));
 vi.mock('@/lib/errors', () => import('../../lib/errors'));
+vi.mock('@/lib/form', () => import('../../lib/form'));
 vi.mock('@/lib/supabase/server', () => ({ createClient: async () => ({ rpc }) }));
 
 const { chooseSaasPlanAction, redeemPromoAction } = await import('./saas-plan');

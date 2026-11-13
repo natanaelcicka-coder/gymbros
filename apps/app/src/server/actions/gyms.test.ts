@@ -7,6 +7,7 @@ const redirect = vi.fn((to: string) => {
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('next/navigation', () => ({ redirect }));
 vi.mock('@/lib/errors', () => import('../../lib/errors'));
+vi.mock('@/lib/form', () => import('../../lib/form'));
 vi.mock('@/lib/supabase/server', () => ({ createClient: async () => ({ rpc }) }));
 
 const { createGymAction } = await import('./gyms');

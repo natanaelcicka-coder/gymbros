@@ -4,6 +4,7 @@ const rpc = vi.fn();
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('@gymbros/core', () => ({ toAmountString: (v: string) => v }));
 vi.mock('@/lib/errors', () => import('../../lib/errors'));
+vi.mock('@/lib/form', () => import('../../lib/form'));
 vi.mock('@/lib/supabase/server', () => ({ createClient: async () => ({ rpc }) }));
 
 const { registerPaymentAction } = await import('./payments');

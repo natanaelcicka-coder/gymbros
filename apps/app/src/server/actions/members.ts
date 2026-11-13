@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { decryptField, normalizeEmail, protectEmail, protectPhone, rethrowConfigError } from '@gymbros/crypto';
 import { createClient } from '@/lib/supabase/server';
+import { field } from '@/lib/form';
 import { toUserError } from '@/lib/errors';
 
 export type Candidate = {
@@ -26,9 +27,6 @@ const createSchema = z.object({
 
 // Los tipos generados marcan los argumentos como obligatorios; la RPC acepta null para borrar el dato.
 const nullable = (value: string | null) => value as unknown as string;
-
-const field = (formData: FormData, key: string) =>
-  typeof formData.get(key) === 'string' ? String(formData.get(key)) : '';
 
 export async function createMemberAction(_prev: MemberFormState, formData: FormData): Promise<MemberFormState> {
   const parsed = createSchema.safeParse({
@@ -83,10 +81,13 @@ export async function createMemberAction(_prev: MemberFormState, formData: FormD
 
 /** Devuelve el teléfono completo. La RPC ya dejó el registro de auditoría. */
 export async function revealPhoneAction(gymId: string, memberId: string): Promise<{ phone?: string; error?: string }> {
+  const parsed = z.object({ gymId: z.uuid(), memberId: z.uuid() }).safeParse({ gymId, memberId });
+  if (!parsed.success) return { error: 'Revisá los datos.' };
+
   const supabase = await createClient();
   const { data, error } = await supabase.rpc('reveal_member_contact', {
-    p_gym_id: gymId,
-    p_gym_member_id: memberId,
+    p_gym_id: parsed.data.gymId,
+    p_gym_member_id: parsed.data.memberId,
     p_kind: 'phone',
   });
   if (error) return { error: toUserError(error).message };

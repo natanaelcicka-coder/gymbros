@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { gymToday, toAmountString } from '@gymbros/core';
 import { createClient } from '@/lib/supabase/server';
+import { field } from '@/lib/form';
 import { toUserError } from '@/lib/errors';
 
 export type PlanState = {
@@ -13,9 +14,6 @@ export type PlanState = {
   // Lo que se usó en la vista previa: el formulario de confirmación lo reenvía tal cual.
   params?: { percent: string; roundTo: string; validFrom: string };
 };
-
-const field = (formData: FormData, key: string) =>
-  typeof formData.get(key) === 'string' ? String(formData.get(key)) : '';
 
 export async function createPlanAction(_prev: PlanState, formData: FormData): Promise<PlanState> {
   const parsed = z

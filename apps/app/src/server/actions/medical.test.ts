@@ -9,6 +9,7 @@ vi.mock('@gymbros/crypto', () => ({ encryptFile: (bytes: Buffer) => bytes }));
 // Sin alias @/ en vitest: los módulos reales entran por su ruta relativa.
 vi.mock('@/lib/file-type', () => import('../../lib/file-type'));
 vi.mock('@/lib/errors', () => import('../../lib/errors'));
+vi.mock('@/lib/form', () => import('../../lib/form'));
 vi.mock('@/lib/gym-plan', () => import('../../lib/gym-plan'));
 vi.mock('@/server/gym-plan', () => ({ getGymPlan }));
 vi.mock('@/lib/supabase/server', () => ({ createClient: async () => client }));

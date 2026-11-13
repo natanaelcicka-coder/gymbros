@@ -10,6 +10,7 @@ vi.mock('@gymbros/core', async (importOriginal) => ({
   homeFor: () => '/inicio',
 }));
 vi.mock('@/lib/errors', () => import('../../lib/errors'));
+vi.mock('@/lib/form', () => import('../../lib/form'));
 vi.mock('@/lib/legal', () => import('../../lib/legal'));
 vi.mock('@/lib/supabase/server', () => ({ createClient: async () => ({ auth }) }));
 vi.mock('@/server/workspaces', () => ({ getWorkspaces: async () => [] }));

@@ -24,11 +24,6 @@ export const getGymAccess = cache(async (gymId: string): Promise<GymAccess | nul
   return (data as unknown as GymAccess | null) ?? null;
 });
 
-/** false si el gimnasio está suspendido o en solo lectura por exceso: se ve, pero no se carga nada. */
-export const getGymWritable = cache(async (gymId: string): Promise<boolean> => {
-  return (await getGymAccess(gymId))?.writable !== false;
-});
-
 /** Puerta de las pantallas a las que se llega por un link (invitaciones, gimnasio nuevo): sesión y onboarding hechos. */
 export async function requireProfile(next: string): Promise<Workspace> {
   const workspace = await getWorkspaces();

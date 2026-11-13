@@ -28,4 +28,17 @@ describe('Sentry sin datos personales', () => {
     });
     expect(event.breadcrumbs).toEqual([{ category: 'fetch', data: { url: '/api' } }]);
   });
+
+  it('tapa el token de los links de invitación, de ingreso y del QR', () => {
+    const token = 'a'.repeat(64);
+    expect(scrubSentryEvent({ request: { url: `https://app.gymbros.ar/i/${token}?x=1` } }).request).toEqual({
+      url: 'https://app.gymbros.ar/i/:token',
+    });
+    for (const path of ['/c/', '/j/', '/equipo/aceptar/']) {
+      expect(scrubBreadcrumb({ category: 'navigation', data: { to: `${path}${token}` } })?.data).toEqual({
+        to: `${path}:token`,
+      });
+    }
+    expect(scrubBreadcrumb({ category: 'navigation', data: { to: '/inicio' } })?.data).toEqual({ to: '/inicio' });
+  });
 });

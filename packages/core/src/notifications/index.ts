@@ -3,6 +3,8 @@
 // Reglas: sin datos de salud, sin teléfonos, sin montos de deuda en el asunto.
 // Todo el texto en español rioplatense (voseo).
 
+import { formatDate, formatMoney } from '../format';
+
 type Payload = Record<string, unknown>;
 export type EmailMessage = { subject: string; text: string; html: string };
 
@@ -14,24 +16,9 @@ const esc = (s: unknown) =>
     (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!,
   );
 
-const fmtDate = (iso: unknown) => {
-  const d = new Date(`${String(iso)}T12:00:00Z`);
-  return Number.isNaN(d.getTime())
-    ? ''
-    : d.toLocaleDateString('es-AR', {
-        day: '2-digit',
-        month: '2-digit',
-        year: 'numeric',
-        timeZone: 'UTC',
-      });
-};
-
-const fmtMoney = (n: unknown) =>
-  new Intl.NumberFormat('es-AR', {
-    style: 'currency',
-    currency: 'ARS',
-    maximumFractionDigits: 2,
-  }).format(Number(n ?? 0));
+// El payload viene de la cola sin tipos: un dato que falta se muestra vacío (fecha) o en $ 0 (monto), sin romper el envío.
+const fmtDate = (iso: unknown) => formatDate(String(iso ?? ''));
+const fmtMoney = (n: unknown) => formatMoney(String(n ?? 0));
 
 function layout(title: string, lines: string[], cta?: { label: string; path: string }): EmailMessage['html'] {
   // Mismo diseño que las plantillas de Auth (supabase/templates): tablas y estilos en línea para que Gmail y Outlook lo respeten.

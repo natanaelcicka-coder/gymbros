@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
+import { field } from '@/lib/form';
 import { toUserError } from '@/lib/errors';
 import { appUrl, inviteShareText, whatsappShareUrl } from '@/lib/share';
 import { qrDataUrl } from '@/server/qr';
@@ -17,8 +18,6 @@ export type InviteState = {
   emailed?: boolean;
 };
 
-const field = (formData: FormData, key: string) =>
-  typeof formData.get(key) === 'string' ? String(formData.get(key)) : '';
 // Los tokens de invitación son opacos: solo se corta lo que no puede ser uno.
 const tokenSchema = z.string().regex(/^[A-Za-z0-9_-]{16,128}$/);
 

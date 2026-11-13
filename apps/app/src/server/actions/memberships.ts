@@ -4,12 +4,11 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { toAmountString } from '@gymbros/core';
 import { createClient } from '@/lib/supabase/server';
+import { field } from '@/lib/form';
 import { toUserError } from '@/lib/errors';
 
 export type ActionState = { error?: string; ok?: boolean };
 
-const field = (formData: FormData, key: string) =>
-  typeof formData.get(key) === 'string' ? String(formData.get(key)) : '';
 const revalidate = (slug: string, memberId: string) => revalidatePath(`/panel/${slug}/socios/${memberId}`);
 
 export async function assignPlanAction(_prev: ActionState, formData: FormData): Promise<ActionState> {

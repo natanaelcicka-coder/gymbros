@@ -4,12 +4,10 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { toAmountString } from '@gymbros/core';
 import { createClient } from '@/lib/supabase/server';
+import { field } from '@/lib/form';
 import { toUserError } from '@/lib/errors';
 
 export type PaymentState = { error?: string; ok?: boolean; paymentId?: string };
-
-const field = (formData: FormData, key: string) =>
-  typeof formData.get(key) === 'string' ? String(formData.get(key)) : '';
 
 const METHODS = ['cash', 'transfer', 'mercadopago_gym', 'card', 'other'] as const;
 

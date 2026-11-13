@@ -3,13 +3,11 @@
 import { revalidatePath } from 'next/cache';
 import { chooseSaasPlanSchema, formatDate, redeemPromoSchema } from '@gymbros/core';
 import { createClient } from '@/lib/supabase/server';
+import { field } from '@/lib/form';
 import { promoError, toUserError } from '@/lib/errors';
 
 /** `code`: lo que escribió, para volver a mostrarlo (React vacía el formulario al terminar la acción). */
 export type SaasPlanState = { error?: string; ok?: boolean; message?: string; code?: string };
-
-const field = (formData: FormData, key: string) =>
-  typeof formData.get(key) === 'string' ? String(formData.get(key)) : '';
 
 // 'layout': el banner del panel (prueba, exceso, solo lectura) cambia con el plan.
 const refresh = (formData: FormData) => revalidatePath(`/panel/${field(formData, 'slug')}`, 'layout');

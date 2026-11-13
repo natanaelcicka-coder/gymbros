@@ -14,6 +14,7 @@ vi.mock('@gymbros/crypto', () => ({
   rethrowConfigError: () => {},
 }));
 vi.mock('@/lib/errors', () => import('../../lib/errors'));
+vi.mock('@/lib/form', () => import('../../lib/form'));
 vi.mock('@/lib/supabase/server', () => ({ createClient: async () => ({ rpc, from: () => query }) }));
 
 const { previewImportAction } = await import('./imports');
