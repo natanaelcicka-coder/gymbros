@@ -26,6 +26,8 @@ export async function searchMembersAction(input: z.input<typeof schema>): Promis
     archived: parsed.data.archived,
     // El entrenador no ve plata; la RPC también lo rechaza.
     filter: parsed.data.filter === 'deuda' && gym.role === 'trainer' ? null : parsed.data.filter,
+    // Ni contactos: con las pistas a la vista, probar números le confirmaría un teléfono completo.
+    byPhone: gym.role !== 'trainer',
     // atajo: la búsqueda con texto trae solo los primeros 30; sumar paginado si un gimnasio lo pide.
     offset: 0,
   });

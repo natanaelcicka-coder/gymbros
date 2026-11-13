@@ -13,6 +13,7 @@ const PAGE_SIZE = 20;
 
 // phone_hmac solo ordena las sugerencias acá en el servidor: nunca se le pasa al navegador.
 type Request = { id: string; display_name: string; phone_hint: string | null; phone_hmac: string | null };
+type PhoneMatch = { gym_member_id: string; display_name: string; linked: boolean };
 
 export default async function JoinRequestsPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
@@ -50,14 +51,25 @@ export default async function JoinRequestsPage({ params }: { params: Promise<{ s
       const tokens = nameTokens(request.display_name);
       // atajo: ilike no ignora tildes ("Perez" no encuentra "Pérez"); si molesta, buscar con unaccent en una RPC.
       const [byPhone, allWords, anyWord] = await Promise.all([
-        request.phone_hmac ? fichas().eq('phone_hmac', request.phone_hmac) : null,
+        // El índice del teléfono de las fichas no se lee por select (se podía comparar afuera): cruza la RPC.
+        // atajo: cada pedido con teléfono deja una fila de auditoría member.search por carga; si ensucia, una RPC que cruce todos juntos.
+        request.phone_hmac
+          ? supabase.rpc('search_gym_members', {
+              p_gym_id: gym.gym_id,
+              p_query: null as unknown as string,
+              p_phone_hmac: request.phone_hmac,
+              p_limit: MAX_SUGGESTIONS,
+            })
+          : null,
         tokens.length > 0 ? tokens.reduce((query, token) => query.ilike('display_name', `%${token}%`), fichas()) : null,
         tokens.length > 1 ? fichas().or(tokens.map((token) => `display_name.ilike.%${token}%`).join(',')) : null,
       ]);
       return {
         failed: Boolean(byPhone?.error || allWords?.error || anyWord?.error),
         suggestions: rankSuggestions(
-          byPhone?.data ?? [],
+          ((byPhone?.data as PhoneMatch[] | null) ?? [])
+            .filter((row) => !row.linked)
+            .map((row) => ({ id: row.gym_member_id, display_name: row.display_name })),
           [...(allWords?.data ?? []), ...(anyWord?.data ?? [])],
           unlinked.data ?? [],
         ),

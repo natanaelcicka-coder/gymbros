@@ -37,7 +37,8 @@ export async function createMemberInviteAction(_prev: InviteState, formData: For
 
   const [gym, member] = await Promise.all([
     supabase.from('gyms').select('name').eq('id', parsed.data.gymId).maybeSingle(),
-    supabase.from('gym_members').select('email_hint').eq('id', parsed.data.memberId).maybeSingle(),
+    // Las pistas de contacto no se leen de la tabla (hallazgo 21): salen de la RPC, que mira el rol.
+    supabase.rpc('get_gym_member', { p_gym_id: parsed.data.gymId, p_member_id: parsed.data.memberId }),
   ]);
   const path = `/i/${token}`;
   const url = appUrl(path);
@@ -46,7 +47,7 @@ export async function createMemberInviteAction(_prev: InviteState, formData: For
     path: url,
     qr: await qrDataUrl(path),
     whatsapp: whatsappShareUrl(inviteShareText(gym.data?.name ?? 'Tu gimnasio', url)),
-    emailed: Boolean(member.data?.email_hint),
+    emailed: Boolean((member.data as { email_hint?: string | null } | null)?.email_hint),
   };
 }
 
