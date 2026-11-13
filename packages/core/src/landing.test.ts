@@ -56,7 +56,15 @@ describe('landing', () => {
     ['csv_export', 'Exportar a CSV'],
     ['custom_branding', 'Carnet sin la marca GymBrOS'],
     ['multi_branch', 'Sedes adicionales'],
+    ['early_access', 'Acceso anticipado a las novedades'],
+    ['roadmap_votes', 'Votar qué construimos después'],
+    ['owner_report', 'Informe periódico al dueño'],
+    ['cash_alerts', 'Alertas de caja'],
+    ['revenue_projection', 'Proyección de ingresos'],
+    ['auto_rules', 'Avisos automáticos para motivar a tus socios'],
   ] as const;
+  // Desde sedes en adelante, solo Max.
+  const MAX_ONLY = new Set<string>(CATALOG.slice(5).map(([c]) => c));
   const plan = (
     code: string,
     name: string,
@@ -74,7 +82,7 @@ describe('landing', () => {
     features: CATALOG.map(([c, label]) => ({
       code: c,
       label,
-      enabled: c === 'multi_branch' ? code === 'max' : code !== 'free',
+      enabled: MAX_ONLY.has(c) ? code === 'max' : code !== 'free',
     })),
   });
   const PLANS = [
@@ -100,7 +108,7 @@ describe('landing', () => {
     const max = PLANS[3]!;
     const beta = {
       ...max,
-      features: [...max.features, { code: 'cash_alerts', label: 'Alertas de caja', enabled: true, beta: true }],
+      features: max.features.map((f) => ({ ...f, beta: f.code === 'cash_alerts' })),
     };
     expect(landingPlan(beta, PLANS[2]!).includes).not.toContain('Alertas de caja');
     const out = { ...beta, features: beta.features.map((f) => ({ ...f, beta: false })) };

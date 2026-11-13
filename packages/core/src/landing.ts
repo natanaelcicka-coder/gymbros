@@ -42,14 +42,7 @@ const PLUS_SOON = [
   'Co-dueños',
   'Permisos por persona',
 ];
-const MAX_SOON = [
-  'Nutrición para tus socios',
-  'Informe periódico al dueño',
-  'Alertas de caja',
-  'Proyección de ingresos',
-  'Avisos automáticos para motivar a tus socios',
-  'Acceso anticipado a las novedades',
-];
+const MAX_SOON = ['Nutrición para tus socios'];
 
 export const landingSchema = z.object({
   meta: z.object({ title: text(90), description: text(200) }),
@@ -272,7 +265,19 @@ export const LANDING_DEFAULT: LandingContent = {
         name: 'Max',
         price: '$ 130.000',
         members: 'Socios sin límite',
-        includes: ['Todo lo de Plus', 'Usuarios del equipo sin tope', 'Exportaciones sin tope', 'Sedes adicionales'],
+        // Lo mismo que arma publishLanding con el catálogo de hoy (P2-P6 ya salieron, sin beta).
+        includes: [
+          'Todo lo de Plus',
+          'Usuarios del equipo sin tope',
+          'Exportaciones sin tope',
+          'Sedes adicionales',
+          'Acceso anticipado a las novedades',
+          'Votar qué construimos después',
+          'Informe periódico al dueño',
+          'Alertas de caja',
+          'Proyección de ingresos',
+          'Avisos automáticos para motivar a tus socios',
+        ],
         comingSoon: MAX_SOON,
       },
     ],

@@ -21,14 +21,14 @@ export function PlanGate({
   if (canUse(plan, feature)) return null;
   const info = plan?.features[feature];
   const label = info?.label ?? 'Esta función';
-  // Un Max fuera del grupo beta: "no está incluido en tu plan Max" sería falso.
+  // Un Max fuera del grupo beta: "tu plan Max no incluye…" sería falso.
   if (betaOnly(plan, feature)) {
     return (
       <div className="flex max-w-md items-start gap-3 rounded-lg border p-3 text-sm">
         <Lock aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
         <p>
-          <strong>Función en prueba.</strong> {label} está en prueba con un grupo de gimnasios. Te avisamos cuando esté
-          disponible para tu plan.
+          <strong>Función en prueba.</strong> {label}: la estamos probando con un grupo de gimnasios. Te avisamos cuando
+          esté disponible para tu plan.
         </p>
       </div>
     );
@@ -39,8 +39,9 @@ export function PlanGate({
       <div className="grid gap-2">
         {info?.min_plan ? (
           <p>
-            <strong>Disponible en el plan {info.min_plan}.</strong> {label} no está incluido en tu plan{' '}
-            {plan?.plan_name ?? 'actual'}.
+            {/* "Tu plan no incluye x": los nombres del catálogo mezclan singular y plural ("Sedes adicionales"). */}
+            <strong>Disponible en el plan {info.min_plan}.</strong> Tu plan {plan?.plan_name ?? 'actual'} no incluye{' '}
+            {label.charAt(0).toLowerCase() + label.slice(1)}.
           </p>
         ) : (
           <p>Esta función no está disponible en ningún plan por ahora.</p>
