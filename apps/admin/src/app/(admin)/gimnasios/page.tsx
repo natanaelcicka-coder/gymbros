@@ -16,17 +16,24 @@ type Row = {
   created_at: string;
 };
 
-export default async function GymsPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
-  const { q = '' } = await searchParams;
+const PAGE = 50;
+
+export default async function GymsPage({ searchParams }: { searchParams: Promise<{ q?: string; p?: string }> }) {
+  const { q = '', p = '' } = await searchParams;
+  const page = Math.max(0, Number.parseInt(p, 10) || 0);
   const { supabase } = await requirePlatformStaff();
 
   const { data, error } = await supabase.rpc('admin_list_gyms', {
     p_search: q || (null as unknown as string),
-    p_limit: 50,
-    p_offset: 0,
+    p_limit: PAGE,
+    p_offset: page * PAGE,
   });
 
   const rows = (data as unknown as Row[] | null) ?? [];
+  const pageHref = (n: number) => {
+    const params = new URLSearchParams({ ...(q ? { q } : {}), ...(n ? { p: String(n) } : {}) });
+    return `/gimnasios${params.size ? `?${params.toString()}` : ''}`;
+  };
 
   return (
     <div className="grid gap-4">
@@ -79,6 +86,22 @@ export default async function GymsPage({ searchParams }: { searchParams: Promise
             ))}
           </tbody>
         </table>
+      )}
+
+      {(page > 0 || rows.length === PAGE) && (
+        <nav aria-label="Páginas" className="flex gap-3 text-sm">
+          {page > 0 && (
+            <Link className="underline" href={pageHref(page - 1)}>
+              Anterior
+            </Link>
+          )}
+          {/* atajo: con exactamente 50 en la última página, "Siguiente" lleva a una vacía. */}
+          {rows.length === PAGE && (
+            <Link className="underline" href={pageHref(page + 1)}>
+              Siguiente
+            </Link>
+          )}
+        </nav>
       )}
     </div>
   );

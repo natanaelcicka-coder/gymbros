@@ -6,24 +6,15 @@ import { closeGrantAction, openGrantAction, revealPhoneAction, type GrantState }
 const initial: GrantState = {};
 const field = 'h-8 rounded-md border px-2 text-sm';
 
-export function OpenGrant({ gyms }: { gyms: { gym_id: string; name: string }[] }) {
+/** Con gymId (ficha del gimnasio) el email es opcional; sin gymId el acceso es por persona. */
+export function OpenGrant({ gymId }: { gymId?: string }) {
   const [state, action, pending] = useActionState(openGrantAction, initial);
   return (
     <form action={action} className="grid gap-2 rounded-lg border p-3 md:grid-cols-4">
-      <label className="grid gap-1 text-sm md:col-span-2">
-        Gimnasio
-        <select name="gymId" className={field}>
-          <option value="">—</option>
-          {gyms.map((gym) => (
-            <option key={gym.gym_id} value={gym.gym_id}>
-              {gym.name}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="grid gap-1 text-sm md:col-span-2">
-        Email del usuario (si el acceso es por persona)
-        <input name="email" type="email" className={field} />
+      {gymId && <input type="hidden" name="gymId" value={gymId} />}
+      <label className="grid gap-1 text-sm md:col-span-4">
+        {gymId ? 'Email del usuario (opcional, si el acceso es también por persona)' : 'Email del usuario'}
+        <input name="email" type="email" required={!gymId} className={field} />
       </label>
       <label className="grid gap-1 text-sm">
         Alcance

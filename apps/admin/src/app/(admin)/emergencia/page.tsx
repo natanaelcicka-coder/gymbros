@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { requirePlatformStaff } from '@/server/guard';
 import { Countdown } from './countdown';
 import { CloseGrant, OpenGrant, RevealPhone } from './emergency-forms';
@@ -18,14 +19,9 @@ type Grant = {
 
 export default async function EmergencyPage() {
   const { supabase, platformRole } = await requirePlatformStaff();
-  const [grantsResult, gymsResult] = await Promise.all([
-    supabase.rpc('admin_list_access_grants'),
-    // atajo: hasta 200 gimnasios en el desplegable (tope de la RPC); pasado eso, un buscador.
-    supabase.rpc('admin_list_gyms', { p_limit: 200 }),
-  ]);
+  const grantsResult = await supabase.rpc('admin_list_access_grants');
 
   const grants = (grantsResult.data as unknown as Grant[] | null) ?? [];
-  const gyms = (gymsResult.data as unknown as { gym_id: string; name: string }[] | null) ?? [];
   // Solo los propios: admin_reveal_user_phone rechaza los accesos que abrió otra persona.
   const contactGrants = grants.filter((grant) => grant.data_scope === 'contact' && grant.mine);
 
@@ -42,7 +38,14 @@ export default async function EmergencyPage() {
         <p className="text-sm text-muted-foreground">Solo un superadmin puede abrir accesos de emergencia.</p>
       ) : (
         <>
-          <OpenGrant gyms={gyms} />
+          <p className="text-sm text-muted-foreground">
+            Buscá el gimnasio en{' '}
+            <Link className="underline" href="/gimnasios">
+              Gimnasios
+            </Link>{' '}
+            para abrir un acceso a sus datos. Acá abrís uno por persona.
+          </p>
+          <OpenGrant />
 
           <section className="grid gap-2">
             <h2 className="text-lg font-medium">Accesos vigentes</h2>
