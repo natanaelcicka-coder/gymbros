@@ -56,7 +56,7 @@ export type RecentCheckin = {
   display_name: string;
   access_status: string;
   created_at: string;
-  medical_valid?: boolean;
+  medical_valid?: boolean | null; // null = el gimnasio no usa aptos o el socio no tiene ninguno cargado
 };
 
 /** El kiosco pide un token nuevo cada 30 s y lo dibuja (T35). */

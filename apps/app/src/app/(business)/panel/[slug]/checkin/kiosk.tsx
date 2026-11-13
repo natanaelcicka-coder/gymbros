@@ -102,7 +102,7 @@ export function CheckinKiosk({ branchId }: { branchId: string }) {
                 ? 'Al día'
                 : last.access_status === 'yellow'
                   ? 'Vence pronto'
-                  : 'Cuota vencida'}
+                  : 'Vencida / sin plan'}
             </p>
             {last.medical_valid === false && <p className="text-2xl font-semibold text-warning">Apto vencido</p>}
           </div>
