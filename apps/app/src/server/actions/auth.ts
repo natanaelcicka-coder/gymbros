@@ -22,6 +22,8 @@ const LOGIN_ERROR = 'Email o contraseña incorrectos.';
 const RECOVERY_REQUIRED = 'Por seguridad, pedí un link nuevo desde "Olvidé mi contraseña".';
 const RESET_NOTICE = 'Si el email está registrado, te mandamos un link para crear una contraseña nueva.';
 const SIGNUP_NOTICE = 'Si el email es nuevo, te mandamos un link para confirmar la cuenta.';
+const SIGNUP_FAILED = 'No pudimos crear la cuenta. Probá de nuevo en unos minutos.';
+const WEAK_PASSWORD = 'Esa contraseña es muy fácil de adivinar. Elegí otra de al menos 10 caracteres.';
 
 const appUrl = () => (process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000').replace(/\/$/, '');
 const requestedNext = (formData: FormData) => safeNextPath(field(formData, 'next'), '/inicio');
@@ -73,7 +75,12 @@ export async function signUp(_prev: AuthState, formData: FormData): Promise<Auth
       },
     },
   });
-  if (error && error.status !== 422) return { error: SIGNUP_NOTICE };
+  // 429: Auth cortó por límite y no mandó nada; decir "te mandamos un link" sería mentira.
+  if (error?.status === 429) return { error: ERROR_MESSAGES.RATE_LIMITED };
+  // Auth la revisa antes de mirar si el email existe: avisarlo no revela nada.
+  if (error?.code === 'weak_password') return { error: WEAK_PASSWORD };
+  // El 422 que queda es "el email ya tiene cuenta": mismo aviso que un alta nueva, para no revelarlo.
+  if (error && error.status !== 422) return { error: SIGNUP_FAILED };
   return { notice: SIGNUP_NOTICE };
 }
 
@@ -96,9 +103,11 @@ export async function forgotPassword(_prev: AuthState, formData: FormData): Prom
   });
   if (!parsed.success) return { error: 'Revisá el email.' };
 
+  // /auth/confirm manda toda recuperación a /auth/reset; `next` es a dónde vuelve después de guardar la contraseña.
+  const next = safeNextPath(field(formData, 'next'), '/auth/reset');
   const supabase = await createClient();
   await supabase.auth.resetPasswordForEmail(parsed.data.email, {
-    redirectTo: `${appUrl()}/auth/confirm?next=/auth/reset`,
+    redirectTo: `${appUrl()}/auth/confirm?next=${encodeURIComponent(next)}`,
   });
   return { notice: RESET_NOTICE }; // siempre el mismo mensaje, exista o no la cuenta
 }
@@ -133,12 +142,15 @@ export async function resetPassword(_prev: AuthState, formData: FormData): Promi
   });
   // Con MFA activo, Auth exige aal2 para cambiar la contraseña: falta el código, no venció el link.
   if (error?.code === 'insufficient_aal') redirect('/seguridad/mfa?next=/auth/reset');
-  if (error)
+  if (error?.code === 'weak_password') return { error: WEAK_PASSWORD };
+  // same_password: ya quedó la que quiere (por ejemplo, se registró dos veces con la misma). No es un link vencido.
+  if (error && error.code !== 'same_password')
     return {
       error: 'El link venció. Pedí uno nuevo desde "Olvidé mi contraseña".',
     };
 
-  redirect(homeFor(await getWorkspaces()));
+  // next: a dónde iba antes de que /auth/confirm lo mandara a elegir la contraseña (el link de un gimnasio, una invitación).
+  redirect(safeNextPath(field(formData, 'next'), '') || homeFor(await getWorkspaces()));
 }
 
 export async function signOut(): Promise<void> {

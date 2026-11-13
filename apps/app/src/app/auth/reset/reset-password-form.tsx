@@ -7,11 +7,12 @@ import { resetPassword, type AuthState } from '@/server/actions/auth';
 
 const initial: AuthState = {};
 
-export function ResetPasswordForm() {
+export function ResetPasswordForm({ next }: { next: string }) {
   const [state, action, pending] = useActionState(resetPassword, initial);
 
   return (
     <form action={action} className="grid gap-3">
+      <input type="hidden" name="next" value={next} />
       <div className="grid gap-1.5">
         <Label htmlFor="password">Contraseña nueva</Label>
         <PasswordInput id="password" name="password" autoComplete="new-password" required minLength={10} />
