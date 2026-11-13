@@ -47,6 +47,9 @@ export function AvatarForm({ name, url }: { name: string; url: string | null }) 
             accept="image/*"
             className="sr-only"
             id="avatar-file"
+            aria-label="Elegir foto de perfil"
+            // Se abre con el botón de al lado: fuera del orden del tabulador para no pasar dos veces.
+            tabIndex={-1}
             onChange={(event) => void choose(event.target.files?.[0])}
           />
           <Button type="button" variant="outline" size="sm" onClick={() => inputRef.current?.click()}>
@@ -81,8 +84,8 @@ export function AvatarForm({ name, url }: { name: string; url: string | null }) 
       )}
 
       <p className="text-sm text-muted-foreground">
-        Es opcional. La ven vos y la recepción de tus gimnasios, para reconocerte al entrar. Se recorta cuadrada y se
-        le borran los datos ocultos de la foto (como la ubicación).
+        Es opcional. La ven vos y la recepción de tus gimnasios, para reconocerte al entrar. Se recorta cuadrada y se le
+        borran los datos ocultos de la foto (como la ubicación).
       </p>
       {message && (
         <p role="alert" className="text-sm text-destructive">

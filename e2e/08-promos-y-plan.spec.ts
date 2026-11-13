@@ -49,7 +49,7 @@ function gymDay(days = 0) {
 
 /** Gimnasio Free con 11 socios activos (uno más que el límite) y el exceso marcado desde `since`. */
 async function gymOverLimit(name: string, since: string) {
-  const owner = await createOwnerWithGym(name);
+  const owner = await createOwnerWithGym(name, { plan: 'free' });
   // El plan Free no deja pasar de 10: se cargan con Estándar y después se vuelve a Free con la secret key.
   await rpc(owner.client, 'choose_saas_plan', { p_gym_id: owner.gymId, p_plan_code: 'estandar' });
   for (let i = 1; i <= 11; i++) {
@@ -197,4 +197,47 @@ test('pasado del límite: aviso de 7 días y después solo lectura', async ({ pa
   await expect(page.getByText('Listo: ya estás en el plan Estándar.')).toBeVisible();
   const access = await rpc<{ writable: boolean }>(readOnly.client, 'my_gym_access', { p_gym_id: readOnly.gymId });
   expect(access.writable).toBe(true);
+});
+
+// P2: un dueño Max vota 3 ideas y la votación del trimestre se cierra; Estándar no ve el ítem del menú.
+test('Max vota qué construimos después y el tercer voto cierra el trimestre', async ({ page }) => {
+  const staff = await createSuperadmin();
+  // Las opciones son de toda la plataforma (hasta 8 activas): se apagan las de corridas anteriores.
+  const { error } = await service().from('roadmap_options').update({ active: false }).eq('active', true);
+  if (error) throw error;
+  for (const title of ['Clases grupales', 'Reservas de turnos', 'Rutinas en la app', 'Tienda del gimnasio'])
+    await rpc(staff.client, 'admin_save_roadmap_option', {
+      p_id: null,
+      p_title: title,
+      p_description: null,
+      p_active: true,
+      p_reason: 'prueba E2E de votos',
+    });
+
+  const owner = await createOwnerWithGym(unique('Votos'), { plan: 'max' });
+  await signInApp(page, owner, `/panel/${owner.slug}`);
+  await page.getByRole('link', { name: 'Qué construimos' }).click();
+  await expect(page.getByRole('heading', { name: 'Qué construimos después' })).toBeVisible();
+  await expect(page.getByText('Te quedan 3 de 3 votos este trimestre.')).toBeVisible();
+  await expectAccessible(page, 'qué construimos');
+
+  for (const [title, left] of [
+    ['Clases grupales', 2],
+    ['Reservas de turnos', 1],
+    ['Rutinas en la app', 0],
+  ] as const) {
+    await page.getByRole('button', { name: `Votar: ${title}` }).click();
+    await expect(page.getByText(`Te quedan ${left} de 3 votos este trimestre.`)).toBeVisible();
+  }
+  await expect(page.getByText('Ya usaste tus 3 votos de este trimestre. ¡Gracias!')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Votada' })).toHaveCount(3);
+  await expect(page.getByRole('button', { name: 'Votar: Tienda del gimnasio' })).toBeDisabled();
+  await expectAccessible(page, 'qué construimos sin votos');
+
+  const estandar = await createOwnerWithGym(unique('SinVotos'));
+  await page.context().clearCookies();
+  await signInApp(page, estandar, `/panel/${estandar.slug}`);
+  await expect(page.getByRole('link', { name: 'Qué construimos' })).toHaveCount(0);
+  await page.goto(`${APP}/panel/${estandar.slug}/que-construimos`);
+  await expect(page.getByText('Disponible en el plan Max.')).toBeVisible();
 });

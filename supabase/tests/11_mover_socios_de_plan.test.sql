@@ -18,6 +18,8 @@ select public.upsert_my_profile('Otro', true, 't1', 'p1');
 select set_config('request.jwt.claims', '{"sub":"f1100000-0000-4000-8000-000000000003","aal":"aal2","role":"authenticated"}', true);
 select public.create_gym('Tap Mover Otro', 'tap-mover-otro', 'Central') as gym_b \gset
 reset role;
+-- Los aumentos programados no están en Free: el gimnasio de la prueba va en Estándar.
+update public.gym_saas_subscriptions set plan_code = 'estandar' where gym_id = :'gym';
 
 insert into public.gym_staff (gym_id, user_id, role) values (:'gym', 'f1100000-0000-4000-8000-000000000002', 'reception');
 

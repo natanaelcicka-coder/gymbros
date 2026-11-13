@@ -109,8 +109,11 @@ export async function rpc<T = unknown>(
   return data as T;
 }
 
-/** Dueño con gimnasio y un plan mensual de $30.000, armado por RPC. */
-export async function createOwnerWithGym(name: string) {
+/**
+ * Dueño con gimnasio y un plan mensual de $30.000, armado por RPC. create_gym arranca en Free; por defecto se
+ * pasa a Estándar (con la secret key) para que importar, el apto y los aumentos estén incluidos.
+ */
+export async function createOwnerWithGym(name: string, { plan = 'estandar' }: { plan?: string } = {}) {
   const owner = await createAccount(name);
   const slug = unique('gym');
   const gymId = await rpc<string>(owner.client, 'create_gym', {
@@ -118,6 +121,10 @@ export async function createOwnerWithGym(name: string) {
     p_slug: slug,
     p_branch_name: 'Central',
   });
+  if (plan !== 'free') {
+    const { error } = await service().from('gym_saas_subscriptions').update({ plan_code: plan }).eq('gym_id', gymId);
+    if (error) throw new Error(`plan: ${error.message}`);
+  }
   const planId = await rpc<string>(owner.client, 'create_gym_plan', {
     p_gym_id: gymId,
     p_name: 'Mensual',

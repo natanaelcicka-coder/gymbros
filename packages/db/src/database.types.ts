@@ -84,6 +84,69 @@ export type Database = {
         };
         Relationships: [];
       };
+      auto_notice_log: {
+        Row: {
+        id: number;
+        gym_id: string;
+        gym_member_id: string;
+        rule: string;
+        sent_on: string;
+        created_at: string;
+        };
+        Insert: {
+        id?: number;
+        gym_id?: string;
+        gym_member_id?: string;
+        rule?: string;
+        sent_on?: string;
+        created_at?: string;
+        };
+        Update: {
+        id?: number;
+        gym_id?: string;
+        gym_member_id?: string;
+        rule?: string;
+        sent_on?: string;
+        created_at?: string;
+        };
+        Relationships: [];
+      };
+      cash_alerts: {
+        Row: {
+        id: string;
+        gym_id: string;
+        kind: string;
+        staff_user_id: string | null;
+        source_id: string;
+        metric: number;
+        threshold: number;
+        window_days: number | null;
+        created_at: string;
+        };
+        Insert: {
+        id?: string;
+        gym_id?: string;
+        kind?: string;
+        staff_user_id?: string | null;
+        source_id?: string;
+        metric?: number;
+        threshold?: number;
+        window_days?: number | null;
+        created_at?: string;
+        };
+        Update: {
+        id?: string;
+        gym_id?: string;
+        kind?: string;
+        staff_user_id?: string | null;
+        source_id?: string;
+        metric?: number;
+        threshold?: number;
+        window_days?: number | null;
+        created_at?: string;
+        };
+        Relationships: [];
+      };
       checkin_tokens: {
         Row: {
         id: string;
@@ -147,6 +210,36 @@ export type Database = {
         };
         Relationships: [];
       };
+      gym_auto_rules: {
+        Row: {
+        gym_id: string;
+        rule: string;
+        enabled: boolean;
+        days: number;
+        message: string;
+        updated_by: string | null;
+        updated_at: string;
+        };
+        Insert: {
+        gym_id?: string;
+        rule?: string;
+        enabled?: boolean;
+        days?: number;
+        message?: string;
+        updated_by?: string | null;
+        updated_at?: string;
+        };
+        Update: {
+        gym_id?: string;
+        rule?: string;
+        enabled?: boolean;
+        days?: number;
+        message?: string;
+        updated_by?: string | null;
+        updated_at?: string;
+        };
+        Relationships: [];
+      };
       gym_branches: {
         Row: {
         id: string;
@@ -171,6 +264,36 @@ export type Database = {
         address?: string | null;
         active?: boolean;
         created_at?: string;
+        };
+        Relationships: [];
+      };
+      gym_cash_alert_settings: {
+        Row: {
+        gym_id: string;
+        void_count: number;
+        void_days: number;
+        discount_percent: number;
+        late_days: number;
+        updated_by: string | null;
+        updated_at: string;
+        };
+        Insert: {
+        gym_id?: string;
+        void_count?: number;
+        void_days?: number;
+        discount_percent?: number;
+        late_days?: number;
+        updated_by?: string | null;
+        updated_at?: string;
+        };
+        Update: {
+        gym_id?: string;
+        void_count?: number;
+        void_days?: number;
+        discount_percent?: number;
+        late_days?: number;
+        updated_by?: string | null;
+        updated_at?: string;
         };
         Relationships: [];
       };
@@ -438,6 +561,7 @@ export type Database = {
         discount_from: string | null;
         discount_until: string | null;
         over_limit_since: string | null;
+        early_access: boolean;
         };
         Insert: {
         gym_id?: string;
@@ -453,6 +577,7 @@ export type Database = {
         discount_from?: string | null;
         discount_until?: string | null;
         over_limit_since?: string | null;
+        early_access?: boolean;
         };
         Update: {
         gym_id?: string;
@@ -468,6 +593,7 @@ export type Database = {
         discount_from?: string | null;
         discount_until?: string | null;
         over_limit_since?: string | null;
+        early_access?: boolean;
         };
         Relationships: [];
       };
@@ -1020,18 +1146,21 @@ export type Database = {
         email_enabled: boolean;
         push_enabled: boolean;
         updated_at: string;
+        motivation_enabled: boolean;
         };
         Insert: {
         user_id?: string;
         email_enabled?: boolean;
         push_enabled?: boolean;
         updated_at?: string;
+        motivation_enabled?: boolean;
         };
         Update: {
         user_id?: string;
         email_enabled?: boolean;
         push_enabled?: boolean;
         updated_at?: string;
+        motivation_enabled?: boolean;
         };
         Relationships: [];
       };
@@ -1086,6 +1215,75 @@ export type Database = {
         name?: string;
         created_by?: string;
         created_at?: string;
+        };
+        Relationships: [];
+      };
+      owner_report_optouts: {
+        Row: {
+        gym_id: string;
+        user_id: string;
+        created_at: string;
+        };
+        Insert: {
+        gym_id?: string;
+        user_id?: string;
+        created_at?: string;
+        };
+        Update: {
+        gym_id?: string;
+        user_id?: string;
+        created_at?: string;
+        };
+        Relationships: [];
+      };
+      owner_report_runs: {
+        Row: {
+        id: string;
+        gym_id: string;
+        frequency: string;
+        period_start: string;
+        period_end: string;
+        figures: Json;
+        created_at: string;
+        };
+        Insert: {
+        id?: string;
+        gym_id?: string;
+        frequency?: string;
+        period_start?: string;
+        period_end?: string;
+        figures?: Json;
+        created_at?: string;
+        };
+        Update: {
+        id?: string;
+        gym_id?: string;
+        frequency?: string;
+        period_start?: string;
+        period_end?: string;
+        figures?: Json;
+        created_at?: string;
+        };
+        Relationships: [];
+      };
+      owner_report_settings: {
+        Row: {
+        gym_id: string;
+        frequency: string;
+        updated_by: string | null;
+        updated_at: string;
+        };
+        Insert: {
+        gym_id?: string;
+        frequency?: string;
+        updated_by?: string | null;
+        updated_at?: string;
+        };
+        Update: {
+        gym_id?: string;
+        frequency?: string;
+        updated_by?: string | null;
+        updated_at?: string;
         };
         Relationships: [];
       };
@@ -1368,6 +1566,84 @@ export type Database = {
         };
         Relationships: [];
       };
+      roadmap_options: {
+        Row: {
+        id: string;
+        title: string;
+        description: string | null;
+        active: boolean;
+        sort_order: number;
+        created_by: string;
+        created_at: string;
+        };
+        Insert: {
+        id?: string;
+        title?: string;
+        description?: string | null;
+        active?: boolean;
+        sort_order?: number;
+        created_by?: string;
+        created_at?: string;
+        };
+        Update: {
+        id?: string;
+        title?: string;
+        description?: string | null;
+        active?: boolean;
+        sort_order?: number;
+        created_by?: string;
+        created_at?: string;
+        };
+        Relationships: [];
+      };
+      roadmap_votes: {
+        Row: {
+        id: string;
+        gym_id: string;
+        option_id: string;
+        quarter: string;
+        voted_by: string;
+        created_at: string;
+        };
+        Insert: {
+        id?: string;
+        gym_id?: string;
+        option_id?: string;
+        quarter?: string;
+        voted_by?: string;
+        created_at?: string;
+        };
+        Update: {
+        id?: string;
+        gym_id?: string;
+        option_id?: string;
+        quarter?: string;
+        voted_by?: string;
+        created_at?: string;
+        };
+        Relationships: [];
+      };
+      saas_features: {
+        Row: {
+        code: string;
+        label: string;
+        sort_order: number;
+        beta: boolean;
+        };
+        Insert: {
+        code?: string;
+        label?: string;
+        sort_order?: number;
+        beta?: boolean;
+        };
+        Update: {
+        code?: string;
+        label?: string;
+        sort_order?: number;
+        beta?: boolean;
+        };
+        Relationships: [];
+      };
       saas_invoices: {
         Row: {
         id: string;
@@ -1484,6 +1760,7 @@ export type Database = {
         currency: string;
         active: boolean;
         sort_order: number;
+        max_csv_exports_per_day: number | null;
         };
         Insert: {
         code?: string;
@@ -1495,6 +1772,7 @@ export type Database = {
         currency?: string;
         active?: boolean;
         sort_order?: number;
+        max_csv_exports_per_day?: number | null;
         };
         Update: {
         code?: string;
@@ -1506,6 +1784,7 @@ export type Database = {
         currency?: string;
         active?: boolean;
         sort_order?: number;
+        max_csv_exports_per_day?: number | null;
         };
         Relationships: [];
       };
@@ -1904,6 +2183,22 @@ export type Database = {
         };
         Returns: string;
       };
+      admin_roadmap_results: {
+        Args: {
+          p_quarter?: string;
+        };
+        Returns: (Json)[];
+      };
+      admin_save_roadmap_option: {
+        Args: {
+          p_id: string;
+          p_title: string;
+          p_description: string;
+          p_active: boolean;
+          p_reason: string;
+        };
+        Returns: string;
+      };
       admin_search_user: {
         Args: {
           p_email?: string;
@@ -1915,6 +2210,22 @@ export type Database = {
         Args: {
           p_invoice_id: string;
           p_cae: string;
+        };
+        Returns: Json;
+      };
+      admin_set_early_access: {
+        Args: {
+          p_gym_id: string;
+          p_enabled: boolean;
+          p_reason: string;
+        };
+        Returns: Json;
+      };
+      admin_set_feature_beta: {
+        Args: {
+          p_feature: string;
+          p_beta: boolean;
+          p_reason: string;
         };
         Returns: Json;
       };
@@ -1970,6 +2281,7 @@ export type Database = {
           p_max_active_members: number;
           p_max_staff: number;
           p_max_branches: number;
+          p_max_csv_exports_per_day: number;
           p_monthly_price: number;
           p_reason: string;
         };
@@ -2005,6 +2317,13 @@ export type Database = {
           p_price_id: string;
         };
         Returns: Json;
+      };
+      cast_roadmap_vote: {
+        Args: {
+          p_gym_id: string;
+          p_option_id: string;
+        };
+        Returns: number;
       };
       change_staff_role: {
         Args: {
@@ -2243,6 +2562,12 @@ export type Database = {
         };
         Returns: Json;
       };
+      my_gym_plan: {
+        Args: {
+          p_gym_id: string;
+        };
+        Returns: Json;
+      };
       my_workspaces: {
         Args: never;
         Returns: Json;
@@ -2360,6 +2685,12 @@ export type Database = {
         };
         Returns: string;
       };
+      revenue_projection: {
+        Args: {
+          p_gym_id: string;
+        };
+        Returns: Json;
+      };
       revoke_staff: {
         Args: {
           p_gym_id: string;
@@ -2408,6 +2739,26 @@ export type Database = {
       search_gyms: {
         Args: {
           p_query: string;
+        };
+        Returns: Json;
+      };
+      set_auto_rule: {
+        Args: {
+          p_gym_id: string;
+          p_rule: string;
+          p_enabled: boolean;
+          p_days: number;
+          p_message: string;
+        };
+        Returns: Json;
+      };
+      set_cash_alert_settings: {
+        Args: {
+          p_gym_id: string;
+          p_void_count: number;
+          p_void_days: number;
+          p_discount_percent: number;
+          p_late_days: number;
         };
         Returns: Json;
       };
@@ -2474,6 +2825,21 @@ export type Database = {
         Args: {
           p_email_enabled: boolean;
           p_push_enabled: boolean;
+          p_motivation_enabled: boolean;
+        };
+        Returns: Json;
+      };
+      set_owner_report_frequency: {
+        Args: {
+          p_gym_id: string;
+          p_frequency: string;
+        };
+        Returns: Json;
+      };
+      set_owner_report_subscription: {
+        Args: {
+          p_gym_id: string;
+          p_enabled: boolean;
         };
         Returns: Json;
       };

@@ -108,6 +108,8 @@ select ok(not private.is_platform_superadmin(), 'is_platform_superadmin sigue en
 reset role;
 
 -- 7. Revocar y volver a invitar no reinicia la gracia: accept_staff_invite conserva el alta original.
+-- Con 4 personas activas, Free (tope 2) frenaría la invitación: el gimnasio pasa a Estándar (tope 5).
+update public.gym_saas_subscriptions set plan_code = 'estandar' where gym_id = :'gym';
 insert into public.gym_staff (gym_id, user_id, role, created_at)
 values (:'gym', 'd0000000-0000-4000-8000-000000000105', 'trainer', now() - interval '15 days') returning id as staff_re \gset
 select private.sha256_hex('gracia-reinvitado@tap.test') as re_sha \gset

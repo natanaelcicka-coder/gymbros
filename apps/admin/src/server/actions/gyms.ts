@@ -24,7 +24,7 @@ async function reauthenticate(supabase: Awaited<ReturnType<typeof createClient>>
 export async function gymAction(_prev: GymActionState, formData: FormData): Promise<GymActionState> {
   const parsed = z
     .object({
-      tipo: z.enum(['plan', 'prueba', 'precio', 'estado']),
+      tipo: z.enum(['plan', 'prueba', 'precio', 'estado', 'beta']),
       gymId: z.uuid(),
       motivo: z.string().trim().min(5, 'El motivo necesita al menos 5 caracteres.').max(500),
       codigo: z.string().regex(/^\d{6}$/, 'El código son 6 números.'),
@@ -32,10 +32,11 @@ export async function gymAction(_prev: GymActionState, formData: FormData): Prom
       fecha: z.string().optional(),
       precio: z.string().optional(),
       estado: z.enum(['active', 'suspended', 'closed']).optional(),
+      beta: z.enum(['on']).optional(),
     })
     .safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? 'Revisá los datos.' };
-  const { tipo, gymId, motivo, codigo, plan, fecha, precio, estado } = parsed.data;
+  const { tipo, gymId, motivo, codigo, plan, fecha, precio, estado, beta } = parsed.data;
 
   const supabase = await createClient();
   const codeError = await reauthenticate(supabase, codigo);
@@ -73,6 +74,13 @@ export async function gymAction(_prev: GymActionState, formData: FormData): Prom
       p_reason: motivo,
     }));
     if (!error) message = price === null ? 'Se quitó el precio especial.' : 'Precio especial guardado.';
+  } else if (tipo === 'beta') {
+    ({ error } = await supabase.rpc('admin_set_early_access', {
+      p_gym_id: gymId,
+      p_enabled: beta === 'on',
+      p_reason: motivo,
+    }));
+    if (!error) message = beta === 'on' ? 'El gimnasio está en el grupo beta.' : 'El gimnasio salió del grupo beta.';
   } else {
     if (!estado) return { error: 'Elegí el estado.' };
     ({ error } = await supabase.rpc('admin_set_gym_status', {

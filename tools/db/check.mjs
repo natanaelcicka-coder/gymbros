@@ -651,7 +651,12 @@ ok(
 );
 await db.query(`select private.job_due_reminders()`);
 await db.query(`select private.job_usage_snapshots()`);
+// A es Max: con el informe al dueño prendido no recibe el resumen viejo (P3). Se apaga para que lo reciba.
+await db.query(`insert into public.owner_report_settings (gym_id, frequency) values ($1,'off')`, [gA]);
 await db.query(`select private.job_weekly_owner_summary()`);
+await db.query(`select private.job_owner_reports()`);
+await db.query(`select private.job_cash_alerts()`);
+await db.query(`select private.job_auto_notices()`);
 await db.query(`select private.job_end_memberships()`);
 await db.query(`select private.job_cleanup()`);
 ok(
@@ -1000,9 +1005,9 @@ ok(limited.limit_reached === 1, 'la fila que supera el plan queda limit_reached'
 ok((await db.query(`select count(*)::int n from public.gym_members where gym_id=$1 and display_name='Pasado de límite'`, [gA])).rows[0].n === 1, 'la ficha se crea igual sin membresía');
 
 // T19 · Perfil: preferencias, push y verificación del teléfono en persona
-await as(U.athlete, 'aal1', `select public.set_notification_preferences(false, true)`);
-const prefs = (await db.query(`select email_enabled, push_enabled from public.notification_preferences where user_id=$1`, [U.athlete])).rows[0];
-ok(prefs.email_enabled === false && prefs.push_enabled === true, 'guarda las preferencias de avisos');
+await as(U.athlete, 'aal1', `select public.set_notification_preferences(false, true, false)`);
+const prefs = (await db.query(`select email_enabled, push_enabled, motivation_enabled from public.notification_preferences where user_id=$1`, [U.athlete])).rows[0];
+ok(prefs.email_enabled === false && prefs.push_enabled === true && prefs.motivation_enabled === false, 'guarda las preferencias de avisos');
 
 await as(U.athlete, 'aal1', `select public.save_push_subscription('https://fcm.googleapis.com/fcm/send/abc',repeat('B', 60),'auth-secreto-1')`);
 ok((await db.query(`select count(*)::int n from public.push_subscriptions where user_id=$1`, [U.athlete])).rows[0].n === 1, 'guarda la suscripción push');
@@ -1180,8 +1185,11 @@ const paymentsExport = (await as(U.ownerA, 'aal2', `select public.export_payment
 ok(paymentsExport.length === 2 && paymentsExport[0].amount === '1000.00', 'el export de pagos trae los del rango');
 ok((await db.query(`select count(*)::int n from public.audit_logs where action='export.payments'`)).rows[0].n === 1, 'la exportación de pagos queda auditada');
 
-for (let i = 0; i < 9; i++) await as(U.ownerA, 'aal2', `select public.export_members($1)`, [gA]);
-ok((await err(() => as(U.ownerA, 'aal2', `select public.export_members($1)`, [gA])))?.includes('RATE_LIMITED'), 'el export tiene tope diario');
+// P1: el tope es del plan, por gimnasio y por día, y suma socios y pagos. A está en Max (sin tope): se pasa a Estándar (10).
+await db.query(`update public.gym_saas_subscriptions set plan_code='estandar' where gym_id=$1`, [gA]);
+for (let i = 0; i < 8; i++) await as(U.ownerA, 'aal2', `select public.export_members($1)`, [gA]);
+ok((await err(() => as(U.ownerA, 'aal2', `select public.export_members($1)`, [gA])))?.includes('EXPORT_LIMIT_REACHED'), 'el export tiene tope diario del plan');
+await db.query(`update public.gym_saas_subscriptions set plan_code='max' where gym_id=$1`, [gA]);
 
 // T39 · Avisos: una cuota por vencer avisa una sola vez y sin datos personales
 let soonMembership = (await db.query(`select ms.id from public.memberships ms
@@ -1300,17 +1308,20 @@ ok((await db.query(`select count(*)::int n from public.audit_logs where action i
 
 // T43 · Planes SaaS: límites y funciones
 const planPriceBefore = (await db.query(`select monthly_price from public.saas_plans where code='estandar'`)).rows[0].monthly_price;
-await as(U.admin, 'aal2', `select public.admin_update_saas_plan('estandar', 120, 6, 2, 55000, 'ajuste del dueño de producto')`);
-const tunedPlan = (await db.query(`select max_active_members, max_staff, monthly_price from public.saas_plans where code='estandar'`)).rows[0];
-ok(tunedPlan.max_active_members === 120 && tunedPlan.max_staff === 6 && tunedPlan.monthly_price === '55000.00', 'actualiza límites y precio del plan');
-await as(U.admin, 'aal2', `select public.admin_update_saas_plan('estandar', 100, null, null, $1, 'vuelve a los valores del piloto')`, [planPriceBefore]);
-ok((await err(() => as(finUser, 'aal2', `select public.admin_update_saas_plan('estandar', 1, 1, 1, 1, 'no es superadmin')`)))?.includes('FORBIDDEN'), 'finanzas no edita planes');
-ok((await err(() => as(U.admin, 'aal2', `select public.admin_update_saas_plan('estandar', 0, null, null, 1000, 'limite invalido')`)))?.includes('INVALID_INPUT'), 'los límites son positivos');
+await as(U.admin, 'aal2', `select public.admin_update_saas_plan('estandar', 120, 6, 2, 25, 55000, 'ajuste del dueño de producto')`);
+const tunedPlan = (await db.query(`select max_active_members, max_staff, max_csv_exports_per_day, monthly_price from public.saas_plans where code='estandar'`)).rows[0];
+ok(tunedPlan.max_active_members === 120 && tunedPlan.max_staff === 6 && tunedPlan.max_csv_exports_per_day === 25 && tunedPlan.monthly_price === '55000.00', 'actualiza límites y precio del plan');
+// Vuelve a la matriz de P1 (equipo 5, una sede, 10 exportaciones): los tramos que siguen la usan.
+await as(U.admin, 'aal2', `select public.admin_update_saas_plan('estandar', 100, 5, 1, 10, $1, 'vuelve a los valores del piloto')`, [planPriceBefore]);
+ok((await err(() => as(finUser, 'aal2', `select public.admin_update_saas_plan('estandar', 1, 1, 1, 1, 1, 'no es superadmin')`)))?.includes('FORBIDDEN'), 'finanzas no edita planes');
+ok((await err(() => as(U.admin, 'aal2', `select public.admin_update_saas_plan('estandar', 0, null, null, null, 1000, 'limite invalido')`)))?.includes('INVALID_INPUT'), 'los límites son positivos');
+ok((await err(() => as(U.admin, 'aal2', `select public.admin_update_saas_plan('estandar', 100, 5, 1, 0, 1000, 'cero exportaciones')`)))?.includes('INVALID_INPUT'), 'el tope de exportaciones es positivo o vacío');
 
-await as(U.admin, 'aal2', `select public.admin_set_plan_feature('free','reports',false,'el plan free no incluye reportes')`);
-ok((await db.query(`select enabled from public.saas_plan_features where plan_code='free' and feature='reports'`)).rows[0].enabled === false, 'apaga una función del plan');
-await as(U.admin, 'aal2', `select public.admin_set_plan_feature('free','reports',true,'vuelve a habilitarla')`);
-ok((await db.query(`select enabled from public.saas_plan_features where plan_code='free' and feature='reports'`)).rows[0].enabled === true, 'vuelve a prenderla');
+// Plus tiene CSV desde P1: se apaga y se vuelve a prender (Free ya no lo tiene).
+await as(U.admin, 'aal2', `select public.admin_set_plan_feature('plus','csv_export',false,'el plan plus no exporta')`);
+ok((await db.query(`select enabled from public.saas_plan_features where plan_code='plus' and feature='csv_export'`)).rows[0].enabled === false, 'apaga una función del plan');
+await as(U.admin, 'aal2', `select public.admin_set_plan_feature('plus','csv_export',true,'vuelve a habilitarla')`);
+ok((await db.query(`select enabled from public.saas_plan_features where plan_code='plus' and feature='csv_export'`)).rows[0].enabled === true, 'vuelve a prenderla');
 ok((await err(() => as(U.admin, 'aal2', `select public.admin_set_plan_feature('free','inventada',true,'funcion desconocida')`)))?.includes('INVALID_INPUT'), 'rechaza funciones desconocidas');
 ok((await db.query(`select count(*)::int n from public.audit_logs where action in ('admin.saas_plan','admin.saas_feature')`)).rows[0].n >= 4, 'los cambios de planes quedan auditados');
 
@@ -1691,7 +1702,7 @@ const detailOldKeys = ['gym_id', 'name', 'slug', 'status', 'timezone', 'created_
 const detailNewKeys = ['city', 'currency', 'listed', 'join_from_search', 'has_logo', 'member_records_active', 'member_records_archived',
   'members_linked', 'members_new_30d', 'checkins_7d', 'checkins_30d', 'last_checkin_at', 'join_requests_pending', 'active_plans',
   'staff_by_role', 'last_activity_at',
-  'discount_percent', 'discount_until', 'over_limit_since', 'write_block', 'promos'];
+  'discount_percent', 'discount_until', 'over_limit_since', 'write_block', 'promos', 'early_access'];
 // Lista cerrada: una clave nueva (un monto o un dato de socios) hace fallar este escenario.
 ok(JSON.stringify(Object.keys(fullDetail).sort()) === JSON.stringify([...detailOldKeys, ...detailNewKeys].sort()),
   'la ficha del gimnasio trae las claves de siempre más las nuevas, y ninguna otra: ' + Object.keys(fullDetail).join(','));

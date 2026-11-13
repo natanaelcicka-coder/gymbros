@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
-import { homeFor, onboardingSchema, safeNextPath } from '@gymbros/core';
+import { homeFor, onboardingSchema, preferencesSchema, safeNextPath } from '@gymbros/core';
 import { protectPhone, rethrowConfigError } from '@gymbros/crypto';
 import { createClient, getClaims } from '@/lib/supabase/server';
 import { toUserError } from '@/lib/errors';
@@ -130,10 +130,18 @@ export async function changePhoneAction(_prev: ProfileState, formData: FormData)
 }
 
 export async function savePreferencesAction(_prev: ProfileState, formData: FormData): Promise<ProfileState> {
+  const parsed = preferencesSchema.safeParse({
+    email: formData.get('emailEnabled') === 'on',
+    push: formData.get('pushEnabled') === 'on',
+    motivation: formData.get('motivationEnabled') === 'on',
+  });
+  if (!parsed.success) return { error: 'Revisá los datos.' };
+
   const supabase = await createClient();
   const { error } = await supabase.rpc('set_notification_preferences', {
-    p_email_enabled: formData.get('emailEnabled') === 'on',
-    p_push_enabled: formData.get('pushEnabled') === 'on',
+    p_email_enabled: parsed.data.email,
+    p_push_enabled: parsed.data.push,
+    p_motivation_enabled: parsed.data.motivation,
   });
   if (error) return { error: toUserError(error).message };
 

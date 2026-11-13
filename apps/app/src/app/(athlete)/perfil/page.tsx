@@ -23,7 +23,11 @@ export default async function ProfilePage() {
       .eq('user_id', userId)
       .eq('kind', 'phone')
       .maybeSingle(),
-    supabase.from('notification_preferences').select('email_enabled, push_enabled').eq('user_id', userId).maybeSingle(),
+    supabase
+      .from('notification_preferences')
+      .select('email_enabled, push_enabled, motivation_enabled')
+      .eq('user_id', userId)
+      .maybeSingle(),
     supabase.auth.mfa.listFactors(),
   ]);
   const factor = factors.data?.totp.find((f) => f.status === 'verified');
@@ -72,6 +76,7 @@ export default async function ProfilePage() {
         <PreferencesForm
           emailEnabled={preferences.data?.email_enabled ?? true}
           pushEnabled={preferences.data?.push_enabled ?? true}
+          motivationEnabled={preferences.data?.motivation_enabled ?? true}
         />
         <PushButton />
       </section>

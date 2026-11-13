@@ -1,6 +1,9 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import { UsageBar } from '@/components/usage-bar';
+import { atLimit } from '@/lib/gym-plan';
 import { createClient } from '@/lib/supabase/server';
+import { getGymPlan } from '@/server/gym-plan';
 import { getWorkspaces } from '@/server/workspaces';
 import { InviteStaffForm, PendingInviteRow, StaffRow } from './staff-forms';
 
@@ -13,7 +16,7 @@ export default async function StaffPage({ params }: { params: Promise<{ slug: st
   if (!gym || gym.role !== 'owner') notFound();
 
   const supabase = await createClient();
-  const [staff, invites] = await Promise.all([
+  const [staff, invites, plan] = await Promise.all([
     supabase.from('gym_staff').select('id, user_id, role').eq('gym_id', gym.gym_id).eq('status', 'active'),
     supabase
       .from('gym_staff_invites')
@@ -22,7 +25,11 @@ export default async function StaffPage({ params }: { params: Promise<{ slug: st
       .is('accepted_at', null)
       .is('revoked_at', null)
       .order('created_at', { ascending: false }),
+    getGymPlan(gym.gym_id),
   ]);
+  const seats = plan?.limits.staff;
+  const planName = plan?.plan_name ?? '';
+  const full = seats ? atLimit(seats.used, seats.max) : false;
 
   const userIds = (staff.data ?? []).map((s) => s.user_id);
   const profiles = userIds.length
@@ -38,6 +45,22 @@ export default async function StaffPage({ params }: { params: Promise<{ slug: st
           Cada persona entra con su propia cuenta y activa la verificación en dos pasos.
         </p>
       </div>
+
+      {seats && (
+        <div className="grid max-w-md gap-2 text-sm">
+          <span>
+            {seats.max === null
+              ? `${seats.used} ${seats.used === 1 ? 'persona' : 'personas'} · sin tope`
+              : `${seats.used} de ${seats.max} personas del equipo (cuentan las invitaciones pendientes)`}
+          </span>
+          <UsageBar
+            used={seats.used}
+            max={seats.max}
+            label="Personas del equipo contra el límite del plan"
+            nearText={`Estás cerca del límite de ${seats.max} personas del plan ${planName}.`}
+          />
+        </div>
+      )}
 
       <section className="grid gap-2">
         <h2 className="text-lg font-medium">Con acceso</h2>
@@ -76,7 +99,15 @@ export default async function StaffPage({ params }: { params: Promise<{ slug: st
 
       <section className="grid gap-2">
         <h2 className="text-lg font-medium">Invitar a alguien</h2>
-        <InviteStaffForm gymId={gym.gym_id} slug={slug} />
+        <InviteStaffForm
+          gymId={gym.gym_id}
+          slug={slug}
+          limitText={
+            full
+              ? `Llegaste al límite de ${seats?.max} personas del equipo del plan ${planName}. Elegí un plan más grande para sumar más.`
+              : null
+          }
+        />
       </section>
     </div>
   );
