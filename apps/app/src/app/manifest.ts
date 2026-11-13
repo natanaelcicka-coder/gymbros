@@ -11,7 +11,7 @@ export default function manifest(): MetadataRoute.Manifest {
     display: 'standalone',
     // El splash arranca en el fondo claro, el tema por defecto en un celular en modo claro.
     background_color: '#f4f4f1',
-    theme_color: '#0b0b0b',
+    theme_color: '#f4f4f1', // el tema por defecto es Claro (decisión del 13/11)
     lang: 'es-AR',
     // Sin datos personales: el carnet y el panel resuelven a quién mostrar con la sesión.
     shortcuts: [
