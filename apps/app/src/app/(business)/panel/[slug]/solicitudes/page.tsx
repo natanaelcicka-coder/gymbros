@@ -1,8 +1,9 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { getWorkspaces } from '@/server/workspaces';
-import { GymJoinQr, JoinRequestRow } from './request-forms';
+import { JoinRequestRow } from './request-forms';
 import { MAX_SUGGESTIONS, nameTokens, rankSuggestions } from './suggestions';
 
 export const metadata: Metadata = { title: 'Solicitudes' };
@@ -101,7 +102,16 @@ export default async function JoinRequestsPage({ params }: { params: Promise<{ s
 
       <section className="grid gap-2">
         <h2 className="text-lg font-medium">QR del gimnasio</h2>
-        <GymJoinQr gymId={gym.gym_id} slug={slug} />
+        <p className="text-sm text-muted-foreground">
+          El QR para la recepción, el link para WhatsApp y el cartel para imprimir están en{' '}
+          <Link
+            className="font-medium text-foreground underline underline-offset-4"
+            href={`/panel/${slug}/sumar-socios`}
+          >
+            Sumar socios
+          </Link>
+          .
+        </p>
       </section>
     </div>
   );
