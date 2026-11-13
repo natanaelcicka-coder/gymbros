@@ -1,4 +1,5 @@
 import 'server-only';
+import { gymLogoUrl } from '@/lib/gym-logo';
 import { createClient } from '@/lib/supabase/server';
 import { getWorkspaces } from '@/server/workspaces';
 
@@ -17,6 +18,7 @@ export type AthleteGym = {
   gym_id: string;
   gym_name: string;
   slug: string;
+  logo_url: string | null;
   gym_member_id: string;
   payment_instructions: string | null;
   invoices: AthleteInvoice[];
@@ -32,7 +34,7 @@ export async function getMyGyms(): Promise<AthleteGym[]> {
   const [{ data: gyms, error: gymsError }, { data: invoices, error: invoicesError }] = await Promise.all([
     supabase
       .from('gyms')
-      .select('id, name, slug, payment_instructions')
+      .select('id, name, slug, logo_path, payment_instructions')
       .in(
         'id',
         memberships.map((m) => m.gym_id),
@@ -56,6 +58,7 @@ export async function getMyGyms(): Promise<AthleteGym[]> {
       gym_id: membership.gym_id,
       gym_name: membership.gym_name,
       slug: membership.slug,
+      logo_url: gymLogoUrl(gym?.logo_path),
       gym_member_id: membership.gym_member_id,
       payment_instructions: gym?.payment_instructions ?? null,
       invoices: ((invoices ?? []) as unknown as AthleteInvoice[]).filter(
