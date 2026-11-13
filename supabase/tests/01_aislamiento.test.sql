@@ -1,9 +1,10 @@
 -- Tests obligatorios de 03 §6 sobre Postgres real: 1 (B no lee ni escribe nada de A, cada tabla y
 -- cada RPC), 2 (el socio solo ve lo suyo), 3 (sin aal2 no ve nada), 4 y 5 (sin escrituras directas
--- ni svc_/job_). Los recorridos son genéricos: una tabla o RPC nueva queda cubierta sola.
+-- ni svc_/job_). Los recorridos son genéricos: una RPC nueva queda cubierta sola, y una tabla nueva con
+-- gym_id obliga a sembrarle una fila de A (el control lo exige).
 begin;
 set timezone = 'America/Argentina/Buenos_Aires';
-select plan(32);
+select plan(36);
 
 -- Esquema auxiliar (se descarta con el rollback). Las funciones son invoker: corren con el RLS del rol activo.
 create schema tap;
@@ -137,13 +138,75 @@ select public.create_membership(:'gym_a', :'own_a', :'plan_a', current_date);
 select public.create_membership(:'gym_a', :'other_a', :'plan_a', current_date);
 select public.register_payment(:'gym_a', :'own_a', 1000, 'cash', now(), gen_random_uuid());
 select public.register_payment(:'gym_a', :'other_a', 1000, 'cash', now(), gen_random_uuid());
+reset role;
 
--- Control: A ve sus propios datos (si no, los tests de abajo pasarían de vacíos).
-select ok(cardinality(tap.visible_tables(:'gym_a')) >= 8, 'A ve las tablas de su gimnasio');
+-- Una fila de A en cada tabla con gym_id que el escenario de arriba no toca: sin fila, el barrido de B pasa de vacío.
+\set ana a0000000-0000-4000-8000-000000000001
+select organization_id as org_a from public.gyms where id = :'gym_a' \gset
+select id as inv_a from public.invoices where gym_id = :'gym_a' and gym_member_id = :'other_a' \gset
+select id as pay_a from public.payments where gym_id = :'gym_a' and gym_member_id = :'other_a' \gset
+insert into public.invoice_adjustments (gym_id, invoice_id, kind, amount) values (:'gym_a', :'inv_a', 'correction', 100);
+insert into public.payment_voids (payment_id, gym_id, reason, voided_by) values (:'pay_a', :'gym_a', 'cargado por error', :'ana');
+insert into public.gym_join_links (gym_id, token_sha256, created_by) values (:'gym_a', encode(sha256('tap:link'), 'hex'), :'ana');
+insert into public.gym_join_requests (gym_id, user_id, display_name)
+values (:'gym_a', 'c0000000-0000-4000-8000-000000000001', 'Socio Uno');
+insert into public.gym_member_invites (gym_id, gym_member_id, token_sha256, expires_at, created_by)
+values (:'gym_a', :'other_a', encode(sha256('tap:socio'), 'hex'), now() + interval '1 day', :'ana');
+insert into public.gym_staff_invites (gym_id, role, email_sha256, email_hint, token_sha256, expires_at, created_by)
+values (:'gym_a', 'trainer', encode(sha256('tap:email'), 'hex'), 'n***@tap.test', encode(sha256('tap:staff'), 'hex'),
+        now() + interval '1 day', :'ana');
+insert into public.member_imports (gym_id, created_by) values (:'gym_a', :'ana');
+insert into public.saas_invoices (gym_id, plan_code, period_start, period_end, due_date, amount, issued_by)
+select :'gym_a', s.plan_code, current_date, current_date + 30, current_date + 10, 1000, :'ana'
+  from public.gym_saas_subscriptions s where s.gym_id = :'gym_a'
+returning id as sinv_a \gset
+insert into public.saas_payments (saas_invoice_id, gym_id, amount, method, paid_at, registered_by, idempotency_key)
+values (:'sinv_a', :'gym_a', 1000, 'transfer', now(), :'ana', gen_random_uuid());
+insert into public.usage_snapshots (gym_id, snapshot_date, active_members, staff_count, branch_count, checkins_7d)
+values (:'gym_a', current_date, 2, 3, 1, 2);
+insert into public.owner_report_settings (gym_id) values (:'gym_a');
+insert into public.owner_report_optouts (gym_id, user_id) values (:'gym_a', :'ana');
+insert into public.owner_report_runs (gym_id, frequency, period_start, period_end, figures)
+values (:'gym_a', 'weekly', current_date - 7, current_date - 1, '{}');
+insert into public.gym_cash_alert_settings (gym_id) values (:'gym_a');
+insert into public.cash_alerts (gym_id, kind, source_id, metric, threshold) values (:'gym_a', 'late_void', :'pay_a', 1, 1);
+insert into public.gym_auto_rules (gym_id, rule, days, message) values (:'gym_a', 'welcome', 3, 'Bienvenido al gimnasio');
+insert into public.auto_notice_log (gym_id, gym_member_id, rule, sent_on) values (:'gym_a', :'other_a', 'welcome', current_date);
+insert into public.promo_codes (code, kind, plan_code, free_days, created_by)
+select 'TAP-AISLAMIENTO', 'free_days', s.plan_code, 30, :'ana' from public.gym_saas_subscriptions s where s.gym_id = :'gym_a'
+returning id as promo_a \gset
+insert into public.promo_redemptions (promo_code_id, gym_id, redeemed_by) values (:'promo_a', :'gym_a', :'ana');
+insert into public.roadmap_options (title, created_by) values ('Opción tap', :'ana') returning id as option_a \gset
+insert into public.roadmap_votes (gym_id, option_id, quarter, voted_by) values (:'gym_a', :'option_a', '2026-Q4', :'ana');
+
+-- Control: A ve sus propios datos (si no, los tests de abajo pasarían de vacíos). La lista es exacta.
+set local role authenticated;
+select tap.act('a0000000-0000-4000-8000-000000000001', 'aal2');
+select is(tap.visible_tables(:'gym_a'),
+  '{auto_notice_log,cash_alerts,checkins,gym_auto_rules,gym_branches,gym_cash_alert_settings,gym_join_links,
+    gym_join_requests,gym_member_invites,gym_members,gym_plan_prices,gym_plans,gym_saas_subscriptions,gym_settings,
+    gym_staff,gym_staff_invites,invoice_adjustments,invoices,medical_clearances,member_imports,memberships,
+    owner_report_optouts,owner_report_runs,owner_report_settings,payment_allocations,payment_voids,payments,
+    promo_redemptions,roadmap_votes,saas_invoices,saas_payments,usage_snapshots}'::text[],
+  'A ve una fila suya en cada tabla de su gimnasio');
+select is((select count(*)::int from public.gyms where id = :'gym_a')
+        + (select count(*)::int from public.organizations where id = :'org_a'), 2, 'y su gimnasio y su organización');
+-- Una tabla nueva con gym_id y política de lectura tiene que sumar su fila arriba: si no, falla acá.
+-- notifications queda afuera: se lee por usuario y la cubre tap.user_tables.
+select is(
+  array(select c.relname::text from pg_class c join pg_namespace n on n.oid = c.relnamespace
+         where n.nspname = 'public' and c.relkind = 'r' and c.relname <> 'notifications'
+           and exists (select 1 from pg_attribute a where a.attrelid = c.oid and a.attname = 'gym_id' and not a.attisdropped)
+           and exists (select 1 from pg_policy p where p.polrelid = c.oid and p.polcmd in ('r', '*'))
+        except select unnest(tap.visible_tables(:'gym_a')) order by 1),
+  '{}'::text[], 'toda tabla con gym_id y política de lectura tiene una fila de A que A ve');
 
 -- 1. B no lee ninguna tabla de A ni pasa por ninguna RPC de A.
 select tap.act('b0000000-0000-4000-8000-000000000001', 'aal2');
 select is(tap.visible_tables(:'gym_a'), '{}'::text[], 'B no ve filas de A en ninguna tabla');
+-- gyms y organizations no tienen gym_id: el barrido no las recorre.
+select is((select count(*)::int from public.gyms where id = :'gym_a'), 0, 'B no ve el gimnasio de A');
+select is((select count(*)::int from public.organizations where id = :'org_a'), 0, 'ni la organización de A');
 select is(tap.rpcs_letting_in(:'gym_a', 'FORBIDDEN|NOT_FOUND'), '{}'::text[], 'toda RPC de A le responde FORBIDDEN a B');
 
 -- 3. A sin aal2, ya fuera de los 14 días de gracia, no ve nada de su propio gimnasio ni pasa por sus RPC.
@@ -153,7 +216,9 @@ update public.gym_staff set created_at = now() - interval '15 days'
 set local role authenticated;
 select tap.act('a0000000-0000-4000-8000-000000000001', 'aal1');
 -- Su propia fila de gym_staff sí: la app la usa para saber que tiene que pedirle el segundo factor.
-select is(tap.visible_tables(:'gym_a'), '{gym_staff}'::text[], 'A sin MFA solo ve su fila de staff');
+-- Y su baja del informe, que es una preferencia suya como usuario (la política mira user_id, no el rol).
+select is(tap.visible_tables(:'gym_a'), '{gym_staff,owner_report_optouts}'::text[],
+  'A sin MFA solo ve su fila de staff y su baja del informe');
 select is((select count(*)::int from public.gym_staff where user_id is distinct from auth.uid()), 0, 'y ninguna fila de staff ajena');
 select is(tap.rpcs_letting_in(:'gym_a', 'MFA_REQUIRED|FORBIDDEN|NOT_FOUND'), '{}'::text[], 'A sin MFA no pasa por ninguna RPC');
 
@@ -188,14 +253,17 @@ select is(tap.user_tables(false), '{}'::text[], 'el dueño de A no ve avisos, co
 
 -- 1b. Roles dentro del gimnasio: el entrenador no ve plata ni aptos; recepción ve plata pero no aptos.
 select tap.act('d0000000-0000-4000-8000-000000000001', 'aal2');
-select ok(tap.visible_tables(:'gym_a') @> '{checkins,gym_members}'::text[], 'el entrenador ve fichas y check-ins');
+select is(tap.visible_tables(:'gym_a'), '{checkins,gym_branches,gym_members,gym_plan_prices,gym_plans,gym_settings,gym_staff}'::text[],
+  'el entrenador ve exactamente fichas, check-ins y la configuración del gimnasio');
 select is(
   array(select unnest(tap.visible_tables(:'gym_a'))
-        intersect select unnest('{invoices,payments,payment_allocations,memberships,medical_clearances}'::text[]) order by 1),
-  '{}'::text[], 'el entrenador no ve cuotas, pagos, membresías ni aptos');
+        intersect select unnest('{invoices,invoice_adjustments,payments,payment_allocations,payment_voids,memberships,medical_clearances}'::text[]) order by 1),
+  '{}'::text[], 'el entrenador no ve cuotas, ajustes, pagos, anulaciones, membresías ni aptos');
 select is((select count(*)::int from public.invoice_balances where gym_id = :'gym_a'), 0, 'ni los saldos de las cuotas');
 select tap.act('e0000000-0000-4000-8000-000000000001', 'aal2');
-select ok(tap.visible_tables(:'gym_a') @> '{invoices,memberships,payment_allocations,payments}'::text[], 'recepción ve cuotas y pagos');
+select is(tap.visible_tables(:'gym_a'),
+  '{auto_notice_log,checkins,gym_branches,gym_join_links,gym_join_requests,gym_member_invites,gym_members,gym_plan_prices,gym_plans,gym_settings,gym_staff,invoice_adjustments,invoices,member_imports,memberships,payment_allocations,payment_voids,payments}'::text[],
+  'recepción ve exactamente lo operativo: cuotas y pagos sí, aptos y facturación de GymBrOS no');
 select ok(not 'medical_clearances' = any (tap.visible_tables(:'gym_a')), 'recepción no ve los aptos');
 select tap.act('a0000000-0000-4000-8000-000000000001', 'aal2');
 select ok('medical_clearances' = any (tap.visible_tables(:'gym_a')), 'el dueño sí ve los aptos');

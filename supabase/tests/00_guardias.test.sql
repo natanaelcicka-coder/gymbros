@@ -3,7 +3,7 @@
 -- se portan a pgTAP cuando haya Docker (H-02) y `supabase test db` pueda correr.
 begin;
 set timezone = 'America/Argentina/Buenos_Aires';
-select plan(21);
+select plan(22);
 
 -- 9. Toda tabla de public tiene RLS activa.
 select is(
@@ -11,6 +11,19 @@ select is(
    join pg_namespace n on n.oid = c.relnamespace
    where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity),
   0, 'todas las tablas de public tienen RLS');
+
+-- 1. Toda política de lectura de una tabla con gym_id filtra por pertenencia: staff o socio de ese gimnasio,
+-- ficha propia o fila propia. No depende de datos: frena un `using (true)` aunque la tabla esté vacía.
+select is(
+  (select array_agg(c.relname || '.' || p.polname) from pg_policy p
+   join pg_class c on c.oid = p.polrelid
+   join pg_namespace n on n.oid = c.relnamespace
+   where n.nspname = 'public' and p.polcmd in ('r', '*')
+     and exists (select 1 from pg_attribute a where a.attrelid = c.oid and a.attname = 'gym_id' and not a.attisdropped)
+     -- Una política sin USING deja ver todo: cuenta como `true`.
+     and coalesce(pg_get_expr(p.polqual, p.polrelid), 'true') !~
+       'private\.(has_gym_role|is_gym_staff|is_linked_member)\(gym_id[,)]|private\.owns_gym_member\(|user_id = (\( SELECT )?auth\.uid\(\)'),
+  null, 'toda política de lectura de una tabla con gym_id filtra por pertenencia');
 
 -- 9. Toda security definer tiene search_path fijo.
 select is(
@@ -50,7 +63,8 @@ select is(
   0, 'admin_* no lee el payload de los avisos');
 
 -- 3. El MFA se exige en la base: private.is_aal2() mira el claim aal; staff_mfa_ok lo usa (con los
--- 14 días de gracia del staff), y has_gym_role y assert_gym_role pasan por staff_mfa_ok.
+-- 14 días de gracia del staff) y assert_gym_role pasa por staff_mfa_ok; has_gym_role e is_gym_staff llevan la misma
+-- regla incrustada (20261126000004) y supabase/tests/25 las compara contra staff_mfa_ok.
 select ok(
   exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
           where n.nspname = 'private' and p.proname = 'is_aal2' and p.prosrc like '%aal2%'),
@@ -60,10 +74,11 @@ select ok(
           where n.nspname = 'private' and p.proname = 'staff_mfa_ok'
             and p.prosrc like '%is_aal2%' and p.prosrc like '%user_has_verified_mfa%' and p.prosrc like '%14 days%'),
   'staff_mfa_ok exige aal2 salvo en los 14 días de gracia sin factor');
-select ok(
-  exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-          where n.nspname = 'private' and p.proname = 'has_gym_role' and p.prosrc like '%staff_mfa_ok%'),
-  'has_gym_role pasa por staff_mfa_ok');
+select is(
+  (select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'private' and p.proname in ('has_gym_role', 'is_gym_staff')
+      and p.prosrc like '%aal2%' and p.prosrc like '%14 days%' and p.prosrc like '%mfa_activations%'),
+  2, 'has_gym_role e is_gym_staff exigen aal2 salvo en los 14 días de gracia sin factor');
 select ok(
   exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
           where n.nspname = 'private' and p.proname = 'assert_gym_role' and p.prosrc like '%staff_mfa_ok%'),
