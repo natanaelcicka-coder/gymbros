@@ -54,9 +54,11 @@ export default async function DebtorsPage({ params }: { params: Promise<{ slug: 
         </p>
       </div>
 
-      {error && <p className="text-sm text-destructive">No pudimos traer la lista. Probá de nuevo.</p>}
-
-      {debtors.items.length === 0 ? (
+      {error ? (
+        <p role="alert" className="text-sm text-destructive">
+          No pudimos traer la lista. Probá de nuevo.
+        </p>
+      ) : debtors.items.length === 0 ? (
         <p className="text-sm text-muted-foreground">No hay cuotas vencidas.</p>
       ) : (
         <Table>

@@ -67,7 +67,6 @@ export async function proxy(request: NextRequest) {
   // Next lee el nonce del header CSP del request y lo aplica a sus scripts
   const forwardHeaders = () => {
     const h = new Headers(request.headers);
-    h.set('x-nonce', nonce);
     h.set('content-security-policy', csp);
     return h;
   };

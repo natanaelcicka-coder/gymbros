@@ -3,6 +3,7 @@
 import { useActionState } from 'react';
 import { Button } from '@gymbros/ui';
 import { createJoinLinkAction, resolveJoinRequestAction, type InviteState } from '@/server/actions/invites';
+import type { Suggestion } from './suggestions';
 
 const initial: InviteState = {};
 
@@ -48,7 +49,7 @@ export function JoinRequestRow({
   requestId: string;
   name: string;
   phoneHint: string | null;
-  suggestions: { gym_member_id: string; display_name: string }[];
+  suggestions: Suggestion[];
 }) {
   const [state, action, pending] = useActionState(resolveJoinRequestAction, initial);
 
@@ -76,6 +77,7 @@ export function JoinRequestRow({
             {suggestions.map((suggestion) => (
               <option key={suggestion.gym_member_id} value={suggestion.gym_member_id}>
                 {suggestion.display_name}
+                {suggestion.same_phone && ' (mismo teléfono)'}
               </option>
             ))}
           </select>
