@@ -1,6 +1,7 @@
 -- Sumar socios: QR del gimnasio que se vuelve a mostrar, vistas previas sin sesión (anon),
 -- invitación personal con nombre enmascarado y email, y lo básico de pedir ingreso y aprobarlo.
 begin;
+set timezone = 'America/Argentina/Buenos_Aires';
 select plan(26);
 
 insert into auth.users (id, email, email_confirmed_at, aud, role) values

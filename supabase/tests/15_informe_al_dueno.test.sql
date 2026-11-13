@@ -1,6 +1,7 @@
 -- P3 · Informe al dueño (20261123000004): mismas cifras que Reportes, solo Max, sin duplicados,
 -- aislamiento, baja por dueño, sin datos personales en el payload y sin doble email los lunes.
 begin;
+set timezone = 'America/Argentina/Buenos_Aires';
 select plan(45);
 
 insert into auth.users (id, email, email_confirmed_at, aud, role) values

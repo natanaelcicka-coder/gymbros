@@ -1,6 +1,7 @@
 -- P5 · Proyección de ingresos (20261123000008): el ejemplo del doc, poca historia, igualdad con Reportes,
 -- cobros anulados, importación reciente, solo Max, aislamiento y la línea del informe semanal.
 begin;
+set timezone = 'America/Argentina/Buenos_Aires';
 select plan(25);
 
 insert into auth.users (id, email, email_confirmed_at, aud, role) values

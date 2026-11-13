@@ -2,6 +2,7 @@
 -- Los 58 escenarios de comportamiento están en tools/db/check.mjs (PGlite):
 -- se portan a pgTAP cuando haya Docker (H-02) y `supabase test db` pueda correr.
 begin;
+set timezone = 'America/Argentina/Buenos_Aires';
 select plan(21);
 
 -- 9. Toda tabla de public tiene RLS activa.

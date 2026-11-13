@@ -1,6 +1,7 @@
 -- Segundo factor con 14 días de gracia para el staff (20261122000004): dentro de la gracia y sin factor
 -- verificado alcanza con aal1; afuera, o con un factor ya activado, hace falta aal2. La Admin no cambia.
 begin;
+set timezone = 'America/Argentina/Buenos_Aires';
 select plan(27);
 
 insert into auth.users (id, email, email_confirmed_at, aud, role) values

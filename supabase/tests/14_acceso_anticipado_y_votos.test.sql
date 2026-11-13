@@ -1,6 +1,7 @@
 -- P2 · Acceso anticipado y votos (20261123000003): funciones en beta, grupo beta, votos por trimestre
 -- y las RPC de la Admin (solo conteos).
 begin;
+set timezone = 'America/Argentina/Buenos_Aires';
 select plan(42);
 
 insert into auth.users (id, email, email_confirmed_at, aud, role) values

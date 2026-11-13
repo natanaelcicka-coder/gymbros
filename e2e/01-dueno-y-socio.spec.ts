@@ -188,8 +188,14 @@ test('el dueño pausa y reanuda el plan y anula un pago desde la ficha', async (
   await page.goto(memberUrl);
   await expect(page.getByRole('cell', { name: 'pagada' })).toBeVisible();
 
-  // Pausa (con la cuota ya paga, para que la pausa no la anule) y "Reanudar".
-  await page.getByLabel('Hasta', { exact: true }).fill(new Date(Date.now() + 10 * 864e5).toISOString().slice(0, 10));
+  // Con la cuota del período ya paga, pausar desde hoy se frena: el socio pagaría un mes que no usa.
+  const until = new Date(Date.now() + 10 * 864e5).toISOString().slice(0, 10);
+  await page.getByLabel('Hasta', { exact: true }).fill(until);
+  await page.getByRole('button', { name: 'Pausar', exact: true }).click();
+  await expect(page.getByText('La cuota tiene pagos. Anulá los pagos primero.')).toBeVisible();
+  // Una pausa que empieza mañana no toca esa cuota: queda programada y se quita con "Reanudar".
+  await page.getByLabel('Pausar desde').fill(new Date(Date.now() + 864e5).toISOString().slice(0, 10));
+  await page.getByLabel('Hasta', { exact: true }).fill(until);
   await page.getByRole('button', { name: 'Pausar', exact: true }).click();
   await expect(page.getByText(/Pausado del \d{2}\/\d{2}\/\d{4} al \d{2}\/\d{2}\/\d{4}/)).toBeVisible();
   await page.getByRole('button', { name: /Reanudar/ }).click();

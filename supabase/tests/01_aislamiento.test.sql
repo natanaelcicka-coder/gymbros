@@ -2,6 +2,7 @@
 -- cada RPC), 2 (el socio solo ve lo suyo), 3 (sin aal2 no ve nada), 4 y 5 (sin escrituras directas
 -- ni svc_/job_). Los recorridos son genéricos: una tabla o RPC nueva queda cubierta sola.
 begin;
+set timezone = 'America/Argentina/Buenos_Aires';
 select plan(32);
 
 -- Esquema auxiliar (se descarta con el rollback). Las funciones son invoker: corren con el RLS del rol activo.

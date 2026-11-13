@@ -1,5 +1,6 @@
 -- Segunda auditoría: tope de búsqueda de socios (#4), cuota posterior a una baja (#18) y emisión diaria (#13).
 begin;
+set timezone = 'America/Argentina/Buenos_Aires';
 select plan(9);
 
 insert into auth.users (id, email, email_confirmed_at, aud, role)

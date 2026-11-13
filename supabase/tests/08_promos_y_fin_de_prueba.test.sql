@@ -1,5 +1,6 @@
 -- Fase 2 (20261122000001): códigos de promoción, "Elegí tu plan", fin de la prueba y solo lectura por exceso.
 begin;
+set timezone = 'America/Argentina/Buenos_Aires';
 select plan(80);
 
 insert into auth.users (id, email, email_confirmed_at, aud, role) values
