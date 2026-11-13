@@ -3,17 +3,16 @@
 import { revalidatePath } from 'next/cache';
 import { toAmountString, toPositiveInteger } from '@gymbros/core';
 import { z } from 'zod';
+import { toUserError } from '@/lib/errors';
 import { FEATURES } from '@/lib/plan-features';
 import { createClient } from '@/lib/supabase/server';
 import { publishLanding, readLanding } from '@/server/landing';
 
 export type PlanState = { error?: string; ok?: string };
 
-const HUMAN: Record<string, string> = {
-  INVALID_INPUT: 'Revisá los datos.',
+const OVERRIDES = {
   NOT_FOUND: 'No encontramos ese plan.',
   FORBIDDEN: 'Solo un superadmin puede tocar los planes.',
-  MFA_REQUIRED: 'Volvé a verificar el segundo factor.',
 };
 
 export async function savePlanAction(_prev: PlanState, formData: FormData): Promise<PlanState> {
@@ -46,7 +45,7 @@ export async function savePlanAction(_prev: PlanState, formData: FormData): Prom
     p_monthly_price: price as unknown as number,
     p_reason: parsed.data.reason,
   });
-  if (error) return { error: HUMAN[error.message ?? ''] ?? 'No pudimos guardar el plan.' };
+  if (error) return { error: toUserError(error, 'No pudimos guardar el plan.', OVERRIDES) };
 
   revalidatePath('/planes');
   // La landing muestra los precios: se vuelve a publicar con los nuevos.
@@ -74,7 +73,7 @@ export async function saveFeaturesAction(_prev: PlanState, formData: FormData): 
       p_enabled: enabled.has(feature),
       p_reason: parsed.data.reason,
     });
-    if (error) return { error: HUMAN[error.message ?? ''] ?? 'No pudimos guardar las funciones.' };
+    if (error) return { error: toUserError(error, 'No pudimos guardar las funciones.', OVERRIDES) };
   }
 
   revalidatePath('/planes');

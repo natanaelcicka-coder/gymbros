@@ -214,7 +214,7 @@ async function main() {
     });
 
   const out = `// GENERADO por tools/db/gen-types.mjs a partir de supabase/migrations. No editar a mano.
-// Para regenerarlo: pnpm db:types:local   (o pnpm db:types, con Supabase local)
+// Para regenerarlo: pnpm db:types
 
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 

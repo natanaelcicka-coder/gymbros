@@ -4,6 +4,8 @@ import { notFound } from 'next/navigation';
 import { formatDate, formatDateTime, formatMoney } from '@gymbros/core';
 import { Card, CardContent, CardHeader, CardTitle } from '@gymbros/ui';
 import { requirePlatformStaff } from '@/server/guard';
+import { OpenGrant } from '../../emergencia/emergency-forms';
+import { IssueInvoice } from '../../facturacion/billing-forms';
 import { GymActions } from './gym-actions';
 
 export const metadata: Metadata = { title: 'Gimnasio' };
@@ -71,7 +73,8 @@ const when = (value: string | null) => (value ? formatDateTime(value) : 'Nunca')
 
 export default async function GymDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { supabase } = await requirePlatformStaff();
+  const { supabase, platformRole } = await requirePlatformStaff();
+  const canBill = platformRole === 'superadmin' || platformRole === 'finance';
   const { data, error } = await supabase.rpc('admin_gym_detail', { p_gym_id: id });
   if (error || !data) notFound();
   const gym = data as unknown as Detail;
@@ -166,6 +169,7 @@ export default async function GymDetailPage({ params }: { params: Promise<{ id: 
 
       <section className="grid gap-2">
         <h2 className="text-lg font-medium">Facturas SaaS</h2>
+        {canBill && <IssueInvoice gymId={id} />}
         {gym.invoices.length === 0 ? (
           <p className="text-sm text-muted-foreground">Todavía no hay facturas.</p>
         ) : (
@@ -191,6 +195,21 @@ export default async function GymDetailPage({ params }: { params: Promise<{ id: 
           </table>
         )}
       </section>
+
+      {platformRole === 'superadmin' && (
+        <section className="grid gap-2">
+          <h2 className="text-lg font-medium">Acceso de emergencia</h2>
+          <p className="text-sm text-muted-foreground">
+            Abre datos de contacto por tiempo limitado (máximo 60 minutos). Queda auditado y el gimnasio recibe un
+            aviso. Los accesos vigentes están en{' '}
+            <Link className="underline" href="/emergencia">
+              Emergencia
+            </Link>
+            .
+          </p>
+          <OpenGrant gymId={id} />
+        </section>
+      )}
     </div>
   );
 }

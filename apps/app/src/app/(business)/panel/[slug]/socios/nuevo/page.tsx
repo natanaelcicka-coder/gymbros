@@ -10,7 +10,7 @@ export default async function NewMemberPage({ params }: { params: Promise<{ slug
   const { slug } = await params;
   const workspace = await getWorkspaces();
   const gym = workspace?.staff.find((s) => s.slug === slug);
-  if (!gym) notFound();
+  if (!gym || gym.role === 'trainer') notFound();
 
   return (
     <div className="grid gap-4">

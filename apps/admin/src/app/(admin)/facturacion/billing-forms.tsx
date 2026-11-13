@@ -7,20 +7,11 @@ const initial: BillingState = {};
 
 const field = 'h-8 rounded-md border px-2 text-sm';
 
-export function IssueInvoice({ gyms }: { gyms: { gym_id: string; name: string }[] }) {
+export function IssueInvoice({ gymId }: { gymId: string }) {
   const [state, action, pending] = useActionState(issueInvoiceAction, initial);
   return (
-    <form action={action} className="grid gap-2 rounded-lg border p-3 md:grid-cols-5">
-      <label className="grid gap-1 text-sm md:col-span-2">
-        Gimnasio
-        <select name="gymId" required className={field}>
-          {gyms.map((gym) => (
-            <option key={gym.gym_id} value={gym.gym_id}>
-              {gym.name}
-            </option>
-          ))}
-        </select>
-      </label>
+    <form action={action} className="grid gap-2 rounded-lg border p-3 md:grid-cols-3">
+      <input type="hidden" name="gymId" value={gymId} />
       <label className="grid gap-1 text-sm">
         Desde
         <input type="date" name="periodStart" required className={field} />
@@ -37,13 +28,13 @@ export function IssueInvoice({ gyms }: { gyms: { gym_id: string; name: string }[
         Monto (vacío = precio del plan)
         <input name="amount" inputMode="decimal" className={field} />
       </label>
-      <div className="flex items-end md:col-span-3">
+      <div className="flex items-end">
         <button type="submit" disabled={pending} className="h-8 w-fit rounded-md border px-3 text-sm">
           {pending ? 'Emitiendo…' : 'Emitir factura'}
         </button>
       </div>
-      {state.error && <p className="text-sm text-destructive md:col-span-5">{state.error}</p>}
-      {state.ok && <p className="text-sm text-success md:col-span-5">{state.ok}</p>}
+      {state.error && <p className="text-sm text-destructive md:col-span-3">{state.error}</p>}
+      {state.ok && <p className="text-sm text-success md:col-span-3">{state.ok}</p>}
     </form>
   );
 }

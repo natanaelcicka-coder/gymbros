@@ -3,20 +3,13 @@
 import { revalidatePath } from 'next/cache';
 import { gymToday, toAmountString } from '@gymbros/core';
 import { z } from 'zod';
+import { toUserError } from '@/lib/errors';
 import { paymentResult } from '@/lib/payment-result';
 import { createClient } from '@/lib/supabase/server';
 
 export type BillingState = { error?: string; ok?: string };
 
-const HUMAN: Record<string, string> = {
-  INVALID_INPUT: 'Revisá los datos.',
-  NOT_FOUND: 'No encontramos esa factura o gimnasio.',
-  ALREADY_EXISTS: 'Ya hay una factura para ese período.',
-  ALREADY_VOIDED: 'Esa factura ya estaba anulada.',
-  PAYMENT_EXCEEDS_BALANCE: 'El pago supera el saldo de la factura.',
-  FORBIDDEN: 'Tu rol no puede hacer esta acción.',
-  MFA_REQUIRED: 'Volvé a verificar el segundo factor.',
-};
+const NOT_FOUND = { NOT_FOUND: 'No encontramos esa factura o gimnasio.' };
 
 const AMOUNT_HELP = 'Monto inválido. Escribilo como 50.000 o 50000,50.';
 
@@ -50,9 +43,13 @@ export async function issueInvoiceAction(_prev: BillingState, formData: FormData
     p_due_date: parsed.data.dueDate,
     p_amount: amount as unknown as number,
   });
-  if (error) return { error: HUMAN[error.message ?? ''] ?? 'No pudimos emitir la factura.' };
+  if (error) return { error: toUserError(error, 'No pudimos emitir la factura.', {
+      ...NOT_FOUND,
+      ALREADY_EXISTS: 'Ya hay una factura para ese período.',
+    }) };
 
   revalidatePath('/facturacion');
+  revalidatePath(`/gimnasios/${parsed.data.gymId}`);
   return { ok: 'Factura emitida.' };
 }
 
@@ -74,7 +71,7 @@ export async function invoiceAction(_prev: BillingState, formData: FormData): Pr
   const { tipo, invoiceId } = parsed.data;
 
   const supabase = await createClient();
-  let error: { message?: string } | null = null;
+  let error: { code?: string; message?: string } | null = null;
 
   if (tipo === 'pago') {
     let amount: string;
@@ -112,7 +109,7 @@ export async function invoiceAction(_prev: BillingState, formData: FormData): Pr
     }));
   }
 
-  if (error) return { error: HUMAN[error.message ?? ''] ?? 'No pudimos guardar el cambio.' };
+  if (error) return { error: toUserError(error, 'No pudimos guardar el cambio.', NOT_FOUND) };
 
   revalidatePath('/facturacion');
   return { ok: 'Listo.' };

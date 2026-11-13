@@ -157,7 +157,7 @@ Formato: **firma** · quién puede · validaciones · efecto · auditoría · er
 
 - **`record_medical_clearance(p_gym_id, p_member_id, p_issued_on date, p_expires_on date, p_file_path text)`** · dueño, recepción · `file_path` tiene que empezar con `<gym_id>/<member_id>/` · auditoría `medical.record`.
 - **`get_medical_file_path(p_gym_id, p_clearance_id)`** · dueño o el propio socio · devuelve la ruta · auditoría `medical.file_view`. El servidor descarga el archivo **con la sesión del usuario** (la política de Storage vuelve a verificar), lo descifra con `decryptFile` y lo devuelve con `Cache-Control: no-store` y `Content-Disposition: inline`.
-- **Subida:** la Server Action valida tipo real (PDF/JPG/PNG por los primeros bytes) y tamaño (≤ 5 MB), cifra con `encryptFile`, sube a `medical/<gym_id>/<member_id>/<uuid>.bin` con `contentType: 'application/octet-stream'` y llama a `record_medical_clearance`.
+- **Subida:** la Server Action valida tipo real (PDF/JPG/PNG por los primeros bytes) y tamaño (≤ 4 MB), cifra con `encryptFile`, sube a `medical/<gym_id>/<member_id>/<uuid>.bin` con `contentType: 'application/octet-stream'` y llama a `record_medical_clearance`.
 
 ### 5.8 Reportes (dueño; listas operativas también recepción)
 

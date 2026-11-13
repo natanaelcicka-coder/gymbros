@@ -42,9 +42,11 @@ export default async function AtRiskPage({ params }: { params: Promise<{ slug: s
         </p>
       </div>
 
-      {error && <p className="text-sm text-destructive">No pudimos traer la lista. Probá de nuevo.</p>}
-
-      {members.length === 0 ? (
+      {error ? (
+        <p role="alert" className="text-sm text-destructive">
+          No pudimos traer la lista. Probá de nuevo.
+        </p>
+      ) : members.length === 0 ? (
         <p className="text-sm text-muted-foreground">Nadie lleva {days} días sin venir.</p>
       ) : (
         <Table>

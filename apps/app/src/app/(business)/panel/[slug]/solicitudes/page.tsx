@@ -3,11 +3,12 @@ import { notFound } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { getWorkspaces } from '@/server/workspaces';
 import { GymJoinQr, JoinRequestRow } from './request-forms';
+import { MAX_SUGGESTIONS, nameTokens, rankSuggestions } from './suggestions';
 
 export const metadata: Metadata = { title: 'Solicitudes' };
 
-type Request = { id: string; display_name: string; phone_hint: string | null; created_at: string };
-type Suggestion = { gym_member_id: string; display_name: string };
+// phone_hmac solo ordena las sugerencias acá en el servidor: nunca se le pasa al navegador.
+type Request = { id: string; display_name: string; phone_hint: string | null; phone_hmac: string | null };
 
 export default async function JoinRequestsPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
@@ -16,13 +17,7 @@ export default async function JoinRequestsPage({ params }: { params: Promise<{ s
   if (!gym || gym.role === 'trainer') notFound();
 
   const supabase = await createClient();
-  const [requests, unlinked] = await Promise.all([
-    supabase
-      .from('gym_join_requests')
-      .select('id, display_name, phone_hint, created_at')
-      .eq('gym_id', gym.gym_id)
-      .eq('status', 'pending')
-      .order('created_at'),
+  const fichas = () =>
     supabase
       .from('gym_members')
       .select('id, display_name')
@@ -30,14 +25,40 @@ export default async function JoinRequestsPage({ params }: { params: Promise<{ s
       .eq('status', 'active')
       .is('user_id', null)
       .order('display_name')
-      .limit(50),
+      .limit(MAX_SUGGESTIONS);
+  const [requests, unlinked] = await Promise.all([
+    supabase
+      .from('gym_join_requests')
+      .select('id, display_name, phone_hint, phone_hmac')
+      .eq('gym_id', gym.gym_id)
+      .eq('status', 'pending')
+      .order('created_at'),
+    fichas(),
   ]);
 
   const pending = (requests.data ?? []) as Request[];
-  const candidates: Suggestion[] = (unlinked.data ?? []).map((m) => ({
-    gym_member_id: m.id,
-    display_name: m.display_name,
-  }));
+
+  // Con 1.500 fichas importadas, la correcta no entra en las primeras 50 A–Z: se buscan las probables por solicitud.
+  const ranked = await Promise.all(
+    pending.map(async (request) => {
+      const tokens = nameTokens(request.display_name);
+      // atajo: ilike no ignora tildes ("Perez" no encuentra "Pérez"); si molesta, buscar con unaccent en una RPC.
+      const [byPhone, allWords, anyWord] = await Promise.all([
+        request.phone_hmac ? fichas().eq('phone_hmac', request.phone_hmac) : null,
+        tokens.length > 0 ? tokens.reduce((query, token) => query.ilike('display_name', `%${token}%`), fichas()) : null,
+        tokens.length > 1 ? fichas().or(tokens.map((token) => `display_name.ilike.%${token}%`).join(',')) : null,
+      ]);
+      return {
+        failed: Boolean(byPhone?.error || allWords?.error || anyWord?.error),
+        suggestions: rankSuggestions(
+          byPhone?.data ?? [],
+          [...(allWords?.data ?? []), ...(anyWord?.data ?? [])],
+          unlinked.data ?? [],
+        ),
+      };
+    }),
+  );
+  const candidatesFailed = Boolean(unlinked.error) || ranked.some((r) => r.failed);
 
   return (
     <div className="grid gap-6">
@@ -49,12 +70,21 @@ export default async function JoinRequestsPage({ params }: { params: Promise<{ s
       </div>
 
       <section className="grid gap-2">
-        <h2 className="text-lg font-medium">Pendientes ({pending.length})</h2>
-        {pending.length === 0 ? (
+        <h2 className="text-lg font-medium">Pendientes{requests.error ? '' : ` (${pending.length})`}</h2>
+        {candidatesFailed && pending.length > 0 && (
+          <p role="alert" className="text-sm text-destructive">
+            No pudimos traer las fichas para vincular. Probá de nuevo antes de crear una ficha nueva.
+          </p>
+        )}
+        {requests.error ? (
+          <p role="alert" className="text-sm text-destructive">
+            No pudimos traer las solicitudes. Probá de nuevo.
+          </p>
+        ) : pending.length === 0 ? (
           <p className="text-sm text-muted-foreground">No hay solicitudes esperando.</p>
         ) : (
           <ul className="grid gap-2">
-            {pending.map((request) => (
+            {pending.map((request, index) => (
               <JoinRequestRow
                 key={request.id}
                 gymId={gym.gym_id}
@@ -62,7 +92,7 @@ export default async function JoinRequestsPage({ params }: { params: Promise<{ s
                 requestId={request.id}
                 name={request.display_name}
                 phoneHint={request.phone_hint}
-                suggestions={candidates}
+                suggestions={ranked[index]?.suggestions ?? []}
               />
             ))}
           </ul>

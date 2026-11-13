@@ -49,7 +49,8 @@ export async function saveLandingAction(_prev: LandingState, formData: FormData)
   return { ok: 'Publicado. La landing se actualiza en menos de un minuto.' };
 }
 
-const MAX_BYTES = 5 * 1024 * 1024;
+// 4 MB: Vercel corta los pedidos de más de 4,5 MB antes de que llegue la acción.
+const MAX_BYTES = 4 * 1024 * 1024;
 const MIME = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' } as const;
 
 /** Sube una foto a landing/img/. Queda sin usar hasta que se guarde la landing. */
@@ -59,7 +60,7 @@ export async function uploadLandingImageAction(formData: FormData): Promise<{ pa
 
   const file = formData.get('image');
   if (!(file instanceof File) || file.size === 0) return { error: 'Elegí una imagen.' };
-  if (file.size > MAX_BYTES) return { error: 'La imagen pesa más de 5 MB. Achicala y probá de nuevo.' };
+  if (file.size > MAX_BYTES) return { error: 'La imagen pesa más de 4 MB. Achicala y probá de nuevo.' };
 
   const bytes = new Uint8Array(await file.arrayBuffer());
   const ext = sniffImage(bytes);

@@ -11,7 +11,8 @@ import { removeOrphanMedicalFile } from '@/server/privileged/medical-storage';
 
 export type MedicalState = { error?: string; ok?: boolean };
 
-const MAX_FILE_BYTES = 5 * 1024 * 1024;
+// Vercel corta en 4,5 MB el cuerpo del pedido antes de llegar a la acción: 4 MB deja lugar al resto del formulario.
+const MAX_FILE_BYTES = 4 * 1024 * 1024;
 
 const field = (formData: FormData, key: string) =>
   typeof formData.get(key) === 'string' ? String(formData.get(key)) : '';
@@ -40,7 +41,7 @@ export async function recordMedicalAction(_prev: MedicalState, formData: FormDat
   let filePath: string | null = null;
   const file = formData.get('file');
   if (file instanceof File && file.size > 0) {
-    if (file.size > MAX_FILE_BYTES) return { error: 'El archivo no puede pesar más de 5 MB.' };
+    if (file.size > MAX_FILE_BYTES) return { error: 'El archivo no puede pesar más de 4 MB.' };
     const bytes = Buffer.from(await file.arrayBuffer());
     if (!sniffFileKind(bytes)) return { error: 'El archivo tiene que ser un PDF, JPG o PNG.' };
 

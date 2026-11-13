@@ -572,7 +572,7 @@ function Photo({
         ) : error ? (
           <span className="text-destructive">{error}</span>
         ) : (
-          'JPG, PNG o WebP, hasta 5 MB. Se aplica cuando publicás.'
+          'JPG, PNG o WebP, hasta 4 MB. Se aplica cuando publicás.'
         )}
       </p>
     </div>

@@ -58,7 +58,6 @@ export async function proxy(request: NextRequest) {
   const csp = buildCsp(nonce);
   const forwardHeaders = () => {
     const h = new Headers(request.headers);
-    h.set('x-nonce', nonce);
     h.set('content-security-policy', csp);
     return h;
   };
