@@ -39,7 +39,8 @@ export const ERROR_MESSAGES: Record<string, string> = {
   STAFF_LIMIT_REACHED: 'Llegaste al límite de personas del equipo de tu plan.',
   BRANCH_LIMIT_REACHED: 'Llegaste al límite de sedes de tu plan.',
   BRANCHES_NOT_IN_PLAN: 'Las sedes están en el plan Max. Mirá Plan GymBrOS para cambiarte.',
-  FEATURE_NOT_IN_PLAN: 'Tu plan no incluye esta función.',
+  // Lo ven también la recepción y el entrenador.
+  FEATURE_NOT_IN_PLAN: 'Esta función no está en el plan del gimnasio. El dueño puede cambiarlo en Plan GymBrOS.',
   EMAIL_MISMATCH: 'Esta invitación es para otro email. Ingresá con la cuenta a la que te invitaron.',
   // Lo ven el dueño y la recepción: no le habla solo al dueño.
   GYM_OVER_LIMIT:

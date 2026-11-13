@@ -1307,10 +1307,10 @@ await as(U.admin, 'aal2', `select public.admin_update_saas_plan('estandar', 100,
 ok((await err(() => as(finUser, 'aal2', `select public.admin_update_saas_plan('estandar', 1, 1, 1, 1, 'no es superadmin')`)))?.includes('FORBIDDEN'), 'finanzas no edita planes');
 ok((await err(() => as(U.admin, 'aal2', `select public.admin_update_saas_plan('estandar', 0, null, null, 1000, 'limite invalido')`)))?.includes('INVALID_INPUT'), 'los límites son positivos');
 
-await as(U.admin, 'aal2', `select public.admin_set_plan_feature('free','reports',false,'el plan free no incluye reportes')`);
-ok((await db.query(`select enabled from public.saas_plan_features where plan_code='free' and feature='reports'`)).rows[0].enabled === false, 'apaga una función del plan');
-await as(U.admin, 'aal2', `select public.admin_set_plan_feature('free','reports',true,'vuelve a habilitarla')`);
-ok((await db.query(`select enabled from public.saas_plan_features where plan_code='free' and feature='reports'`)).rows[0].enabled === true, 'vuelve a prenderla');
+await as(U.admin, 'aal2', `select public.admin_set_plan_feature('free','csv_export',false,'el plan free no exporta')`);
+ok((await db.query(`select enabled from public.saas_plan_features where plan_code='free' and feature='csv_export'`)).rows[0].enabled === false, 'apaga una función del plan');
+await as(U.admin, 'aal2', `select public.admin_set_plan_feature('free','csv_export',true,'vuelve a habilitarla')`);
+ok((await db.query(`select enabled from public.saas_plan_features where plan_code='free' and feature='csv_export'`)).rows[0].enabled === true, 'vuelve a prenderla');
 ok((await err(() => as(U.admin, 'aal2', `select public.admin_set_plan_feature('free','inventada',true,'funcion desconocida')`)))?.includes('INVALID_INPUT'), 'rechaza funciones desconocidas');
 ok((await db.query(`select count(*)::int n from public.audit_logs where action in ('admin.saas_plan','admin.saas_feature')`)).rows[0].n >= 4, 'los cambios de planes quedan auditados');
 

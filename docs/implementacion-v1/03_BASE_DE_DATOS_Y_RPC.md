@@ -31,7 +31,7 @@ Las RPC nuevas van en migraciones nuevas: `20261111000001_rpc_gimnasio.sql`, `�
 ```
 auth.users ─┬─ profiles (1:1)              user_contacts (teléfono cifrado + índice ciego)
             │
-organizations ─ gyms ─┬─ gym_settings (1:1)      gym_saas_subscriptions (1:1) ─ saas_plans ─ saas_plan_features
+organizations ─ gyms ─┬─ gym_settings (1:1)      gym_saas_subscriptions (1:1) ─ saas_plans ─ saas_plan_features ─ saas_features
                       ├─ gym_branches            saas_invoices ─ saas_payments            usage_snapshots
                       ├─ gym_staff (owner | reception | trainer)      gym_staff_invites
                       ├─ gym_members (ficha; user_id opcional) ─┬─ gym_member_invites
@@ -57,7 +57,7 @@ vistas: invoice_balances (saldo y estado de cada cuota) · member_credits (saldo
 - **Períodos sin corrimiento:** el inicio del período n es `anchor + n × período`. Un plan con alta el 31/01 vence el 28/02, el 31/03, el 30/04…
 - **Planes con día fijo** (`billing_anchor = 'fixed_day'`, del 1 al 28): todos vencen ese día. El primer período es el que contiene la fecha de alta y se cobra completo. `// atajo: sin prorrateo en la v1; el gimnasio aplica un descuento si quiere.`
 - **Pausa:** los períodos que **empiezan** dentro de la pausa no se emiten.
-- **Socios activos** (para el plan SaaS) = fichas con al menos una membresía `active`.
+- **Socios activos** (para el plan SaaS, D-1) = fichas con al menos una membresía `active` (`private.gym_active_member_count`; no mira `gym_members.status`). Entran las membresías en pausa, las que tienen una baja programada a futuro (hasta que `job_end_memberships` las pasa a `ended`) y los socios con cuotas vencidas. No entran las fichas que solo tienen membresías `ended`, ni las archivadas (`archive_gym_member` exige que no tengan membresías activas).
 
 ---
 
@@ -172,6 +172,12 @@ Formato: **firma** · quién puede · validaciones · efecto · auditoría · er
 
 Sin RPC nuevas: el dueño lee `gym_saas_subscriptions`, `saas_plans`, `saas_invoices`, `saas_payments` y `usage_snapshots` por RLS. La pantalla muestra el uso contra el límite y avisa desde el 90%.
 
+**Funciones por plan (`20261123000001`).** `saas_features (code, label, sort_order)` es el catálogo (lectura para `authenticated`); `saas_plan_features.feature` tiene FK a él, así que solo existen funciones que frenan algo: `member_import`, `scheduled_price_increases`, `medical_clearance`, `csv_export`, `custom_branding`, `multi_branch`. Socios activos: ver D-1 en §2.
+
+- **`private.assert_feature(p_gym_id, p_feature)`** · `FEATURE_NOT_IN_PLAN` si `gym_has_feature` da false (lee solo `plan_code`: una prueba da las funciones de su plan).
+- **`my_gym_plan(p_gym_id)`** · dueño, recepción, entrenador · lo único que pregunta la UI: `{ plan_code, plan_name, features: { <code>: { enabled, label, min_plan } }, limits: { members, staff, branches: { used, max } } }`. `min_plan` = nombre del plan activo más chico que la tiene (o null); `max` null = sin tope; `staff.used` = staff activo + invitaciones vigentes (igual que `invite_staff`).
+- **Bajar de plan no borra nada:** ninguna RPC, tarea ni trigger borra datos por cambiar de plan; las lecturas no se condicionan por función. Solo se frena crear cosas nuevas.
+
 ### 5.10 Admin (todas: `assert_platform_role` + MFA + auditoría con `actor_kind='platform'`)
 
 | RPC                                                                                                                                                                                    | Roles                                                                      | Qué devuelve o hace                                                                                                                                                                                                                                                                                          |
@@ -193,7 +199,7 @@ Sin RPC nuevas: el dueño lee `gym_saas_subscriptions`, `saas_plans`, `saas_invo
 | `admin_audit_search(p_gym_id, p_actor_id, p_action, p_from, p_to, p_limit)`                                                                                                            | superadmin                                                                 |                                                                                                                                                                                                                                                                                                              |
 | `admin_job_runs(p_limit)` / `admin_delivery_stats()`                                                                                                                                   | superadmin, soporte                                                        | Operación                                                                                                                                                                                                                                                                                                    |
 | `admin_list_platform_staff()` / `admin_set_platform_staff(p_user_id, p_role, p_active, p_reason)`                                                                                      | superadmin                                                                 | No se puede desactivar al último superadmin                                                                                                                                                                                                                                                                  |
-| `admin_set_plan_feature(p_plan_code, p_feature, p_enabled, p_reason)` / `admin_update_saas_plan(p_code, p_max_active_members, p_max_staff, p_max_branches, p_monthly_price, p_reason)` | superadmin                                                                 | Para cargar las funciones y límites que defina el dueño de producto                                                                                                                                                                                                                                          |
+| `admin_set_plan_feature(p_plan_code, p_feature, p_enabled, p_reason)` / `admin_update_saas_plan(p_code, p_max_active_members, p_max_staff, p_max_branches, p_monthly_price, p_reason)` | superadmin                                                                 | Para cargar las funciones y límites que defina el dueño de producto (`p_feature` tiene que estar en `saas_features`)                                                                                                                                                                                                                                          |
 
 **"Ver como" queda fuera del piloto:** mostraría los cobros del gimnasio, y la decisión del 05/11/2026 es que la Admin no los ve. Se resuelve después con una vista sin montos.
 

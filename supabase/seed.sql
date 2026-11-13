@@ -2,8 +2,8 @@
 -- GymBrOS v1 · seed: planes SaaS definidos el 05/11/2026 (precios en ARS/mes)
 -- Va en supabase/seed.sql (local) y como migración de datos en staging/prod.
 -- max_staff y max_branches: null (ilimitado) hasta que el dueño de producto los defina.
--- Funciones por plan: TODAS habilitadas hasta que el dueño de producto las defina;
--- después se cambian acá (o desde la Admin) sin tocar código.
+-- Funciones por plan: solo códigos del catálogo public.saas_features (lo carga la migración
+-- 20261123000001, que corre antes del seed; la FK rechaza cualquier otro).
 -- =============================================================================
 
 insert into public.saas_plans (code, name, max_active_members, max_staff, max_branches, monthly_price, sort_order) values
@@ -20,10 +20,7 @@ on conflict (code) do update set
 insert into public.saas_plan_features (plan_code, feature, enabled)
 select p.code, f.feature, true
 from public.saas_plans p
-cross join (values
-  ('members'), ('memberships'), ('payments_registry'), ('checkin_qr'), ('medical_clearance'),
-  ('reports'), ('csv_export'), ('member_import'), ('weekly_summary'), ('multi_branch')
-) as f(feature)
+cross join (values ('medical_clearance'), ('csv_export'), ('member_import'), ('multi_branch')) as f(feature)
 on conflict (plan_code, feature) do nothing;
 
 -- Sedes adicionales solo en Max (13/11/2026); igual que la migración 20261121000003.

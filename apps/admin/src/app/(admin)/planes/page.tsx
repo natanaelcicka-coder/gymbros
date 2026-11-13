@@ -3,7 +3,6 @@ import { formatMoney } from '@gymbros/core';
 import { cn } from '@gymbros/ui';
 import { EmptyState, Notice, PageHeader } from '@/components/admin-ui';
 import { OkIcon, TagIcon } from '@/components/status-icons';
-import { FEATURE_LABELS, FEATURES } from '@/lib/plan-features';
 import { requirePlatformStaff } from '@/server/guard';
 import { FeatureForm, PlanForm } from './plan-forms';
 
@@ -22,16 +21,18 @@ const limit = (value: number | null) => (value === null ? 'Sin límite' : value.
 
 export default async function PlansPage() {
   const { supabase, platformRole } = await requirePlatformStaff();
-  const [plansResult, featuresResult] = await Promise.all([
+  const [plansResult, featuresResult, catalogResult] = await Promise.all([
     supabase
       .from('saas_plans')
       .select('code, name, max_active_members, max_staff, max_branches, monthly_price')
       .order('sort_order'),
     supabase.from('saas_plan_features').select('plan_code, feature, enabled'),
+    supabase.from('saas_features').select('code, label').order('sort_order'),
   ]);
 
   const plans = (plansResult.data as Plan[] | null) ?? [];
   const features = featuresResult.data ?? [];
+  const catalog = catalogResult.data ?? [];
   const canEdit = platformRole === 'superadmin';
 
   return (
@@ -44,7 +45,7 @@ export default async function PlansPage() {
 
       {!canEdit && <Notice tone="info">Solo un superadmin puede editar los planes.</Notice>}
 
-      {plansResult.error || featuresResult.error ? (
+      {plansResult.error || featuresResult.error || catalogResult.error ? (
         <Notice tone="danger">No pudimos traer los planes. Recargá la página para probar de nuevo.</Notice>
       ) : plans.length === 0 ? (
         <EmptyState icon={<TagIcon />} title="Todavía no hay planes">
@@ -105,7 +106,7 @@ export default async function PlansPage() {
 
                 {canEdit ? (
                   <>
-                    <FeatureForm code={plan.code} enabled={enabled} />
+                    <FeatureForm code={plan.code} enabled={enabled} catalog={catalog} />
                     <PlanForm plan={plan} />
                   </>
                 ) : (
@@ -114,18 +115,18 @@ export default async function PlansPage() {
                       Funciones incluidas
                     </h3>
                     <ul className="grid gap-1.5 text-sm">
-                      {FEATURES.map((feature) =>
-                        enabled.includes(feature) ? (
-                          <li key={feature} className="flex items-center gap-2">
+                      {catalog.map((feature) =>
+                        enabled.includes(feature.code) ? (
+                          <li key={feature.code} className="flex items-center gap-2">
                             <OkIcon className={cn('size-4', featured ? 'text-brand' : 'text-success')} />
-                            {FEATURE_LABELS[feature]}
+                            {feature.label}
                           </li>
                         ) : (
-                          <li key={feature} className="flex items-center gap-2 text-muted-foreground">
+                          <li key={feature.code} className="flex items-center gap-2 text-muted-foreground">
                             <span aria-hidden className="w-4 text-center">
                               –
                             </span>
-                            <span className="line-through">{FEATURE_LABELS[feature]}</span>
+                            <span className="line-through">{feature.label}</span>
                             <span className="sr-only">(no incluida)</span>
                           </li>
                         ),

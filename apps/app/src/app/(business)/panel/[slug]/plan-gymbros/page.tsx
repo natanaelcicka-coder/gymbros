@@ -13,6 +13,7 @@ import {
   TableHeader,
   TableRow,
 } from '@gymbros/ui';
+import { UsageBar } from '@/components/usage-bar';
 import { ERROR_MESSAGES } from '@/lib/errors';
 import { discountActive, planTooSmallReason } from '@/lib/saas-plan';
 import { createClient } from '@/lib/supabase/server';
@@ -131,8 +132,6 @@ export default async function GymPlanPage({
       tooSmall: planTooSmallReason(item, usage),
     };
   });
-  const percent = limit ? Math.min(100, Math.round((members / limit) * 100)) : null;
-  const nearLimit = limit !== null && members >= Math.ceil(limit * 0.9);
 
   return (
     <div className="grid gap-6">
@@ -182,25 +181,13 @@ export default async function GymPlanPage({
           <span>
             {members} {limit ? `de ${limit}` : 'socios'} {limit ? 'del plan' : '· sin límite'}
           </span>
-          {percent !== null && (
-            <div
-              className="h-2 w-full overflow-hidden rounded bg-secondary"
-              role="progressbar"
-              aria-valuenow={members}
-              aria-valuemin={0}
-              aria-valuemax={limit ?? 0}
-              aria-label="Socios activos contra el límite del plan"
-            >
-              <div className={`h-full ${nearLimit ? 'bg-warning' : 'bg-primary'}`} style={{ width: `${percent}%` }} />
-            </div>
-          )}
-          {nearLimit && (
-            <span className="text-sm text-warning">
-              {members > (limit ?? 0)
-                ? `Tenés más socios activos de los que permite el plan ${plan?.name}. Elegí un plan más grande.`
-                : `Estás cerca del límite de ${limit} socios activos del plan ${plan?.name}. Pasate al plan siguiente para sumar más.`}
-            </span>
-          )}
+          <UsageBar
+            used={members}
+            max={limit}
+            label="Socios activos contra el límite del plan"
+            nearText={`Estás cerca del límite de ${limit} socios activos del plan ${plan?.name}. Pasate al plan siguiente para sumar más.`}
+            overText={`Tenés más socios activos de los que permite el plan ${plan?.name}. Elegí un plan más grande.`}
+          />
         </CardContent>
       </Card>
 

@@ -3,7 +3,6 @@
 import { useActionState } from 'react';
 import { Button } from '@gymbros/ui';
 import { DangerIcon, OkIcon } from '@/components/status-icons';
-import { FEATURE_LABELS, FEATURES } from '@/lib/plan-features';
 import { saveFeaturesAction, savePlanAction, type PlanState } from '@/server/actions/plans';
 
 const initial: PlanState = {};
@@ -99,7 +98,15 @@ export function PlanForm({
   );
 }
 
-export function FeatureForm({ code, enabled }: { code: string; enabled: string[] }) {
+export function FeatureForm({
+  code,
+  enabled,
+  catalog,
+}: {
+  code: string;
+  enabled: string[];
+  catalog: { code: string; label: string }[];
+}) {
   const [state, action, pending] = useActionState(saveFeaturesAction, initial);
   return (
     <form action={action} className={formBox}>
@@ -107,19 +114,19 @@ export function FeatureForm({ code, enabled }: { code: string; enabled: string[]
       <fieldset className="grid gap-2">
         <legend className={`${sectionTitle} mb-2`}>Funciones incluidas</legend>
         <div className="grid gap-1.5 sm:grid-cols-2 lg:grid-cols-1 2xl:grid-cols-2">
-          {FEATURES.map((feature) => (
+          {catalog.map((feature) => (
             <label
-              key={feature}
+              key={feature.code}
               className="flex cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 text-sm transition-colors hover:bg-muted has-[:checked]:border-brand has-[:checked]:bg-accent has-[:checked]:text-accent-foreground"
             >
               <input
                 type="checkbox"
                 name="feature"
-                value={feature}
-                defaultChecked={enabled.includes(feature)}
+                value={feature.code}
+                defaultChecked={enabled.includes(feature.code)}
                 className="size-4 shrink-0 accent-brand"
               />
-              {FEATURE_LABELS[feature]}
+              {feature.label}
             </label>
           ))}
         </div>

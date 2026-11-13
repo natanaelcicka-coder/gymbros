@@ -1368,6 +1368,24 @@ export type Database = {
         };
         Relationships: [];
       };
+      saas_features: {
+        Row: {
+        code: string;
+        label: string;
+        sort_order: number;
+        };
+        Insert: {
+        code?: string;
+        label?: string;
+        sort_order?: number;
+        };
+        Update: {
+        code?: string;
+        label?: string;
+        sort_order?: number;
+        };
+        Relationships: [];
+      };
       saas_invoices: {
         Row: {
         id: string;
@@ -2238,6 +2256,12 @@ export type Database = {
         Returns: Json;
       };
       my_gym_access: {
+        Args: {
+          p_gym_id: string;
+        };
+        Returns: Json;
+      };
+      my_gym_plan: {
         Args: {
           p_gym_id: string;
         };

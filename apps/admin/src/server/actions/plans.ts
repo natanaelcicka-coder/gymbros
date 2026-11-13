@@ -4,7 +4,6 @@ import { revalidatePath } from 'next/cache';
 import { toAmountString, toPositiveInteger } from '@gymbros/core';
 import { z } from 'zod';
 import { toUserError } from '@/lib/errors';
-import { FEATURES } from '@/lib/plan-features';
 import { createClient } from '@/lib/supabase/server';
 import { publishLanding, readLanding } from '@/server/landing';
 
@@ -65,8 +64,12 @@ export async function saveFeaturesAction(_prev: PlanState, formData: FormData): 
 
   const enabled = new Set(formData.getAll('feature').map(String));
   const supabase = await createClient();
+  // El catálogo sale de la base: un código del form que no esté ahí se ignora.
+  const { data: catalog, error: catalogError } = await supabase.from('saas_features').select('code');
+  if (catalogError) return { error: 'No pudimos leer las funciones. Probá de nuevo.' };
 
-  for (const feature of FEATURES) {
+  // atajo: una llamada por función y sin transacción; si falla a mitad, volver a guardar lo corrige.
+  for (const { code: feature } of catalog ?? []) {
     const { error } = await supabase.rpc('admin_set_plan_feature', {
       p_plan_code: parsed.data.code,
       p_feature: feature,
@@ -77,5 +80,11 @@ export async function saveFeaturesAction(_prev: PlanState, formData: FormData): 
   }
 
   revalidatePath('/planes');
+  // La landing muestra lo que incluye cada plan: se vuelve a publicar.
+  try {
+    await publishLanding(supabase, await readLanding(supabase));
+  } catch {
+    return { ok: 'Funciones guardadas, pero la landing no se actualizó. Publicala desde «Landing».' };
+  }
   return { ok: 'Funciones guardadas.' };
 }

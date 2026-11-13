@@ -3,6 +3,9 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { getWorkspaces } from '@/server/workspaces';
+import { getGymPlan } from '@/server/gym-plan';
+import { canUse } from '@/lib/gym-plan';
+import { PlanGate } from '@/components/plan-gate';
 import { formatDate } from '@gymbros/core';
 import { gymLogoUrl } from '@/lib/gym-logo';
 import { BranchForm, CreateBranchForm, GymDataForm, SettingsForm } from './forms';
@@ -44,7 +47,7 @@ export default async function SettingsPage({
   if (!gym || gym.role !== 'owner') notFound();
 
   const supabase = await createClient();
-  const [gymRow, settings, branches, subscription] = await Promise.all([
+  const [gymRow, settings, branches, plan] = await Promise.all([
     supabase
       .from('gyms')
       .select('id, name, payment_instructions, city, logo_path, listed, join_from_search, slug_changed_at')
@@ -52,21 +55,12 @@ export default async function SettingsPage({
       .single(),
     supabase.from('gym_settings').select('*').eq('gym_id', gym.gym_id).single(),
     supabase.from('gym_branches').select('id, name, address, active').eq('gym_id', gym.gym_id).order('name'),
-    supabase.from('gym_saas_subscriptions').select('plan_code').eq('gym_id', gym.gym_id).maybeSingle(),
+    tab === 'sucursales' ? getGymPlan(gym.gym_id) : null,
   ]);
   if (!gymRow.data || !settings.data) notFound();
 
-  // Las sedes adicionales son del plan Max: sin la función no ofrecemos el alta (la RPC igual la frena).
-  const multiBranch =
-    tab === 'sucursales' && subscription.data
-      ? await supabase
-          .from('saas_plan_features')
-          .select('enabled')
-          .eq('plan_code', subscription.data.plan_code)
-          .eq('feature', 'multi_branch')
-          .maybeSingle()
-      : null;
-  const canAddBranch = multiBranch?.data?.enabled === true;
+  // Sin la función no ofrecemos el alta de otra sede (la RPC igual la frena).
+  const canAddBranch = canUse(plan, 'multi_branch');
 
   return (
     <div className="grid gap-6">
@@ -135,12 +129,7 @@ export default async function SettingsPage({
           {canAddBranch ? (
             <CreateBranchForm gymId={gymRow.data.id} slug={slug} />
           ) : (
-            <p className="max-w-md rounded-lg border p-3 text-sm">
-              Las sedes adicionales están en el plan Max.{' '}
-              <Link className="underline" href={`/panel/${slug}/plan-gymbros`}>
-                Mirá Plan GymBrOS
-              </Link>
-            </p>
+            <PlanGate plan={plan} feature="multi_branch" slug={slug} isOwner />
           )}
         </section>
       )}
