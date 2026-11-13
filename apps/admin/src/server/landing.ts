@@ -31,7 +31,7 @@ const imagesOf = (c: LandingContent) =>
 export async function publishLanding(supabase: Supabase, content: LandingContent) {
   const { data: plans, error: plansError } = await supabase
     .from('saas_plans')
-    .select('name, monthly_price, max_active_members')
+    .select('name, monthly_price, max_active_members, max_branches')
     .order('sort_order');
   if (plansError) throw new Error('No pudimos leer los planes.');
 

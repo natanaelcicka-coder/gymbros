@@ -25,3 +25,7 @@ cross join (values
   ('reports'), ('csv_export'), ('member_import'), ('weekly_summary'), ('multi_branch')
 ) as f(feature)
 on conflict (plan_code, feature) do nothing;
+
+-- Sedes adicionales solo en Max (13/11/2026); igual que la migración 20261121000003.
+update public.saas_plan_features set enabled = (plan_code = 'max') where feature = 'multi_branch';
+update public.saas_plans set max_branches = case when code = 'max' then null else 1 end;
