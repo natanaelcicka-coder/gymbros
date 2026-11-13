@@ -33,8 +33,9 @@ export default async function GymHomePage({ params }: { params: Promise<{ slug: 
     supabase.from('gym_plans').select('id', count).eq('gym_id', gym.gym_id),
     supabase.from('gym_members').select('id', count).eq('gym_id', gym.gym_id),
     supabase.from('gyms').select('payment_instructions').eq('id', gym.gym_id).maybeSingle(),
-    supabase.from('checkins').select('id', count).eq('gym_id', gym.gym_id),
-    supabase.from('gym_join_requests').select('id', count).eq('gym_id', gym.gym_id),
+    // Solo importa si hay alguno: contar todos los ingresos recorre la tabla entera (y su RLS) en cada inicio.
+    supabase.from('checkins').select('id').eq('gym_id', gym.gym_id).limit(1),
+    supabase.from('gym_join_requests').select('id').eq('gym_id', gym.gym_id).limit(1),
     supabase.from('gym_members').select('id', count).eq('gym_id', gym.gym_id).not('user_id', 'is', null),
     // Para el saludo: una fila por clave primaria, en paralelo con el resto.
     workspace?.user_id
@@ -54,7 +55,7 @@ export default async function GymHomePage({ params }: { params: Promise<{ slug: 
     {
       label: 'Invitá a tus socios con el QR o por WhatsApp.',
       href: '/sumar-socios',
-      done: (joinRequests.count ?? 0) > 0 || (linkedMembers.count ?? 0) > 0,
+      done: (joinRequests.data?.length ?? 0) > 0 || (linkedMembers.count ?? 0) > 0,
     },
     {
       label: 'Contar cómo te pagan: alias o CBU.',
@@ -64,7 +65,7 @@ export default async function GymHomePage({ params }: { params: Promise<{ slug: 
     {
       label: 'Poner el QR de check-in en una tablet de la recepción.',
       href: '/checkin',
-      done: (checkins.count ?? 0) > 0,
+      done: (checkins.data?.length ?? 0) > 0,
     },
   ];
 

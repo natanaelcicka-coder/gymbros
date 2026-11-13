@@ -8,6 +8,9 @@ import { MAX_SUGGESTIONS, nameTokens, rankSuggestions } from './suggestions';
 
 export const metadata: Metadata = { title: 'Solicitudes' };
 
+// Cada solicitud dispara hasta 3 búsquedas de fichas: con el QR recién pegado pueden ser cientos.
+const PAGE_SIZE = 20;
+
 // phone_hmac solo ordena las sugerencias acá en el servidor: nunca se le pasa al navegador.
 type Request = { id: string; display_name: string; phone_hint: string | null; phone_hmac: string | null };
 
@@ -30,14 +33,16 @@ export default async function JoinRequestsPage({ params }: { params: Promise<{ s
   const [requests, unlinked] = await Promise.all([
     supabase
       .from('gym_join_requests')
-      .select('id, display_name, phone_hint, phone_hmac')
+      .select('id, display_name, phone_hint, phone_hmac', { count: 'exact' })
       .eq('gym_id', gym.gym_id)
       .eq('status', 'pending')
-      .order('created_at'),
+      .order('created_at')
+      .limit(PAGE_SIZE),
     fichas(),
   ]);
 
   const pending = (requests.data ?? []) as Request[];
+  const total = requests.count ?? pending.length;
 
   // Con 1.500 fichas importadas, la correcta no entra en las primeras 50 A–Z: se buscan las probables por solicitud.
   const ranked = await Promise.all(
@@ -71,7 +76,12 @@ export default async function JoinRequestsPage({ params }: { params: Promise<{ s
       </div>
 
       <section className="grid gap-2">
-        <h2 className="text-lg font-medium">Pendientes{requests.error ? '' : ` (${pending.length})`}</h2>
+        <h2 className="text-lg font-medium">Pendientes{requests.error ? '' : ` (${total})`}</h2>
+        {!requests.error && total > pending.length && (
+          <p className="text-sm text-muted-foreground">
+            Mostrando las {pending.length} más viejas de {total}. Al resolverlas aparecen las siguientes.
+          </p>
+        )}
         {candidatesFailed && pending.length > 0 && (
           <p role="alert" className="text-sm text-destructive">
             No pudimos traer las fichas para vincular. Probá de nuevo antes de crear una ficha nueva.
