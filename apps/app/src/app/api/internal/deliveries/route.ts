@@ -1,6 +1,6 @@
 // Worker de avisos. Lo llama pg_cron (vía pg_net) cada minuto con
-// Authorization: Bearer <CRON_SECRET>. Toma un lote de notification_deliveries,
-// los envía por email (Resend) o push (Web Push) y marca el resultado.
+// Authorization: Bearer <CRON_SECRET>. Toma lotes de notification_deliveries mientras le queda tiempo,
+// los envía por email (Resend) o push (Web Push) de a tandas y marca el resultado.
 import 'server-only';
 import { timingSafeEqual } from 'node:crypto';
 import { NextResponse } from 'next/server';
@@ -14,6 +14,11 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 const SEND_TIMEOUT_MS = 10_000;
+// Se reclaman lotes mientras quede tiempo; el lock de 2 min de svc_claim_deliveries dura más que la corrida.
+const BUDGET_MS = 45_000;
+const BATCH_SIZE = 50; // svc_claim_deliveries acepta hasta 200
+// 5 envíos por tanda de al menos 1 s: ≤5/s, la mitad del límite de Resend (10/s por equipo).
+const CHUNK_SIZE = 5;
 
 type Db = ReturnType<typeof createSecretClient>;
 type Delivery = {
@@ -109,6 +114,7 @@ async function deliverPush(db: Db, d: Delivery): Promise<Result> {
     url: '/avisos',
   });
   let sent = 0;
+  let lastError: unknown;
   for (const s of subs) {
     try {
       await sendNotification(
@@ -133,47 +139,66 @@ async function deliverPush(db: Db, d: Delivery): Promise<Result> {
       if (e instanceof WebPushError && (e.statusCode === 404 || e.statusCode === 410)) {
         await db.from('push_subscriptions').delete().eq('id', s.id);
       } else {
-        throw e;
+        // Un endpoint viejo roto no tumba el aviso: si otro teléfono lo recibió, reintentar lo duplicaría.
+        lastError = e;
       }
     }
   }
+  if (sent === 0 && lastError) throw lastError;
   return { status: sent > 0 ? 'sent' : 'skipped' };
+}
+
+async function processDelivery(db: Db, d: Delivery): Promise<boolean> {
+  try {
+    const r = d.channel === 'email' ? await deliverEmail(db, d) : await deliverPush(db, d);
+    const { error: completeError } = await db.rpc('svc_complete_delivery', {
+      p_id: d.id,
+      p_status: r.status,
+      p_provider_message_id: r.providerId,
+    });
+    // Enviado pero sin marcar: queda en sending y se reintenta al vencer el lock. En el log, solo el id y el código.
+    if (completeError) console.error('deliveries: complete failed', d.id, completeError.code);
+    return !completeError;
+  } catch (e) {
+    // Sin datos personales en el error guardado
+    const msg = e instanceof Error ? e.message.slice(0, 200) : 'error';
+    const { error: completeError } = await db.rpc('svc_complete_delivery', {
+      p_id: d.id,
+      p_status: 'failed',
+      p_error: msg,
+    });
+    if (completeError) console.error('deliveries: complete failed', d.id, completeError.code);
+    return false;
+  }
 }
 
 export async function POST(req: Request) {
   if (!authorized(req)) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
 
   const db = createSecretClient();
-  const { data: batch, error } = await db.rpc('svc_claim_deliveries', {
-    p_limit: 50,
-  });
-  if (error) return NextResponse.json({ error: 'claim_failed' }, { status: 500 });
-
+  let claimed = 0;
   let ok = 0;
   const started = Date.now();
-  for (const d of (batch ?? []) as Delivery[]) {
-    // atajo: lo que no entra antes de maxDuration gasta un intento y se reclama al vencer el lock; bajar p_limit si pasa seguido.
-    if (Date.now() - started > 45_000) break;
-    try {
-      const r = d.channel === 'email' ? await deliverEmail(db, d) : await deliverPush(db, d);
-      const { error: completeError } = await db.rpc('svc_complete_delivery', {
-        p_id: d.id,
-        p_status: r.status,
-        p_provider_message_id: r.providerId,
-      });
-      // Enviado pero sin marcar: queda en sending y se reintenta al vencer el lock. En el log, solo el id y el código.
-      if (completeError) console.error('deliveries: complete failed', d.id, completeError.code);
-      else ok++;
-    } catch (e) {
-      // Sin datos personales en el error guardado
-      const msg = e instanceof Error ? e.message.slice(0, 200) : 'error';
-      const { error: completeError } = await db.rpc('svc_complete_delivery', {
-        p_id: d.id,
-        p_status: 'failed',
-        p_error: msg,
-      });
-      if (completeError) console.error('deliveries: complete failed', d.id, completeError.code);
+  const elapsed = () => Date.now() - started;
+  // No se reclama un lote que no llega a mandarse entero antes del corte (cada tanda dura al menos 1 s).
+  while (elapsed() < BUDGET_MS - (BATCH_SIZE / CHUNK_SIZE) * 1000) {
+    const { data, error } = await db.rpc('svc_claim_deliveries', { p_limit: BATCH_SIZE });
+    if (error) {
+      if (!claimed) return NextResponse.json({ error: 'claim_failed' }, { status: 500 });
+      break;
     }
+    const batch = (data ?? []) as Delivery[];
+    claimed += batch.length;
+    for (let i = 0; i < batch.length; i += CHUNK_SIZE) {
+      // atajo: lo que no entra antes de maxDuration gasta un intento y se reclama al vencer el lock; bajar BATCH_SIZE si pasa seguido.
+      if (elapsed() > BUDGET_MS) break;
+      const [results] = await Promise.all([
+        Promise.allSettled(batch.slice(i, i + CHUNK_SIZE).map((d) => processDelivery(db, d))),
+        new Promise((resolve) => setTimeout(resolve, 1000)),
+      ]);
+      ok += results.filter((r) => r.status === 'fulfilled' && r.value).length;
+    }
+    if (batch.length < BATCH_SIZE) break; // la cola quedó vacía
   }
-  return NextResponse.json({ claimed: batch?.length ?? 0, ok });
+  return NextResponse.json({ claimed, ok });
 }
