@@ -66,6 +66,10 @@ reset role;
 update public.gym_settings set late_fee_type = 'fixed', late_fee_value = 1000, late_fee_after_days = 0 where gym_id = :'gym';
 update public.saas_plans set max_active_members = 1 where code = 'free';
 update public.gym_saas_subscriptions set plan_code = 'free', over_limit_since = :'today'::date - 7 where gym_id = :'gym';
+-- La gracia del recargo corre desde que se creó la cuota: estas se dan por emitidas hace un mes.
+alter table public.invoices disable trigger invoices_guard;
+update public.invoices set created_at = now() - interval '30 days' where gym_member_id = :'ml';
+alter table public.invoices enable trigger invoices_guard;
 
 select private.job_apply_late_fees();
 select is((select count(*)::int from public.invoice_adjustments a join public.invoices i on i.id = a.invoice_id

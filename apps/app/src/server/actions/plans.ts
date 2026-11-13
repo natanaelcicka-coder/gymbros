@@ -56,7 +56,8 @@ export async function createPlanAction(_prev: PlanState, formData: FormData): Pr
     p_billing_anchor: parsed.data.anchor,
     p_fixed_day: (parsed.data.anchor === 'fixed_day' ? Number(parsed.data.fixedDay ?? 0) : null) as unknown as number,
     p_amount: amount as unknown as number,
-    p_valid_from: gymToday(),
+    // 31 días atrás (lo máximo que create_membership acepta): un plan nuevo sirve para altas e importaciones atrasadas.
+    p_valid_from: gymToday(new Date(Date.now() - 31 * 86_400_000)),
   });
   if (error) return { error: toUserError(error).message };
 

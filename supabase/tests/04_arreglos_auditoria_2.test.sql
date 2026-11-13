@@ -54,6 +54,8 @@ select is((select status from public.invoice_balances where membership_id = :'ms
 -- Simula que pasó el vencimiento de esa cuota y que el gimnasio cobra recargo desde el primer día.
 alter table public.invoices disable trigger invoices_guard;
 update public.invoices set due_date = :'today'::date - 5 where membership_id = :'ms_c' and period_start > :'today'::date;
+-- La gracia del recargo corre desde que se creó la cuota: estas se dan por emitidas hace un mes.
+update public.invoices set created_at = now() - interval '30 days' where gym_member_id in (:'mc', :'md');
 alter table public.invoices enable trigger invoices_guard;
 update public.gym_settings set late_fee_type = 'fixed', late_fee_value = 1000, late_fee_after_days = 0 where gym_id = :'gym';
 
@@ -74,7 +76,7 @@ select ok((:'debtors'::jsonb -> 'items') @> jsonb_build_array(jsonb_build_object
           'el moroso de verdad sí aparece');
 
 -- #13: con la ventana en 31 días a la semanal le tocan cuotas nuevas; a la trimestral no (la próxima está a ~3 meses).
-update public.gym_settings set late_fee_type = 'none', invoice_lead_days = 7 where gym_id = :'gym';
+update public.gym_settings set late_fee_type = 'none', invoice_lead_days = 0 where gym_id = :'gym';
 set local role authenticated;
 select public.create_membership(:'gym', :'ma', :'weekly', :'today'::date - 1);
 select public.create_membership(:'gym', :'mb', :'quarterly', :'today'::date - 1);
@@ -84,7 +86,7 @@ update public.gym_settings set invoice_lead_days = 31 where gym_id = :'gym';
 select ctid::text as ctid_b from public.memberships where gym_member_id = :'mb' \gset
 
 select private.job_emit_invoices();
-select is((select count(*)::int from public.invoices where gym_member_id = :'ma'), 5,
+select is((select count(*)::int from public.invoices where gym_member_id = :'ma'), 2,
           'la emisión diaria sigue emitiendo las cuotas que tocan');
 select is((select ctid::text from public.memberships where gym_member_id = :'mb'), :'ctid_b',
           'la membresía sin cuota pendiente no se bloquea ni se reescribe');
