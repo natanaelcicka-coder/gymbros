@@ -1,5 +1,19 @@
-/* Tokens de GymBrOS: negro + lima de la marca (logos en apps/app/public/brand). Modo oscuro con la clase .dark.
+/* Tokens de GymBrOS: negro + lima de la marca (logos en apps/app/public/brand). Modo oscuro con la clase .dark,
+   o con el del celular si <html> no lleva .light (cookie gb-theme: el root layout pone .dark, .light o nada).
    Lima solo de fondo con texto negro, o como texto sobre negro: sobre claro no se lee. */
+
+/* dark: sigue la misma regla que los tokens: .dark (forzado o sección) o el celular en oscuro sin .light. */
+@custom-variant dark {
+  &:where(.dark, .dark *) {
+    @slot;
+  }
+  @media screen and (prefers-color-scheme: dark) {
+    &:where(:root:not(.light), :root:not(.light) *) {
+      @slot;
+    }
+  }
+}
+
 @theme inline {
   /* Sin el fallback dentro del var(), una app que no carga Novaform (la Admin) caería en serif. */
   --font-sans: var(--font-novaform, ui-sans-serif), ui-sans-serif, system-ui, sans-serif;
@@ -61,6 +75,11 @@
   /* Naranja de apoyo (Pace Fire #ff5c34) para resaltar palabras. Sobre claro va más oscuro: 4.5:1 contra background y card. */
   --highlight: #c93a12;
   --radius: 0.875rem;
+  /* Alto de la barra de pestañas del celular: el único número que usan las barras sticky de abajo. */
+  /* Aire abajo aunque el celular no tenga barra de gestos (iPhone SE, Android con botones): las etiquetas no tocan el borde. */
+  --tab-bar-pad: max(0.75rem, env(safe-area-inset-bottom));
+  --tab-bar-h: calc(3.5rem + 0.5rem + var(--tab-bar-pad));
+  color-scheme: light;
 }
 
 .dark {
@@ -88,6 +107,39 @@
   --brand: #c8f032;
   --brand-foreground: #0b0b0b;
   --highlight: #ff5c34;
+  color-scheme: dark;
+}
+
+/* Tema "Automático" con el celular en oscuro. Duplica .dark a propósito: CSS no deja reusar un bloque.
+   Si cambiás un token de .dark, cambialo también acá. Solo screen: al imprimir (cartel A4 del QR) va en claro. */
+@media screen and (prefers-color-scheme: dark) {
+  :root:not(.light) {
+    --background: #0b0b0b;
+    --foreground: #f4f4f1;
+    --card: #161616;
+    --card-foreground: #f4f4f1;
+    --popover: #161616;
+    --popover-foreground: #f4f4f1;
+    --primary: #c8f032;
+    --primary-foreground: #0b0b0b;
+    --secondary: #232323;
+    --secondary-foreground: #f4f4f1;
+    --muted: #1c1c1c;
+    --muted-foreground: #a3a39c;
+    --accent: #2a3311;
+    --accent-foreground: #f4f4f1;
+    --destructive: #f97066;
+    --destructive-foreground: #2a0a08;
+    --border: #2a2a2a;
+    --input: #333333;
+    --ring: #c8f032;
+    --success: #4ade80;
+    --warning: #fbbf24;
+    --brand: #c8f032;
+    --brand-foreground: #0b0b0b;
+    --highlight: #ff5c34;
+    color-scheme: dark;
+  }
 }
 
 /* En la capa base: fuera de capa le ganaba a toda clase border-* de Tailwind. */
@@ -97,9 +149,30 @@
   }
 }
 
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Sin la demora del doble toque para zoom en lo que se toca. */
+a,
+button,
+summary,
+label {
+  touch-action: manipulation;
+}
+
 body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+}
+
+/* Fuera de @layer para ganarle a text-sm: con menos de 16 px iOS hace zoom al enfocar el campo. */
+@media (max-width: 767px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
 }

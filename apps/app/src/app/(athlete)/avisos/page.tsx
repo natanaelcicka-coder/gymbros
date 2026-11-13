@@ -51,7 +51,7 @@ export default async function NotificationsPage() {
   return (
     <main className="mx-auto flex w-full max-w-md flex-col gap-4 p-6">
       <div className="grid gap-1">
-        <Link className="text-sm underline" href="/inicio">
+        <Link className="inline-flex min-h-11 w-fit items-center text-sm underline" href="/inicio">
           ← Inicio
         </Link>
         <h1 className="text-2xl font-semibold">Avisos</h1>
@@ -59,7 +59,7 @@ export default async function NotificationsPage() {
 
       {unread > 0 && (
         <form action={markAllRead}>
-          <Button type="submit" variant="outline" size="sm">
+          <Button type="submit" variant="outline">
             Marcar todo como leído ({unread})
           </Button>
         </form>

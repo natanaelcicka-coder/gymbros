@@ -31,10 +31,11 @@ const STATE: Record<CheckState, { tone: Tone; label: string; border: string }> =
 };
 
 // Sobre el negro: círculo de color con el ícono adentro (lima con negro; naranja o rojo con blanco, ambos pasan AA).
+// En modo oscuro naranja y rojo se aclaran: ahí el ícono va negro.
 const OVERALL: Record<Overall, { Icon: typeof OkIcon; label: string; circle: string }> = {
   ok: { Icon: OkIcon, label: 'Todo funcionando', circle: 'bg-brand text-brand-foreground' },
-  warn: { Icon: AlertIcon, label: 'Hay algo para mirar', circle: 'bg-warning text-white' },
-  fail: { Icon: DangerIcon, label: 'Algo no anda', circle: 'bg-destructive text-white' },
+  warn: { Icon: AlertIcon, label: 'Hay algo para mirar', circle: 'bg-warning text-white dark:text-black' },
+  fail: { Icon: DangerIcon, label: 'Algo no anda', circle: 'bg-destructive text-destructive-foreground' },
 };
 
 const TABLE_LIMIT = 25;
@@ -111,7 +112,7 @@ export default async function StatusPage({ searchParams }: { searchParams: Promi
       />
 
       {/* Semáforo general: el bloque negro de la pantalla */}
-      <div className="relative isolate grid gap-4 overflow-hidden rounded-3xl bg-[#0b0b0b] p-6 text-white">
+      <div className="relative isolate grid gap-4 overflow-hidden rounded-3xl bg-[#0b0b0b] p-6 text-white ring-1 ring-white/10">
         <div aria-hidden className="absolute -right-16 -top-16 -z-10 size-56 rounded-full bg-brand/15 blur-3xl" />
         <p className="text-xs font-semibold uppercase tracking-[0.18em] text-white/60">Estado general</p>
         <p role="status" className="flex items-center gap-3 text-2xl font-black tracking-tight sm:text-3xl">

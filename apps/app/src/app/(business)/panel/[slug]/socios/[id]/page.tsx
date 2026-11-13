@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { formatDate, formatDateTime, formatMoney, gymToday, invoiceStatusLabel, memberTenure } from '@gymbros/core';
 import {
+  Button,
   Card,
   CardContent,
   CardHeader,
@@ -140,24 +141,31 @@ export default async function MemberPage({ params }: { params: Promise<{ slug: s
   const avatarUrl = member.linked ? ((await memberAvatarUrls(supabase, gym.gym_id, [id])).get(id) ?? null) : null;
 
   return (
-    <div className="grid gap-6">
+    // En el celular, el espacio de abajo deja ver el final de la ficha por encima de la barra fija de acciones.
+    <div className={`grid gap-6 ${canEdit ? 'max-md:pb-20' : ''}`}>
       <div className="grid gap-1">
-        <Link className="text-sm underline" href={`/panel/${slug}/socios`}>
+        <Link
+          className="inline-flex min-h-11 w-fit items-center text-sm underline md:min-h-0"
+          href={`/panel/${slug}/socios`}
+        >
           ← Socios
         </Link>
         <div className="flex items-center gap-3">
           <Avatar name={member.display_name} url={avatarUrl} className="size-14 text-lg" />
           <h1 className="text-2xl font-semibold">{member.display_name}</h1>
         </div>
-        {canEdit && <ManualCheckin gymId={gym.gym_id} memberId={member.gym_member_id} />}
-
+        {/* Fija arriba de la barra de pestañas en el celular (fixed y no sticky: así en escritorio queda en su lugar de
+            siempre, arriba). Cobrar y el check-in son solo de dueño y recepción. */}
         {canEdit && (
-          <Link
-            className="w-fit rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground"
-            href={'/panel/' + slug + '/cobros/registrar?socio=' + member.gym_member_id}
-          >
-            Cobrar
-          </Link>
+          <div className="fixed inset-x-0 bottom-[var(--tab-bar-h)] z-20 grid grid-cols-2 items-start gap-2 border-t bg-background px-4 py-3 print:hidden md:static md:grid-cols-1 md:justify-items-start md:gap-1 md:border-0 md:bg-transparent md:p-0">
+            <ManualCheckin gymId={gym.gym_id} memberId={member.gym_member_id} />
+            <Button
+              asChild
+              className="w-full max-md:rounded-full max-md:bg-brand max-md:font-semibold max-md:text-brand-foreground md:w-fit"
+            >
+              <Link href={'/panel/' + slug + '/cobros/registrar?socio=' + member.gym_member_id}>Cobrar</Link>
+            </Button>
+          </div>
         )}
         <div className="flex flex-wrap items-center gap-3">
           <AccessBadge status={member.access_status} />

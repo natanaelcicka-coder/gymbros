@@ -1,7 +1,7 @@
 # 05 · Pantallas, rutas y flujos
 
 > Tono: **español rioplatense, voseo, claro y corto**. Sin tecnicismos para el usuario ("verificación en dos pasos", no "TOTP").
-> Diseño: shadcn/ui + Tailwind v4, tema verde oscuro provisorio (`packages/ui`) hasta que haya marca. **Mobile-first** para el deportista; **tablet y escritorio** para el panel; **pantalla completa** para el kiosco.
+> Diseño: shadcn/ui + Tailwind v4, tokens de `packages/ui` (negro + lima) hasta que haya marca, con tema **Claro por defecto** y **Oscuro / Automático** a elección (§1, «En el celular»). **Mobile-first** para el deportista; el panel y la Admin funcionan **como app en el celular** (debajo de 768 px, §1, «En el celular») y en **tablet y escritorio** quedan como siempre; **pantalla completa** para el kiosco.
 > Estados obligatorios en cada pantalla con datos: **cargando** (skeleton), **vacío** (con la acción siguiente), **error** (mensaje de `toUserError` + reintentar).
 
 ---
@@ -20,9 +20,10 @@
 | `/seguridad/mfa`                                          | logueado                                                   | Activar o verificar la verificación en dos pasos                                                       |
 | `/inicio`                                                 | deportista                                                 | Sus gimnasios con semáforo y próxima cuota. Vacío: "Pedile a tu gimnasio el link o el QR para sumarte" |
 | `/g/[slug]`                                               | deportista                                                 | Membresías, próxima cuota, historial, **Cómo pagar**                                                   |
+| `/carnet`                                                 | deportista                                                 | Carnet del socio con la pantalla siempre prendida; en el celular es la pestaña del centro              |
 | `/cuotas`                                                 | deportista                                                 | Todas sus cuotas, de todos sus gimnasios                                                               |
 | `/avisos`                                                 | todos                                                      | Bandeja de avisos                                                                                      |
-| `/perfil`                                                 | todos                                                      | Nombre, teléfono, avisos (push, email y motivación), seguridad, sesiones                               |
+| `/perfil`                                                 | todos                                                      | Nombre, teléfono, avisos (push, email y motivación), seguridad, sesiones, **Apariencia** (tema)        |
 | `/i/[token]`                                              | deportista                                                 | Aceptar la invitación personal                                                                         |
 | `/j/[token]`                                              | deportista                                                 | Pedir ingreso a un gimnasio (QR genérico)                                                              |
 | `/c/[token]`                                              | deportista                                                 | Resultado del check-in                                                                                 |
@@ -30,8 +31,8 @@
 | `/panel`                                                  | staff                                                      | Elegir gimnasio (o redirige si hay uno solo)                                                           |
 | `/panel/nuevo`                                            | logueado (código si ya activó el MFA)                      | Crear gimnasio                                                                                         |
 | `/panel/[slug]`                                           | staff                                                      | **Hoy** (inicio del panel)                                                                             |
-| `/panel/[slug]/socios` · `/nuevo` · `/importar` · `/[id]` | dueño, recepción (entrenador: solo lista y ficha reducida) | Socios                                                                                                 |
-| `/panel/[slug]/cobros/registrar`                          | dueño, recepción                                           | Registrar cobro                                                                                        |
+| `/panel/[slug]/socios` · `/nuevo` · `/importar` · `/[id]` | dueño, recepción (entrenador: solo lista y ficha reducida) | Socios, con filtro por semáforo (`?filtro=`, §1, «En el celular»)                                      |
+| `/panel/[slug]/cobros/registrar`                          | dueño, recepción                                           | Registrar cobro; sin `?socio=`, el buscador "¿A quién le cobrás?"                                      |
 | `/panel/[slug]/morosos` · `/en-riesgo`                    | dueño, recepción                                           | Listas para actuar                                                                                     |
 | `/panel/[slug]/checkin`                                   | dueño, recepción                                           | Kiosco con el QR rotativo                                                                              |
 | `/panel/[slug]/solicitudes`                               | dueño, recepción                                           | Solicitudes de ingreso + QR del gimnasio                                                               |
@@ -44,14 +45,50 @@
 | `/panel/[slug]/configuracion`                             | dueño                                                      | Datos, cómo pagan los socios, recargos, sucursales                                                     |
 | `/panel/[slug]/plan-gymbros`                              | dueño                                                      | Plan SaaS, uso, **Elegí tu plan**, código de promoción y facturas de GymBrOS                           |
 | `/panel/[slug]/que-construimos`                           | dueño (Max)                                                | Votar qué construimos después (3 votos por trimestre)                                                  |
+| `/panel/[slug]/mas`                                       | staff (celular)                                            | **Más**: lo que no es pestaña, tus gimnasios y tu cuenta (§1, «En el celular»)                         |
 
 ### GymBrOS Admin (`apps/admin`)
 
-`/login` · `/mfa` · `/` (dashboard) · `/gimnasios` · `/gimnasios/[id]` · `/facturacion` · `/planes` · `/votos` · `/usuarios` · `/auditoria` · `/emergencia` · `/equipo` · `/estado` · `/operacion`
+`/login` · `/mfa` · `/` (dashboard) · `/gimnasios` · `/gimnasios/[id]` · `/facturacion` · `/planes` · `/votos` · `/usuarios` · `/auditoria` · `/emergencia` · `/equipo` · `/estado` · `/operacion` · `/mas` (solo en el celular)
 
 `/estado` muestra de un vistazo si todo anda: semáforo general, chequeos (base, app pública, tareas programadas, cola de avisos, Sentry), errores por hora de las últimas 24 h y los errores sin resolver de Sentry.
 
 Todas con `noindex`, sin scripts de terceros y con la barra superior en **color distinto** a la app (por ejemplo, rojo oscuro) y la leyenda "ADMIN", para no confundirlas nunca.
+
+### En el celular (debajo de 768 px)
+
+El panel y la Admin funcionan **como app en el celular**, igual que la parte del socio: header compacto arriba, una **barra de pestañas fija abajo** (3 a 5 según el rol) y el resto del menú en la pantalla **Más**. Desde 768 px (tablet y escritorio) **no cambia nada**: la barra lateral, el menú de la Admin con sus 3 grupos, las tablas y los tamaños quedan como siempre. Detalle de diseño en `08_MOBILE_COMO_APP.md`.
+
+**Pestañas por rol** (la del medio, entre corchetes, va en un círculo lima):
+
+| Quién                                          | Pestañas                                           |
+| ---------------------------------------------- | -------------------------------------------------- |
+| Socio                                          | Inicio · Cuotas · **[Carnet]** · Avisos · Perfil   |
+| Staff sin membresía (en `/avisos` y `/perfil`) | Panel · Avisos · Perfil                            |
+| Dueño                                          | Inicio · Socios · **[Cobrar]** · Morosos · Más     |
+| Recepción                                      | Inicio · Socios · **[Cobrar]** · Solicitudes · Más |
+| Entrenador                                     | Inicio · Socios · Más                              |
+| Admin: superadmin y soporte                    | Inicio · Gimnasios · Altas · Estado · Más          |
+| Admin: finanzas, contenido y solo lectura      | Inicio · Gimnasios · Altas · Facturación · Más     |
+
+- La pestaña activa lleva `aria-current="page"` y se marca con una píldora y negrita, no solo con color. Avisos (socio) y Solicitudes (recepción) llevan el número visible y la palabra para el lector de pantalla ("3 sin leer", "2 pendientes").
+- **Más** queda marcada en cualquier ruta que no es pestaña (por ejemplo, `/planes`).
+- La barra no aparece en `/c/[token]`, en el kiosco (`/checkin`, que en el celular ocupa toda la pantalla y tiene **Salir**) ni en `/landing` de la Admin.
+- El staff sin membresía que abre `/inicio` va a `/panel`; el staff que además es socio tiene las pestañas del socio y la tarjeta "Abrir el panel" en Inicio.
+- Las barras solo esconden ítems: cada página y cada RPC siguen siendo la autorización real.
+
+**Más** (`/panel/[slug]/mas` y `/mas` de la Admin):
+
+- Panel: una tarjeta con el gimnasio y el rol; **Gimnasio** (los ítems del menú del rol que no son pestaña, en el orden de la barra lateral, filtrados por plan como siempre; Solicitudes con "N pendientes" para el dueño); **Tus gimnasios** (solo si hay más de uno; el actual con ✓ "Activo"); **Tu cuenta**: Mi perfil, Avisos, "Ver como socio" (solo si es socio), **Tema** y **Cerrar sesión**. El entrenador no tiene la sección Gimnasio.
+- Admin: **Emergencia** primero (solo superadmin, "Acceso por tiempo limitado"), después **Negocio**, **Personas** y **Sistema** con lo que no es pestaña (Estado y Operación solo para superadmin y soporte), y **Tu cuenta** con **Tema** y **Salir**. La leyenda "ADMIN" y el rol se ven siempre en la barra de arriba.
+
+**Tema:** "Tema: Claro / Oscuro / Automático" en `/perfil` (sección **Apariencia**) y en **Más** del panel y de la Admin. **Por defecto, Claro**; Automático sigue al celular. Se guarda en la cookie `gb-theme` (sin datos personales) y el color de la barra del sistema sigue al tema.
+
+**Socios:** arriba de la lista, las pastillas **Todos · Al día · Vence pronto · Vencida** (ícono + texto, como el semáforo) filtran por el estado de acceso en la base (`search_gym_members` con `p_filter`), así la paginación no pierde socios; viajan en la URL como `?filtro=green|yellow|red`. En el celular la lista son tarjetas (nombre, número, semáforo y deuda; la deuda no la ve el entrenador) e "Importar planilla" queda solo en escritorio. Morosos y En riesgo también pasan a tarjetas, sin teléfono (sigue detrás de "Ver completo" en la ficha).
+
+**Cobrar:** sin socio elegido, `/cobros/registrar` muestra "¿A quién le cobrás?" con el buscador enfocado; cada resultado lleva a `?socio=<uuid>` (nada de texto buscado en la URL). Con socio, el monto va grande, los medios de pago en una grilla de botones con su radio visible y **Confirmar cobro** queda fijo arriba de la barra. **Registrar otro** vuelve al buscador. En la ficha del socio, **Check-in manual** y **Cobrar** quedan fijos abajo.
+
+**Toques:** botones y campos de 44 px y campos con letra de 16 px en el celular (sin zoom en iPhone); en escritorio, los tamaños de siempre.
 
 ---
 
@@ -74,6 +111,10 @@ Cada paso se tilda solo cuando está hecho.
 
 Panel → buscador siempre visible arriba ("Buscar socio por nombre o teléfono") → resultado con semáforo y deuda → **Cobrar** → monto sugerido (la deuda total) → medio (botones grandes: Efectivo, Transferencia, Mercado Pago del gimnasio, Tarjeta, Otro) → **Confirmar cobro** → "Listo. Cobro registrado" + comprobante + "Registrar otro".
 
+En el celular: pestaña **Cobrar** → "¿A quién le cobrás?" (buscador enfocado) → socio → monto → medio → **Confirmar cobro**; "Registrar otro" vuelve al buscador.
+
+Si se corta la conexión y la recepción reintenta, el mismo envío no se cobra dos veces. Si el reintento llega con otro monto, otro medio u otro socio, no se registra nada nuevo y dice "Ese cobro ya se registró con otros datos. Revisá la ficha del socio y anulalo si estaba mal." (`IDEMPOTENCY_MISMATCH`).
+
 ### 2.3 Check-in
 
 Tablet en la recepción con `/panel/[slug]/checkin` → el socio escanea el QR con la cámara del celular → se abre `/c/<token>`:
@@ -87,7 +128,7 @@ La tablet muestra lo mismo en grande durante 6 segundos. Si el socio no tiene ap
 ### 2.4 El socio se suma a la app
 
 - **Con invitación personal:** la recepción toca "Invitar a la app" en la ficha → QR en pantalla (o link por email) → el socio lo escanea → se registra → "Vas a vincularte a Gym X como Juan Pérez" → **Aceptar** → `/g/gym-x`.
-- **Con el QR del gimnasio** (cartel en la pared): `/j/<token>` → se registra → "Pedir ingreso a Gym X" (+ casilla "Compartir mi teléfono") → la recepción lo aprueba en `/solicitudes`, vinculándolo a su ficha si ya existía.
+- **Con el QR del gimnasio** (cartel en la pared): `/j/<token>` → se registra → "Pedir ingreso a Gym X" (+ casilla "Compartir mi teléfono") → la recepción lo aprueba en `/solicitudes`, vinculándolo a su ficha si ya existía. Si esa ficha tiene teléfono, solo se vincula si el pedido compartió el mismo; si no, falla con `CONTACT_MISMATCH` y la recepción usa **Invitar a la app** desde la ficha (el pedido llega por internet: el nombre solo no prueba quién es).
 
 ### 2.5 Aumento de precios
 
@@ -156,6 +197,6 @@ Debajo: los últimos 10 check-ins y los últimos 10 cobros. El entrenador solo v
 - **Fechas:** `dd/mm/aaaa`; las relativas solo como apoyo ("hace 3 días").
 - **Teléfono enmascarado:** `+54 9 •••• ••56 78`, con los últimos 4 dígitos de `phone_hint`.
 - **Confirmaciones:** acciones irreversibles (anular, dar de baja, suspender) con un diálogo que repite qué va a pasar y pide el motivo cuando corresponde.
-- **Tablet de recepción:** objetivos táctiles de 44 px o más; el buscador con foco al entrar; el teclado numérico (`inputMode="decimal"`) en los montos.
+- **Tablet y celular de recepción:** objetivos táctiles de 44 px o más (en el celular, también los campos, con letra de 16 px); el buscador con foco al entrar; el teclado numérico (`inputMode="decimal"`) en los montos.
 - **Accesibilidad:** labels en todos los campos, foco visible, contraste AA, el semáforo nunca solo por color y `aria-live="polite"` en el kiosco y en los resultados de cobro.
 - **Rendimiento:** listas paginadas (30 por página); búsqueda con debounce de 300 ms; nada de cargar todos los socios en el cliente.

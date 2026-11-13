@@ -15,6 +15,9 @@ const METHODS = [
   { value: 'other', label: 'Otro' },
 ] as const;
 
+// Links con forma de botón: 44 px en el celular, el tamaño de siempre desde md.
+const linkButton = 'inline-flex h-11 items-center rounded-md px-4 text-sm md:h-9';
+
 export function PaymentForm({
   gymId,
   slug,
@@ -53,13 +56,11 @@ export function PaymentForm({
           Comprobante interno de {memberName}. No es un comprobante fiscal.
         </p>
         <div className="flex flex-wrap gap-2">
-          <Link
-            className="h-9 rounded-md bg-primary px-4 text-sm leading-9 text-primary-foreground"
-            href={`/panel/${slug}/socios`}
-          >
+          {/* Vuelve al buscador de Cobrar, que abre con el campo enfocado. */}
+          <Link className={`${linkButton} bg-primary text-primary-foreground`} href={`/panel/${slug}/cobros/registrar`}>
             Registrar otro
           </Link>
-          <Link className="h-9 rounded-md border px-4 text-sm leading-9" href={`/panel/${slug}/socios/${memberId}`}>
+          <Link className={`${linkButton} border`} href={`/panel/${slug}/socios/${memberId}`}>
             Ver la ficha
           </Link>
         </div>
@@ -74,37 +75,54 @@ export function PaymentForm({
       <input type="hidden" name="memberId" value={memberId} />
       <input type="hidden" name="idempotencyKey" value={idempotencyKey} />
 
-      <div className="grid gap-1 rounded-lg border p-3">
-        <span className="font-medium">{memberName}</span>
-        <span className="text-sm text-muted-foreground">Deuda total: {hasDebt ? formatMoney(debt) : 'sin deuda'}</span>
+      <div className="flex items-center gap-3 rounded-2xl border bg-card p-3 text-card-foreground md:rounded-lg">
+        <div className="grid min-w-0 flex-1 gap-1">
+          <span className="truncate font-medium">{memberName}</span>
+          <span className="text-sm text-muted-foreground">
+            Deuda total: <span className="whitespace-nowrap">{hasDebt ? formatMoney(debt) : 'sin deuda'}</span>
+          </span>
+        </div>
+        <Link
+          className="inline-flex min-h-11 shrink-0 items-center rounded-full px-3 text-sm font-medium underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-0"
+          href={`/panel/${slug}/cobros/registrar`}
+        >
+          Cambiar<span className="sr-only"> de socio</span>
+        </Link>
       </div>
 
       <label className="grid gap-1.5 text-sm">
         Monto
+        {/* text-3xl! le gana a la regla de 16 px de los campos en el celular: el monto se tiene que leer de lejos. */}
         <input
           name="amount"
           required
           inputMode="decimal"
           defaultValue={hasDebt ? debt.replace('.', ',') : ''}
-          className="h-11 rounded-md border px-3 text-lg"
+          className="h-16 rounded-2xl border bg-card px-4 text-3xl! font-semibold tabular-nums md:h-11 md:rounded-md md:bg-transparent md:px-3 md:text-lg! md:font-normal"
         />
         <span className="text-xs text-muted-foreground">Sugerido: la deuda total. Podés cambiarlo.</span>
       </label>
 
       <fieldset className="grid gap-2">
-        <legend className="text-sm font-medium">Medio de pago</legend>
-        {METHODS.map((method) => (
-          <label key={method.value} className="flex items-center gap-2 text-sm">
-            <input
-              type="radio"
-              name="method"
-              value={method.value}
-              defaultChecked={method.value === 'cash'}
-              className="size-4"
-            />
-            {method.label}
-          </label>
-        ))}
+        <legend className="mb-2 text-sm font-medium">Medio de pago</legend>
+        {/* El radio nativo queda visible: el elegido se ve por el punto y el peso, no solo por el color del borde. */}
+        <div className="grid grid-cols-2 gap-2">
+          {METHODS.map((method) => (
+            <label
+              key={method.value}
+              className="flex min-h-12 cursor-pointer items-center gap-2 rounded-xl border bg-card px-3 py-2 text-sm text-card-foreground has-[:checked]:border-primary has-[:checked]:font-semibold has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring"
+            >
+              <input
+                type="radio"
+                name="method"
+                value={method.value}
+                defaultChecked={method.value === 'cash'}
+                className="size-5 shrink-0 accent-primary"
+              />
+              {method.label}
+            </label>
+          ))}
+        </div>
       </fieldset>
 
       <label className="grid gap-1.5 text-sm">
@@ -114,7 +132,7 @@ export function PaymentForm({
           name="paidAt"
           defaultValue={today}
           required
-          className="h-9 rounded-md border px-3 text-base"
+          className="h-11 rounded-md border px-3 text-base md:h-9"
         />
       </label>
 
@@ -124,13 +142,16 @@ export function PaymentForm({
         </p>
       )}
 
-      <button
-        type="submit"
-        disabled={pending}
-        className="h-11 rounded-md bg-primary px-4 text-base text-primary-foreground"
-      >
-        {pending ? 'Registrando…' : 'Confirmar cobro'}
-      </button>
+      {/* En el celular queda pegado arriba de la barra de pestañas: con el teclado abierto, Confirmar no se pierde. */}
+      <div className="sticky bottom-[var(--tab-bar-h)] z-20 -mx-4 border-t bg-background px-4 py-3 md:static md:mx-0 md:border-0 md:bg-transparent md:p-0">
+        <button
+          type="submit"
+          disabled={pending}
+          className="h-12 w-full rounded-full bg-brand px-4 text-base font-semibold text-brand-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring disabled:opacity-50 md:h-11 md:rounded-md md:bg-primary md:font-normal md:text-primary-foreground"
+        >
+          {pending ? 'Registrando…' : 'Confirmar cobro'}
+        </button>
+      </div>
     </form>
   );
 }

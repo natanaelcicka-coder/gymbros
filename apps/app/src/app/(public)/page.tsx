@@ -178,7 +178,7 @@ export default async function Home() {
           <h2 className="text-3xl font-black uppercase leading-none tracking-tight sm:text-5xl">
             <Highlight text={c.features.title} />
           </h2>
-          <p className="max-w-md text-base leading-relaxed text-[#4a4a46] md:justify-self-end">
+          <p className="max-w-md text-base leading-relaxed text-muted-foreground md:justify-self-end">
             <Highlight text={c.features.lead} />
           </p>
         </div>
@@ -186,14 +186,14 @@ export default async function Home() {
           {c.features.items.map((item, i) => {
             const Icon = ICONS[item.icon];
             return (
-              <li key={i} className="grid content-start gap-4 rounded-3xl bg-white p-6 ring-1 ring-black/5">
+              <li key={i} className="grid content-start gap-4 rounded-3xl bg-card p-6 ring-1 ring-border">
                 <span className={`grid size-12 place-items-center rounded-2xl ${LIME}`}>
                   <Icon aria-hidden className="size-6" />
                 </span>
                 <h3 className="text-lg font-bold">
                   <Highlight text={item.title} />
                 </h3>
-                <p className="text-sm leading-relaxed text-[#4a4a46]">
+                <p className="text-sm leading-relaxed text-muted-foreground">
                   <Highlight text={item.text} />
                 </p>
               </li>
@@ -202,9 +202,9 @@ export default async function Home() {
         </ul>
       </section>
 
-      {/* Bloque oscuro con foto */}
+      {/* Bloque oscuro con foto. ring-white/10: en modo oscuro el negro se funde con el fondo; en claro no se ve. */}
       <section className="px-4 sm:px-6">
-        <div className="dark mx-auto grid max-w-6xl overflow-hidden rounded-[2rem] bg-[#0b0b0b] text-white lg:grid-cols-2">
+        <div className="dark mx-auto grid max-w-6xl overflow-hidden rounded-[2rem] bg-[#0b0b0b] text-white ring-1 ring-white/10 lg:grid-cols-2">
           <div className="grid content-center gap-6 p-8 sm:p-12">
             <h2 className="text-3xl font-black uppercase leading-none tracking-tight sm:text-5xl">
               <Highlight text={c.dark.titleLead} /> <span className="text-[#c8f032]">{c.dark.titleAccent}</span>
@@ -234,20 +234,20 @@ export default async function Home() {
         className="mx-auto grid w-full max-w-[75rem] scroll-mt-24 items-center gap-12 px-4 py-20 sm:px-6 sm:py-28 lg:grid-cols-[1fr_24rem]"
       >
         <div className="grid gap-6">
-          <p className="text-sm font-bold uppercase tracking-[0.2em] text-[#4a4a46]">
+          <p className="text-sm font-bold uppercase tracking-[0.2em] text-muted-foreground">
             <Highlight text={c.member.eyebrow} />
           </p>
           <h2 className="text-3xl font-black uppercase leading-none tracking-tight sm:text-5xl">
             <Highlight text={c.member.title} />
           </h2>
-          <p className="max-w-lg leading-relaxed text-[#4a4a46]">
+          <p className="max-w-lg leading-relaxed text-muted-foreground">
             <Highlight text={c.member.text} />
           </p>
           {c.member.bullets.length > 0 && (
             <ul className="grid gap-3 text-sm font-medium">
               {c.member.bullets.map((t, i) => (
                 <li key={i} className="flex items-center gap-3">
-                  <span aria-hidden className="size-2 shrink-0 rounded-full bg-[#0b0b0b]" />
+                  <span aria-hidden className="size-2 shrink-0 rounded-full bg-foreground" />
                   <Highlight text={t} />
                 </li>
               ))}
@@ -265,11 +265,11 @@ export default async function Home() {
         </div>
         {/* El carnet real de la app, con los tokens de la marca y datos de muestra. */}
         <div
-          className="mx-auto w-full max-w-sm"
+          className="mx-auto w-full max-w-sm [&>article]:ring-1 [&>article]:ring-white/10"
           style={{ '--primary': '#0b0b0b', '--primary-foreground': '#ffffff' } as React.CSSProperties}
         >
           <MemberCard card={DEMO_CARD} />
-          <p className="mt-3 text-center text-xs text-[#6b6b66]">Carnet de muestra</p>
+          <p className="mt-3 text-center text-xs text-muted-foreground">Carnet de muestra</p>
         </div>
       </section>
 
@@ -302,23 +302,23 @@ export default async function Home() {
             <h2 className="text-3xl font-black uppercase leading-none tracking-tight sm:text-5xl">
               <Highlight text={c.pricing.title} />
             </h2>
-            <p className="mx-auto max-w-lg leading-relaxed text-[#4a4a46]">
+            <p className="mx-auto max-w-lg leading-relaxed text-muted-foreground">
               <Highlight text={c.pricing.lead} />
             </p>
           </div>
           <ul className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {c.pricing.plans.map((p, i) => (
-              <li key={i} className="grid content-start gap-6 rounded-3xl bg-white p-6 ring-1 ring-black/5">
+              <li key={i} className="grid content-start gap-6 rounded-3xl bg-card p-6 ring-1 ring-border">
                 <h3 className="text-lg font-bold">{p.name}</h3>
                 <p>
                   <span className="text-4xl font-black tracking-tight">{p.price}</span>
-                  <span className="ml-1 text-sm text-[#6b6b66]">/ mes</span>
+                  <span className="ml-1 text-sm text-muted-foreground">/ mes</span>
                 </p>
-                <p className="flex items-center gap-2 text-sm font-medium text-[#4a4a46]">
+                <p className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
                   <Users aria-hidden className="size-4" /> {p.members}
                 </p>
                 {p.includes.length > 0 && (
-                  <ul className="grid gap-2 text-sm text-[#4a4a46]">
+                  <ul className="grid gap-2 text-sm text-muted-foreground">
                     {p.includes.map((item) => (
                       <li key={item} className="flex items-start gap-2">
                         <Check aria-hidden className="mt-0.5 size-4 shrink-0" />
@@ -328,7 +328,7 @@ export default async function Home() {
                   </ul>
                 )}
                 {p.comingSoon.length > 0 && (
-                  <div className="grid gap-2 text-[#6b6b66]">
+                  <div className="grid gap-2 text-muted-foreground">
                     <p className="text-xs font-semibold uppercase">Próximamente</p>
                     <ul className="grid gap-1.5 text-sm">
                       {p.comingSoon.map((item) => (
@@ -337,13 +337,16 @@ export default async function Home() {
                     </ul>
                   </div>
                 )}
-                <Link href={appHref('/empezar')} className={`${BTN} bg-[#0b0b0b] text-white hover:bg-[#2a2a2a]`}>
+                <Link
+                  href={appHref('/empezar')}
+                  className={`${BTN} bg-primary text-primary-foreground hover:bg-primary/90`}
+                >
                   Elegir {p.name}
                 </Link>
               </li>
             ))}
           </ul>
-          <p className="mt-6 text-center text-xs text-[#6b6b66]">
+          <p className="mt-6 text-center text-xs text-muted-foreground">
             <Highlight text={c.pricing.note} />
           </p>
         </section>
@@ -352,7 +355,7 @@ export default async function Home() {
       {/* Seguridad */}
       {c.security.length > 0 && (
         <section className="px-4 sm:px-6">
-          <ul className="mx-auto grid max-w-6xl gap-6 rounded-[2rem] bg-white p-8 ring-1 ring-black/5 sm:p-12 md:grid-cols-3">
+          <ul className="mx-auto grid max-w-6xl gap-6 rounded-[2rem] bg-card p-8 ring-1 ring-border sm:p-12 md:grid-cols-3">
             {c.security.map((item, i) => {
               const Icon = ICONS[item.icon];
               return (
@@ -362,7 +365,7 @@ export default async function Home() {
                     <h3 className="font-bold">
                       <Highlight text={item.title} />
                     </h3>
-                    <p className="text-sm leading-relaxed text-[#4a4a46]">
+                    <p className="text-sm leading-relaxed text-muted-foreground">
                       <Highlight text={item.text} />
                     </p>
                   </div>
@@ -375,7 +378,7 @@ export default async function Home() {
 
       {/* Cierre */}
       <section className="px-4 py-20 sm:px-6 sm:py-28">
-        <div className="dark relative isolate mx-auto grid max-w-6xl overflow-hidden rounded-[2rem] bg-[#0b0b0b] text-white md:grid-cols-[1fr_320px]">
+        <div className="dark relative isolate mx-auto grid max-w-6xl overflow-hidden rounded-[2rem] bg-[#0b0b0b] text-white ring-1 ring-white/10 md:grid-cols-[1fr_320px]">
           <div className="grid content-center gap-6 p-8 sm:p-12">
             <h2 className="text-3xl font-black uppercase leading-none tracking-tight sm:text-5xl">
               <Highlight text={c.closing.titleLead} /> <span className="text-[#c8f032]">{c.closing.titleAccent}</span>

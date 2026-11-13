@@ -142,7 +142,8 @@ export function StatTile({
   );
   const classes = cn(
     'relative isolate grid min-w-0 content-between overflow-hidden rounded-3xl',
-    hero ? 'gap-6 bg-[#0b0b0b] p-6 text-white' : 'gap-4 border bg-card p-5',
+    // ring-white/10: en modo oscuro el negro se funde con el fondo; en claro no se ve.
+    hero ? 'gap-6 bg-[#0b0b0b] p-6 text-white ring-1 ring-white/10' : 'gap-4 border bg-card p-5',
     state && TONE_BORDER[state],
     href &&
       cn(

@@ -42,13 +42,17 @@ export default async function KioskPage({
   return (
     <div className="grid gap-2">
       {branches && branches.length > 1 && (
-        <nav aria-label="Elegir sucursal" className="flex flex-wrap gap-2 text-sm">
+        // En el celular el kiosco tapa la pantalla: las sucursales flotan abajo, encima de él, en blanco sobre negro.
+        <nav
+          aria-label="Elegir sucursal"
+          className="flex flex-wrap gap-2 text-sm max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-[60] max-md:justify-center max-md:p-4 max-md:pb-[calc(1rem+env(safe-area-inset-bottom))] max-md:text-white"
+        >
           {branches.map((item) => (
             <Link
               key={item.id}
               href={`/panel/${slug}/checkin?sucursal=${item.id}`}
               aria-current={item.id === branch ? 'page' : undefined}
-              className={`rounded-md border px-2.5 py-1 ${item.id === branch ? 'bg-accent font-medium' : ''}`}
+              className={`rounded-md border px-2.5 py-1 max-md:inline-flex max-md:min-h-11 max-md:items-center max-md:rounded-full max-md:border-white/30 max-md:px-4 ${item.id === branch ? 'bg-accent font-medium max-md:bg-white max-md:text-black' : ''}`}
             >
               {item.name}
             </Link>

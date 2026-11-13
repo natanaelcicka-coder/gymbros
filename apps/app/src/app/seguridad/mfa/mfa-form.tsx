@@ -100,9 +100,15 @@ export function MfaForm({ mode, next }: { mode: Mode; next: string }) {
     <form onSubmit={verify} className="grid gap-3">
       {enrollment && (
         <div className="grid gap-2">
-          {/* El QR viene como SVG en data URL desde Supabase Auth. */}
+          {/* El QR viene como SVG en data URL desde Supabase Auth. Fondo blanco fijo: en oscuro no se escanea. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={enrollment.qr} alt="Código QR para la app de autenticación" width={200} height={200} />
+          <img
+            src={enrollment.qr}
+            alt="Código QR para la app de autenticación"
+            width={200}
+            height={200}
+            className="rounded-lg bg-white p-2"
+          />
           <p className="text-sm text-muted-foreground">
             ¿No podés escanear? Escribí este código en la app: <code className="font-mono">{enrollment.secret}</code>
           </p>

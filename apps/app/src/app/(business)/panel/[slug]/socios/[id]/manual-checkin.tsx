@@ -12,7 +12,7 @@ export function ManualCheckin({ gymId, memberId }: { gymId: string; memberId: st
     <form action={action} className="grid gap-2">
       <input type="hidden" name="gymId" value={gymId} />
       <input type="hidden" name="memberId" value={memberId} />
-      <Button type="submit" variant="outline" className="w-fit" disabled={pending}>
+      <Button type="submit" variant="outline" className="w-full max-md:rounded-full md:w-fit" disabled={pending}>
         {pending ? 'Registrando…' : 'Check-in manual'}
       </Button>
       {state.error && (

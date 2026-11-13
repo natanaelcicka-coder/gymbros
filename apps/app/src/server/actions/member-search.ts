@@ -2,13 +2,13 @@
 
 import { z } from 'zod';
 import { getWorkspaces } from '@/server/workspaces';
-import { searchMembers, type MemberSearchResult } from '@/server/member-search';
+import { MEMBER_FILTERS, searchMembers, type MemberSearchResult } from '@/server/member-search';
 
 const schema = z.object({
   slug: z.string().min(1).max(80),
   query: z.string().max(80),
   archived: z.boolean(),
-  filter: z.enum(['deuda', 'apto']).nullable(),
+  filter: z.enum(MEMBER_FILTERS).nullable(),
 });
 
 /** Buscar por POST: el nombre o el teléfono no quedan en la URL ni en el historial (AGENTS §2.6). */

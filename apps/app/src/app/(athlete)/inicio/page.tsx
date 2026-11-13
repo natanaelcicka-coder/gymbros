@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { CalendarClock, ChevronRight, IdCard, Wallet } from 'lucide-react';
+import { redirect } from 'next/navigation';
+import { ChevronRight, IdCard, LayoutDashboard, Receipt, Search, Wallet } from 'lucide-react';
 import { formatDate, formatMoney } from '@gymbros/core';
 import { AccessBadge } from '@/components/access-badge';
 import { GymBar } from '@/components/gym-bar';
@@ -8,16 +9,27 @@ import { RenewInfo } from '@/components/renew-info';
 import { getActiveGym } from '@/server/active-gym';
 import { nextInvoice, openInvoices } from '@/server/athlete';
 import { getMyMemberCard } from '@/server/member-card';
+import { getWorkspaces } from '@/server/workspaces';
 
 export const metadata: Metadata = { title: 'Inicio' };
 
-const ACTION =
-  'flex min-h-16 items-center gap-4 rounded-2xl border bg-card px-5 py-3 hover:bg-accent focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring';
+const FOCUS = 'focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring';
+const ACTION = `flex min-h-16 items-center gap-4 rounded-2xl border bg-card px-4 py-3 hover:bg-accent ${FOCUS}`;
+const ICON_BOX = 'grid size-10 shrink-0 place-items-center rounded-xl bg-accent text-accent-foreground';
+
+const QUICK = [
+  { href: '/cuotas', label: 'Mis cuotas', Icon: Receipt },
+  { href: '#renovar', label: 'Cómo renovar', Icon: Wallet },
+  { href: '/buscar', label: 'Otro gimnasio', Icon: Search },
+];
 
 export default async function InicioPage() {
-  const { gyms, active } = await getActiveGym();
+  const [{ gyms, active }, workspace] = await Promise.all([getActiveGym(), getWorkspaces()]);
+  const staff = workspace?.staff ?? [];
 
   if (!active) {
+    // La PWA abre en /inicio (start_url): el staff sin membresía tiene que caer en su panel.
+    if (staff.length > 0) redirect('/panel');
     return (
       <main className="mx-auto flex w-full max-w-md flex-col gap-5 px-5 py-8">
         <h1 className="text-2xl font-semibold">Tu gimnasio</h1>
@@ -26,7 +38,7 @@ export default async function InicioPage() {
           nombre. Cuando te acepten, acá vas a ver tus cuotas y tu check-in.
         </p>
         <Link
-          className="w-fit rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground"
+          className={`inline-flex min-h-11 w-fit items-center rounded-full bg-brand px-5 text-sm font-semibold text-brand-foreground hover:bg-brand/85 ${FOCUS}`}
           href="/buscar"
         >
           Buscar mi gimnasio
@@ -38,83 +50,116 @@ export default async function InicioPage() {
   const card = await getMyMemberCard(active.gym_id);
   const next = nextInvoice(active);
   const pending = openInvoices(active).length;
+  // Sin cuota abierta, el vencimiento que le importa es el del plan, que trae el carnet.
+  const due = next?.due_date ?? card?.next_due_date ?? null;
+  // Fechas ISO (aaaa-mm-dd) en la zona del gimnasio: se comparan como texto.
+  const overdue = due !== null && card !== null && due < card.today;
+  // El nombre sale del carnet, que ya se pide para el estado: sin consulta extra.
+  const firstName = card?.display_name.trim().split(/\s+/)[0];
+  const panelGym = staff.length === 1 ? staff[0] : undefined;
 
   return (
     <>
       <GymBar gyms={gyms} active={active} next="/inicio" />
-      <main className="mx-auto flex w-full max-w-md flex-col gap-6 px-5 py-6">
-        <h1 className="sr-only">Inicio</h1>
+      <main className="mx-auto flex w-full max-w-md flex-col gap-5 px-5 py-6">
+        <h1 className="text-2xl font-bold">{firstName ? `Hola, ${firstName}` : 'Hola'}</h1>
 
-        {/* Las tres cosas que el socio viene a hacer, grandes y al alcance del pulgar. */}
-        <nav aria-label="Acciones" className="grid gap-3">
+        {staff.length > 0 && (
+          <Link href={panelGym ? `/panel/${panelGym.slug}` : '/panel'} className={ACTION}>
+            <span aria-hidden className={ICON_BOX}>
+              <LayoutDashboard className="size-5" />
+            </span>
+            <span className="min-w-0 flex-1 break-words font-semibold">
+              {panelGym ? `Abrir el panel de ${panelGym.gym_name}` : 'Abrir el panel'}
+            </span>
+            <ChevronRight aria-hidden className="size-5 shrink-0 text-muted-foreground" />
+          </Link>
+        )}
+
+        <section
+          aria-labelledby="cuota-titulo"
+          className="grid gap-4 rounded-3xl bg-brand p-5 text-brand-foreground shadow-sm"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 id="cuota-titulo" className="text-sm font-semibold uppercase tracking-wider">
+              Tu cuota
+            </h2>
+            {/* Pastilla de fondo: el verde/amarillo/rojo del semáforo no se lee directo sobre lima. */}
+            {card && (
+              <span className="rounded-full bg-background px-3 py-1">
+                <AccessBadge status={card.access_status} />
+              </span>
+            )}
+          </div>
+
+          {due ? (
+            <p className="grid">
+              <span className="text-sm font-medium">{overdue ? 'Venció el' : 'Vence el'}</span>
+              <span className="text-4xl font-black leading-tight tabular-nums">{formatDate(due)}</span>
+            </p>
+          ) : (
+            <p className="text-lg font-semibold">No tenés cuotas pendientes.</p>
+          )}
+
+          {(card || next) && (
+            <dl className="grid grid-cols-2 gap-3 text-sm">
+              {card && (
+                <div className="grid min-w-0 gap-0.5">
+                  <dt className="opacity-80">Plan</dt>
+                  <dd className="break-words font-semibold">{card.plan_name ?? 'Sin plan'}</dd>
+                </div>
+              )}
+              {next && (
+                <div className="grid min-w-0 gap-0.5">
+                  <dt className="opacity-80">Saldo de esa cuota</dt>
+                  <dd className="whitespace-nowrap font-semibold">{formatMoney(next.balance)}</dd>
+                </div>
+              )}
+            </dl>
+          )}
+          {pending > 1 && <p className="text-sm">Tenés {pending} cuotas pendientes.</p>}
+
           <Link
             href="/carnet"
-            className={`${ACTION} border-primary bg-primary text-primary-foreground hover:bg-primary/90`}
+            className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-brand-foreground px-6 font-semibold text-brand hover:bg-brand-foreground/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-brand"
           >
-            <IdCard aria-hidden className="size-7 shrink-0" />
-            <span className="grid flex-1">
-              <span className="text-lg font-semibold">Mostrar carnet</span>
-              <span className="text-sm opacity-80">Para la recepción</span>
-            </span>
-            <ChevronRight aria-hidden className="size-5 shrink-0" />
-          </Link>
-          <a href="#vencimiento" className={ACTION}>
-            <CalendarClock aria-hidden className="size-7 shrink-0" />
-            <span className="grid flex-1">
-              <span className="text-lg font-semibold">¿Cuándo vence?</span>
-              <span className="text-sm text-muted-foreground">
-                {next ? `Próxima cuota: ${formatDate(next.due_date)}` : 'Sin cuotas pendientes'}
-              </span>
-            </span>
-            <ChevronRight aria-hidden className="size-5 shrink-0" />
-          </a>
-          <a href="#renovar" className={ACTION}>
-            <Wallet aria-hidden className="size-7 shrink-0" />
-            <span className="grid flex-1">
-              <span className="text-lg font-semibold">Cómo renovar</span>
-              <span className="text-sm text-muted-foreground">Cómo pagarle al gimnasio</span>
-            </span>
-            <ChevronRight aria-hidden className="size-5 shrink-0" />
-          </a>
-        </nav>
-
-        {/* scroll-mt: que la barra fija no tape el título al saltar desde las acciones. */}
-        <section id="vencimiento" aria-labelledby="vencimiento-titulo" className="grid scroll-mt-24 gap-4 rounded-2xl border bg-card p-5">
-          <h2 id="vencimiento-titulo" className="text-lg font-semibold">
-            ¿Cuándo vence?
-          </h2>
-          {card && <AccessBadge status={card.access_status} />}
-          {next ? (
-            <dl className="grid gap-2 text-sm">
-              <div className="flex items-baseline justify-between gap-4">
-                <dt className="text-muted-foreground">Vence</dt>
-                <dd className="text-lg font-semibold">{formatDate(next.due_date)}</dd>
-              </div>
-              <div className="flex items-baseline justify-between gap-4">
-                <dt className="text-muted-foreground">Saldo de esa cuota</dt>
-                <dd className="whitespace-nowrap text-lg font-semibold">{formatMoney(next.balance)}</dd>
-              </div>
-            </dl>
-          ) : (
-            <p className="text-sm text-success">No tenés cuotas pendientes.</p>
-          )}
-          {pending > 1 && <p className="text-sm text-muted-foreground">Tenés {pending} cuotas pendientes.</p>}
-          <Link
-            className="flex min-h-11 w-fit items-center text-sm font-semibold underline underline-offset-4"
-            href="/cuotas"
-          >
-            Ver todas mis cuotas
+            <IdCard aria-hidden className="size-5" />
+            Mostrar carnet
           </Link>
         </section>
 
-        <section id="renovar" aria-labelledby="renovar-titulo" className="grid scroll-mt-24 gap-4 rounded-2xl border bg-card p-5">
+        <nav aria-label="Accesos rápidos" className="grid grid-cols-3 gap-3">
+          {QUICK.map(({ href, label, Icon }) => (
+            <Link
+              key={href}
+              href={href}
+              className={`flex min-h-24 flex-col justify-between gap-2 rounded-2xl border bg-card p-3 text-sm font-semibold leading-tight hover:bg-accent ${FOCUS}`}
+            >
+              <span aria-hidden className={ICON_BOX}>
+                <Icon className="size-5" />
+              </span>
+              {label}
+            </Link>
+          ))}
+        </nav>
+
+        {/* scroll-mt: que la barra fija de arriba no tape el título al saltar desde el acceso rápido. */}
+        <section
+          id="renovar"
+          aria-labelledby="renovar-titulo"
+          className="grid scroll-mt-24 gap-4 rounded-3xl border bg-card p-5"
+        >
           <h2 id="renovar-titulo" className="text-lg font-semibold">
             Cómo renovar
           </h2>
           <RenewInfo instructions={active.payment_instructions} />
         </section>
 
-        <nav aria-label="Atajos" className="flex flex-wrap gap-x-6 gap-y-1 border-t pt-4 text-sm text-muted-foreground">
+        {/* En el celular lo cubre la barra de abajo; en escritorio no hay barra, así que quedan. */}
+        <nav
+          aria-label="Atajos"
+          className="hidden flex-wrap gap-x-6 gap-y-1 border-t pt-4 text-sm text-muted-foreground md:flex"
+        >
           <Link className="flex min-h-11 items-center underline" href="/cuotas">
             Mis cuotas
           </Link>

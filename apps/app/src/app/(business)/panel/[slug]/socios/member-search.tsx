@@ -3,25 +3,30 @@
 import { useEffect, useRef, useState, useTransition, type ReactNode } from 'react';
 import { Input } from '@gymbros/ui';
 import { searchMembersAction } from '@/server/actions/member-search';
-import type { MemberSearchResult } from '@/server/member-search';
+import type { MemberFilter, MemberSearchResult } from '@/server/member-search';
 import { MemberTable } from './member-table';
 
 /**
  * Búsqueda con debounce de 300 ms por Server Action (T16): el texto no pasa por la URL.
  * Sin texto se ve la lista que armó el servidor (children), con sus filtros y páginas.
+ * Con `pick="cobrar"`, cada resultado lleva a Cobrar con ese socio (solo su UUID viaja en la URL).
  */
 export function MemberSearch({
   slug,
-  archived,
-  filter,
+  archived = false,
+  filter = null,
   filters,
   children,
+  pick,
+  autoFocus,
 }: {
   slug: string;
-  archived: boolean;
-  filter: 'deuda' | 'apto' | null;
-  filters: ReactNode;
-  children: ReactNode;
+  archived?: boolean;
+  filter?: MemberFilter | null;
+  filters?: ReactNode;
+  children?: ReactNode;
+  pick?: 'cobrar';
+  autoFocus?: boolean;
 }) {
   const [value, setValue] = useState('');
   const [result, setResult] = useState<{ key: string; data: MemberSearchResult } | null>(null);
@@ -67,12 +72,16 @@ export function MemberSearch({
             ? '1 socio encontrado.'
             : `${shown.rows.length} socios encontrados.`;
 
+  const href = (memberId: string) =>
+    pick === 'cobrar' ? `/panel/${slug}/cobros/registrar?socio=${memberId}` : `/panel/${slug}/socios/${memberId}`;
+
   return (
     <>
       <div className="grid gap-1.5">
         <label htmlFor="member-search" className="text-sm font-medium">
           Buscar socio por nombre o teléfono
         </label>
+        {/* autoFocus a propósito: en Socios y en Cobrar lo primero que se hace es escribir el nombre. */}
         <Input
           id="member-search"
           value={value}
@@ -80,7 +89,10 @@ export function MemberSearch({
           placeholder="Juan, #184 o 11 5555…"
           autoComplete="off"
           inputMode="search"
+          enterKeyHint="search"
           type="search"
+          autoFocus={autoFocus}
+          className="max-md:rounded-full max-md:px-4"
         />
       </div>
 
@@ -98,9 +110,7 @@ export function MemberSearch({
         ? children
         : shown &&
           !shown.error &&
-          shown.rows.length > 0 && (
-            <MemberTable base={`/panel/${slug}/socios`} rows={shown.rows} avatars={shown.avatars} />
-          )}
+          shown.rows.length > 0 && <MemberTable rows={shown.rows} avatars={shown.avatars} href={href} />}
     </>
   );
 }

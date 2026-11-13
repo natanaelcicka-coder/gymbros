@@ -35,6 +35,9 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
           <Input
             id="q"
             name="q"
+            type="search"
+            enterKeyHint="search"
+            autoFocus
             defaultValue={query}
             placeholder="Ej.: Iron Club o @ironclub"
             minLength={2}
@@ -79,7 +82,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
                 </div>
               </div>
               {mine.has(gym.slug) ? (
-                <Link className="text-sm underline" href={`/g/${gym.slug}`}>
+                <Link className="inline-flex min-h-11 w-fit items-center text-sm underline" href={`/g/${gym.slug}`}>
                   Ya sos socio: ver tu carnet
                 </Link>
               ) : (
@@ -90,7 +93,10 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
         })}
       </ul>
 
-      <Link className="w-fit text-sm text-muted-foreground underline-offset-4 hover:underline" href="/inicio">
+      <Link
+        className="inline-flex min-h-11 w-fit items-center text-sm text-muted-foreground underline-offset-4 hover:underline"
+        href="/inicio"
+      >
         ← Volver
       </Link>
     </main>

@@ -6,10 +6,11 @@ import { useState } from 'react';
 export function CopyNotice({ text }: { text: string }) {
   const [copied, setCopied] = useState(false);
 
+  // En las tarjetas del celular es un botón de 44 px; desde md, el chiquito de la tabla.
   return (
     <button
       type="button"
-      className="rounded-md border px-2.5 py-1 text-xs"
+      className="inline-flex items-center justify-center rounded-md border px-2.5 py-1 text-xs max-md:h-11 max-md:rounded-full max-md:bg-background max-md:text-sm max-md:font-medium"
       aria-live="polite"
       onClick={async () => {
         try {

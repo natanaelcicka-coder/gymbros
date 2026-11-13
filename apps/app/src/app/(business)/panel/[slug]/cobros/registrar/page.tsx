@@ -5,6 +5,7 @@ import { gymToday } from '@gymbros/core';
 import { createClient } from '@/lib/supabase/server';
 import { SUPPORT_EMAIL } from '@/lib/support';
 import { getGymAccess, getWorkspaces } from '@/server/workspaces';
+import { MemberSearch } from '../../socios/member-search';
 import { PaymentForm } from './payment-form';
 
 export const metadata: Metadata = { title: 'Registrar cobro' };
@@ -41,14 +42,14 @@ export default async function RegisterPaymentPage({
     );
   }
 
+  // Sin socio, Cobrar es un buscador: el texto viaja por Server Action y la URL solo lleva el UUID elegido.
   if (!socio) {
     return (
       <div className="grid max-w-md gap-3">
-        <h1 className="text-2xl font-semibold">Registrar cobro</h1>
-        <p className="text-sm text-muted-foreground">Primero elegí al socio.</p>
-        <Link className="text-sm underline" href={`/panel/${slug}/socios`}>
-          Buscar un socio
-        </Link>
+        <h1 className="text-2xl font-semibold">¿A quién le cobrás?</h1>
+        <MemberSearch slug={slug} pick="cobrar" autoFocus>
+          <p className="text-sm text-muted-foreground">Escribí el nombre, el número de socio o el teléfono.</p>
+        </MemberSearch>
       </div>
     );
   }
@@ -60,7 +61,10 @@ export default async function RegisterPaymentPage({
 
   return (
     <div className="grid gap-4">
-      <Link className="text-sm underline" href={`/panel/${slug}/socios/${member.gym_member_id}`}>
+      <Link
+        className="inline-flex min-h-11 w-fit items-center text-sm underline md:min-h-0"
+        href={`/panel/${slug}/socios/${member.gym_member_id}`}
+      >
         ← Ficha
       </Link>
       <h1 className="text-2xl font-semibold">Registrar cobro</h1>
