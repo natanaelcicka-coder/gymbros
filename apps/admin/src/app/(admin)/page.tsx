@@ -94,7 +94,7 @@ export default async function AdminHome() {
         {/* Bloque negro con el número que importa, como los bloques oscuros de la landing */}
         <section className="relative isolate grid content-between gap-6 overflow-hidden rounded-3xl bg-[#0b0b0b] p-6 text-white">
           <div aria-hidden className="absolute -right-16 -top-16 -z-10 size-56 rounded-full bg-brand/15 blur-3xl" />
-          <h2 className="text-xs font-semibold uppercase tracking-[0.18em] text-white/50">Ingreso mensual (MRR)</h2>
+          <h2 className="text-xs font-semibold uppercase tracking-[0.18em] text-white/60">Ingreso mensual (MRR)</h2>
           <div className="grid gap-1">
             <p className="break-words text-4xl font-black tracking-tight text-brand sm:text-5xl">{formatMoney(overview.mrr)}</p>
             <p className="text-sm text-white/60">Lo que GymBrOS cobra por mes en planes activos.</p>
@@ -174,7 +174,7 @@ export default async function AdminHome() {
                 <Link
                   href={check.href}
                   className={`flex h-full items-center gap-4 rounded-2xl border p-4 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                    ok ? 'bg-card' : 'border-warning/50 bg-warning/5'
+                    ok ? 'bg-card' : 'border-warning/60 bg-card'
                   }`}
                 >
                   <span className="min-w-12 text-3xl font-black tabular-nums">{check.value}</span>

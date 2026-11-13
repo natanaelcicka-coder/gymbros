@@ -42,7 +42,7 @@ export function AdminNav() {
         {GROUPS.map((group) => (
           // En el celular el grupo "desaparece" (contents) y quedan todos los links en una sola fila.
           <div key={group.title} className="contents md:grid md:gap-1">
-            <h2 className="hidden px-3.5 text-[0.7rem] font-semibold uppercase tracking-[0.18em] text-white/40 md:block">
+            <h2 className="hidden px-3.5 text-[0.7rem] font-semibold uppercase tracking-[0.18em] text-white/60 md:block">
               {group.title}
             </h2>
             <ul className="contents md:grid md:gap-1">
