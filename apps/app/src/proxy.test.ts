@@ -41,8 +41,21 @@ describe('isPublic', () => {
     expect(isPublic('/api/internal/deliveries')).toBe(true);
   });
 
+  it('deja ver sin sesión el alta del dueño y las bienvenidas del QR y de la invitación', () => {
+    for (const path of ['/empezar', '/j/abc', '/i/abc']) expect(isPublic(path), path).toBe(true);
+  });
+
   it('no abre ninguna otra ruta', () => {
-    for (const path of ['/api', '/api/internal', '/api/internalx/deliveries', '/api/otra', '/panel', '/inicio']) {
+    for (const path of [
+      '/api',
+      '/api/internal',
+      '/api/internalx/deliveries',
+      '/api/otra',
+      '/panel',
+      '/inicio',
+      '/inbox',
+      '/jx',
+    ]) {
       expect(isPublic(path), path).toBe(false);
     }
   });

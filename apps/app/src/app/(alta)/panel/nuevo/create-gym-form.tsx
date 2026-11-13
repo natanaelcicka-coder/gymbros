@@ -1,16 +1,20 @@
 'use client';
 
-import { useActionState, useState } from 'react';
+import { useActionState, useRef, useState } from 'react';
 import { slugify } from '@gymbros/core';
 import { Button, Input, Label } from '@gymbros/ui';
+import { HandleStatus, useHandleCheck } from '@/components/gym-handle-status';
 import { createGymAction, type GymFormState } from '@/server/actions/gyms';
 
 const initial: GymFormState = {};
 
-export function CreateGymForm() {
+export function CreateGymForm({ defaults }: { defaults: { name: string; slug: string; branch: string } }) {
   const [state, action, pending] = useActionState(createGymAction, initial);
-  const [slug, setSlug] = useState('');
-  const [slugTouched, setSlugTouched] = useState(false);
+  const [slug, setSlug] = useState(defaults.slug || slugify(defaults.name));
+  // Si el @ ya vino elegido de /empezar, escribir el nombre no lo pisa.
+  const [slugTouched, setSlugTouched] = useState(Boolean(defaults.slug));
+  const slugRef = useRef<HTMLInputElement>(null);
+  const check = useHandleCheck(slug);
 
   return (
     <form action={action} className="grid gap-3">
@@ -21,6 +25,7 @@ export function CreateGymForm() {
           name="name"
           required
           maxLength={120}
+          defaultValue={defaults.name}
           onChange={(e) => {
             if (!slugTouched) setSlug(slugify(e.target.value));
           }}
@@ -30,24 +35,39 @@ export function CreateGymForm() {
       <div className="grid gap-1.5">
         <Label htmlFor="slug">Dirección en la app</Label>
         <Input
+          ref={slugRef}
           id="slug"
           name="slug"
           required
           value={slug}
+          aria-invalid={check.state === 'format' || check.state === 'taken' ? true : undefined}
+          aria-describedby="slug-hint slug-status"
           onChange={(e) => {
             setSlugTouched(true);
-            setSlug(e.target.value);
+            // La @ es parte de cómo se muestra, no del @usuario: si la escriben, no cuenta.
+            setSlug(e.target.value.replace(/^\s*@+/, ''));
           }}
           autoCapitalize="none"
           spellCheck={false}
         />
-        <p className="text-xs text-muted-foreground">Queda en la dirección de tu gimnasio. Después no se cambia.</p>
+        <p id="slug-hint" className="text-xs text-muted-foreground">
+          Es tu @usuario y queda en la dirección de tu gimnasio. Podés cambiarlo después (una vez cada 30 días).
+        </p>
+        <HandleStatus
+          id="slug-status"
+          {...check}
+          onPick={(s) => {
+            setSlugTouched(true);
+            setSlug(s);
+            slugRef.current?.focus();
+          }}
+        />
       </div>
 
       <div className="grid gap-1.5">
         <Label htmlFor="branchName">Primera sucursal</Label>
-        <Input id="branchName" name="branchName" required maxLength={80} defaultValue="Central" />
-        <p className="text-xs text-muted-foreground">Podés sumar más sucursales después, en Configuración.</p>
+        <Input id="branchName" name="branchName" required maxLength={80} defaultValue={defaults.branch} />
+        <p className="text-xs text-muted-foreground">Con el plan Max podés sumar más sedes después, en Configuración.</p>
       </div>
 
       {state.error && (

@@ -28,7 +28,13 @@ type Access = {
   writable: boolean;
 };
 
-type Plan = { code: string; name: string; max_active_members: number | null; monthly_price: string };
+type Plan = {
+  code: string;
+  name: string;
+  max_active_members: number | null;
+  max_branches: number | null;
+  monthly_price: string;
+};
 
 const STATUS: Record<string, string> = {
   trialing: 'En prueba',
@@ -59,7 +65,10 @@ export default async function GymPlanPage({ params }: { params: Promise<{ slug: 
       .select('plan_code, status, trial_ends_on, current_period_end, price_override')
       .eq('gym_id', gym.gym_id)
       .maybeSingle(),
-    supabase.from('saas_plans').select('code, name, max_active_members, monthly_price').order('sort_order'),
+    supabase
+      .from('saas_plans')
+      .select('code, name, max_active_members, max_branches, monthly_price')
+      .order('sort_order'),
     supabase
       .from('saas_invoices')
       .select('id, period_start, period_end, due_date, amount, voided_at')
@@ -154,6 +163,7 @@ export default async function GymPlanPage({ params }: { params: Promise<{ slug: 
               <TableRow>
                 <TableHead>Plan</TableHead>
                 <TableHead>Socios activos</TableHead>
+                <TableHead>Sedes</TableHead>
                 <TableHead>Precio por mes</TableHead>
               </TableRow>
             </TableHeader>
@@ -167,6 +177,7 @@ export default async function GymPlanPage({ params }: { params: Promise<{ slug: 
                     )}
                   </TableCell>
                   <TableCell>{item.max_active_members ?? 'Sin límite'}</TableCell>
+                  <TableCell>{item.max_branches ?? 'Varias'}</TableCell>
                   <TableCell>{formatMoney(item.monthly_price)}</TableCell>
                 </TableRow>
               ))}

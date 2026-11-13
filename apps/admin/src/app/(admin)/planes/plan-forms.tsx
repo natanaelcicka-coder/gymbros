@@ -1,7 +1,7 @@
 'use client';
 
 import { useActionState } from 'react';
-import { FEATURES } from '@/lib/plan-features';
+import { FEATURE_LABELS, FEATURES } from '@/lib/plan-features';
 import { saveFeaturesAction, savePlanAction, type PlanState } from '@/server/actions/plans';
 
 const initial: PlanState = {};
@@ -33,7 +33,7 @@ export function PlanForm({
         <input name="maxStaff" type="number" min={1} defaultValue={plan.max_staff ?? ''} className={field} />
       </label>
       <label className="grid gap-1 text-sm">
-        Sucursales
+        Sedes
         <input name="maxBranches" type="number" min={1} defaultValue={plan.max_branches ?? ''} className={field} />
       </label>
       <label className="grid gap-1 text-sm">
@@ -64,7 +64,7 @@ export function FeatureForm({ code, enabled }: { code: string; enabled: string[]
         {FEATURES.map((feature) => (
           <label key={feature} className="flex items-center gap-2 text-sm">
             <input type="checkbox" name="feature" value={feature} defaultChecked={enabled.includes(feature)} />
-            {feature}
+            {FEATURE_LABELS[feature]}
           </label>
         ))}
       </div>

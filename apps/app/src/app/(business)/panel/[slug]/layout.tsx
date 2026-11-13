@@ -12,6 +12,7 @@ const NAV: { href: string; label: string; roles: string[] }[] = [
   { href: '', label: 'Inicio', roles: ['owner', 'reception', 'trainer'] },
   { href: '/socios', label: 'Socios', roles: ['owner', 'reception', 'trainer'] },
   { href: '/solicitudes', label: 'Solicitudes', roles: ['owner', 'reception'] },
+  { href: '/sumar-socios', label: 'Sumar socios', roles: ['owner', 'reception'] },
   { href: '/cobros/registrar', label: 'Cobrar', roles: ['owner', 'reception'] },
   { href: '/morosos', label: 'Morosos', roles: ['owner', 'reception'] },
   { href: '/en-riesgo', label: 'En riesgo', roles: ['owner', 'reception'] },
@@ -55,7 +56,8 @@ export default async function GymLayout({
       </a>
 
       {/* Barra negra con la marca, como los bloques oscuros de la landing */}
-      <aside className="bg-[#0b0b0b] text-white md:sticky md:top-0 md:flex md:h-screen md:w-64 md:shrink-0 md:flex-col">
+      {/* print:hidden en el menú y la barra: al imprimir (el cartel del QR) sale solo el contenido. */}
+      <aside className="bg-[#0b0b0b] text-white print:hidden md:sticky md:top-0 md:flex md:h-screen md:w-64 md:shrink-0 md:flex-col">
         <div className="grid gap-4 px-4 pb-3 pt-4 md:px-6 md:pb-6 md:pt-7">
           <Link
             href={`/panel/${slug}`}
@@ -77,7 +79,7 @@ export default async function GymLayout({
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex flex-wrap items-center gap-3 border-b bg-background px-4 py-3 md:px-8">
+        <header className="flex flex-wrap items-center gap-3 border-b bg-background px-4 py-3 print:hidden md:px-8">
           {gyms.length > 1 && (
             <nav aria-label="Cambiar de gimnasio" className="flex flex-wrap gap-1.5 text-sm">
               {gyms.map((gym) => (
@@ -101,18 +103,20 @@ export default async function GymLayout({
         </header>
 
         {!writable && (
-          <p className="border-b border-destructive/40 bg-destructive/10 px-4 py-3 text-sm md:px-8" role="status">
+          <p
+            className="border-b border-destructive/40 bg-destructive/10 px-4 py-3 text-sm print:hidden md:px-8"
+            role="status"
+          >
             <strong>Tu gimnasio está suspendido en GymBrOS.</strong> Podés ver y exportar tus datos, pero no cargar
             cambios. Escribinos a {SUPPORT_EMAIL}.
           </p>
         )}
 
         {/* min-w-0: sin esto, una tabla ancha estira toda la página en el celular en vez de deslizarse. */}
-        <main id="contenido" className="mx-auto w-full min-w-0 max-w-6xl flex-1 p-4 md:p-8">
+        <main id="contenido" className="mx-auto w-full min-w-0 max-w-6xl flex-1 p-4 print:p-0 md:p-8">
           {children}
         </main>
       </div>
     </div>
   );
 }
-

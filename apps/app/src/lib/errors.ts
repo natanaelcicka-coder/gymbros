@@ -33,7 +33,8 @@ export const ERROR_MESSAGES: Record<string, string> = {
   HAS_ACTIVE_MEMBERSHIP: 'El socio tiene planes activos. Dalos de baja antes de archivarlo.',
   LAST_OWNER: 'El gimnasio tiene que tener al menos un dueño.',
   STAFF_LIMIT_REACHED: 'Llegaste al límite de personas del equipo de tu plan.',
-  BRANCH_LIMIT_REACHED: 'Llegaste al límite de sucursales de tu plan.',
+  BRANCH_LIMIT_REACHED: 'Llegaste al límite de sedes de tu plan.',
+  BRANCHES_NOT_IN_PLAN: 'Las sedes están en el plan Max. Mirá Plan GymBrOS para cambiarte.',
   FEATURE_NOT_IN_PLAN: 'Tu plan no incluye esta función.',
   EMAIL_MISMATCH: 'Esta invitación es para otro email. Ingresá con la cuenta a la que te invitaron.',
 };

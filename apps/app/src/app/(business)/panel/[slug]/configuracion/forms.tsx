@@ -203,7 +203,7 @@ export function CreateBranchForm({ gymId, slug }: { gymId: string; slug: string 
       <input type="hidden" name="gymId" value={gymId} />
       <input type="hidden" name="slug" value={slug} />
       <div className="grid gap-1.5">
-        <Label htmlFor="branch-name">Nueva sucursal</Label>
+        <Label htmlFor="branch-name">Nueva sede</Label>
         <Input id="branch-name" name="name" required maxLength={80} />
       </div>
       <div className="grid gap-1.5">
@@ -212,7 +212,7 @@ export function CreateBranchForm({ gymId, slug }: { gymId: string; slug: string 
       </div>
       <Feedback state={state} />
       <Button type="submit" variant="outline" disabled={pending}>
-        {pending ? 'Creando…' : 'Agregar sucursal'}
+        {pending ? 'Creando…' : 'Agregar sede'}
       </Button>
     </form>
   );
@@ -246,7 +246,7 @@ export function BranchForm({
       </label>
       <Feedback state={state} />
       <Button type="submit" variant="outline" className="w-fit" disabled={pending}>
-        {pending ? 'Guardando…' : 'Guardar sucursal'}
+        {pending ? 'Guardando…' : 'Guardar sede'}
       </Button>
     </form>
   );

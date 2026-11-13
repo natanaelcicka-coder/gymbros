@@ -14,7 +14,7 @@ const TABS = [
   { id: 'datos', label: 'Datos' },
   { id: 'pagos', label: 'Cómo pagan tus socios' },
   { id: 'cuotas', label: 'Cuotas y recargos' },
-  { id: 'sucursales', label: 'Sucursales' },
+  { id: 'sucursales', label: 'Sedes' },
   { id: 'publico', label: 'Perfil público' },
 ] as const;
 
@@ -44,7 +44,7 @@ export default async function SettingsPage({
   if (!gym || gym.role !== 'owner') notFound();
 
   const supabase = await createClient();
-  const [gymRow, settings, branches] = await Promise.all([
+  const [gymRow, settings, branches, subscription] = await Promise.all([
     supabase
       .from('gyms')
       .select('id, name, payment_instructions, city, logo_path, listed, join_from_search, slug_changed_at')
@@ -52,8 +52,21 @@ export default async function SettingsPage({
       .single(),
     supabase.from('gym_settings').select('*').eq('gym_id', gym.gym_id).single(),
     supabase.from('gym_branches').select('id, name, address, active').eq('gym_id', gym.gym_id).order('name'),
+    supabase.from('gym_saas_subscriptions').select('plan_code').eq('gym_id', gym.gym_id).maybeSingle(),
   ]);
   if (!gymRow.data || !settings.data) notFound();
+
+  // Las sedes adicionales son del plan Max: sin la función no ofrecemos el alta (la RPC igual la frena).
+  const multiBranch =
+    tab === 'sucursales' && subscription.data
+      ? await supabase
+          .from('saas_plan_features')
+          .select('enabled')
+          .eq('plan_code', subscription.data.plan_code)
+          .eq('feature', 'multi_branch')
+          .maybeSingle()
+      : null;
+  const canAddBranch = multiBranch?.data?.enabled === true;
 
   return (
     <div className="grid gap-6">
@@ -119,7 +132,16 @@ export default async function SettingsPage({
               <BranchForm key={branch.id} branch={branch} slug={slug} />
             ))}
           </div>
-          <CreateBranchForm gymId={gymRow.data.id} slug={slug} />
+          {canAddBranch ? (
+            <CreateBranchForm gymId={gymRow.data.id} slug={slug} />
+          ) : (
+            <p className="max-w-md rounded-lg border p-3 text-sm">
+              Las sedes adicionales están en el plan Max.{' '}
+              <Link className="underline" href={`/panel/${slug}/plan-gymbros`}>
+                Mirá Plan GymBrOS
+              </Link>
+            </p>
+          )}
         </section>
       )}
 

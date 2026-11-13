@@ -15,16 +15,23 @@ export default async function GymHomePage({ params }: { params: Promise<{ slug: 
 
   const supabase = await createClient();
   const count = { count: 'exact', head: true } as const;
-  const [plans, members, info, checkins] = await Promise.all([
+  const [plans, members, info, checkins, joinRequests, linkedMembers] = await Promise.all([
     supabase.from('gym_plans').select('id', count).eq('gym_id', gym.gym_id),
     supabase.from('gym_members').select('id', count).eq('gym_id', gym.gym_id),
     supabase.from('gyms').select('payment_instructions').eq('id', gym.gym_id).maybeSingle(),
     supabase.from('checkins').select('id', count).eq('gym_id', gym.gym_id),
+    supabase.from('gym_join_requests').select('id', count).eq('gym_id', gym.gym_id),
+    supabase.from('gym_members').select('id', count).eq('gym_id', gym.gym_id).not('user_id', 'is', null),
   ]);
 
   const steps = [
     { label: 'Crear tu primer plan (mensual, semanal o por días).', href: '/planes', done: (plans.count ?? 0) > 0 },
     { label: 'Cargar socios de a uno o con una planilla.', href: '/socios', done: (members.count ?? 0) > 0 },
+    {
+      label: 'Invitá a tus socios con el QR o por WhatsApp.',
+      href: '/sumar-socios',
+      done: (joinRequests.count ?? 0) > 0 || (linkedMembers.count ?? 0) > 0,
+    },
     {
       label: 'Contar cómo te pagan: alias o CBU.',
       href: '/configuracion',

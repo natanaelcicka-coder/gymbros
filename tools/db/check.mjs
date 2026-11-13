@@ -784,9 +784,11 @@ ok((await as(U.ownerA, 'aal2', `select public.update_gym_settings($1,7,5,14,'per
 const st = (await db.query(`select grace_days, late_fee_type, late_fee_value, invoice_lead_days from public.gym_settings where gym_id=$1`, [gA])).rows[0];
 ok(st.grace_days === 7 && st.late_fee_type === 'percent' && Number(st.late_fee_value) === 10 && st.invoice_lead_days === 14, 'guardó los ajustes');
 
-await db.query(`update public.saas_plan_features set enabled=false where feature='multi_branch'`);
-ok((await err(() => as(U.ownerA, 'aal2', `select public.create_branch($1,'Sucursal 2',null)`, [gA])))?.includes('FEATURE_NOT_IN_PLAN'), 'segunda sucursal exige la función del plan');
-await db.query(`update public.saas_plan_features set enabled=true where feature='multi_branch'`);
+// Sedes solo en Max (20261121000003): el gimnasio A ya está en Max desde los escenarios de cuotas.
+ok((await db.query(`select plan_code from public.gym_saas_subscriptions where gym_id=$1`, [gA])).rows[0].plan_code === 'max', 'A está en Max para crear sedes');
+await db.query(`update public.gym_saas_subscriptions set plan_code='plus' where gym_id=$1`, [gA]);
+ok((await err(() => as(U.ownerA, 'aal2', `select public.create_branch($1,'Sucursal 2',null)`, [gA])))?.includes('BRANCHES_NOT_IN_PLAN'), 'segunda sede exige el plan Max');
+await db.query(`update public.gym_saas_subscriptions set plan_code='max' where gym_id=$1`, [gA]);
 await db.query(`update public.saas_plans set max_branches=1 where code = (select plan_code from public.gym_saas_subscriptions where gym_id=$1)`, [gA]);
 ok((await err(() => as(U.ownerA, 'aal2', `select public.create_branch($1,'Sucursal 2',null)`, [gA])))?.includes('BRANCH_LIMIT_REACHED'), 'límite de sucursales del plan');
 await db.query(`update public.saas_plans set max_branches=null where code = (select plan_code from public.gym_saas_subscriptions where gym_id=$1)`, [gA]);

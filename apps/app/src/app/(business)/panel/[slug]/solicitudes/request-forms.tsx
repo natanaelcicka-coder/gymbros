@@ -2,39 +2,10 @@
 
 import { useActionState } from 'react';
 import { Button } from '@gymbros/ui';
-import { createJoinLinkAction, resolveJoinRequestAction, type InviteState } from '@/server/actions/invites';
+import { resolveJoinRequestAction, type InviteState } from '@/server/actions/invites';
 import type { Suggestion } from './suggestions';
 
 const initial: InviteState = {};
-
-/** QR imprimible del gimnasio (T17). */
-export function GymJoinQr({ gymId, slug }: { gymId: string; slug: string }) {
-  const [state, action, pending] = useActionState(createJoinLinkAction, initial);
-  return (
-    <div className="grid gap-2">
-      <form action={action} className="w-fit">
-        <input type="hidden" name="gymId" value={gymId} />
-        <input type="hidden" name="slug" value={slug} />
-        <Button type="submit" variant="outline" disabled={pending}>
-          {pending ? 'Generando…' : 'Generar QR del gimnasio'}
-        </Button>
-      </form>
-      {state.error && (
-        <p role="alert" className="text-sm text-destructive">
-          {state.error}
-        </p>
-      )}
-      {state.ok && state.qr && (
-        <div className="grid gap-1">
-          <p className="text-sm">Imprimilo y pegalo en la recepción. El anterior deja de funcionar.</p>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={state.qr} alt="QR del gimnasio" width={260} height={260} />
-          <code className="break-all font-mono text-xs">{state.path}</code>
-        </div>
-      )}
-    </div>
-  );
-}
 
 export function JoinRequestRow({
   gymId,

@@ -144,7 +144,7 @@ export default async function Home() {
             <Highlight text={c.hero.lead} />
           </p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-            <Link href={appHref('/signup?next=/panel/nuevo')} className={`${BTN} ${LIME} hover:bg-[#d6f55c]`}>
+            <Link href={appHref('/empezar')} className={`${BTN} ${LIME} hover:bg-[#d6f55c]`}>
               {c.hero.primaryCta} <ArrowRight aria-hidden className="size-4" />
             </Link>
             <Link href={appHref('/buscar')} className={`${BTN} bg-white/10 text-white backdrop-blur hover:bg-white/20`}>
@@ -210,7 +210,7 @@ export default async function Home() {
             <p className="leading-relaxed text-white/75">
               <Highlight text={c.dark.text} />
             </p>
-            <Link href={appHref('/signup?next=/panel/nuevo')} className={`${BTN} ${LIME} w-fit hover:bg-[#d6f55c]`}>
+            <Link href={appHref('/empezar')} className={`${BTN} ${LIME} w-fit hover:bg-[#d6f55c]`}>
               {c.dark.cta} <ArrowRight aria-hidden className="size-4" />
             </Link>
           </div>
@@ -316,7 +316,7 @@ export default async function Home() {
                   <Users aria-hidden className="size-4" /> {p.members}
                 </p>
                 <Link
-                  href={appHref('/signup?next=/panel/nuevo')}
+                  href={appHref('/empezar')}
                   className={`${BTN} bg-[#0b0b0b] text-white hover:bg-[#2a2a2a]`}
                 >
                   Elegir {p.name}
@@ -365,7 +365,7 @@ export default async function Home() {
               <Highlight text={c.closing.text} />
             </p>
             <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-              <Link href={appHref('/signup?next=/panel/nuevo')} className={`${BTN} ${LIME} hover:bg-[#d6f55c]`}>
+              <Link href={appHref('/empezar')} className={`${BTN} ${LIME} hover:bg-[#d6f55c]`}>
                 {c.closing.primaryCta} <ArrowRight aria-hidden className="size-4" />
               </Link>
               <Link href={appHref('/login')} className={`${BTN} border border-white/25 text-white hover:bg-white/10`}>

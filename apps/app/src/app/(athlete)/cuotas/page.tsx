@@ -1,43 +1,53 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { formatDate, formatMoney, invoiceStatusLabel } from '@gymbros/core';
-import { getMyGyms } from '@/server/athlete';
+import { GymBar } from '@/components/gym-bar';
+import { getActiveGym } from '@/server/active-gym';
 
 export const metadata: Metadata = { title: 'Mis cuotas' };
 
 export default async function InvoicesPage() {
-  const gyms = await getMyGyms();
-  const rows = gyms.flatMap((gym) =>
-    gym.invoices.map((invoice) => ({ ...invoice, gym_name: gym.gym_name, slug: gym.slug })),
-  );
-  rows.sort((a, b) => (a.due_date < b.due_date ? 1 : -1));
+  const { gyms, active } = await getActiveGym();
+  // El gimnasio activo primero: es el que la persona vino a mirar.
+  const ordered = active ? [active, ...gyms.filter((gym) => gym.gym_id !== active.gym_id)] : gyms;
 
   return (
-    <main className="mx-auto flex w-full max-w-md flex-col gap-4 p-6">
-      <div className="grid gap-1">
-        <Link className="text-sm underline" href="/inicio">
-          ← Inicio
-        </Link>
-        <h1 className="text-2xl font-semibold">Mis cuotas</h1>
-      </div>
+    <>
+      {active && <GymBar gyms={gyms} active={active} next="/cuotas" />}
+      <main className="mx-auto flex w-full max-w-md flex-col gap-6 p-6">
+        <div className="grid gap-1">
+          <Link className="flex min-h-11 w-fit items-center text-sm underline" href="/inicio">
+            ← Inicio
+          </Link>
+          <h1 className="text-2xl font-semibold">Mis cuotas</h1>
+        </div>
 
-      {rows.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Todavía no tenés cuotas.</p>
-      ) : (
-        <ul className="grid gap-2 text-sm">
-          {rows.map((invoice) => (
-            <li key={invoice.invoice_id} className="grid gap-1 rounded-lg border p-3">
-              <span className="font-medium">{invoice.gym_name}</span>
-              <span>
-                Vence {formatDate(invoice.due_date)} · {formatMoney(invoice.balance)}{' '}
-                <span className="text-muted-foreground">
-                  ({invoiceStatusLabel(invoice.status)})
-                </span>
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </main>
+        {ordered.every((gym) => gym.invoices.length === 0) ? (
+          <p className="text-sm text-muted-foreground">Todavía no tenés cuotas.</p>
+        ) : (
+          ordered.map((gym) => (
+            <section key={gym.gym_member_id} aria-labelledby={`cuotas-${gym.gym_member_id}`} className="grid gap-2">
+              <h2 id={`cuotas-${gym.gym_member_id}`} className="text-lg font-semibold">
+                {gym.gym_name}
+              </h2>
+              {gym.invoices.length === 0 ? (
+                <p className="text-sm text-muted-foreground">Todavía no tenés cuotas en este gimnasio.</p>
+              ) : (
+                <ul className="grid gap-2 text-sm">
+                  {[...gym.invoices]
+                    .sort((a, b) => (a.due_date < b.due_date ? 1 : -1))
+                    .map((invoice) => (
+                      <li key={invoice.invoice_id} className="rounded-lg border p-3">
+                        Vence {formatDate(invoice.due_date)} · {formatMoney(invoice.balance)}{' '}
+                        <span className="text-muted-foreground">({invoiceStatusLabel(invoice.status)})</span>
+                      </li>
+                    ))}
+                </ul>
+              )}
+            </section>
+          ))
+        )}
+      </main>
+    </>
   );
 }

@@ -5,17 +5,24 @@ import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
 import { toUserError } from '@/lib/errors';
+import { appUrl, inviteShareText, whatsappShareUrl } from '@/lib/share';
 import { qrDataUrl } from '@/server/qr';
 
-export type InviteState = { error?: string; ok?: boolean; path?: string; qr?: string };
+export type InviteState = {
+  error?: string;
+  ok?: boolean;
+  path?: string;
+  qr?: string;
+  whatsapp?: string;
+  emailed?: boolean;
+};
 
 const field = (formData: FormData, key: string) =>
   typeof formData.get(key) === 'string' ? String(formData.get(key)) : '';
 // Los tokens de invitación son opacos: solo se corta lo que no puede ser uno.
 const tokenSchema = z.string().regex(/^[A-Za-z0-9_-]{16,128}$/);
-const base = () => (process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000').replace(/\/$/, '');
 
-/** Invitación personal desde la ficha: devuelve el link /i/<token> y su QR. */
+/** Invitación personal desde la ficha: link /i/<token>, QR y WhatsApp. Si la ficha tiene email, la RPC lo encola. */
 export async function createMemberInviteAction(_prev: InviteState, formData: FormData): Promise<InviteState> {
   const parsed = z
     .object({ gymId: z.uuid(), memberId: z.uuid() })
@@ -29,22 +36,34 @@ export async function createMemberInviteAction(_prev: InviteState, formData: For
   });
   if (error) return { error: toUserError(error).message };
 
+  const [gym, member] = await Promise.all([
+    supabase.from('gyms').select('name').eq('id', parsed.data.gymId).maybeSingle(),
+    supabase.from('gym_members').select('email_hint').eq('id', parsed.data.memberId).maybeSingle(),
+  ]);
   const path = `/i/${token}`;
-  return { ok: true, path: `${base()}${path}`, qr: await qrDataUrl(path) };
+  const url = appUrl(path);
+  return {
+    ok: true,
+    path: url,
+    qr: await qrDataUrl(path),
+    whatsapp: whatsappShareUrl(inviteShareText(gym.data?.name ?? 'Tu gimnasio', url)),
+    emailed: Boolean(member.data?.email_hint),
+  };
 }
 
-/** Link y QR del gimnasio para el cartel de la pared. */
+/** Genera (o regenera) el QR del gimnasio. La página de Sumar socios lo vuelve a leer con get_join_link. */
 export async function createJoinLinkAction(_prev: InviteState, formData: FormData): Promise<InviteState> {
-  const parsed = z.object({ gymId: z.uuid() }).safeParse({ gymId: field(formData, 'gymId') });
+  const parsed = z
+    .object({ gymId: z.uuid(), slug: z.string().regex(/^[a-z0-9-]{3,40}$/) })
+    .safeParse({ gymId: field(formData, 'gymId'), slug: field(formData, 'slug') });
   if (!parsed.success) return { error: 'No pudimos identificar el gimnasio.' };
 
   const supabase = await createClient();
-  const { data: token, error } = await supabase.rpc('create_join_link', { p_gym_id: parsed.data.gymId });
+  const { error } = await supabase.rpc('create_join_link', { p_gym_id: parsed.data.gymId });
   if (error) return { error: toUserError(error).message };
 
-  const path = `/j/${token}`;
-  revalidatePath(`/panel/${field(formData, 'slug')}/solicitudes`);
-  return { ok: true, path: `${base()}${path}`, qr: await qrDataUrl(path) };
+  revalidatePath(`/panel/${parsed.data.slug}/sumar-socios`);
+  return { ok: true };
 }
 
 export async function requestJoinAction(_prev: InviteState, formData: FormData): Promise<InviteState> {
