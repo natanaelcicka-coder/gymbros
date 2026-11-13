@@ -7,7 +7,19 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 
 // /api/internal/ no lleva cookies (lo llama pg_cron): cada ruta de ahí valida su propio CRON_SECRET.
-const PUBLIC_PREFIXES = ['/login', '/signup', '/forgot-password', '/auth/', '/legal/', '/monitoring', '/api/internal/'];
+// /empezar: alta del dueño (nombre del gimnasio antes de la cuenta). /j/ e /i/: bienvenida del QR y de la invitación para quien no tiene cuenta.
+const PUBLIC_PREFIXES = [
+  '/login',
+  '/signup',
+  '/empezar',
+  '/j/',
+  '/i/',
+  '/forgot-password',
+  '/auth/',
+  '/legal/',
+  '/monitoring',
+  '/api/internal/',
+];
 
 export function isPublic(path: string) {
   return path === '/' || PUBLIC_PREFIXES.some((p) => path === p || path.startsWith(p.endsWith('/') ? p : p + '/'));

@@ -1,9 +1,14 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { cookies } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
 import { formatDate, formatMoney, invoiceStatusLabel } from '@gymbros/core';
 import { createClient } from '@/lib/supabase/server';
+import { ACTIVE_GYM_COOKIE } from '@/lib/active-gym';
+import { GymBar } from '@/components/gym-bar';
 import { MemberCard } from '@/components/member-card';
+import { RememberActiveGym } from '@/components/remember-active-gym';
+import { RenewInfo } from '@/components/renew-info';
 import { getMyGyms } from '@/server/athlete';
 import { getMyMemberCard } from '@/server/member-card';
 
@@ -19,54 +24,52 @@ export default async function GymPage({ params }: { params: Promise<{ slug: stri
     if (current) redirect(`/g/${current as unknown as string}`);
     notFound();
   }
-  const card = await getMyMemberCard(gym.gym_id);
+  const [card, store] = await Promise.all([getMyMemberCard(gym.gym_id), cookies()]);
 
   return (
-    <main className="mx-auto flex w-full max-w-md flex-col gap-8 px-5 py-8">
-      <div className="grid gap-3">
-        <Link className="w-fit text-sm text-muted-foreground underline-offset-4 hover:underline" href="/inicio">
-          ← Inicio
-        </Link>
-        <h1 className="text-2xl font-semibold">{gym.gym_name}</h1>
-      </div>
+    <>
+      {/* Entrar por el link de un gimnasio lo deja como el activo. Al cambiar desde acá, se vuelve al inicio. */}
+      {store.get(ACTIVE_GYM_COOKIE)?.value !== gym.gym_id && <RememberActiveGym gymId={gym.gym_id} />}
+      <GymBar gyms={gyms} active={gym} next="/inicio" />
+      <main className="mx-auto flex w-full max-w-md flex-col gap-8 px-5 py-8">
+        <div className="grid gap-3">
+          <Link className="flex min-h-11 w-fit items-center text-sm text-muted-foreground underline-offset-4 hover:underline" href="/inicio">
+            ← Inicio
+          </Link>
+          <h1 className="text-2xl font-semibold">{gym.gym_name}</h1>
+        </div>
 
-      {card && <MemberCard card={card} />}
+        {card && <MemberCard card={card} />}
 
-      <section className="grid gap-3">
-        <h2 className="text-lg font-semibold">Cuotas</h2>
-        {gym.invoices.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Todavía no tenés cuotas.</p>
-        ) : (
-          <ul className="grid rounded-2xl border bg-card px-5 text-sm">
-            {gym.invoices.map((invoice) => (
-              <li key={invoice.invoice_id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b py-3.5 last:border-b-0">
-                <span>
-                  {formatDate(invoice.period_start)} → {formatDate(invoice.due_date)}
-                </span>
-                <span>
-                  {formatMoney(invoice.amount)}
-                  {Number(invoice.balance) > 0 && Number(invoice.balance) !== Number(invoice.amount) && (
-                    <span className="ml-2 text-muted-foreground">saldo {formatMoney(invoice.balance)}</span>
-                  )}
-                  <span className="ml-2 text-muted-foreground">{invoiceStatusLabel(invoice.status)}</span>
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+        <section className="grid gap-3">
+          <h2 className="text-lg font-semibold">Cuotas</h2>
+          {gym.invoices.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Todavía no tenés cuotas.</p>
+          ) : (
+            <ul className="grid rounded-2xl border bg-card px-5 text-sm">
+              {gym.invoices.map((invoice) => (
+                <li key={invoice.invoice_id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b py-3.5 last:border-b-0">
+                  <span>
+                    {formatDate(invoice.period_start)} → {formatDate(invoice.due_date)}
+                  </span>
+                  <span>
+                    {formatMoney(invoice.amount)}
+                    {Number(invoice.balance) > 0 && Number(invoice.balance) !== Number(invoice.amount) && (
+                      <span className="ml-2 text-muted-foreground">saldo {formatMoney(invoice.balance)}</span>
+                    )}
+                    <span className="ml-2 text-muted-foreground">{invoiceStatusLabel(invoice.status)}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
 
-      <section className="grid gap-3">
-        <h2 className="text-lg font-semibold">Cómo pagar</h2>
-        {gym.payment_instructions ? (
-          <p className="whitespace-pre-wrap rounded-2xl border bg-card px-5 py-4 text-sm leading-relaxed">{gym.payment_instructions}</p>
-        ) : (
-          <p className="text-sm text-muted-foreground">El gimnasio todavía no cargó cómo se paga.</p>
-        )}
-        <p className="text-xs leading-relaxed text-muted-foreground">
-          Los cobros los hace el gimnasio: cuando pagues, la recepción registra el pago y se actualiza acá.
-        </p>
-      </section>
-    </main>
+        <section className="grid gap-3">
+          <h2 className="text-lg font-semibold">Cómo renovar</h2>
+          <RenewInfo instructions={gym.payment_instructions} />
+        </section>
+      </main>
+    </>
   );
 }

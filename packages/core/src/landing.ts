@@ -169,14 +169,14 @@ export const LANDING_DEFAULT: LandingContent = {
   },
   pricing: {
     title: 'Un plan para cada tamaño',
-    lead: '*Todas las funciones* en todos los planes. Solo cambia cuántos socios activos tenés.',
+    lead: 'Todos los planes traen cuotas, check-in y avisos. Cambia cuántos socios activos tenés, y *varias sedes* van en Max.',
     note: 'Precios en pesos argentinos.',
     // Los del seed (05/11/2026): se reemplazan por los de la base la primera vez que se publica.
     plans: [
       { name: 'Free', price: '$ 0', members: 'Hasta 10 socios activos' },
       { name: 'Estándar', price: '$ 50.000', members: 'Hasta 100 socios activos' },
       { name: 'Plus', price: '$ 100.000', members: 'Hasta 599 socios activos' },
-      { name: 'Max', price: '$ 130.000', members: 'Socios sin límite' },
+      { name: 'Max', price: '$ 130.000', members: 'Socios sin límite · Varias sedes' },
     ],
   },
   security: [
@@ -215,7 +215,12 @@ export function sniffImage(bytes: Uint8Array): 'jpg' | 'png' | 'webp' | null {
 }
 
 /** Precio de un plan SaaS como se muestra en la landing: "$ 50.000". */
-export function landingPlan(plan: { name: string; monthly_price: string | number; max_active_members: number | null }) {
+export function landingPlan(plan: {
+  name: string;
+  monthly_price: string | number;
+  max_active_members: number | null;
+  max_branches?: number | null;
+}) {
   const price = new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 }).format(
     Number(plan.monthly_price),
   );
@@ -223,5 +228,7 @@ export function landingPlan(plan: { name: string; monthly_price: string | number
     plan.max_active_members === null
       ? 'Socios sin límite'
       : `Hasta ${plan.max_active_members.toLocaleString('es-AR')} socios activos`;
-  return { name: plan.name, price, members };
+  // null es "sin tope" (Max); undefined es que no vino el dato y no prometemos nada.
+  const branches = plan.max_branches === null ? ' · Varias sedes' : '';
+  return { name: plan.name, price, members: members + branches };
 }

@@ -61,7 +61,7 @@ test('el panel se usa con teclado', async ({ page }) => {
 
   // Con Tab se llega a "Socios" en el menú y Enter navega.
   await page.goto(`${APP}/panel/${owner.slug}`);
-  const socios = page.getByRole('navigation', { name: 'Secciones' }).getByRole('link', { name: 'Socios' });
+  const socios = page.getByRole('navigation', { name: 'Secciones' }).getByRole('link', { name: 'Socios', exact: true });
   for (let i = 0; i < 30 && !(await socios.evaluate((el) => el === document.activeElement)); i++)
     await page.keyboard.press('Tab');
   await expect(socios).toBeFocused();

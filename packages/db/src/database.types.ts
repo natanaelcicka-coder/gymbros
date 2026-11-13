@@ -183,6 +183,7 @@ export type Database = {
         created_by: string;
         created_at: string;
         revoked_at: string | null;
+        token: string | null;
         };
         Insert: {
         id?: string;
@@ -192,6 +193,7 @@ export type Database = {
         created_by?: string;
         created_at?: string;
         revoked_at?: string | null;
+        token?: string | null;
         };
         Update: {
         id?: string;
@@ -201,6 +203,7 @@ export type Database = {
         created_by?: string;
         created_at?: string;
         revoked_at?: string | null;
+        token?: string | null;
         };
         Relationships: [];
       };
@@ -1875,6 +1878,13 @@ export type Database = {
         };
         Returns: Json;
       };
+      check_gym_handle: {
+        Args: {
+          p_slug: string;
+          p_city?: string;
+        };
+        Returns: Json;
+      };
       checkin_by_qr: {
         Args: {
           p_token: string;
@@ -1988,6 +1998,12 @@ export type Database = {
         };
         Returns: Json;
       };
+      get_join_link: {
+        Args: {
+          p_gym_id: string;
+        };
+        Returns: Json;
+      };
       get_medical_file_path: {
         Args: {
           p_gym_id: string;
@@ -2077,6 +2093,12 @@ export type Database = {
         Returns: Json;
       };
       preview_join_link: {
+        Args: {
+          p_token: string;
+        };
+        Returns: Json;
+      };
+      preview_member_invite: {
         Args: {
           p_token: string;
         };

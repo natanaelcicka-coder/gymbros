@@ -47,5 +47,11 @@ describe('landing', () => {
     expect(landingPlan({ name: 'Max', monthly_price: '0', max_active_members: null }).members).toBe(
       'Socios sin límite',
     );
+    expect(landingPlan({ name: 'Max', monthly_price: '0', max_active_members: null, max_branches: null }).members).toBe(
+      'Socios sin límite · Varias sedes',
+    );
+    expect(landingPlan({ name: 'Plus', monthly_price: '0', max_active_members: 599, max_branches: 1 }).members).toBe(
+      'Hasta 599 socios activos',
+    );
   });
 });

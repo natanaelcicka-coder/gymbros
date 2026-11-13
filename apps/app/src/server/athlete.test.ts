@@ -10,6 +10,7 @@ const getWorkspaces = vi.fn();
 vi.mock('server-only', () => ({}));
 vi.mock('@/lib/supabase/server', () => ({ createClient: async () => ({ from: query }) }));
 vi.mock('@/server/workspaces', () => ({ getWorkspaces }));
+vi.mock('@/lib/gym-logo', () => ({ gymLogoUrl: (path: string | null) => (path ? `logo/${path}` : null) }));
 
 const { getMyGyms } = await import('./athlete');
 
@@ -18,13 +19,14 @@ const membership = { gym_id: 'g', gym_name: 'Gym', slug: 'gym', gym_member_id: '
 describe('getMyGyms', () => {
   beforeEach(() => {
     getWorkspaces.mockResolvedValue({ memberships: [membership] });
-    results.gyms = { data: [{ id: 'g', name: 'Gym', slug: 'gym', payment_instructions: 'Alias' }], error: null };
+    results.gyms = { data: [{ id: 'g', name: 'Gym', slug: 'gym', logo_path: 'g.jpg', payment_instructions: 'Alias' }], error: null };
     results.invoice_balances = { data: [{ invoice_id: 'i', gym_member_id: 'm', status: 'open' }], error: null };
   });
 
   it('arma los gimnasios con sus cuotas', async () => {
     const [gym] = await getMyGyms();
     expect(gym?.payment_instructions).toBe('Alias');
+    expect(gym?.logo_url).toBe('logo/g.jpg');
     expect(gym?.invoices).toHaveLength(1);
   });
 

@@ -59,6 +59,9 @@ export async function signUp(_prev: AuthState, formData: FormData): Promise<Auth
     ...parsed.data,
     options: {
       emailRedirectTo: `${appUrl()}/auth/confirm?next=${encodeURIComponent(next)}`,
+      // Queda en raw_user_meta_data para el embudo del Admin (quién vino a crear un gimnasio y no
+      // lo creó). Lo puede editar el propio usuario: nunca sirve para dar permisos.
+      data: next.startsWith('/panel/nuevo') ? { intent: 'owner' } : undefined,
     },
   });
   if (error && error.status !== 422) return { error: SIGNUP_NOTICE };

@@ -42,10 +42,10 @@ test('dueño de punta a punta y socio con check-in por QR', async ({ browser }: 
   const tablet = await tabletContext.newPage();
   const ownerEmail = `${unique('dueno')}@gymbros.test`;
 
-  // Landing → "Soy dueño" lleva al alta con destino al gimnasio nuevo.
+  // Landing → "Soy dueño" lleva a /empezar (primero el gimnasio, después la cuenta).
   await tablet.goto(APP);
   await expectAccessible(tablet, 'landing');
-  await expect(tablet.locator('a[href="/signup?next=/panel/nuevo"]').first()).toBeVisible();
+  await expect(tablet.locator('a[href="/empezar"]').first()).toBeVisible();
 
   await signUp(tablet, ownerEmail, '/panel/nuevo', 'Dueña E2E');
 
@@ -65,7 +65,7 @@ test('dueño de punta a punta y socio con check-in por QR', async ({ browser }: 
   await tablet.getByLabel('Primera sucursal').fill('Central');
   await tablet.getByRole('button', { name: /crear/i }).click();
   await tablet.waitForURL(`${APP}/panel/${slug}`);
-  await expect(tablet.getByText('Pendiente')).toHaveCount(4);
+  await expect(tablet.getByText('Pendiente')).toHaveCount(5);
   await expectAccessible(tablet, 'primeros pasos');
 
   // Plan.
@@ -118,11 +118,21 @@ test('dueño de punta a punta y socio con check-in por QR', async ({ browser }: 
 
   // Ve su cuota, pagada.
   await phone.goto(`${APP}/cuotas`);
-  await expect(phone.getByRole('listitem').filter({ hasText: 'Gimnasio E2E' })).toContainText('(pagada)');
+  await expect(phone.getByRole('region', { name: 'Gimnasio E2E' }).getByRole('listitem')).toContainText('(pagada)');
   await expectAccessible(phone, 'cuotas del socio');
+  // Portal: el gimnasio activo siempre a la vista y las tres acciones.
   await phone.goto(`${APP}/inicio`);
-  await expect(phone.getByText('Gimnasio E2E')).toBeVisible();
+  await expect(phone.getByRole('banner')).toContainText('Gimnasio E2E');
+  await expect(phone.getByRole('link', { name: /Mostrar carnet/ })).toBeVisible();
+  await expect(phone.getByRole('link', { name: /¿Cuándo vence\?/ })).toBeVisible();
+  await expect(phone.getByRole('link', { name: /Cómo renovar/ })).toBeVisible();
+  await expect(phone.getByRole('region', { name: '¿Cuándo vence?' })).toContainText('No tenés cuotas pendientes.');
   await expectAccessible(phone, 'inicio del socio');
+  await phone.getByRole('link', { name: /Mostrar carnet/ }).click();
+  await expect(phone).toHaveURL(/\/carnet$/);
+  await expect(phone.getByRole('banner')).toContainText('Gimnasio E2E');
+  await expect(phone.getByRole('article', { name: /Carnet de Martina Gómez en Gimnasio E2E/ })).toBeVisible();
+  await expectAccessible(phone, 'carnet del socio');
 
   // Check-in: la tablet muestra el QR; el socio abre el link que trae ese QR.
   await tablet.goto(`${APP}/panel/${slug}/checkin`);

@@ -82,13 +82,15 @@ select is(
      and has_table_privilege('anon', c.oid, 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER')),
   null, 'anon no tiene privilegios en tablas ni vistas de public');
 
--- 4d. anon no ejecuta ninguna función de public ni de private.
+-- 4d. anon no ejecuta ninguna función de public ni de private, salvo la lista de apply_grants
+-- (check_gym_handle para /empezar y las vistas previas de /j/ e /i/ antes de crear la cuenta).
 select is(
-  (select array_agg(p.oid::regprocedure::text order by 1) from pg_proc p
+  (select array_agg(n.nspname || '.' || p.proname order by n.nspname, p.proname) from pg_proc p
    join pg_namespace n on n.oid = p.pronamespace
    where n.nspname in ('public', 'private') and p.prokind = 'f'
      and has_function_privilege('anon', p.oid, 'EXECUTE')),
-  null, 'anon no ejecuta funciones de public ni de private');
+  array['public.check_gym_handle', 'public.preview_join_link', 'public.preview_member_invite'],
+  'anon solo ejecuta la lista de apply_grants');
 
 select * from finish();
 rollback;
