@@ -7,6 +7,8 @@ import { z } from 'zod';
 import { sniffFileKind } from '@/lib/file-type';
 import { createClient } from '@/lib/supabase/server';
 import { toUserError } from '@/lib/errors';
+import { canUse } from '@/lib/gym-plan';
+import { getGymPlan } from '@/server/gym-plan';
 import { removeOrphanMedicalFile } from '@/server/privileged/medical-storage';
 
 export type MedicalState = { error?: string; ok?: boolean };
@@ -41,6 +43,10 @@ export async function recordMedicalAction(_prev: MedicalState, formData: FormDat
   let filePath: string | null = null;
   const file = formData.get('file');
   if (file instanceof File && file.size > 0) {
+    // Sin la función en el plan, la RPC rechaza el apto: no se sube un archivo que después hay que borrar.
+    if (!canUse(await getGymPlan(gymId), 'medical_clearance')) {
+      return { error: toUserError({ code: 'P0001', message: 'FEATURE_NOT_IN_PLAN' }).message };
+    }
     if (file.size > MAX_FILE_BYTES) return { error: 'El archivo no puede pesar más de 4 MB.' };
     const bytes = Buffer.from(await file.arrayBuffer());
     if (!sniffFileKind(bytes)) return { error: 'El archivo tiene que ser un PDF, JPG o PNG.' };

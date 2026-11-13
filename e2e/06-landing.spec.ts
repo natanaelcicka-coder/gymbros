@@ -14,6 +14,17 @@ test('el menú del celular de la landing abre y cierra', async ({ page }) => {
   await expect(panel).toBeHidden();
 });
 
+// P1: lo incluido sale de los planes y "Próximamente" va sin fechas.
+test('precios: Max muestra "Próximamente" y Free no incluye importar socios', async ({ page }) => {
+  await page.goto(`${APP}/#precios`);
+  const card = (name: string) =>
+    page.locator('#precios li').filter({ has: page.getByRole('heading', { name, exact: true }) });
+  await expect(card('Max').getByText('Próximamente')).toBeVisible();
+  await expect(card('Free')).toBeVisible();
+  await expect(card('Free').getByText('Importar socios', { exact: false })).toHaveCount(0);
+  await expect(card('Estándar').getByText('Importar socios desde una planilla')).toBeVisible();
+});
+
 // P2-19: una dirección que no existe responde 404 con la pantalla en español (sin sesión, el proxy manda al login).
 test('una página que no existe muestra el 404 en español', async ({ page }) => {
   await signInApp(page, await createAccount('Perdida E2E', { mfa: false }));

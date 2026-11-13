@@ -3,7 +3,10 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Button } from '@gymbros/ui';
 import { PAGE_SIZE, searchMembers } from '@/server/member-search';
+import { PlanGate } from '@/components/plan-gate';
+import { canUse } from '@/lib/gym-plan';
 import { writeBlockLabel } from '@/lib/saas-plan';
+import { getGymPlan } from '@/server/gym-plan';
 import { getGymAccess, getWorkspaces } from '@/server/workspaces';
 import { MemberSearch } from './member-search';
 import { MemberTable } from './member-table';
@@ -28,7 +31,8 @@ export default async function MembersPage({
   // El entrenador no ve plata: el filtro de deuda no aplica para él (la RPC además lo rechaza).
   const filter = filtro === 'apto' || (filtro === 'deuda' && !isTrainer) ? (filtro as 'apto' | 'deuda') : null;
 
-  const access = await getGymAccess(gym.gym_id);
+  const [access, plan] = await Promise.all([getGymAccess(gym.gym_id), getGymPlan(gym.gym_id)]);
+  const canImport = canUse(plan, 'member_import');
   const writable = access?.writable !== false;
   const blocked = writeBlockLabel(access?.write_block ?? null);
   const offset = (Math.max(1, Number(page) || 1) - 1) * PAGE_SIZE;
@@ -63,9 +67,11 @@ export default async function MembersPage({
             <Button asChild>
               <Link href={`${base}/nuevo`}>Cargar socio</Link>
             </Button>
-            <Button asChild>
-              <Link href={`${base}/importar`}>Importar planilla</Link>
-            </Button>
+            {canImport && (
+              <Button asChild>
+                <Link href={`${base}/importar`}>Importar planilla</Link>
+              </Button>
+            )}
           </div>
         ) : (
           <span
@@ -77,6 +83,10 @@ export default async function MembersPage({
           </span>
         )}
       </div>
+
+      {!isTrainer && writable && !canImport && (
+        <PlanGate plan={plan} feature="member_import" slug={slug} isOwner={isOwner} />
+      )}
 
       <MemberSearch
         slug={slug}

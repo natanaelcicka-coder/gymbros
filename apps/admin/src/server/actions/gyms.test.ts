@@ -51,3 +51,25 @@ describe('gymAction: reautenticación con TOTP', () => {
     expect(state.error).toBe('Tu rol no puede hacer esta acción.');
   });
 });
+
+describe('gymAction: grupo beta', () => {
+  const betaForm = (checked: boolean) => {
+    const data = form();
+    data.set('tipo', 'beta');
+    data.delete('estado');
+    if (checked) data.set('beta', 'on');
+    return data;
+  };
+
+  it('el checkbox marcado lo suma y sin marcar lo saca', async () => {
+    client.auth.mfa.challengeAndVerify.mockResolvedValue({ error: null });
+    expect((await gymAction({}, betaForm(true))).ok).toMatch(/está en el grupo beta/);
+    expect(client.rpc).toHaveBeenLastCalledWith('admin_set_early_access', {
+      p_gym_id: '11111111-1111-4111-8111-111111111111',
+      p_enabled: true,
+      p_reason: 'Pidió la baja',
+    });
+    expect((await gymAction({}, betaForm(false))).ok).toMatch(/salió del grupo beta/);
+    expect(client.rpc).toHaveBeenLastCalledWith('admin_set_early_access', expect.objectContaining({ p_enabled: false }));
+  });
+});

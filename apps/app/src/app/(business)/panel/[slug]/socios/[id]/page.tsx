@@ -16,8 +16,11 @@ import {
 } from '@gymbros/ui';
 import { AccessBadge } from '@/components/access-badge';
 import { Avatar } from '@/components/avatar';
+import { PlanGate } from '@/components/plan-gate';
+import { canUse } from '@/lib/gym-plan';
 import { createClient } from '@/lib/supabase/server';
 import { memberAvatarUrls } from '@/server/avatars';
+import { getGymPlan } from '@/server/gym-plan';
 import { getWorkspaces } from '@/server/workspaces';
 import { ArchiveMember } from './archive-member';
 import { MemberInvite } from './member-invite';
@@ -87,6 +90,9 @@ export default async function MemberPage({ params }: { params: Promise<{ slug: s
   const member = data as unknown as Member;
   const canEdit = member.viewer_role === 'owner' || member.viewer_role === 'reception';
   const isOwner = member.viewer_role === 'owner';
+  // Bajar de plan no esconde nada: el estado y el archivo del apto se siguen viendo; solo no se carga uno nuevo.
+  const gymPlan = canEdit ? await getGymPlan(gym.gym_id) : null;
+  const canMedical = canEdit && canUse(gymPlan, 'medical_clearance');
   const today = gymToday();
   const activePlans = isOwner
     ? ((await supabase.from('gym_plans').select('id, name').eq('gym_id', gym.gym_id).eq('active', true).order('name'))
@@ -118,6 +124,18 @@ export default async function MemberPage({ params }: { params: Promise<{ slug: s
         )
       : null);
   const tenure = sinceDate ? memberTenure(sinceDate, today) : null;
+  // P6: historial de avisos automáticos, sin el texto (la RLS lo deja leer al dueño y a la recepción).
+  const autoNotices = canEdit
+    ? ((
+        await supabase
+          .from('auto_notice_log')
+          .select('id, rule, sent_on')
+          .eq('gym_id', gym.gym_id)
+          .eq('gym_member_id', member.gym_member_id)
+          .order('sent_on', { ascending: false })
+          .limit(10)
+      ).data ?? [])
+    : [];
   // T61: la foto ayuda a la recepción a reconocer al socio. Si no subió ninguna, van las iniciales.
   const avatarUrl = member.linked ? ((await memberAvatarUrls(supabase, gym.gym_id, [id])).get(id) ?? null) : null;
 
@@ -195,7 +213,7 @@ export default async function MemberPage({ params }: { params: Promise<{ slug: s
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-muted-foreground">Apto físico:</span>
             <span>{member.medical_valid ? 'vigente' : 'vencido o sin cargar'}</span>
-            {canEdit && <MedicalForm gymId={gym.gym_id} memberId={member.gym_member_id} />}
+            {canMedical && <MedicalForm gymId={gym.gym_id} memberId={member.gym_member_id} />}
             {hasMedicalFile && (
               <a
                 className="text-sm underline"
@@ -210,6 +228,9 @@ export default async function MemberPage({ params }: { params: Promise<{ slug: s
               <span className="text-muted-foreground">vence {formatDate(member.medical_expires_on)}</span>
             )}
           </div>
+          {canEdit && !canMedical && (
+            <PlanGate plan={gymPlan} feature="medical_clearance" slug={slug} isOwner={isOwner} />
+          )}
         </CardContent>
       </Card>
 
@@ -370,6 +391,24 @@ export default async function MemberPage({ params }: { params: Promise<{ slug: s
           )}
         </CardContent>
       </Card>
+
+      {autoNotices.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Avisos automáticos enviados</CardTitle>
+          </CardHeader>
+          <CardContent className="grid gap-1 text-sm">
+            {autoNotices.map((notice) => (
+              <div key={notice.id} className="flex gap-2">
+                <span>{formatDate(notice.sent_on)}</span>
+                <span className="text-muted-foreground">
+                  {notice.rule === 'inactive' ? 'Te esperamos' : 'Bienvenida'}
+                </span>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      )}
 
       {canEdit && (
         <Card>

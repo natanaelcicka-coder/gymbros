@@ -3,8 +3,10 @@ import { notFound, redirect } from 'next/navigation';
 import { AlertTriangle, Clock, Lock, XCircle } from 'lucide-react';
 import { gymToday, mfaDaysLeft } from '@gymbros/core';
 import { NotificationBell } from '@/components/notification-bell';
+import { canExport, canUse } from '@/lib/gym-plan';
 import { planBanner } from '@/lib/saas-plan';
 import { createClient } from '@/lib/supabase/server';
+import { getGymPlan } from '@/server/gym-plan';
 import { getGymAccess, getWorkspaces } from '@/server/workspaces';
 import { MfaBanner } from './mfa-banner';
 import { PanelNav } from './panel-nav';
@@ -25,7 +27,8 @@ const DAY_MONTH = new Intl.DateTimeFormat('es-AR', {
   timeZone: 'America/Argentina/Buenos_Aires',
 });
 
-const NAV: { href: string; label: string; roles: string[] }[] = [
+// feature: el ítem se ve solo si el plan la tiene (para no llenar el menú de Free); por la URL sale el cartel.
+const NAV: { href: string; label: string; roles: string[]; feature?: string }[] = [
   { href: '', label: 'Inicio', roles: ['owner', 'reception', 'trainer'] },
   { href: '/socios', label: 'Socios', roles: ['owner', 'reception', 'trainer'] },
   { href: '/solicitudes', label: 'Solicitudes', roles: ['owner', 'reception'] },
@@ -39,6 +42,9 @@ const NAV: { href: string; label: string; roles: string[] }[] = [
   { href: '/checkin', label: 'Check-in', roles: ['owner', 'reception'] },
   { href: '/equipo', label: 'Equipo', roles: ['owner'] },
   { href: '/configuracion', label: 'Configuración', roles: ['owner'] },
+  { href: '/alertas', label: 'Alertas', roles: ['owner'], feature: 'cash_alerts' },
+  { href: '/avisos-automaticos', label: 'Avisos automáticos', roles: ['owner'], feature: 'auto_rules' },
+  { href: '/que-construimos', label: 'Qué construimos', roles: ['owner'], feature: 'roadmap_votes' },
 ];
 
 export default async function GymLayout({
@@ -64,9 +70,11 @@ export default async function GymLayout({
   // Sin factor y en los 14 días de gracia: el aviso dice desde cuándo es obligatorio.
   const mfaDays = workspace?.has_mfa ? null : mfaDaysLeft(current.mfa_required_from);
 
-  const items = NAV.filter((item) => item.roles.includes(current.role)).map(({ href, label }) => ({ href, label }));
-
-  const banner = planBanner(await getGymAccess(current.gym_id), gymToday(), current.role === 'owner');
+  const [access, plan] = await Promise.all([getGymAccess(current.gym_id), getGymPlan(current.gym_id)]);
+  const items = NAV.filter(
+    (item) => item.roles.includes(current.role) && (!item.feature || canUse(plan, item.feature)),
+  ).map(({ href, label }) => ({ href, label }));
+  const banner = planBanner(access, gymToday(), current.role === 'owner', canExport(plan, access?.write_block));
   const bannerStyle = banner ? BANNER[banner.kind] : null;
 
   return (

@@ -3,8 +3,7 @@
 import { useActionState } from 'react';
 import { Button } from '@gymbros/ui';
 import { DangerIcon, OkIcon } from '@/components/status-icons';
-import { FEATURE_LABELS, FEATURES } from '@/lib/plan-features';
-import { saveFeaturesAction, savePlanAction, type PlanState } from '@/server/actions/plans';
+import { saveBetaAction, saveFeaturesAction, savePlanAction, type PlanState } from '@/server/actions/plans';
 
 const initial: PlanState = {};
 // Solo tokens: en la tarjeta de Max (.dark) los mismos nombres dan campos oscuros con buen contraste.
@@ -23,6 +22,7 @@ export function PlanForm({
     max_active_members: number | null;
     max_staff: number | null;
     max_branches: number | null;
+    max_csv_exports_per_day: number | null;
     monthly_price: string;
   };
 }) {
@@ -73,6 +73,17 @@ export function PlanForm({
         </label>
       </div>
       <label className="grid gap-1.5">
+        <span className={labelText}>Exportaciones CSV por día</span>
+        <input
+          name="maxExports"
+          type="number"
+          min={1}
+          defaultValue={plan.max_csv_exports_per_day ?? ''}
+          aria-describedby={helpId}
+          className={field}
+        />
+      </label>
+      <label className="grid gap-1.5">
         <span className={labelText}>Precio por mes</span>
         <input name="price" inputMode="decimal" defaultValue={plan.monthly_price} className={field} />
       </label>
@@ -99,7 +110,15 @@ export function PlanForm({
   );
 }
 
-export function FeatureForm({ code, enabled }: { code: string; enabled: string[] }) {
+export function FeatureForm({
+  code,
+  enabled,
+  catalog,
+}: {
+  code: string;
+  enabled: string[];
+  catalog: { code: string; label: string }[];
+}) {
   const [state, action, pending] = useActionState(saveFeaturesAction, initial);
   return (
     <form action={action} className={formBox}>
@@ -107,19 +126,19 @@ export function FeatureForm({ code, enabled }: { code: string; enabled: string[]
       <fieldset className="grid gap-2">
         <legend className={`${sectionTitle} mb-2`}>Funciones incluidas</legend>
         <div className="grid gap-1.5 sm:grid-cols-2 lg:grid-cols-1 2xl:grid-cols-2">
-          {FEATURES.map((feature) => (
+          {catalog.map((feature) => (
             <label
-              key={feature}
+              key={feature.code}
               className="flex cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 text-sm transition-colors hover:bg-muted has-[:checked]:border-brand has-[:checked]:bg-accent has-[:checked]:text-accent-foreground"
             >
               <input
                 type="checkbox"
                 name="feature"
-                value={feature}
-                defaultChecked={enabled.includes(feature)}
+                value={feature.code}
+                defaultChecked={enabled.includes(feature.code)}
                 className="size-4 shrink-0 accent-brand"
               />
-              {FEATURE_LABELS[feature]}
+              {feature.label}
             </label>
           ))}
         </div>
@@ -144,6 +163,42 @@ export function FeatureForm({ code, enabled }: { code: string; enabled: string[]
       )}
       {state.ok && (
         <p role="status" className="flex items-start gap-1.5 text-sm font-semibold text-success">
+          <OkIcon className="mt-px size-4" />
+          {state.ok}
+        </p>
+      )}
+    </form>
+  );
+}
+
+/** Interruptor "Beta" de una función del catálogo (solo superadmin). En beta la ven solo los Max del grupo beta. */
+export function BetaForm({ feature, beta }: { feature: { code: string; label: string }; beta: boolean }) {
+  const [state, action, pending] = useActionState(saveBetaAction, initial);
+  return (
+    <form action={action} className="flex flex-wrap items-end gap-2">
+      <input type="hidden" name="feature" value={feature.code} />
+      <input type="hidden" name="beta" value={String(!beta)} />
+      <label className="grid min-w-0 flex-1 basis-48 gap-1.5">
+        <span className="sr-only">Motivo para {feature.label}</span>
+        <input name="reason" required minLength={5} placeholder="Motivo (queda en la auditoría)" className={field} />
+      </label>
+      <Button
+        type="submit"
+        variant="outline"
+        disabled={pending}
+        aria-label={`${beta ? 'Sacar del beta' : 'Poner en beta'}: ${feature.label}`}
+        className="h-10 rounded-full bg-card px-4 font-semibold"
+      >
+        {pending ? 'Guardando…' : beta ? 'Sacar del beta' : 'Poner en beta'}
+      </Button>
+      {state.error && (
+        <p role="alert" className="flex basis-full items-start gap-1.5 text-sm font-medium text-destructive">
+          <DangerIcon className="mt-px size-4" />
+          {state.error}
+        </p>
+      )}
+      {state.ok && (
+        <p role="status" className="flex basis-full items-start gap-1.5 text-sm font-semibold text-success">
           <OkIcon className="mt-px size-4" />
           {state.ok}
         </p>

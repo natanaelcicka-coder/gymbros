@@ -2,7 +2,7 @@
 -- Los 58 escenarios de comportamiento están en tools/db/check.mjs (PGlite):
 -- se portan a pgTAP cuando haya Docker (H-02) y `supabase test db` pueda correr.
 begin;
-select plan(20);
+select plan(21);
 
 -- 9. Toda tabla de public tiene RLS activa.
 select is(
@@ -38,8 +38,15 @@ select is(
   (select count(*)::int from pg_proc p
    join pg_namespace n on n.oid = p.pronamespace
    where n.nspname = 'public' and p.proname like 'admin\_%'
-     and p.prosrc ~* '(public\.(payments|payment_voids|payment_allocations|invoices|invoice_adjustments|invoice_balances|member_credits|gym_plan_prices))\M'),
+     and p.prosrc ~* '(public\.(payments|payment_voids|payment_allocations|invoices|invoice_adjustments|invoice_balances|member_credits|gym_plan_prices|owner_report_runs|cash_alerts|report_summary|revenue_projection)|private\.(gym_report|revenue_projection_core))\M'),
   0, 'admin_* no lee el dinero de los socios');
+
+-- 8. El payload de los avisos puede llevar montos (informe al dueño): ninguna admin_* lo menciona.
+select is(
+  (select count(*)::int from pg_proc p
+   join pg_namespace n on n.oid = p.pronamespace
+   where n.nspname = 'public' and p.proname like 'admin\_%' and p.prosrc ~* '\mpayload\M'),
+  0, 'admin_* no lee el payload de los avisos');
 
 -- 3. El MFA se exige en la base: private.is_aal2() mira el claim aal; staff_mfa_ok lo usa (con los
 -- 14 días de gracia del staff), y has_gym_role y assert_gym_role pasan por staff_mfa_ok.

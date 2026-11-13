@@ -1,11 +1,11 @@
 import type { Metadata } from 'next';
-import { formatMoney } from '@gymbros/core';
+import { formatMoney, pricingMatches } from '@gymbros/core';
 import { cn } from '@gymbros/ui';
-import { EmptyState, Notice, PageHeader } from '@/components/admin-ui';
+import { EmptyState, Notice, PageHeader, Panel, StatusPill } from '@/components/admin-ui';
 import { OkIcon, TagIcon } from '@/components/status-icons';
-import { FEATURE_LABELS, FEATURES } from '@/lib/plan-features';
 import { requirePlatformStaff } from '@/server/guard';
-import { FeatureForm, PlanForm } from './plan-forms';
+import { freshPricingPlans, readLanding } from '@/server/landing';
+import { BetaForm, FeatureForm, PlanForm } from './plan-forms';
 
 export const metadata: Metadata = { title: 'Planes SaaS' };
 
@@ -15,23 +15,37 @@ type Plan = {
   max_active_members: number | null;
   max_staff: number | null;
   max_branches: number | null;
+  max_csv_exports_per_day: number | null;
   monthly_price: string;
 };
+
+/** ¿La landing publicada muestra lo mismo que estos planes? null si no se pudo comparar. */
+async function landingInSync(supabase: Awaited<ReturnType<typeof requirePlatformStaff>>['supabase']) {
+  try {
+    const [published, fresh] = await Promise.all([readLanding(supabase), freshPricingPlans(supabase)]);
+    return pricingMatches(published.pricing.plans, fresh);
+  } catch {
+    return null;
+  }
+}
 
 const limit = (value: number | null) => (value === null ? 'Sin límite' : value.toLocaleString('es-AR'));
 
 export default async function PlansPage() {
   const { supabase, platformRole } = await requirePlatformStaff();
-  const [plansResult, featuresResult] = await Promise.all([
+  const [plansResult, featuresResult, catalogResult, inSync] = await Promise.all([
     supabase
       .from('saas_plans')
-      .select('code, name, max_active_members, max_staff, max_branches, monthly_price')
+      .select('code, name, max_active_members, max_staff, max_branches, max_csv_exports_per_day, monthly_price')
       .order('sort_order'),
     supabase.from('saas_plan_features').select('plan_code, feature, enabled'),
+    supabase.from('saas_features').select('code, label, beta').order('sort_order'),
+    landingInSync(supabase),
   ]);
 
   const plans = (plansResult.data as Plan[] | null) ?? [];
   const features = featuresResult.data ?? [];
+  const catalog = catalogResult.data ?? [];
   const canEdit = platformRole === 'superadmin';
 
   return (
@@ -43,8 +57,13 @@ export default async function PlansPage() {
       />
 
       {!canEdit && <Notice tone="info">Solo un superadmin puede editar los planes.</Notice>}
+      {inSync === false && (
+        <Notice tone="warning">
+          La landing muestra precios o límites que no coinciden con estos planes. Publicala de nuevo desde «Landing».
+        </Notice>
+      )}
 
-      {plansResult.error || featuresResult.error ? (
+      {plansResult.error || featuresResult.error || catalogResult.error ? (
         <Notice tone="danger">No pudimos traer los planes. Recargá la página para probar de nuevo.</Notice>
       ) : plans.length === 0 ? (
         <EmptyState icon={<TagIcon />} title="Todavía no hay planes">
@@ -102,10 +121,16 @@ export default async function PlansPage() {
                     </div>
                   ))}
                 </dl>
+                <p className="text-sm">
+                  <span className="text-muted-foreground">Exportaciones por día: </span>
+                  <span className="font-semibold">
+                    {enabled.includes('csv_export') ? limit(plan.max_csv_exports_per_day) : 'No incluye'}
+                  </span>
+                </p>
 
                 {canEdit ? (
                   <>
-                    <FeatureForm code={plan.code} enabled={enabled} />
+                    <FeatureForm code={plan.code} enabled={enabled} catalog={catalog} />
                     <PlanForm plan={plan} />
                   </>
                 ) : (
@@ -114,18 +139,18 @@ export default async function PlansPage() {
                       Funciones incluidas
                     </h3>
                     <ul className="grid gap-1.5 text-sm">
-                      {FEATURES.map((feature) =>
-                        enabled.includes(feature) ? (
-                          <li key={feature} className="flex items-center gap-2">
+                      {catalog.map((feature) =>
+                        enabled.includes(feature.code) ? (
+                          <li key={feature.code} className="flex items-center gap-2">
                             <OkIcon className={cn('size-4', featured ? 'text-brand' : 'text-success')} />
-                            {FEATURE_LABELS[feature]}
+                            {feature.label}
                           </li>
                         ) : (
-                          <li key={feature} className="flex items-center gap-2 text-muted-foreground">
+                          <li key={feature.code} className="flex items-center gap-2 text-muted-foreground">
                             <span aria-hidden className="w-4 text-center">
                               –
                             </span>
-                            <span className="line-through">{FEATURE_LABELS[feature]}</span>
+                            <span className="line-through">{feature.label}</span>
                             <span className="sr-only">(no incluida)</span>
                           </li>
                         ),
@@ -137,6 +162,27 @@ export default async function PlansPage() {
             );
           })}
         </div>
+      )}
+
+      {catalog.length > 0 && (
+        <Panel
+          title="Funciones en beta"
+          description="Una función en beta la ven solo los gimnasios Max del grupo beta (se marca en la ficha del gimnasio) y no aparece en lo incluido de la landing. Al sacarla del beta la tienen todos los planes que la incluyen."
+        >
+          <ul className="grid gap-3">
+            {catalog.map((feature) => (
+              <li key={feature.code} className="grid gap-2 border-t pt-3 first:border-t-0 first:pt-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-sm font-semibold">{feature.label}</span>
+                  <StatusPill tone={feature.beta ? 'warning' : 'success'}>
+                    {feature.beta ? 'Beta' : 'Abierta'}
+                  </StatusPill>
+                </div>
+                {canEdit && <BetaForm feature={feature} beta={feature.beta} />}
+              </li>
+            ))}
+          </ul>
+        </Panel>
       )}
     </div>
   );

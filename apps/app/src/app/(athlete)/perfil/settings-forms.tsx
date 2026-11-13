@@ -73,7 +73,15 @@ export function PhoneForm({ phoneHint }: { phoneHint: string | null }) {
   );
 }
 
-export function PreferencesForm({ emailEnabled, pushEnabled }: { emailEnabled: boolean; pushEnabled: boolean }) {
+export function PreferencesForm({
+  emailEnabled,
+  pushEnabled,
+  motivationEnabled,
+}: {
+  emailEnabled: boolean;
+  pushEnabled: boolean;
+  motivationEnabled: boolean;
+}) {
   const [state, action, pending] = useActionState(savePreferencesAction, initial);
   return (
     <form action={action} className="grid gap-2">
@@ -85,6 +93,21 @@ export function PreferencesForm({ emailEnabled, pushEnabled }: { emailEnabled: b
         <input type="checkbox" name="pushEnabled" defaultChecked={pushEnabled} className="size-4" />
         Avisos en el celular
       </label>
+      <div className="grid gap-1">
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            name="motivationEnabled"
+            defaultChecked={motivationEnabled}
+            aria-describedby="motivation-help"
+            className="size-4 shrink-0"
+          />
+          Avisos para motivarte a venir (por ejemplo, si hace días que no venís)
+        </label>
+        <p id="motivation-help" className="pl-6 text-xs text-muted-foreground">
+          Los recordatorios de tus cuotas te llegan siempre.
+        </p>
+      </div>
       <Feedback state={state} />
       <Button type="submit" variant="outline" className="w-fit" disabled={pending}>
         {pending ? 'Guardando…' : 'Guardar preferencias'}

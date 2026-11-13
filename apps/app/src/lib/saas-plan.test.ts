@@ -22,43 +22,53 @@ const over = { ...base, active_members: 40, over_limit_since: '2026-12-01', read
 
 describe('planBanner', () => {
   it('sin nada que avisar no muestra nada', () => {
-    expect(planBanner(base, TODAY, true)).toBeNull();
-    expect(planBanner(null, TODAY, true)).toBeNull();
+    expect(planBanner(base, TODAY, true, true)).toBeNull();
+    expect(planBanner(null, TODAY, true, true)).toBeNull();
   });
 
   it('suspendido gana sobre todo y no ofrece elegir plan', () => {
-    const banner = planBanner({ ...over, write_block: 'suspended', writable: false }, TODAY, true);
+    const banner = planBanner({ ...over, write_block: 'suspended', writable: false }, TODAY, true, true);
     expect(banner?.kind).toBe('suspended');
     expect(banner?.choosePlan).toBe(false);
   });
 
   it('solo lectura: el dueño puede elegir plan; el resto avisa al dueño', () => {
     const access = { ...over, write_block: 'over_limit' as const, writable: false };
-    expect(planBanner(access, TODAY, true)).toEqual({
+    expect(planBanner(access, TODAY, true, true)).toEqual({
       kind: 'read_only',
       choosePlan: true,
       text: 'Tu panel está en solo lectura: tenés 40 socios activos y el plan Gratis permite 10. Podés ver y exportar tus datos, y dar de baja socios. Para seguir cargando, elegí un plan o dejá 10 socios activos.',
     });
-    const staff = planBanner(access, TODAY, false);
+    const staff = planBanner(access, TODAY, false, true);
     expect(staff?.choosePlan).toBe(false);
     expect(staff?.text).toMatch(/dar de baja socios\. Avisale al dueño del gimnasio\.$/);
   });
 
+  it('sin CSV en el plan (Free) no promete exportar', () => {
+    const suspended = planBanner({ ...over, write_block: 'suspended' as const, writable: false }, TODAY, true, false);
+    expect(suspended?.text).toMatch(
+      /^Tu gimnasio está suspendido en GymBrOS\. Podés ver tus datos, pero no cargar cambios\./,
+    );
+    const readOnly = planBanner({ ...over, write_block: 'over_limit' as const, writable: false }, TODAY, true, false);
+    expect(readOnly?.text).toContain('Podés ver tus datos y dar de baja socios.');
+    for (const banner of [suspended, readOnly]) expect(banner?.text).not.toMatch(/export/);
+  });
+
   it('aviso por exceso con la fecha en que queda en solo lectura', () => {
-    expect(planBanner(over, TODAY, true)?.text).toBe(
+    expect(planBanner(over, TODAY, true, true)?.text).toBe(
       'Tenés 40 socios activos y el plan Gratis permite 10. Elegí un plan antes del 08/12/2026 o el panel queda en solo lectura.',
     );
     // Ya bajó al límite pero la tarea diaria todavía no limpió la marca.
-    expect(planBanner({ ...over, active_members: 10 }, TODAY, true)).toBeNull();
+    expect(planBanner({ ...over, active_members: 10 }, TODAY, true, true)).toBeNull();
   });
 
   it('prueba por vencer: solo al dueño y desde 7 días antes', () => {
     const trial = { ...base, subscription_status: 'trialing', plan_name: 'Max', max_active_members: null };
-    expect(planBanner({ ...trial, trial_ends_on: '2026-12-12' }, TODAY, true)?.text).toBe(
+    expect(planBanner({ ...trial, trial_ends_on: '2026-12-12' }, TODAY, true, true)?.text).toBe(
       'Tu prueba del plan Max termina el 12/12/2026. Elegí tu plan para no pasar al plan Gratis.',
     );
-    expect(planBanner({ ...trial, trial_ends_on: '2026-12-13' }, TODAY, true)).toBeNull();
-    expect(planBanner({ ...trial, trial_ends_on: '2026-12-12' }, TODAY, false)).toBeNull();
+    expect(planBanner({ ...trial, trial_ends_on: '2026-12-13' }, TODAY, true, true)).toBeNull();
+    expect(planBanner({ ...trial, trial_ends_on: '2026-12-12' }, TODAY, false, true)).toBeNull();
   });
 });
 

@@ -1,6 +1,9 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { PlanGate } from '@/components/plan-gate';
+import { canUse } from '@/lib/gym-plan';
+import { getGymPlan } from '@/server/gym-plan';
 import { getWorkspaces } from '@/server/workspaces';
 import { ImportWizard } from './import-wizard';
 
@@ -11,6 +14,7 @@ export default async function ImportPage({ params }: { params: Promise<{ slug: s
   const workspace = await getWorkspaces();
   const gym = workspace?.staff.find((s) => s.slug === slug);
   if (!gym || gym.role === 'trainer') notFound();
+  const plan = await getGymPlan(gym.gym_id);
 
   return (
     <div className="grid gap-4">
@@ -23,7 +27,11 @@ export default async function ImportPage({ params }: { params: Promise<{ slug: s
           Cargá muchos socios de una vez. Nada se guarda hasta que confirmes.
         </p>
       </div>
-      <ImportWizard gymId={gym.gym_id} slug={slug} />
+      {canUse(plan, 'member_import') ? (
+        <ImportWizard gymId={gym.gym_id} slug={slug} />
+      ) : (
+        <PlanGate plan={plan} feature="member_import" slug={slug} isOwner={gym.role === 'owner'} />
+      )}
     </div>
   );
 }

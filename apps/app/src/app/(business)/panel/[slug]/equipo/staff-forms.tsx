@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useActionState } from 'react';
 import { Button, Input, Label } from '@gymbros/ui';
 import {
@@ -26,8 +27,24 @@ function Feedback({ state }: { state: StaffState }) {
   ) : null;
 }
 
-export function InviteStaffForm({ gymId, slug }: { gymId: string; slug: string }) {
+/** limitText: al tope del plan va el aviso en lugar del formulario (el link de una invitación recién hecha se sigue viendo). */
+export function InviteStaffForm({ gymId, slug, limitText }: { gymId: string; slug: string; limitText: string | null }) {
   const [state, action, pending] = useActionState(inviteStaffAction, initial);
+  if (limitText && !state.invitePath) {
+    return (
+      <div className="grid max-w-md gap-2 rounded-lg border p-3 text-sm">
+        {state.ok && (
+          <p role="status" className="text-success">
+            Invitación enviada.
+          </p>
+        )}
+        <p>{limitText}</p>
+        <Button asChild variant="outline" size="sm" className="w-fit">
+          <Link href={`/panel/${slug}/plan-gymbros`}>Ver planes</Link>
+        </Button>
+      </div>
+    );
+  }
   return (
     <form action={action} className="grid max-w-md gap-3">
       <input type="hidden" name="gymId" value={gymId} />
