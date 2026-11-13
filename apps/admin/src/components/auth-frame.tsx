@@ -32,7 +32,7 @@ export function AuthFrame({ title, lead, children }: { title: string; lead: Reac
         <div className="grid gap-4 rounded-3xl border border-white/10 bg-white/[0.04] p-6 [&_[data-slot=button]]:h-12 [&_[data-slot=button]]:rounded-full [&_[data-slot=button]]:font-bold [&_[data-slot=input]]:h-12 [&_[data-slot=input]]:rounded-xl [&_[data-slot=input]]:px-4">
           {children}
         </div>
-        <p className="text-center text-xs text-white/40">Acceso solo para el equipo de GymBrOS.</p>
+        <p className="text-center text-xs text-white/60">Acceso solo para el equipo de GymBrOS.</p>
       </div>
     </main>
   );
