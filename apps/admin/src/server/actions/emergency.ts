@@ -15,7 +15,7 @@ async function userIdByEmail(supabase: Awaited<ReturnType<typeof createClient>>,
 export async function openGrantAction(_prev: GrantState, formData: FormData): Promise<GrantState> {
   const parsed = z
     .object({
-      gymId: z.string().optional(),
+      gymId: z.uuid().optional(),
       email: z.string().optional(),
       scope: z.enum(['contact', 'gym_detail']),
       minutes: z.coerce.number().int().min(1).max(60),

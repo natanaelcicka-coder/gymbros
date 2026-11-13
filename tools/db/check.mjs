@@ -4,44 +4,19 @@
 // Uso: pnpm db:check
 import { PGlite } from "@electric-sql/pglite";
 import { createHash } from "node:crypto";
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { applyMigrations } from "./gen-types.mjs";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
-const MIGRATIONS = join(ROOT, "supabase", "migrations");
-const files = readdirSync(MIGRATIONS)
-  .filter((f) => f.endsWith(".sql"))
-  // 0009 usa pg_cron, pg_net y el Vault, y los *_storage.sql usan Storage: no existen en PGlite.
-  .filter((f) => !f.includes("cron_storage") && !f.endsWith("_storage.sql"))
-  .sort();
 
 const db = new PGlite();
 // Las RPC calculan "hoy" en la zona del gimnasio: si la sesión queda en UTC, entre las 21 y las 24
 // de Argentina current_date ya es mañana y los escenarios con fechas fallan según la hora.
 await db.exec(`set timezone = 'America/Argentina/Buenos_Aires'`);
-await db.exec(
-  readFileSync(
-    join(
-      ROOT,
-      "docs",
-      "implementacion-v1",
-      "sql",
-      "prueba-rapida",
-      "stubs.sql",
-    ),
-    "utf8",
-  ),
-);
-for (const f of files) {
-  try {
-    await db.exec(readFileSync(join(MIGRATIONS, f), "utf8"));
-    console.log("OK  ", f);
-  } catch (e) {
-    console.log("FAIL", f, e.message);
-    process.exit(1);
-  }
-}
+// Misma lista de migraciones (y mismo salteo de las que PGlite no soporta) que el generador de tipos.
+await applyMigrations(db);
 await db.exec(readFileSync(join(ROOT, "supabase", "seed.sql"), "utf8"));
 console.log("OK   seed.sql");
 let pass = 0,

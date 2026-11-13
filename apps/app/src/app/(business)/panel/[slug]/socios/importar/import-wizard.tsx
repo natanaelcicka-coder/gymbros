@@ -11,8 +11,9 @@ import {
   type ImportState,
 } from '@/server/actions/imports';
 
+// Con BOM: si no, Excel en español abre la plantilla en Windows-1252 y rompe los acentos.
 const TEMPLATE =
-  'numero_socio;nombre;telefono;email;plan;pagado_hasta\n184;Juan Pérez;11 5555 5555;juan@mail.com;Mensual;31/12/2026\n';
+  '\uFEFFnumero_socio;nombre;telefono;email;plan;pagado_hasta\n184;Juan Pérez;11 5555 5555;juan@mail.com;Mensual;31/12/2026\n';
 
 const EMPTY: ColumnMapping = { name: '', phone: '', email: '', plan: '', paidUntil: '', number: '' };
 
@@ -29,11 +30,13 @@ const HINTS: Record<keyof ColumnMapping, string[]> = {
 const ERRORS: Record<string, string> = {
   nombre: 'falta el nombre',
   sin_contacto: 'sin teléfono ni email',
-  telefono: 'teléfono inválido',
+  telefono: 'teléfono que no entendemos',
   email: 'email inválido',
   numero: 'N° inválido',
   numero_en_uso: 'N° ya usado por otro socio',
   numero_repetido: 'N° repetido en el archivo',
+  fecha: 'fecha que no entendemos (usá dd/mm/aaaa)',
+  plan: 'no hay un plan con ese nombre',
 };
 
 /** Propone una columna por campo sin repetir: el nombre del encabezado manda. */
@@ -55,14 +58,22 @@ export function ImportWizard({ gymId, slug }: { gymId: string; slug: string }) {
   const [file, setFile] = useState<File | null>(null);
   const [mapping, setMapping] = useState<ColumnMapping>(EMPTY);
   const [decisions, setDecisions] = useState<Record<string, string>>({});
+  // Uno por vista previa: si se reintenta la confirmación, la base reconoce el lote y no duplica fichas.
+  const [importId, setImportId] = useState('');
   const [pending, startTransition] = useTransition();
 
   const run = (action: (prev: ImportState, fd: FormData) => Promise<ImportState>, fd: FormData) => {
     startTransition(async () => {
-      const next = await action({}, fd);
+      // Sin el catch, un corte de red manda a error.tsx y se pierde la vista previa (y su importId).
+      const next = await action({}, fd).catch(
+        (): ImportState => ({ error: 'Sin conexión. Probá de nuevo: no se duplican fichas.' }),
+      );
       // Antes el select mostraba la columna detectada pero el estado quedaba vacío: se tenía que elegir de nuevo.
       if (next.step === 'map' && next.headers) setMapping(detectMapping(next.headers));
-      setState(next);
+      if (next.step === 'preview') setImportId(crypto.randomUUID());
+      // Si falla la confirmación, la vista previa queda para reintentar con el mismo importId.
+      if (action === commitImportAction && next.error) setState((prev) => ({ ...prev, error: next.error }));
+      else setState(next);
     });
   };
 
@@ -119,8 +130,8 @@ export function ImportWizard({ gymId, slug }: { gymId: string; slug: string }) {
       <section className="grid gap-2">
         <h2 className="text-lg font-medium">1. Subí la planilla</h2>
         <p className="text-xs text-muted-foreground">
-          CSV de hasta 2 MB y 2000 filas. Columnas: N° de socio (si ya numerabas), nombre, teléfono, email, plan,
-          pagado hasta.
+          CSV de hasta 2 MB y 2000 filas. Columnas: N° de socio (si ya numerabas), nombre, teléfono, email, plan, pagado
+          hasta.
         </p>
         <div className="flex flex-wrap items-center gap-2">
           <Input
@@ -259,7 +270,7 @@ export function ImportWizard({ gymId, slug }: { gymId: string; slug: string }) {
             disabled={pending}
             onClick={() => {
               const fd = base();
-              fd.set('importId', crypto.randomUUID());
+              fd.set('importId', importId);
               fd.set('payload', state.payload ?? '');
               // Lo que se ve en cada select es lo que se manda: las filas con errores se omiten y las que ya
               // existen se vinculan salvo que se elija otra cosa (antes iban como "crear" y duplicaban fichas).

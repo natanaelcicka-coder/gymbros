@@ -47,7 +47,7 @@ const field = (formData: FormData, key: string) =>
 
 async function parseCsv(file: File): Promise<Record<string, string>[]> {
   if (file.size > MAX_BYTES) throw new Error('FILE_TOO_BIG');
-  const text = await file.text();
+  const text = decodeCsv(await file.arrayBuffer());
   // Papaparse detecta solo si el separador es ";" o ",".
   const parsed = Papa.parse<Record<string, string>>(text, { header: true, skipEmptyLines: true, delimiter: '' });
   if (parsed.errors.length > 0 && parsed.data.length === 0) throw new Error('BAD_CSV');
@@ -55,14 +55,28 @@ async function parseCsv(file: File): Promise<Record<string, string>[]> {
   return parsed.data;
 }
 
-/** "31/12/2026" o "2026-12-31" → "2026-12-31". */
+/** Excel en español guarda el CSV en Windows-1252: si no es UTF-8 válido, se lee así. El BOM lo saca TextDecoder. */
+function decodeCsv(buffer: ArrayBuffer): string {
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(buffer);
+  } catch {
+    return new TextDecoder('windows-1252').decode(buffer);
+  }
+}
+
+/** "5/1/2027", "05/01/27", "31/12/2026" o "2026-12-31" → "aaaa-mm-dd"; null si no es una fecha que exista. */
 function toIsoDate(value: string): string | null {
   const raw = value.trim();
-  if (!raw) return null;
-  const dmy = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(raw);
-  if (dmy) return `${dmy[3]}-${dmy[2]}-${dmy[1]}`;
-  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
-  return null;
+  const dmy = /^(\d{1,2})\/(\d{1,2})\/(\d{2}|\d{4})$/.exec(raw);
+  const ymd = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
+  let year: number, month: number, day: number;
+  if (dmy) [day, month, year] = [Number(dmy[1]), Number(dmy[2]), Number(dmy[3]) + (dmy[3]!.length === 2 ? 2000 : 0)];
+  else if (ymd) [year, month, day] = [Number(ymd[1]), Number(ymd[2]), Number(ymd[3])];
+  else return null;
+  // 31/02 pasaría la regex y rompería el ::date de la base con todo el lote: se valida que el día exista.
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
+  return date.toISOString().slice(0, 10);
 }
 
 const readMapping = (formData: FormData): ColumnMapping => ({
@@ -110,7 +124,10 @@ export async function previewImportAction(_prev: ImportState, formData: FormData
   const plans = await supabase.from('gym_plans').select('id, name').eq('gym_id', gymId).eq('active', true);
   const planByName = new Map((plans.data ?? []).map((plan) => [plan.name.trim().toLowerCase(), plan.id]));
 
+  // Lo que no entendimos de cada fila: sin esto la ficha se creaba sin plan, fecha o teléfono y nadie se enteraba.
+  const flags = new Map<number, string[]>();
   const prepared = rows.map((row, index) => {
+    const rowFlags: string[] = [];
     const phone = mapping.phone ? (row[mapping.phone] ?? '').trim() : '';
     const email = mapping.email ? (row[mapping.email] ?? '').trim() : '';
     let phoneValues: { encrypted: string; hmac: string; hint: string } | null = null;
@@ -119,15 +136,21 @@ export async function previewImportAction(_prev: ImportState, formData: FormData
       if (phone) phoneValues = protectPhone(phone);
     } catch (error) {
       rethrowConfigError(error);
-      /* queda sin teléfono: la vista previa lo marca como "sin_contacto" si tampoco hay email */
+      rowFlags.push('telefono');
     }
     try {
       if (email) emailValues = protectEmail(email);
     } catch (error) {
       rethrowConfigError(error);
-      /* idem */
+      rowFlags.push('email');
     }
     const planName = mapping.plan ? (row[mapping.plan] ?? '').trim().toLowerCase() : '';
+    const planId = planName ? (planByName.get(planName) ?? null) : null;
+    if (planName && !planId) rowFlags.push('plan');
+    const rawDate = mapping.paidUntil ? (row[mapping.paidUntil] ?? '').trim() : '';
+    const dueDate = rawDate ? toIsoDate(rawDate) : null;
+    if (rawDate && !dueDate) rowFlags.push('fecha');
+    if (rowFlags.length > 0) flags.set(index + 1, rowFlags);
     return {
       row: index + 1,
       display_name: (row[mapping.name] ?? '').trim(),
@@ -137,8 +160,8 @@ export async function previewImportAction(_prev: ImportState, formData: FormData
       email_enc: emailValues?.encrypted ?? null,
       email_hmac: emailValues?.hmac ?? null,
       email_hint: emailValues?.hint ?? null,
-      plan_id: planName ? (planByName.get(planName) ?? null) : null,
-      next_due_date: mapping.paidUntil ? toIsoDate(row[mapping.paidUntil] ?? '') : null,
+      plan_id: planId,
+      next_due_date: dueDate,
       // T60: el número que el gimnasio ya usaba ("184", "#0184"). La base lo valida y avisa si choca.
       member_number: mapping.number ? (row[mapping.number] ?? '').trim().replace(/^#/, '') || null : null,
     };
@@ -150,7 +173,11 @@ export async function previewImportAction(_prev: ImportState, formData: FormData
   });
   if (error) return { error: toUserError(error).message };
 
-  const preview = (data as ImportState['preview']) ?? [];
+  // Las filas con errores la vista previa las fuerza a "omitir".
+  const preview = ((data as ImportState['preview']) ?? []).map((row) => ({
+    ...row,
+    errors: [...new Set([...row.errors, ...(flags.get(row.row) ?? [])])],
+  }));
   // El cliente devuelve estas filas tal cual al confirmar: van cifradas, nunca en claro.
   return { preview, payload: JSON.stringify(prepared), step: 'preview' };
 }

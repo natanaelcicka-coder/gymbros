@@ -120,7 +120,7 @@ cp apps/app/.env.example apps/app/.env.local
 cp apps/admin/.env.example apps/admin/.env.local
 pnpm db:start                         # Supabase local (necesita Docker)
 pnpm db:reset                         # aplica las migraciones + seed
-pnpm db:types                         # regenera packages/db/src/database.types.ts
+pnpm db:types                         # regenera packages/db/src/database.types.ts (PGlite)
 pnpm dev                              # app en :3000, admin en :3001
 ```
 
@@ -131,8 +131,8 @@ pnpm dev                              # app en :3000, admin en :3001
 | `pnpm dev` · `pnpm build`                             | Las dos apps en desarrollo · build de producción   |
 | `pnpm lint` · `pnpm typecheck` · `pnpm test`          | Calidad (turbo, por paquete)                       |
 | `pnpm e2e`                                            | Pruebas de punta a punta (después de `pnpm build`) |
-| `pnpm db:start` · `db:reset` · `db:test` · `db:types` | Base local (Docker)                                |
-| `pnpm db:check` · `db:types:local`                    | Base sin Docker (PGlite)                           |
+| `pnpm db:start` · `db:reset` · `db:test`              | Base local (Docker)                                |
+| `pnpm db:check` · `db:types`                          | Base sin Docker (PGlite)                           |
 | `pnpm db:concurrencia`                                | Dos conexiones a la vez contra Supabase local      |
 | `pnpm db:carga -- --local`                            | 5000 socios y medición de velocidad                |
 | `pnpm rotate-keys`                                    | Recifra los datos con una clave nueva              |

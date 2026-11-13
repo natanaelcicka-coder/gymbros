@@ -2,9 +2,16 @@
 
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
+import { toUserError } from '@/lib/errors';
 import { createClient } from '@/lib/supabase/server';
 
 export type StaffState = { error?: string; ok?: boolean };
+
+// admin_set_platform_staff falla con INVALID_INPUT y el motivo en el detalle.
+const DETAILS: Record<string, string> = {
+  self: 'No podés quitarte tu propio acceso de superadmin.',
+  last_superadmin: 'Tiene que quedar al menos un superadmin activo.',
+};
 
 export async function setPlatformStaffAction(_prev: StaffState, formData: FormData): Promise<StaffState> {
   const parsed = z
@@ -26,7 +33,14 @@ export async function setPlatformStaffAction(_prev: StaffState, formData: FormDa
     p_role: parsed.data.role,
     p_active: parsed.data.active,
   });
-  if (error) return { error: 'No pudimos guardar: ' + (error.code === 'P0001' ? error.message : 'error') };
+  if (error) {
+    const detail = error.code === 'P0001' && error.message === 'INVALID_INPUT' ? error.details : '';
+    return {
+      error: Object.hasOwn(DETAILS, detail)
+        ? DETAILS[detail]
+        : toUserError(error, 'No pudimos guardar el cambio.', { FORBIDDEN: 'Solo un superadmin cambia el equipo.' }),
+    };
+  }
 
   revalidatePath('/equipo');
   return { ok: true };

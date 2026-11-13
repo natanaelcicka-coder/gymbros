@@ -30,8 +30,15 @@ export function PaymentForm({
   debt: string;
   today: string;
 }) {
-  const [state, action, pending] = useActionState(registerPaymentAction, initial);
-  // Se genera al abrir el formulario: un doble clic o un reintento no duplican el cobro.
+  // Sin el catch, un corte de red tira la pantalla a error.tsx y el reintento monta un formulario con otra clave: cobro doble.
+  const [state, action, pending] = useActionState(
+    (prev: PaymentState, formData: FormData) =>
+      registerPaymentAction(prev, formData).catch(
+        (): PaymentState => ({ error: 'Sin conexión. Probá de nuevo: el cobro no se duplica.' }),
+      ),
+    initial,
+  );
+  // Se genera al abrir el formulario y sobrevive al error: un doble clic o un reintento no duplican el cobro.
   const [idempotencyKey] = useState(() => crypto.randomUUID());
   const hasDebt = Number(debt) > 0;
 

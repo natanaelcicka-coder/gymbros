@@ -24,7 +24,7 @@ const TITLES: Record<string, string> = {
 
 export default async function NotificationsPage() {
   const supabase = await createClient();
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('notifications')
     .select('id, template, payload, read_at, created_at')
     .order('created_at', { ascending: false })
@@ -49,7 +49,11 @@ export default async function NotificationsPage() {
         </form>
       )}
 
-      {rows.length === 0 ? (
+      {error ? (
+        <p role="alert" className="text-sm text-destructive">
+          No pudimos traer tus avisos. Probá de nuevo.
+        </p>
+      ) : rows.length === 0 ? (
         <p className="text-sm text-muted-foreground">No tenés avisos.</p>
       ) : (
         <ul className="grid gap-2 text-sm">

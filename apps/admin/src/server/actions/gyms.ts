@@ -3,16 +3,11 @@
 import { revalidatePath } from 'next/cache';
 import { toAmountString } from '@gymbros/core';
 import { z } from 'zod';
+import { toUserError } from '@/lib/errors';
 import { createClient } from '@/lib/supabase/server';
 
 export type GymActionState = { error?: string; ok?: string };
 
-const HUMAN: Record<string, string> = {
-  INVALID_INPUT: 'Revisá los datos.',
-  NOT_FOUND: 'No encontramos ese gimnasio o plan.',
-  FORBIDDEN: 'Tu rol no puede hacer esta acción.',
-  MFA_REQUIRED: 'Volvé a verificar el segundo factor.',
-};
 
 /**
  * Reautenticación: además de la sesión aal2, se pide un código TOTP nuevo.
@@ -87,7 +82,8 @@ export async function gymAction(_prev: GymActionState, formData: FormData): Prom
     }));
   }
 
-  if (error) return { error: HUMAN[error.message ?? ''] ?? 'No pudimos guardar el cambio.' };
+  if (error)
+    return { error: toUserError(error, 'No pudimos guardar el cambio.', { NOT_FOUND: 'No encontramos ese gimnasio o plan.' }) };
 
   revalidatePath(`/gimnasios/${gymId}`);
   revalidatePath('/gimnasios');

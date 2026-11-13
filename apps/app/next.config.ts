@@ -21,8 +21,8 @@ const nextConfig: NextConfig = {
   // La "N" flotante de Next en desarrollo tapa la landing; en producción nunca aparece.
   devIndicators: false,
   transpilePackages: ['@gymbros/core', '@gymbros/crypto', '@gymbros/db', '@gymbros/ui'],
-  // El apto físico se sube como archivo (≤ 5 MB) dentro de una Server Action.
-  experimental: { serverActions: { bodySizeLimit: '6mb' } },
+  // El apto físico (≤ 4 MB) se sube en una Server Action; Vercel rechaza cuerpos de más de 4,5 MB.
+  experimental: { serverActions: { bodySizeLimit: '5mb' } },
   async headers() {
     return [
       { source: '/:path*', headers: securityHeaders },

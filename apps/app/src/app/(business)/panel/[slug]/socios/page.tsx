@@ -54,10 +54,16 @@ export default async function MembersPage({
     <div className="grid gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <h1 className="text-2xl font-semibold">Socios</h1>
-        {writable ? (
-          <Button asChild>
-            <Link href={`${base}/nuevo`}>Cargar socio</Link>
-          </Button>
+        {/* El entrenador no carga socios: las pantallas de alta le dan 404. */}
+        {isTrainer ? null : writable ? (
+          <div className="flex flex-wrap gap-2">
+            <Button asChild>
+              <Link href={`${base}/nuevo`}>Cargar socio</Link>
+            </Button>
+            <Button asChild>
+              <Link href={`${base}/importar`}>Importar planilla</Link>
+            </Button>
+          </div>
         ) : (
           <span
             aria-disabled

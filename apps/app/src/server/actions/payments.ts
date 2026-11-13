@@ -21,7 +21,8 @@ export async function registerPaymentAction(_prev: PaymentState, formData: FormD
       memberId: z.uuid(),
       amount: z.string().trim(),
       method: z.enum(METHODS),
-      paidAt: z.string().min(1),
+      // Con una fecha inválida, new Date(NaN).toISOString() tiraría un 500 en vez de un aviso.
+      paidAt: z.iso.date('Elegí la fecha del cobro.'),
       idempotencyKey: z.uuid('Falta la clave de idempotencia.'),
       reference: z.string().max(120).optional(),
     })

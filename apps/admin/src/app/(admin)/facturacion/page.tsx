@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { formatDate, formatMoney } from '@gymbros/core';
 import { requirePlatformStaff } from '@/server/guard';
-import { InvoiceActions, IssueInvoice } from './billing-forms';
+import { InvoiceActions } from './billing-forms';
 
 export const metadata: Metadata = { title: 'Facturación' };
 
@@ -44,19 +44,14 @@ export default async function BillingPage({
   const { supabase, platformRole } = await requirePlatformStaff();
   const canEdit = platformRole === 'superadmin' || platformRole === 'finance';
 
-  const [invoicesResult, gymsResult] = await Promise.all([
-    supabase.rpc('admin_list_saas_invoices', {
-      p_status: (estado || null) as unknown as string,
-      p_overdue: vencidas === '1',
-      // atajo: las 200 más nuevas (el CSV trae todas); paginar cuando haga falta ver más atrás en pantalla.
-      p_limit: 200,
-    }),
-    // atajo: el desplegable muestra hasta 200 gimnasios, el tope de la RPC; pasado eso, cambiarlo por un buscador.
-    supabase.rpc('admin_list_gyms', { p_limit: 200 }),
-  ]);
+  const invoicesResult = await supabase.rpc('admin_list_saas_invoices', {
+    p_status: (estado || null) as unknown as string,
+    p_overdue: vencidas === '1',
+    // atajo: las 200 más nuevas (el CSV trae todas); paginar cuando haga falta ver más atrás en pantalla.
+    p_limit: 200,
+  });
 
   const invoices = (invoicesResult.data as unknown as Invoice[] | null) ?? [];
-  const gyms = (gymsResult.data as unknown as { gym_id: string; name: string }[] | null) ?? [];
   const base = '/facturacion';
   const withQuery = (next: Record<string, string>) => {
     const params = new URLSearchParams({ ...(estado ? { estado } : {}), ...(vencidas ? { vencidas } : {}), ...next });
@@ -76,7 +71,15 @@ export default async function BillingPage({
         </p>
       </div>
 
-      {canEdit && <IssueInvoice gyms={gyms} />}
+      {canEdit && (
+        <p className="text-sm text-muted-foreground">
+          Buscá el gimnasio en{' '}
+          <Link className="underline" href="/gimnasios">
+            Gimnasios
+          </Link>{' '}
+          para emitirle una factura.
+        </p>
+      )}
 
       <div className="flex flex-wrap items-center gap-2 text-sm">
         {FILTERS.map((filter) => (

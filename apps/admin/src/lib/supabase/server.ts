@@ -29,14 +29,3 @@ export async function createClient() {
     },
   );
 }
-
-/**
- * Claims VERIFICADOS de la sesión (firma del JWT validada). Usar SIEMPRE esto
- * para decidir permisos en el servidor. Nunca getSession() para autorizar.
- */
-export async function getClaims() {
-  const supabase = await createClient();
-  const { data, error } = await supabase.auth.getClaims();
-  if (error || !data?.claims) return null;
-  return data.claims; // sub, email, aal, ...
-}
