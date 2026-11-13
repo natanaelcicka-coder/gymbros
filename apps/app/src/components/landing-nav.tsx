@@ -156,7 +156,7 @@ export function LandingNav({ items, cta }: { items: Item[]; cta: string }) {
 
         <div className="flex items-center gap-2">
           <Link
-            href={appHref('/signup?next=/panel/nuevo')}
+            href={appHref('/empezar')}
             tabIndex={pastHero ? undefined : -1}
             aria-hidden={pastHero ? undefined : true}
             className={`group hidden h-10 items-center gap-1.5 rounded-full bg-[#c8f032] px-4 text-sm font-bold text-[#0b0b0b] transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[#d6f55c] motion-reduce:transition-none lg:inline-flex ${FOCUS} ${
@@ -231,7 +231,7 @@ export function LandingNav({ items, cta }: { items: Item[]; cta: string }) {
               style={{ animationDelay: `${items.length * 60}ms` }}
             >
               <Link
-                href={appHref('/signup?next=/panel/nuevo')}
+                href={appHref('/empezar')}
                 className={`flex h-12 items-center justify-center gap-2 rounded-full bg-[#c8f032] text-sm font-bold text-[#0b0b0b] ${FOCUS}`}
               >
                 {cta} <ArrowRight aria-hidden className="size-4" />
