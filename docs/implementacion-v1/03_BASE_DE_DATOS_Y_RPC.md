@@ -65,7 +65,7 @@ vistas: invoice_balances (saldo y estado de cada cuota) · member_credits (saldo
 
 Toda RPC falla con `private.fail('CODIGO', 'detalle opcional')`. La app traduce el código con `src/lib/errors.ts`. **Códigos válidos** (agregá uno nuevo en los dos lugares):
 
-`UNAUTHENTICATED` · `FORBIDDEN` · `MFA_REQUIRED` · `INVALID_INPUT` · `NOT_FOUND` · `ALREADY_EXISTS` · `ALREADY_LINKED` · `ALREADY_VOIDED` · `PLAN_LIMIT_REACHED` · `GYM_NOT_WRITABLE` · `FREE_PLAN_ALREADY_USED` · `SLUG_TAKEN` · `PROFILE_REQUIRED` · `ADULT_REQUIRED` · `TOKEN_INVALID` · `NOT_A_MEMBER` · `RATE_LIMITED` · `NO_PRICE` · `IMMUTABLE_ROW` · `INVOICE_HAS_PAYMENTS` · `DISCOUNT_EXCEEDS_BALANCE` · `PHONE_TAKEN` · `HAS_ACTIVE_MEMBERSHIP` · `LAST_OWNER` · `STAFF_LIMIT_REACHED` · `BRANCH_LIMIT_REACHED` · `FEATURE_NOT_IN_PLAN` · `EMAIL_MISMATCH`
+`UNAUTHENTICATED` · `FORBIDDEN` · `MFA_REQUIRED` · `INVALID_INPUT` · `NOT_FOUND` · `ALREADY_EXISTS` · `ALREADY_LINKED` · `ALREADY_VOIDED` · `PLAN_LIMIT_REACHED` · `GYM_NOT_WRITABLE` · `FREE_PLAN_ALREADY_USED` · `SLUG_TAKEN` · `PROFILE_REQUIRED` · `ADULT_REQUIRED` · `TOKEN_INVALID` · `NOT_A_MEMBER` · `RATE_LIMITED` · `NO_PRICE` · `IMMUTABLE_ROW` · `INVOICE_HAS_PAYMENTS` · `DISCOUNT_EXCEEDS_BALANCE` · `PHONE_TAKEN` · `HAS_ACTIVE_MEMBERSHIP` · `LAST_OWNER` · `STAFF_LIMIT_REACHED` · `BRANCH_LIMIT_REACHED` · `FEATURE_NOT_IN_PLAN` · `EMAIL_MISMATCH` · `GYM_OVER_LIMIT` · `PROMO_INVALID` · `PROMO_EXPIRED` · `PROMO_EXHAUSTED` · `PROMO_ALREADY_USED` · `PROMO_NOT_APPLICABLE` · `PROMO_ALREADY_ACTIVE` · `PLAN_TOO_SMALL` · `NOT_IN_TRIAL`
 
 ---
 
@@ -76,7 +76,7 @@ Toda RPC falla con `private.fail('CODIGO', 'detalle opcional')`. La app traduce 
 | `my_workspaces()`                                            | cualquiera logueado   | Perfil, teléfono, rol de plataforma, gimnasios como staff y como socio, `aal`                                                          |
 | `upsert_my_profile(name, adult, terms_v, privacy_v)`         | cualquiera            | Onboarding. Exige mayor de 18 (`ADULT_REQUIRED`).                                                                                      |
 | `set_my_phone(enc, hmac, hint)`                              | cualquiera            | Guarda el teléfono cifrado; si cambia, se pierde la verificación                                                                       |
-| `create_gym(name, slug, branch_name, tz)`                    | logueado con MFA      | Crea organización, gimnasio, configuración, sucursal, dueño y plan Free. Un Free por dueño.                                            |
+| `create_gym(name, slug, branch_name, tz)`                    | logueado (MFA si ya lo activó) | Crea organización, gimnasio, configuración, sucursal, dueño y plan Free. Un Free por dueño.                                            |
 | `create_gym_member(...)`                                     | dueño, recepción      | Alta de ficha; si hay duplicado por teléfono o email devuelve `{status:'duplicate', candidates}` sin crear (salvo `p_allow_duplicate`) |
 | `reveal_member_contact(gym, member, 'phone'\|'email')`       | dueño, recepción      | Devuelve el cifrado para mostrar completo; **auditado**                                                                                |
 | `create_membership(gym, member, plan, start)`                | dueño, recepción      | Alta con límite del plan SaaS; emite las cuotas que correspondan                                                                       |
@@ -147,6 +147,7 @@ Formato: **firma** · quién puede · validaciones · efecto · auditoría · er
 - **`pause_membership(p_gym_id, p_membership_id, p_from date, p_until date)`** · dueño, recepción · `from >= hoy`; `until > from`; como máximo 180 días · una pausa por vez (pisa la anterior si todavía no empezó).
 - **`clear_membership_pause(p_gym_id, p_membership_id)`**.
 - **`cancel_membership(p_gym_id, p_membership_id, p_effective_date date, p_reason text)`** · dueño, recepción · `effective_date >= max(hoy, start_date)` · si es hoy, pasa a `ended` en el momento · las cuotas ya emitidas **no se borran** · avisa al socio (`membership_cancelled.v1`) · auditoría `membership.cancel`.
+- **`move_plan_members(p_gym_id, p_from_plan_id, p_to_plan_id) → jsonb`** · dueño · destino activo, del gimnasio y distinto (`SAME_PLAN`) · por socio: la vieja se da de baja ("Cambio de plan") en `period_start(ancla, …, periods_emitted)` (sin cuotas emitidas, se cierra ya y la nueva arranca en la misma fecha de alta) y la nueva arranca ese día con emisión normal · no toca cuotas emitidas ni pagos · saltea pausas sin terminar, bajas programadas y quien ya está en el destino · avisa `plan_changed.v1` · 20/h · auditoría `plan.move_members` · devuelve `{moved, skipped_paused, skipped_cancelling, skipped_duplicate, effective_from_min, effective_from_max}`.
 
 ### 5.6 Cuotas
 
@@ -196,6 +197,16 @@ Sin RPC nuevas: el dueño lee `gym_saas_subscriptions`, `saas_plans`, `saas_invo
 
 **"Ver como" queda fuera del piloto:** mostraría los cobros del gimnasio, y la decisión del 05/11/2026 es que la Admin no los ve. Se resuelve después con una vista sin montos.
 
+### 5.11 Promociones, fin de prueba y solo lectura por exceso (Fase 2 · `20261122000001`)
+
+- **Tablas:** `promo_codes` (RLS sin políticas: los códigos son secretos; la Admin los lee por RPC) y `promo_redemptions` (el dueño ve los suyos). `gym_saas_subscriptions` suma `discount_percent` + `discount_from` + `discount_until` (van juntos; primer y último día inclusive: N meses = N facturas) y `over_limit_since`. Un solo gimnasio Free por dueño (`private.free_slot_taken`): cuenta el que está en prueba (termina en Free) y lo respetan `create_gym` y `choose_saas_plan('free')`.
+- **Bloqueo de escritura:** `private.gym_write_block(gym)` → `null` | `'suspended'` | `'over_limit'` (más socios activos que el plan, con `over_limit_since` de 7 días o más; se calcula en vivo). `assert_gym_writable` falla `GYM_NOT_WRITABLE` o `GYM_OVER_LIMIT`. `cancel_membership` usa `assert_gym_not_suspended`: en solo lectura por exceso se pueden dar de baja planes.
+- **App (dueño con aal2):** `check_promo_code(p_code)` (cualquier sesión, 30/h) · `redeem_promo_code(p_gym_id, p_code)` (10/h, contando los fallidos: los `PROMO_*` vuelven como `{error}` y no como excepción; `free_days` deja la suscripción en `trialing` del plan del código; `percent_off` fija el descuento) · `choose_saas_plan(p_gym_id, p_plan_code)` (10/día; `PLAN_TOO_SMALL` si socios activos, sedes activas o staff activo no entran; al cambiar de plan borra `price_override`) · `my_gym_access` suma `plan_name, max_active_members, trial_ends_on, over_limit_since, read_only_on, write_block, discount_percent, discount_until`.
+- **Admin:** `admin_create_promo_code`, `admin_set_promo_code_active` (superadmin, finanzas) · `admin_list_promo_codes`, `admin_promo_redemptions`, `admin_signup_funnel(p_days)` (todos). `admin_issue_saas_invoice` descuenta el % si el período empieza dentro del descuento; `admin_overview` descuenta el MRR y suma `gyms_trialing`, `gyms_read_only_over_limit`, `gyms_in_over_limit_grace`; `admin_gym_detail` suma `discount_percent, discount_until, over_limit_since, write_block, promos`; `admin_extend_trial` solo con la prueba en curso (`NOT_IN_TRIAL`); `admin_change_gym_plan` sobre un gimnasio en prueba la termina (`active`). En solo lectura por exceso también andan `archive_gym_member` y desactivar una sede (`update_branch` sin otros cambios).
+- **Tarea diaria** `private.job_saas_lifecycle()` (cron `gymbros-saas-lifecycle`, 03:20 UTC, en `20261122000002_fin_de_prueba_cron_storage.sql`): prueba vencida → plan Gratis (`trial_ended.v1`); prueba que vence en 3 días → `trial_ending.v1`; exceso → marca `over_limit_since` y avisa `plan_over_limit.v1`; si ya no se pasa, lo limpia.
+
+- **Segundo factor con gracia (`20261122000004`, decisión del 13/11/2026):** `private.staff_mfa_ok(gym)` = aal2, o sin factor verificado (`private.user_has_verified_mfa()`) y dentro de los 14 días de su fila de `gym_staff`; lo usan `has_gym_role` (y con él todas las políticas) y `assert_gym_role`. `create_gym` acepta aal1 si no tiene factor. `my_workspaces` suma `has_mfa` y, por gimnasio, `mfa_required_from` y `mfa_ok`. La Admin sigue con aal2 siempre.
+
 ---
 
 ## 6. Tests de base obligatorios (pgTAP, en `supabase/tests/`)
@@ -227,7 +238,7 @@ Tests **que no pueden faltar** (también están en `06_PRUEBAS_Y_ACEPTACION.md`)
 
 1. Staff del gimnasio A no lee ni escribe nada del gimnasio B (cada tabla y cada RPC).
 2. Un socio solo ve sus fichas, cuotas, pagos y check-ins.
-3. Staff sin `aal2` no ve nada del gimnasio.
+3. Staff sin `aal2` no ve nada del gimnasio pasados los 14 días de gracia (o si ya activó un factor).
 4. `authenticated` no puede hacer insert, update ni delete directo en ninguna tabla.
 5. `authenticated` no puede ejecutar `svc_*` ni `private.job_*`.
 6. Pagos: idempotencia, FIFO, anulación, saldo a favor e inmutabilidad.

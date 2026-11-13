@@ -14,9 +14,13 @@ export const ERROR_MESSAGES: Record<string, string> = {
   NOT_ACCEPTING: 'Este gimnasio no recibe pedidos desde el buscador. Pedile el link o el QR en la recepción.',
   ALREADY_LINKED: 'Ya estás vinculado a este gimnasio.',
   ALREADY_VOIDED: 'Ese pago ya estaba anulado.',
+  PLAN_IN_USE:
+    'Ese plan tiene o tuvo socios, así que no se puede borrar. Desactivalo para que no se use en altas nuevas.',
+  SAME_PLAN: 'Elegí un plan distinto del actual.',
+  CANCEL_ALREADY_SCHEDULED: 'Ese plan ya tiene la baja programada. Solo se puede adelantar.',
   PLAN_LIMIT_REACHED: 'Llegaste al límite de socios de tu plan. Pasate al plan siguiente para sumar más.',
   GYM_NOT_WRITABLE: 'El gimnasio está suspendido. Podés ver los datos, pero no hacer cambios.',
-  FREE_PLAN_ALREADY_USED: 'Ya tenés un gimnasio en el plan Free. Escribinos para sumar otro.',
+  FREE_PLAN_ALREADY_USED: 'Ya tenés un gimnasio en el plan Gratis o en prueba. Escribinos para sumar otro.',
   SLUG_TAKEN: 'Esa dirección ya está en uso. Probá con otra.',
   PROFILE_REQUIRED: 'Completá tu perfil para continuar.',
   ADULT_REQUIRED: 'Por ahora la app es solo para mayores de 18 años.',
@@ -37,9 +41,25 @@ export const ERROR_MESSAGES: Record<string, string> = {
   BRANCHES_NOT_IN_PLAN: 'Las sedes están en el plan Max. Mirá Plan GymBrOS para cambiarte.',
   FEATURE_NOT_IN_PLAN: 'Tu plan no incluye esta función.',
   EMAIL_MISMATCH: 'Esta invitación es para otro email. Ingresá con la cuenta a la que te invitaron.',
+  // Lo ven el dueño y la recepción: no le habla solo al dueño.
+  GYM_OVER_LIMIT:
+    'El panel está en solo lectura porque el gimnasio tiene más socios activos de los que permite su plan. El dueño puede elegir un plan en Plan GymBrOS.',
+  PROMO_INVALID: 'No encontramos ese código. Revisá que esté bien escrito.',
+  PROMO_EXPIRED: 'Ese código ya venció.',
+  PROMO_EXHAUSTED: 'Ese código ya se usó todas las veces posibles.',
+  PROMO_ALREADY_USED: 'Ya usaste ese código en este gimnasio.',
+  PROMO_NOT_APPLICABLE: 'Ese código no se puede usar con tu plan actual.',
+  PROMO_ALREADY_ACTIVE: 'Ya tenés una promoción activa. Vas a poder usar otra cuando termine.',
+  PLAN_TOO_SMALL:
+    'Ese plan no te alcanza: tenés más socios activos, sedes o equipo de los que permite. Elegí uno más grande.',
 };
 
 const FALLBACK = 'Algo salió mal. Probá de nuevo en un momento.';
+
+/** redeem_promo_code devuelve los PROMO_* como { error: 'CODIGO' } (no como excepción). */
+export function promoError(code: string) {
+  return toUserError({ code: 'P0001', message: code }).message;
+}
 
 /** Recibe el error de supabase-js (.rpc) y devuelve { code, message } para la UI. */
 export function toUserError(error: { message?: string; code?: string } | null | undefined) {

@@ -9,7 +9,14 @@ export const signInSchema = z.object({
   password: z.string().min(1, 'Escribí tu contraseña.').max(200),
 });
 
-export const signUpSchema = z.object({ email, password });
+// La aceptación queda registrada con fecha y versión en el perfil (onboarding); acá solo se exige.
+export const signUpSchema = z.object({
+  email,
+  password,
+  acceptTerms: z.boolean().refine((v) => v, {
+    message: 'Para crear la cuenta tenés que aceptar los términos y la política de privacidad.',
+  }),
+});
 
 export const forgotPasswordSchema = z.object({ email });
 

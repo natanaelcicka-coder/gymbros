@@ -1,6 +1,7 @@
 'use client';
 
 import { useActionState } from 'react';
+import Link from 'next/link';
 import { Button, Input, Label } from '@gymbros/ui';
 import { EmailSentNotice } from '@/components/email-sent-notice';
 import { PasswordInput } from '@/components/password-input';
@@ -31,6 +32,20 @@ export function SignUpForm({ next }: { next: string }) {
         <PasswordInput id="password" name="password" autoComplete="new-password" required minLength={10} />
         <p className="text-xs text-muted-foreground">Al menos 10 caracteres.</p>
       </div>
+      <label className="flex items-start gap-2 text-sm">
+        <input type="checkbox" name="acceptTerms" required className="mt-0.5 size-4 shrink-0" />
+        <span>
+          Acepto los{' '}
+          <Link className="font-medium underline underline-offset-4" href="/legal/terminos" target="_blank">
+            términos y condiciones
+          </Link>{' '}
+          y la{' '}
+          <Link className="font-medium underline underline-offset-4" href="/legal/privacidad" target="_blank">
+            política de privacidad
+          </Link>
+          .
+        </span>
+      </label>
       {state.error && (
         <p role="alert" className="text-sm text-destructive">
           {state.error}

@@ -8,7 +8,11 @@ import { createGymAction, type GymFormState } from '@/server/actions/gyms';
 
 const initial: GymFormState = {};
 
-export function CreateGymForm({ defaults }: { defaults: { name: string; slug: string; branch: string } }) {
+export function CreateGymForm({
+  defaults,
+}: {
+  defaults: { name: string; slug: string; branch: string; code: string };
+}) {
   const [state, action, pending] = useActionState(createGymAction, initial);
   const [slug, setSlug] = useState(defaults.slug || slugify(defaults.name));
   // Si el @ ya vino elegido de /empezar, escribir el nombre no lo pisa.
@@ -17,6 +21,7 @@ export function CreateGymForm({ defaults }: { defaults: { name: string; slug: st
   const check = useHandleCheck(slug);
 
   return (
+    // React vacía los campos al terminar la acción: con error, los defaultValue vuelven a lo que escribió.
     <form action={action} className="grid gap-3">
       <div className="grid gap-1.5">
         <Label htmlFor="name">Nombre del gimnasio</Label>
@@ -25,7 +30,7 @@ export function CreateGymForm({ defaults }: { defaults: { name: string; slug: st
           name="name"
           required
           maxLength={120}
-          defaultValue={defaults.name}
+          defaultValue={state.values?.name ?? defaults.name}
           onChange={(e) => {
             if (!slugTouched) setSlug(slugify(e.target.value));
           }}
@@ -66,8 +71,32 @@ export function CreateGymForm({ defaults }: { defaults: { name: string; slug: st
 
       <div className="grid gap-1.5">
         <Label htmlFor="branchName">Primera sucursal</Label>
-        <Input id="branchName" name="branchName" required maxLength={80} defaultValue={defaults.branch} />
-        <p className="text-xs text-muted-foreground">Con el plan Max podés sumar más sedes después, en Configuración.</p>
+        <Input
+          id="branchName"
+          name="branchName"
+          required
+          maxLength={80}
+          defaultValue={state.values?.branchName ?? defaults.branch}
+        />
+        <p className="text-xs text-muted-foreground">
+          Con el plan Max podés sumar más sedes después, en Configuración.
+        </p>
+      </div>
+
+      <div className="grid gap-1.5">
+        <Label htmlFor="promoCode">
+          Código de promoción <span className="font-normal text-muted-foreground">(opcional)</span>
+        </Label>
+        <Input
+          id="promoCode"
+          name="promoCode"
+          maxLength={32}
+          defaultValue={state.values?.promoCode ?? defaults.code}
+          autoCapitalize="characters"
+          autoComplete="off"
+          spellCheck={false}
+          className="uppercase"
+        />
       </div>
 
       {state.error && (

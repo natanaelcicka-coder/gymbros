@@ -135,3 +135,93 @@ export async function scheduleIncreaseAction(_prev: PlanState, formData: FormDat
   revalidatePath(`/panel/${parsed.data.slug}/planes`);
   return { ok: true };
 }
+
+const planRowSchema = z.object({
+  gymId: z.uuid({ error: 'Revisá los datos.' }),
+  planId: z.uuid({ error: 'Revisá los datos.' }),
+  slug: z.string(),
+  intent: z.enum(['activate', 'deactivate', 'delete']),
+  // update_gym_plan reescribe nombre y descripción: se reenvían los actuales para no borrarlos.
+  name: z.string().trim().min(1).max(80),
+  description: z.string().max(500),
+});
+
+/** Activar, desactivar o borrar un plan desde la fila de la tabla. */
+export async function planRowAction(_prev: PlanState, formData: FormData): Promise<PlanState> {
+  const parsed = planRowSchema.safeParse({
+    gymId: field(formData, 'gymId'),
+    planId: field(formData, 'planId'),
+    slug: field(formData, 'slug'),
+    intent: field(formData, 'intent'),
+    name: field(formData, 'name'),
+    description: field(formData, 'description'),
+  });
+  if (!parsed.success) return { error: 'Revisá los datos.' };
+  const { gymId, planId, slug, intent, name, description } = parsed.data;
+
+  const supabase = await createClient();
+  const { error } =
+    intent === 'delete'
+      ? await supabase.rpc('delete_gym_plan', { p_gym_id: gymId, p_plan_id: planId })
+      : await supabase.rpc('update_gym_plan', {
+          p_gym_id: gymId,
+          p_plan_id: planId,
+          p_name: name,
+          p_description: description,
+          p_active: intent === 'activate',
+        });
+  if (error) return { error: toUserError(error).message };
+
+  revalidatePath(`/panel/${slug}/planes`);
+  return { ok: true };
+}
+
+export type MoveState = { error?: string; message?: string; allMoved?: boolean };
+
+const moveSchema = z
+  .object({
+    gymId: z.uuid({ error: 'Revisá los datos.' }),
+    slug: z.string(),
+    fromPlanId: z.uuid({ error: 'Revisá los datos.' }),
+    toPlanId: z.uuid({ error: 'Elegí el plan nuevo.' }),
+  })
+  .refine((d) => d.fromPlanId !== d.toPlanId, { error: 'Elegí un plan distinto del actual.' });
+
+type MoveResult = { moved: number; skipped_paused: number; skipped_cancelling: number; skipped_duplicate: number };
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** Pasa los socios activos de un plan a otro; rige desde la próxima cuota de cada uno. */
+export async function movePlanMembersAction(_prev: MoveState, formData: FormData): Promise<MoveState> {
+  const parsed = moveSchema.safeParse({
+    gymId: field(formData, 'gymId'),
+    slug: field(formData, 'slug'),
+    fromPlanId: field(formData, 'planId'),
+    toPlanId: field(formData, 'toPlanId'),
+  });
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? 'Revisá los datos.' };
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc('move_plan_members', {
+    p_gym_id: parsed.data.gymId,
+    p_from_plan_id: parsed.data.fromPlanId,
+    p_to_plan_id: parsed.data.toPlanId,
+  });
+  if (error) return { error: toUserError(error).message };
+
+  const r = data as unknown as MoveResult;
+  const skipped = r.skipped_paused + r.skipped_cancelling + r.skipped_duplicate;
+  const reasons = [
+    r.skipped_paused && `${r.skipped_paused} en pausa`,
+    r.skipped_cancelling && `${r.skipped_cancelling} con baja programada`,
+    r.skipped_duplicate &&
+      `${r.skipped_duplicate} que ya ${r.skipped_duplicate === 1 ? 'estaba' : 'estaban'} en ese plan`,
+  ].filter(Boolean);
+  let message = r.moved > 0 ? `Listo: pasaste ${plural(r.moved, 'socio', 'socios')}.` : 'No pasaste a ningún socio.';
+  if (skipped > 0) {
+    message += ` ${skipped} ${skipped === 1 ? 'quedó como estaba' : 'quedaron como estaban'} (${reasons.join(', ')}).`;
+  }
+
+  revalidatePath(`/panel/${parsed.data.slug}/planes`);
+  return { message, allMoved: r.moved > 0 && skipped === 0 };
+}

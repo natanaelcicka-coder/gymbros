@@ -2,6 +2,9 @@
 
 import { useActionState, useId, useState, useTransition } from 'react';
 import { LANDING_DEFAULT, LANDING_ICONS, type LandingContent, type LandingIcon } from '@gymbros/core';
+import { cn } from '@gymbros/ui';
+import { Notice } from '@/components/admin-ui';
+import { DangerIcon, OkIcon } from '@/components/status-icons';
 import { saveLandingAction, uploadLandingImageAction, type LandingState } from '@/server/actions/landing';
 
 type Edit = (fn: (draft: LandingContent) => void) => void;
@@ -22,8 +25,9 @@ async function reencode(file: File): Promise<Blob> {
   );
 }
 
-const field = 'w-full rounded-md border bg-background px-2 py-1.5 text-sm';
-const small = 'h-8 rounded-md border px-2.5 text-sm disabled:opacity-40';
+const ring = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2';
+const field = `w-full rounded-xl border bg-card px-3 py-2 text-sm ${ring} focus-visible:ring-offset-0`;
+const small = `inline-flex h-8 items-center rounded-full border bg-card px-3 text-sm font-medium transition-colors hover:bg-muted disabled:pointer-events-none disabled:opacity-40 ${ring}`;
 
 export function LandingEditor({ initial, imageBase }: { initial: LandingContent; imageBase: string }) {
   const [c, setC] = useState(initial);
@@ -38,13 +42,25 @@ export function LandingEditor({ initial, imageBase }: { initial: LandingContent;
   return (
     <form action={action} className="grid gap-6">
       <input type="hidden" name="content" value={JSON.stringify(c)} />
-      <p className="text-sm text-muted-foreground">
-        Para resaltar una palabra o frase en <span className="font-semibold text-highlight">naranja</span>, escribila
-        entre asteriscos: <code>Arrancás en *una tarde*</code>. Funciona en los títulos y textos de la página; no en
-        botones, títulos lima, la franja ni en Buscadores.
-      </p>
+      <Notice tone="info">
+        <div className="grid gap-2">
+          <p>
+            Para resaltar una palabra o frase en <span className="font-semibold text-highlight">naranja</span>,
+            escribila entre asteriscos. Funciona en los títulos y textos de la página; no en botones, títulos lima, la
+            franja ni en Buscadores.
+          </p>
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <code className="rounded-md bg-muted px-2 py-0.5 text-xs">Arrancás en *una tarde*</code>
+            <span aria-hidden>→</span>
+            <span className="sr-only">se ve así:</span>
+            <span className="font-bold">
+              Arrancás en <span className="text-highlight">una tarde</span>
+            </span>
+          </p>
+        </div>
+      </Notice>
 
-      <Section title="Buscadores y pestaña del navegador">
+      <Section n={1} title="Buscadores y pestaña del navegador">
         <Text label="Título" value={c.meta.title} max={90} onChange={(v) => edit((d) => void (d.meta.title = v))} />
         <Text
           label="Descripción"
@@ -55,7 +71,7 @@ export function LandingEditor({ initial, imageBase }: { initial: LandingContent;
         />
       </Section>
 
-      <Section title="Portada">
+      <Section n={2} title="Portada">
         <Text
           label="Etiqueta de arriba"
           value={c.hero.eyebrow}
@@ -99,7 +115,7 @@ export function LandingEditor({ initial, imageBase }: { initial: LandingContent;
         />
       </Section>
 
-      <Section title="Franja lima">
+      <Section n={3} title="Franja lima">
         <List
           items={c.strip}
           max={5}
@@ -113,7 +129,7 @@ export function LandingEditor({ initial, imageBase }: { initial: LandingContent;
         />
       </Section>
 
-      <Section title="Funciones">
+      <Section n={4} title="Funciones">
         <Text
           label="Título"
           value={c.features.title}
@@ -140,7 +156,7 @@ export function LandingEditor({ initial, imageBase }: { initial: LandingContent;
         />
       </Section>
 
-      <Section title="Bloque oscuro">
+      <Section n={5} title="Bloque oscuro">
         <div className="grid gap-3 sm:grid-cols-2">
           <Text
             label="Título (blanco)"
@@ -165,7 +181,7 @@ export function LandingEditor({ initial, imageBase }: { initial: LandingContent;
         />
       </Section>
 
-      <Section title="Para el socio">
+      <Section n={6} title="Para el socio">
         <Text
           label="Etiqueta"
           value={c.member.eyebrow}
@@ -202,10 +218,12 @@ export function LandingEditor({ initial, imageBase }: { initial: LandingContent;
           base={imageBase}
           onChange={(p) => edit((d) => void (d.member.image = p))}
         />
-        <p className="text-xs text-muted-foreground">El carnet de muestra es el de la app y no se edita acá.</p>
+        <p className="rounded-xl bg-muted px-3 py-2 text-xs text-muted-foreground">
+          El carnet de muestra es el de la app y no se edita acá.
+        </p>
       </Section>
 
-      <Section title="Pasos">
+      <Section n={7} title="Pasos">
         <Text label="Título" value={c.steps.title} max={90} onChange={(v) => edit((d) => void (d.steps.title = v))} />
         <List
           items={c.steps.items}
@@ -234,7 +252,7 @@ export function LandingEditor({ initial, imageBase }: { initial: LandingContent;
         />
       </Section>
 
-      <Section title="Precios">
+      <Section n={8} title="Precios">
         <Text
           label="Título"
           value={c.pricing.title}
@@ -254,13 +272,13 @@ export function LandingEditor({ initial, imageBase }: { initial: LandingContent;
           max={120}
           onChange={(v) => edit((d) => void (d.pricing.note = v))}
         />
-        <p className="text-xs text-muted-foreground">
+        <p className="rounded-xl bg-muted px-3 py-2 text-xs text-muted-foreground">
           Los planes y precios se toman de «Planes» cada vez que publicás:{' '}
           {c.pricing.plans.map((p) => `${p.name} ${p.price}`).join(' · ')}.
         </p>
       </Section>
 
-      <Section title="Seguridad">
+      <Section n={9} title="Seguridad">
         <List
           items={c.security}
           max={6}
@@ -276,7 +294,7 @@ export function LandingEditor({ initial, imageBase }: { initial: LandingContent;
         />
       </Section>
 
-      <Section title="Cierre">
+      <Section n={10} title="Cierre">
         <div className="grid gap-3 sm:grid-cols-2">
           <Text
             label="Título (blanco)"
@@ -320,7 +338,7 @@ export function LandingEditor({ initial, imageBase }: { initial: LandingContent;
         />
       </Section>
 
-      <Section title="Pie">
+      <Section n={11} title="Pie">
         <Text
           label="Frase"
           value={c.footer.tagline}
@@ -329,7 +347,7 @@ export function LandingEditor({ initial, imageBase }: { initial: LandingContent;
         />
       </Section>
 
-      <Section title="WhatsApp flotante">
+      <Section n={12} title="WhatsApp flotante">
         <Text
           label="Número (con código de país, solo números; vacío = sin botón)"
           value={c.whatsapp.number}
@@ -347,17 +365,18 @@ export function LandingEditor({ initial, imageBase }: { initial: LandingContent;
         />
       </Section>
 
-      <div className="sticky bottom-0 flex flex-wrap items-center gap-3 border-t bg-background py-3">
+      {/* Barra fija abajo: queda en el flujo al final del form, así al llegar al pie no tapa la última sección. */}
+      <div className="sticky bottom-3 z-10 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border bg-card/95 p-3 shadow-lg backdrop-blur md:bottom-4">
         <button
           type="submit"
           disabled={pending}
-          className="h-9 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground"
+          className={`inline-flex h-10 items-center rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60 ${ring}`}
         >
           {pending ? 'Publicando…' : 'Publicar'}
         </button>
         <button
           type="button"
-          className={small}
+          className={cn(small, 'h-10 px-4')}
           onClick={() =>
             confirm('¿Volver a los textos y fotos de fábrica? Se aplica cuando publicás.') &&
             setC(structuredClone(LANDING_DEFAULT))
@@ -365,7 +384,12 @@ export function LandingEditor({ initial, imageBase }: { initial: LandingContent;
         >
           Volver a los de fábrica
         </button>
-        <p role="status" className={`text-sm ${state.error ? 'text-destructive' : 'text-success'}`}>
+        <p role="status" className="flex min-w-0 items-center gap-1.5 text-sm font-medium">
+          {state.error ? (
+            <DangerIcon className="size-4 text-destructive" />
+          ) : state.ok ? (
+            <OkIcon className="size-4 text-success" />
+          ) : null}
           {state.error ?? state.ok}
         </p>
       </div>
@@ -378,10 +402,19 @@ function move<T>(list: T[], from: number, to: number) {
   if (item !== undefined) list.splice(to, 0, item);
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+function Section({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
   return (
-    <fieldset className="grid gap-3 rounded-lg border p-4">
-      <legend className="px-1 font-medium">{title}</legend>
+    <fieldset className="grid min-w-0 gap-4 rounded-3xl border bg-card p-5">
+      {/* float: así la legend deja de ir montada sobre el borde y queda como una fila más de la tarjeta. */}
+      <legend className="float-left flex w-full items-center gap-3 border-b pb-4">
+        <span
+          aria-hidden
+          className="grid size-8 shrink-0 place-items-center rounded-full bg-brand text-sm font-black tabular-nums text-brand-foreground"
+        >
+          {n}
+        </span>
+        <span className="text-base font-bold">{title}</span>
+      </legend>
       {children}
     </fieldset>
   );
@@ -409,10 +442,16 @@ function Text({
   const id = useId();
   const props = { id, value, required: !optional, maxLength: max, placeholder, className: field };
   return (
-    <div className="grid gap-1">
-      <label htmlFor={id} className="flex justify-between gap-2 text-sm">
+    <div className="grid min-w-0 gap-1.5">
+      <label htmlFor={id} className="flex items-end justify-between gap-2 text-sm font-semibold">
         {label}
-        <span className="text-xs text-muted-foreground tabular-nums">
+        <span
+          className={cn(
+            'shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums',
+            // Lleno = negro con lima, para que se note que ya no entra más texto.
+            value.length >= max ? 'bg-foreground text-brand' : 'bg-muted text-muted-foreground',
+          )}
+        >
           {value.length}/{max}
         </span>
       </label>
@@ -430,9 +469,9 @@ type CardItem = { icon: LandingIcon; title: string; text: string };
 function Card({ item, onChange }: { item: CardItem; onChange: (next: CardItem) => void }) {
   const id = useId();
   return (
-    <div className="grid gap-2 sm:grid-cols-[10rem_1fr]">
-      <div className="grid gap-1">
-        <label htmlFor={id} className="text-sm">
+    <div className="grid gap-3 sm:grid-cols-[10rem_1fr]">
+      <div className="grid content-start gap-1.5">
+        <label htmlFor={id} className="text-sm font-semibold">
           Ícono
         </label>
         <select
@@ -477,23 +516,36 @@ function List<T>({
     <div className="grid gap-3">
       <ol className="grid gap-3">
         {items.map((item, i) => (
-          <li key={i} className="grid gap-2 rounded-md bg-muted/50 p-3">
+          <li key={i} className="grid gap-3 rounded-2xl border bg-muted/50 p-4">
             {render(item, i)}
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-2 border-t pt-3">
               <button type="button" className={small} disabled={i === 0} onClick={() => move(i, i - 1)}>
                 Subir
               </button>
               <button type="button" className={small} disabled={i === items.length - 1} onClick={() => move(i, i + 1)}>
                 Bajar
               </button>
-              <button type="button" className={small} disabled={items.length <= min} onClick={() => remove(i)}>
+              <button
+                type="button"
+                className={cn(small, 'ml-auto border-destructive/40 text-destructive hover:bg-destructive/10')}
+                disabled={items.length <= min}
+                onClick={() => remove(i)}
+              >
                 Quitar
               </button>
             </div>
           </li>
         ))}
       </ol>
-      <button type="button" className={`${small} w-fit`} disabled={items.length >= max} onClick={add}>
+      <button
+        type="button"
+        className={cn(small, 'w-fit border-dashed border-foreground/30 font-semibold hover:bg-accent')}
+        disabled={items.length >= max}
+        onClick={add}
+      >
+        <span aria-hidden className="mr-1.5 text-base leading-none">
+          +
+        </span>
         Agregar ({items.length}/{max})
       </button>
     </div>
@@ -516,16 +568,17 @@ function Photo({
   const [uploading, startUpload] = useTransition();
 
   return (
-    <div className="grid gap-2">
-      <label htmlFor={id} className="text-sm">
+    // min-w-0: el input de archivo tiene ancho propio y sin esto empuja la tarjeta fuera del borde en 375 px.
+    <div className="grid min-w-0 gap-2 rounded-2xl border border-dashed p-4">
+      <label htmlFor={id} className="text-sm font-semibold">
         {label}
       </label>
       <div className="flex flex-wrap items-center gap-3">
         {value ? (
           // eslint-disable-next-line @next/next/no-img-element -- vista previa de Storage
-          <img src={base + value} alt="" className="h-20 w-32 rounded-md border object-cover" />
+          <img src={base + value} alt="" className="h-20 w-32 rounded-xl border object-cover" />
         ) : (
-          <span className="grid h-20 w-32 place-items-center rounded-md border text-center text-xs text-muted-foreground">
+          <span className="grid h-20 w-32 place-items-center rounded-xl bg-muted text-center text-xs font-medium text-muted-foreground">
             Foto de fábrica
           </span>
         )}
@@ -534,7 +587,7 @@ function Photo({
           type="file"
           accept="image/jpeg,image/png,image/webp"
           disabled={uploading}
-          className="text-sm"
+          className="min-w-0 max-w-full text-sm file:mr-3 file:h-9 file:cursor-pointer file:rounded-full file:border-0 file:bg-primary file:px-4 file:text-sm file:font-semibold file:text-primary-foreground hover:file:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-full disabled:opacity-60"
           onChange={(e) => {
             const file = e.target.files?.[0];
             e.target.value = '';

@@ -51,6 +51,9 @@ export async function manualCheckinAction(_prev: CheckinState, formData: FormDat
 }
 
 export type KioskToken = { qr?: string; error?: string };
+
+const BLOCKED = new Set(['GYM_OVER_LIMIT', 'GYM_NOT_WRITABLE']);
+const CHECKIN_UNAVAILABLE = 'El check-in no está disponible ahora. Pedile a la recepción que registre tu ingreso.';
 export type RecentCheckin = {
   display_name: string;
   access_status: string;
@@ -65,7 +68,11 @@ export async function issueTokenAction(gymId: string, branchId: string): Promise
 
   const supabase = await createClient();
   const { data, error } = await supabase.rpc('issue_checkin_token', { p_branch_id: parsed.data.branchId });
-  if (error) return { error: toUserError(error).message };
+  if (error) {
+    // La pantalla de la entrada la leen los socios: no se muestra la situación del gimnasio con GymBrOS.
+    const { code, message } = toUserError(error);
+    return { error: BLOCKED.has(code) ? CHECKIN_UNAVAILABLE : message };
+  }
 
   const token = (data as { token?: string } | null)?.token;
   if (!token) return { error: 'No pudimos generar el código.' };

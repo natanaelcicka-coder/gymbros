@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
@@ -7,10 +8,22 @@ import { usePathname } from 'next/navigation';
 export function PanelNav({ slug, items }: { slug: string; items: { href: string; label: string }[] }) {
   const pathname = usePathname();
   const base = `/panel/${slug}`;
+  const rowRef = useRef<HTMLUListElement>(null);
+
+  // En el celular la fila se desliza: la sección actual queda a la vista aunque esté al final de la fila.
+  useEffect(() => {
+    const row = rowRef.current;
+    const active = row?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (row && active && row.scrollWidth > row.clientWidth)
+      row.scrollLeft = active.offsetLeft - (row.clientWidth - active.offsetWidth) / 2;
+  }, [pathname]);
 
   return (
     <nav aria-label="Secciones" className="min-w-0 md:flex-1 md:overflow-y-auto">
-      <ul className="flex gap-1 overflow-x-auto px-3 pb-3 md:grid md:overflow-visible md:px-3 md:pb-6">
+      <ul
+        ref={rowRef}
+        className="relative flex gap-1 overflow-x-auto px-3 pb-3 md:grid md:overflow-visible md:px-3 md:pb-6"
+      >
         {items.map((item) => {
           const href = base + item.href;
           const active = item.href === '' ? pathname === base : pathname.startsWith(href);

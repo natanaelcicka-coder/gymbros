@@ -1,4 +1,9 @@
 import type { Metadata } from 'next';
+import { formatMoney } from '@gymbros/core';
+import { cn } from '@gymbros/ui';
+import { EmptyState, Notice, PageHeader } from '@/components/admin-ui';
+import { OkIcon, TagIcon } from '@/components/status-icons';
+import { FEATURE_LABELS, FEATURES } from '@/lib/plan-features';
 import { requirePlatformStaff } from '@/server/guard';
 import { FeatureForm, PlanForm } from './plan-forms';
 
@@ -12,6 +17,8 @@ type Plan = {
   max_branches: number | null;
   monthly_price: string;
 };
+
+const limit = (value: number | null) => (value === null ? 'Sin límite' : value.toLocaleString('es-AR'));
 
 export default async function PlansPage() {
   const { supabase, platformRole } = await requirePlatformStaff();
@@ -29,39 +36,108 @@ export default async function PlansPage() {
 
   return (
     <div className="grid gap-6">
-      <div className="grid gap-1">
-        <h1 className="text-2xl font-semibold">Planes SaaS</h1>
-        <p className="text-sm text-muted-foreground">
-          Límites y funciones de cada plan. Los cambios rigen para todos los gimnasios del plan.
-        </p>
-      </div>
+      <PageHeader
+        eyebrow="Negocio"
+        title="Planes SaaS"
+        description="Límites y funciones de cada plan. Los cambios rigen para todos los gimnasios del plan."
+      />
 
-      {!canEdit && <p className="text-sm text-muted-foreground">Solo un superadmin puede editar los planes.</p>}
+      {!canEdit && <Notice tone="info">Solo un superadmin puede editar los planes.</Notice>}
 
-      {plans.map((plan) => {
-        const enabled = features.filter((row) => row.plan_code === plan.code && row.enabled).map((row) => row.feature);
-        return (
-          <section key={plan.code} className="grid gap-2">
-            <h2 className="text-lg font-medium">{plan.name}</h2>
-            {canEdit && (
-              <>
-                <PlanForm plan={plan} />
-                <details>
-                  <summary className="cursor-pointer text-sm underline">Funciones incluidas</summary>
-                  <div className="mt-2">
+      {plansResult.error || featuresResult.error ? (
+        <Notice tone="danger">No pudimos traer los planes. Recargá la página para probar de nuevo.</Notice>
+      ) : plans.length === 0 ? (
+        <EmptyState icon={<TagIcon />} title="Todavía no hay planes">
+          Los planes se cargan con las migraciones de la base. Si ves esto, falta aplicarlas.
+        </EmptyState>
+      ) : (
+        <div className="grid items-start gap-4 lg:grid-cols-2">
+          {/* De a dos: con tres por fila el precio largo se corta y el cuarto plan queda solo abajo. */}
+          {plans.map((plan) => {
+            const enabled = features
+              .filter((row) => row.plan_code === plan.code && row.enabled)
+              .map((row) => row.feature);
+            // Max es el plan destacado: tarjeta negra con lima (los tokens de .dark ajustan textos y campos).
+            const featured = plan.code === 'max';
+            return (
+              <section
+                key={plan.code}
+                aria-labelledby={`plan-${plan.code}`}
+                className={cn(
+                  'relative isolate grid min-w-0 gap-5 overflow-hidden rounded-3xl border bg-card p-5 text-card-foreground',
+                  featured && 'dark border-brand/50 bg-background text-foreground',
+                )}
+              >
+                {featured && (
+                  <div
+                    aria-hidden
+                    className="absolute -right-16 -top-16 -z-10 size-56 rounded-full bg-brand/15 blur-3xl"
+                  />
+                )}
+                <div className="grid gap-2">
+                  <h2 id={`plan-${plan.code}`} className="text-xl font-black uppercase tracking-tight">
+                    {plan.name}
+                  </h2>
+                  <p className="flex flex-wrap items-baseline gap-x-2">
+                    <span className={cn('text-4xl font-black tracking-tight tabular-nums', featured && 'text-brand')}>
+                      {formatMoney(plan.monthly_price)}
+                    </span>
+                    <span className="text-sm text-muted-foreground">por mes</span>
+                  </p>
+                </div>
+
+                <dl className="grid grid-cols-3 gap-2">
+                  {(
+                    [
+                      ['Socios', plan.max_active_members],
+                      ['Equipo', plan.max_staff],
+                      ['Sedes', plan.max_branches],
+                    ] as const
+                  ).map(([label, value]) => (
+                    <div key={label} className="grid gap-0.5 rounded-2xl bg-muted p-3">
+                      <dt className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                        {label}
+                      </dt>
+                      <dd className="text-lg font-bold tabular-nums">{limit(value)}</dd>
+                    </div>
+                  ))}
+                </dl>
+
+                {canEdit ? (
+                  <>
                     <FeatureForm code={plan.code} enabled={enabled} />
+                    <PlanForm plan={plan} />
+                  </>
+                ) : (
+                  <div className="grid gap-2">
+                    <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                      Funciones incluidas
+                    </h3>
+                    <ul className="grid gap-1.5 text-sm">
+                      {FEATURES.map((feature) =>
+                        enabled.includes(feature) ? (
+                          <li key={feature} className="flex items-center gap-2">
+                            <OkIcon className={cn('size-4', featured ? 'text-brand' : 'text-success')} />
+                            {FEATURE_LABELS[feature]}
+                          </li>
+                        ) : (
+                          <li key={feature} className="flex items-center gap-2 text-muted-foreground">
+                            <span aria-hidden className="w-4 text-center">
+                              –
+                            </span>
+                            <span className="line-through">{FEATURE_LABELS[feature]}</span>
+                            <span className="sr-only">(no incluida)</span>
+                          </li>
+                        ),
+                      )}
+                    </ul>
                   </div>
-                </details>
-              </>
-            )}
-            {!canEdit && (
-              <p className="text-sm text-muted-foreground">
-                Socios: {plan.max_active_members ?? 'sin límite'} · Funciones: {enabled.join(', ') || 'ninguna'}
-              </p>
-            )}
-          </section>
-        );
-      })}
+                )}
+              </section>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

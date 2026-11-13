@@ -434,6 +434,10 @@ export type Database = {
         grace_until: string | null;
         price_override: number | null;
         updated_at: string;
+        discount_percent: number | null;
+        discount_from: string | null;
+        discount_until: string | null;
+        over_limit_since: string | null;
         };
         Insert: {
         gym_id?: string;
@@ -445,6 +449,10 @@ export type Database = {
         grace_until?: string | null;
         price_override?: number | null;
         updated_at?: string;
+        discount_percent?: number | null;
+        discount_from?: string | null;
+        discount_until?: string | null;
+        over_limit_since?: string | null;
         };
         Update: {
         gym_id?: string;
@@ -456,6 +464,10 @@ export type Database = {
         grace_until?: string | null;
         price_override?: number | null;
         updated_at?: string;
+        discount_percent?: number | null;
+        discount_from?: string | null;
+        discount_until?: string | null;
+        over_limit_since?: string | null;
         };
         Relationships: [];
       };
@@ -930,6 +942,21 @@ export type Database = {
         };
         Relationships: [];
       };
+      mfa_activations: {
+        Row: {
+        user_id: string;
+        first_verified_at: string;
+        };
+        Insert: {
+        user_id?: string;
+        first_verified_at?: string;
+        };
+        Update: {
+        user_id?: string;
+        first_verified_at?: string;
+        };
+        Relationships: [];
+      };
       notification_deliveries: {
         Row: {
         id: string;
@@ -1218,6 +1245,78 @@ export type Database = {
         created_at?: string;
         updated_at?: string;
         avatar_path?: string | null;
+        };
+        Relationships: [];
+      };
+      promo_codes: {
+        Row: {
+        id: string;
+        code: string;
+        kind: string;
+        plan_code: string | null;
+        free_days: number | null;
+        percent_off: number | null;
+        discount_months: number | null;
+        expires_on: string | null;
+        max_redemptions: number | null;
+        active: boolean;
+        note: string | null;
+        created_by: string;
+        created_at: string;
+        };
+        Insert: {
+        id?: string;
+        code?: string;
+        kind?: string;
+        plan_code?: string | null;
+        free_days?: number | null;
+        percent_off?: number | null;
+        discount_months?: number | null;
+        expires_on?: string | null;
+        max_redemptions?: number | null;
+        active?: boolean;
+        note?: string | null;
+        created_by?: string;
+        created_at?: string;
+        };
+        Update: {
+        id?: string;
+        code?: string;
+        kind?: string;
+        plan_code?: string | null;
+        free_days?: number | null;
+        percent_off?: number | null;
+        discount_months?: number | null;
+        expires_on?: string | null;
+        max_redemptions?: number | null;
+        active?: boolean;
+        note?: string | null;
+        created_by?: string;
+        created_at?: string;
+        };
+        Relationships: [];
+      };
+      promo_redemptions: {
+        Row: {
+        id: string;
+        promo_code_id: string;
+        gym_id: string;
+        redeemed_by: string;
+        redeemed_at: string;
+        };
+        Insert: {
+        id?: string;
+        promo_code_id?: string;
+        gym_id?: string;
+        redeemed_by?: string;
+        redeemed_at?: string;
+        };
+        Update: {
+        id?: string;
+        promo_code_id?: string;
+        gym_id?: string;
+        redeemed_by?: string;
+        redeemed_at?: string;
         };
         Relationships: [];
       };
@@ -1677,6 +1776,20 @@ export type Database = {
         };
         Returns: Json;
       };
+      admin_create_promo_code: {
+        Args: {
+          p_code: string;
+          p_kind: string;
+          p_plan_code: string;
+          p_free_days: number;
+          p_percent_off: number;
+          p_discount_months: number;
+          p_expires_on: string;
+          p_max_redemptions: number;
+          p_note: string;
+        };
+        Returns: Json;
+      };
       admin_delivery_stats: {
         Args: never;
         Returns: Json;
@@ -1733,6 +1846,10 @@ export type Database = {
         Args: never;
         Returns: Json;
       };
+      admin_list_promo_codes: {
+        Args: never;
+        Returns: Json;
+      };
       admin_list_saas_invoices: {
         Args: {
           p_status?: string;
@@ -1761,6 +1878,12 @@ export type Database = {
       };
       admin_overview: {
         Args: never;
+        Returns: Json;
+      };
+      admin_promo_redemptions: {
+        Args: {
+          p_id: string;
+        };
         Returns: Json;
       };
       admin_register_saas_payment: {
@@ -1828,6 +1951,19 @@ export type Database = {
         };
         Returns: Json;
       };
+      admin_set_promo_code_active: {
+        Args: {
+          p_id: string;
+          p_active: boolean;
+        };
+        Returns: Json;
+      };
+      admin_signup_funnel: {
+        Args: {
+          p_days: number;
+        };
+        Returns: Json;
+      };
       admin_update_saas_plan: {
         Args: {
           p_code: string;
@@ -1885,6 +2021,12 @@ export type Database = {
         };
         Returns: Json;
       };
+      check_promo_code: {
+        Args: {
+          p_code: string;
+        };
+        Returns: Json;
+      };
       checkin_by_qr: {
         Args: {
           p_token: string;
@@ -1896,6 +2038,13 @@ export type Database = {
           p_gym_id: string;
           p_gym_member_id: string;
           p_branch_id: string;
+        };
+        Returns: Json;
+      };
+      choose_saas_plan: {
+        Args: {
+          p_gym_id: string;
+          p_plan_code: string;
         };
         Returns: Json;
       };
@@ -1976,6 +2125,13 @@ export type Database = {
           p_start_date: string;
         };
         Returns: string;
+      };
+      delete_gym_plan: {
+        Args: {
+          p_gym_id: string;
+          p_plan_id: string;
+        };
+        Returns: Json;
       };
       export_members: {
         Args: {
@@ -2073,6 +2229,14 @@ export type Database = {
         };
         Returns: number;
       };
+      move_plan_members: {
+        Args: {
+          p_gym_id: string;
+          p_from_plan_id: string;
+          p_to_plan_id: string;
+        };
+        Returns: Json;
+      };
       my_gym_access: {
         Args: {
           p_gym_id: string;
@@ -2130,6 +2294,13 @@ export type Database = {
           p_file_path?: string;
         };
         Returns: string;
+      };
+      redeem_promo_code: {
+        Args: {
+          p_gym_id: string;
+          p_code: string;
+        };
+        Returns: Json;
       };
       register_payment: {
         Args: {

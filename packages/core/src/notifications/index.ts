@@ -140,6 +140,19 @@ const templates: Record<string, (p: Payload) => EmailMessage> = {
       html: layout('Baja registrada', lines),
     };
   },
+  // Sin montos en el asunto. effective_from ya viene como dd/mm.
+  'plan_changed.v1': (p) => {
+    const lines = [
+      `${p.gym_name} te pasó al plan ${p.plan_name}.`,
+      `Rige desde tu próxima cuota, el ${p.effective_from}: ${fmtMoney(p.amount)} por período.`,
+      'Las cuotas que ya tenías no cambian.',
+    ];
+    return {
+      subject: `Cambió tu plan en ${p.gym_name}`,
+      text: lines.join('\n'),
+      html: layout('Cambió tu plan', lines, { label: 'Ver mis cuotas', path: '/cuotas' }),
+    };
+  },
   'support_access.v1': (p) => {
     const lines = [
       `El equipo de soporte de GymBrOS abrió un acceso temporal (${p.minutes} minutos) a datos de ${p.gym_name ?? 'tu cuenta'}.`,
@@ -177,7 +190,45 @@ const templates: Record<string, (p: Payload) => EmailMessage> = {
       }),
     };
   },
+  // Plan GymBrOS (tarea diaria saas_lifecycle). Sin montos: el detalle está en el panel.
+  'trial_ending.v1': (p) => {
+    const lines = [
+      `Tu prueba del plan ${p.plan_name ?? ''} en ${p.gym_name} termina el ${fmtDate(p.trial_ends_on)}.`,
+      'Elegí tu plan para no pasar al plan Gratis.',
+    ];
+    return {
+      subject: 'Tu prueba de GymBrOS termina en 3 días',
+      text: lines.join('\n'),
+      html: layout('Tu prueba termina pronto', lines, { label: 'Elegí tu plan', path: planPath(p) }),
+    };
+  },
+  'trial_ended.v1': (p) => {
+    const lines = [
+      `Terminó la prueba de ${p.gym_name} y pasó al plan Gratis.`,
+      'Podés elegir otro plan cuando quieras desde Plan GymBrOS.',
+    ];
+    return {
+      subject: 'Terminó tu prueba de GymBrOS',
+      text: lines.join('\n'),
+      html: layout('Terminó tu prueba', lines, { label: 'Ver planes', path: planPath(p) }),
+    };
+  },
+  'plan_over_limit.v1': (p) => {
+    const lines = [
+      `${p.gym_name} tiene ${p.active_members} socios activos y el plan ${p.plan_name} permite ${p.max_active_members}.`,
+      `Elegí un plan antes del ${p.read_only_on} o el panel queda en solo lectura.`,
+    ];
+    return {
+      subject: 'Te pasaste del límite de socios de tu plan',
+      text: lines.join('\n'),
+      html: layout('Te pasaste del límite de socios', lines, { label: 'Elegí tu plan', path: planPath(p) }),
+    };
+  },
 };
+
+function planPath(p: Payload) {
+  return typeof p.slug === 'string' && p.slug ? `/panel/${p.slug}/plan-gymbros` : '/panel';
+}
 
 export function renderEmail(template: string, payload: unknown): EmailMessage {
   const fn = templates[template];

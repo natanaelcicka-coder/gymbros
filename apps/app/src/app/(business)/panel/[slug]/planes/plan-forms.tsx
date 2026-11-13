@@ -100,14 +100,20 @@ export function IncreaseForm({
             </label>
           ))}
         </fieldset>
+        {/* w-full min-w-0: el input tiene ancho propio y se metía debajo del select de al lado. */}
         <div className="grid gap-3 sm:grid-cols-3">
           <label className="grid gap-1.5 text-sm">
             Aumento %
-            <input name="percent" defaultValue="8" inputMode="decimal" className="h-9 rounded-md border px-3" />
+            <input
+              name="percent"
+              defaultValue="8"
+              inputMode="decimal"
+              className="h-9 w-full min-w-0 rounded-md border px-3"
+            />
           </label>
           <label className="grid gap-1.5 text-sm">
             Redondear a
-            <select name="roundTo" defaultValue="100" className="h-9 rounded-md border px-3">
+            <select name="roundTo" defaultValue="100" className="h-9 w-full min-w-0 rounded-md border px-3">
               <option value="1">Sin redondeo</option>
               <option value="10">10</option>
               <option value="100">100</option>
@@ -117,7 +123,13 @@ export function IncreaseForm({
           </label>
           <label className="grid gap-1.5 text-sm">
             Desde
-            <input name="validFrom" type="date" min={today} required className="h-9 rounded-md border px-3" />
+            <input
+              name="validFrom"
+              type="date"
+              min={today}
+              required
+              className="h-9 w-full min-w-0 rounded-md border px-3"
+            />
           </label>
         </div>
         {previewState.error && (

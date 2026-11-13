@@ -4,6 +4,7 @@ import { formatMoney, gymToday } from '@gymbros/core';
 import { createClient } from '@/lib/supabase/server';
 import { getWorkspaces } from '@/server/workspaces';
 import { CreatePlanForm, IncreaseForm } from './plan-forms';
+import { PlanRowActions } from './plan-row-actions';
 
 export const metadata: Metadata = { title: 'Planes' };
 
@@ -16,14 +17,24 @@ export default async function PlansPage({ params }: { params: Promise<{ slug: st
   if (!gym || gym.role !== 'owner') notFound();
 
   const supabase = await createClient();
-  const [plans, prices] = await Promise.all([
+  const [plans, prices, used] = await Promise.all([
     supabase
       .from('gym_plans')
-      .select('id, name, period_unit, period_count, active')
+      .select('id, name, description, period_unit, period_count, active')
       .eq('gym_id', gym.gym_id)
       .order('name'),
     supabase.from('gym_plan_prices').select('plan_id, amount, valid_from').eq('gym_id', gym.gym_id).order('valid_from'),
+    // Solo para mostrar "Borrar" y cuántos socios se pasarían de plan; la base lo vuelve a controlar.
+    // atajo: PostgREST trae hasta 1000 filas; con más, los números de la pantalla pueden quedar cortos y la base decide.
+    supabase.from('memberships').select('plan_id, status, cancel_effective_date').eq('gym_id', gym.gym_id),
   ]);
+  const usedPlans = new Set((used.data ?? []).map((m) => m.plan_id));
+  // Las que ya tienen baja programada (incluidas las que se pasaron de plan) no se vuelven a mover.
+  const activeByPlan = new Map<string, number>();
+  for (const m of used.data ?? []) {
+    if (m.status === 'active' && !m.cancel_effective_date)
+      activeByPlan.set(m.plan_id, (activeByPlan.get(m.plan_id) ?? 0) + 1);
+  }
 
   const today = gymToday();
   const byPlan = new Map<string, Price[]>();
@@ -39,12 +50,28 @@ export default async function PlansPage({ params }: { params: Promise<{ slug: st
     const next = list.find((p) => p.valid_from > today);
     return { ...plan, current, next };
   });
+  const targets = rows
+    .filter((p) => p.active)
+    .map((p) => ({
+      id: p.id,
+      name: p.name,
+      // La cuota de cada socio toma el precio vigente en su fecha: si hay uno programado, se avisa también.
+      price: p.current
+        ? `${formatMoney(p.current.amount)} ${periodLabel(p.period_unit, p.period_count)}` +
+          (p.next
+            ? `; desde el ${p.next.valid_from.slice(8, 10)}/${p.next.valid_from.slice(5, 7)}, ${formatMoney(p.next.amount)}`
+            : '')
+        : null,
+    }));
 
   return (
     <div className="grid gap-8">
       <div className="grid gap-1">
         <h1 className="text-2xl font-semibold">Planes</h1>
-        <p className="text-sm text-muted-foreground">Los precios no se editan: se agrega uno nuevo con fecha.</p>
+        <p className="text-sm text-muted-foreground">
+          Los precios no se editan: se agrega uno nuevo con fecha. Un plan que nunca usó nadie se puede borrar; si ya
+          tuvo socios, desactivalo y deja de aparecer en las altas nuevas.
+        </p>
       </div>
 
       <section className="grid gap-2">
@@ -52,36 +79,67 @@ export default async function PlansPage({ params }: { params: Promise<{ slug: st
         {rows.length === 0 ? (
           <p className="text-sm text-muted-foreground">Todavía no creaste ninguno.</p>
         ) : (
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b text-left">
-                <th className="p-2">Plan</th>
-                <th className="p-2">Precio vigente</th>
-                <th className="p-2">Próximo</th>
-                <th className="p-2">Estado</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((plan) => (
-                <tr key={plan.id} className="border-b">
-                  <td className="p-2">
-                    {plan.name}
-                    <span className="ml-2 text-xs text-muted-foreground">
-                      cada {plan.period_count}{' '}
-                      {plan.period_unit === 'month' ? 'mes(es)' : plan.period_unit === 'week' ? 'semana(s)' : 'día(s)'}
-                    </span>
-                  </td>
-                  <td className="p-2">{plan.current ? formatMoney(plan.current.amount) : '—'}</td>
-                  <td className="p-2">
-                    {plan.next
-                      ? `${formatMoney(plan.next.amount)} desde ${plan.next.valid_from.slice(8, 10)}/${plan.next.valid_from.slice(5, 7)}`
-                      : '—'}
-                  </td>
-                  <td className="p-2">{plan.active ? 'activo' : 'inactivo'}</td>
+          // relative: el sr-only de la cabecera es absoluto; sin esto estira la página en el celular.
+          <div className="relative overflow-x-auto rounded-xl border bg-card">
+            <table className="w-full min-w-[640px] text-sm">
+              <thead>
+                <tr className="border-b bg-muted text-left">
+                  <th className="p-3">Plan</th>
+                  <th className="whitespace-nowrap p-3 text-right">Precio vigente</th>
+                  <th className="p-3">Próximo</th>
+                  <th className="p-3">Estado</th>
+                  <th className="p-3 text-right">
+                    <span className="sr-only">Acciones</span>
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {rows.map((plan) => (
+                  <tr key={plan.id} className="border-b last:border-0">
+                    <td className="min-w-36 p-3">
+                      {plan.name}
+                      <span className="block text-xs text-muted-foreground">
+                        {periodLabel(plan.period_unit, plan.period_count)}
+                      </span>
+                    </td>
+                    <td className="p-3 text-right tabular-nums">
+                      {plan.current ? formatMoney(plan.current.amount) : '—'}
+                    </td>
+                    <td className="p-3">
+                      {plan.next ? (
+                        <>
+                          <span className="block tabular-nums">{formatMoney(plan.next.amount)}</span>
+                          <span className="block text-xs text-muted-foreground">
+                            desde {plan.next.valid_from.slice(8, 10)}/{plan.next.valid_from.slice(5, 7)}
+                          </span>
+                        </>
+                      ) : (
+                        '—'
+                      )}
+                    </td>
+                    <td className="p-3">
+                      <span
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium ${plan.active ? 'bg-accent' : 'bg-muted text-muted-foreground'}`}
+                      >
+                        <span aria-hidden>{plan.active ? '●' : '○'}</span>
+                        {plan.active ? 'Activo' : 'Inactivo'}
+                      </span>
+                    </td>
+                    <td className="p-3">
+                      <PlanRowActions
+                        gymId={gym.gym_id}
+                        slug={slug}
+                        plan={{ id: plan.id, name: plan.name, description: plan.description, active: plan.active }}
+                        inUse={usedPlans.has(plan.id)}
+                        activeMembers={activeByPlan.get(plan.id) ?? 0}
+                        targets={targets.filter((t) => t.id !== plan.id)}
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </section>
 
@@ -104,4 +162,9 @@ export default async function PlansPage({ params }: { params: Promise<{ slug: st
       </section>
     </div>
   );
+}
+
+function periodLabel(unit: string, count: number) {
+  const [one, many] = unit === 'month' ? ['mes', 'meses'] : unit === 'week' ? ['semana', 'semanas'] : ['día', 'días'];
+  return count === 1 ? `por ${one}` : `cada ${count} ${many}`;
 }

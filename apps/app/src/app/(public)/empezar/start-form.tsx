@@ -10,7 +10,7 @@ import { newGymPath } from '@/lib/gym-handle';
 
 const nameSchema = createGymSchema.shape.name;
 
-export function StartForm({ signedIn }: { signedIn: boolean }) {
+export function StartForm({ signedIn, promoCode }: { signedIn: boolean; promoCode: string }) {
   const router = useRouter();
   const [name, setName] = useState('');
   const [city, setCity] = useState('');
@@ -21,7 +21,7 @@ export function StartForm({ signedIn }: { signedIn: boolean }) {
   const slugRef = useRef<HTMLInputElement>(null);
   const { handle, state, check } = useHandleCheck(slug, city);
 
-  const target = newGymPath({ name, slug: handle });
+  const target = newGymPath({ name, slug: handle, code: promoCode });
   const blocked = state === 'empty' || state === 'format' || state === 'taken';
 
   function onSubmit(e: React.FormEvent) {

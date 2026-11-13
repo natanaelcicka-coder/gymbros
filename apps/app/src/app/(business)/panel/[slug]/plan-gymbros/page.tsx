@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { formatDate, formatDateTime, formatMoney } from '@gymbros/core';
+import { formatDate, formatDateTime, formatMoney, gymToday, promoCodeSchema } from '@gymbros/core';
 import {
   Card,
   CardContent,
@@ -13,26 +13,21 @@ import {
   TableHeader,
   TableRow,
 } from '@gymbros/ui';
+import { ERROR_MESSAGES } from '@/lib/errors';
+import { discountActive, planTooSmallReason } from '@/lib/saas-plan';
 import { createClient } from '@/lib/supabase/server';
 import { SUPPORT_EMAIL } from '@/lib/support';
-import { getWorkspaces } from '@/server/workspaces';
+import { getGymAccess, getWorkspaces } from '@/server/workspaces';
+import { PlanPicker, PromoForm, type PlanOption } from './plan-forms';
 
 export const metadata: Metadata = { title: 'Plan de GymBrOS' };
-
-type Access = {
-  status: string;
-  subscription_status: string | null;
-  plan_code: string | null;
-  period_end: string | null;
-  active_members: number;
-  writable: boolean;
-};
 
 type Plan = {
   code: string;
   name: string;
   max_active_members: number | null;
   max_branches: number | null;
+  max_staff: number | null;
   monthly_price: string;
 };
 
@@ -51,15 +46,30 @@ const METHOD: Record<string, string> = {
   other: 'Otro',
 };
 
-export default async function GymPlanPage({ params }: { params: Promise<{ slug: string }> }) {
+/** Por qué no se aplicó el código del alta: solo códigos PROMO_* conocidos (el motivo viene en la URL). */
+function signupPromoError(reason: string | undefined) {
+  const known = reason?.startsWith('PROMO_') && Object.hasOwn(ERROR_MESSAGES, reason) ? ERROR_MESSAGES[reason] : null;
+  return known
+    ? `No pudimos aplicar el código del alta: ${known}`
+    : 'No pudimos aplicar el código. Probá de nuevo acá.';
+}
+
+export default async function GymPlanPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<{ promo?: string; codigo?: string; motivo?: string }>;
+}) {
   const { slug } = await params;
+  const { promo, codigo, motivo } = await searchParams;
   const workspace = await getWorkspaces();
   const gym = workspace?.staff.find((s) => s.slug === slug);
   if (!gym || gym.role !== 'owner') notFound();
 
   const supabase = await createClient();
-  const [accessResult, subscription, plans, invoices, payments] = await Promise.all([
-    supabase.rpc('my_gym_access', { p_gym_id: gym.gym_id }),
+  const [access, subscription, plans, branches, staff, invoices, payments] = await Promise.all([
+    getGymAccess(gym.gym_id),
     supabase
       .from('gym_saas_subscriptions')
       .select('plan_code, status, trial_ends_on, current_period_end, price_override')
@@ -67,8 +77,19 @@ export default async function GymPlanPage({ params }: { params: Promise<{ slug: 
       .maybeSingle(),
     supabase
       .from('saas_plans')
-      .select('code, name, max_active_members, max_branches, monthly_price')
+      .select('code, name, max_active_members, max_branches, max_staff, monthly_price')
       .order('sort_order'),
+    // Lo mismo que cuenta choose_saas_plan para decir si un plan le alcanza.
+    supabase
+      .from('gym_branches')
+      .select('id', { count: 'exact', head: true })
+      .eq('gym_id', gym.gym_id)
+      .eq('active', true),
+    supabase
+      .from('gym_staff')
+      .select('user_id', { count: 'exact', head: true })
+      .eq('gym_id', gym.gym_id)
+      .eq('status', 'active'),
     supabase
       .from('saas_invoices')
       .select('id, period_start, period_end, due_date, amount, voided_at')
@@ -83,12 +104,33 @@ export default async function GymPlanPage({ params }: { params: Promise<{ slug: 
       .limit(12),
   ]);
 
-  const access = accessResult.data as unknown as Access | null;
+  const today = gymToday();
   const sub = subscription.data;
-  const plan = (plans.data ?? []).find((item) => item.code === sub?.plan_code) ?? null;
   const activePlans = (plans.data as Plan[] | null) ?? [];
+  const plan = activePlans.find((item) => item.code === sub?.plan_code) ?? null;
   const limit = plan?.max_active_members ?? null;
   const members = access?.active_members ?? 0;
+  const trialing = sub?.status === 'trialing';
+  const usage = { members, branches: branches.count ?? 0, staff: staff.count ?? 0 };
+  const options: PlanOption[] = activePlans.map((item) => {
+    const current = item.code === sub?.plan_code;
+    return {
+      code: item.code,
+      name: item.name,
+      members:
+        item.max_active_members === null
+          ? 'Socios activos sin límite'
+          : `Hasta ${item.max_active_members} socios activos`,
+      branches:
+        item.max_branches === null
+          ? 'Sedes sin límite'
+          : `${item.max_branches} ${item.max_branches === 1 ? 'sede' : 'sedes'}`,
+      price: Number(item.monthly_price) > 0 ? `${formatMoney(item.monthly_price)} por mes` : null,
+      current,
+      choosable: !current || trialing,
+      tooSmall: planTooSmallReason(item, usage),
+    };
+  });
   const percent = limit ? Math.min(100, Math.round((members / limit) * 100)) : null;
   const nearLimit = limit !== null && members >= Math.ceil(limit * 0.9);
 
@@ -114,13 +156,21 @@ export default async function GymPlanPage({ params }: { params: Promise<{ slug: 
               {plan ? `${formatMoney(sub?.price_override ?? plan.monthly_price)} por mes` : ''}
             </span>
           </div>
-          {sub?.trial_ends_on && (
-            <span className="text-muted-foreground">Prueba hasta el {formatDate(sub.trial_ends_on)}.</span>
+          {trialing && sub?.trial_ends_on && (
+            <span className="text-muted-foreground">
+              Prueba hasta el {formatDate(sub.trial_ends_on)}. Si no elegís un plan, pasás al plan Gratis.
+            </span>
+          )}
+          {access && discountActive(access, today) && access.discount_until && (
+            <span className="text-muted-foreground">
+              Tenés {access.discount_percent} % de descuento en tus facturas hasta el{' '}
+              {formatDate(access.discount_until)}.
+            </span>
           )}
           {sub?.current_period_end && (
             <span className="text-muted-foreground">Período actual hasta el {formatDate(sub.current_period_end)}.</span>
           )}
-          <span>Para cambiar de plan escribinos a {SUPPORT_EMAIL}.</span>
+          <span>¿Dudas? Escribinos a {SUPPORT_EMAIL}.</span>
         </CardContent>
       </Card>
 
@@ -146,45 +196,32 @@ export default async function GymPlanPage({ params }: { params: Promise<{ slug: 
           )}
           {nearLimit && (
             <span className="text-sm text-warning">
-              Estás cerca del límite de {limit} socios activos del plan {plan?.name}. Pasate al plan siguiente para
-              sumar más.
+              {members > (limit ?? 0)
+                ? `Tenés más socios activos de los que permite el plan ${plan?.name}. Elegí un plan más grande.`
+                : `Estás cerca del límite de ${limit} socios activos del plan ${plan?.name}. Pasate al plan siguiente para sumar más.`}
             </span>
           )}
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Planes</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Plan</TableHead>
-                <TableHead>Socios activos</TableHead>
-                <TableHead>Sedes</TableHead>
-                <TableHead>Precio por mes</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {activePlans.map((item) => (
-                <TableRow key={item.code}>
-                  <TableCell>
-                    {item.name}
-                    {item.code === sub?.plan_code && (
-                      <span className="ml-2 text-xs text-muted-foreground">(tu plan)</span>
-                    )}
-                  </TableCell>
-                  <TableCell>{item.max_active_members ?? 'Sin límite'}</TableCell>
-                  <TableCell>{item.max_branches ?? 'Varias'}</TableCell>
-                  <TableCell>{formatMoney(item.monthly_price)}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
+      <section aria-labelledby="choose-plan" className="grid gap-3">
+        <div className="grid gap-1">
+          <h2 id="choose-plan" className="text-lg font-semibold">
+            Elegí tu plan
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            El cambio es inmediato. No se cobra online: el equipo de GymBrOS te manda la factura.
+          </p>
+        </div>
+        <PlanPicker gymId={gym.gym_id} slug={slug} plans={options} />
+      </section>
+
+      <PromoForm
+        gymId={gym.gym_id}
+        slug={slug}
+        defaultCode={promoCodeSchema.safeParse(codigo ?? '').data ?? ''}
+        signupError={promo === 'error' ? signupPromoError(motivo) : null}
+      />
 
       <Card>
         <CardHeader>
@@ -206,11 +243,13 @@ export default async function GymPlanPage({ params }: { params: Promise<{ slug: 
               <TableBody>
                 {(invoices.data ?? []).map((invoice) => (
                   <TableRow key={invoice.id}>
+                    {/* En dos renglones: así las cuatro columnas entran en el celular sin deslizar. */}
                     <TableCell>
-                      {formatDate(invoice.period_start)} – {formatDate(invoice.period_end)}
+                      <span className="block">{formatDate(invoice.period_start)} –</span>
+                      <span className="block">{formatDate(invoice.period_end)}</span>
                     </TableCell>
                     <TableCell>{formatDate(invoice.due_date)}</TableCell>
-                    <TableCell>{formatMoney(invoice.amount)}</TableCell>
+                    <TableCell className="tabular-nums">{formatMoney(invoice.amount)}</TableCell>
                     <TableCell>{invoice.voided_at ? 'Anulada' : 'Emitida'}</TableCell>
                   </TableRow>
                 ))}

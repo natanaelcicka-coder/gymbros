@@ -2,6 +2,7 @@ import 'server-only';
 import { cache } from 'react';
 import { redirect } from 'next/navigation';
 import type { Workspace } from '@gymbros/core';
+import type { GymAccess } from '@/lib/saas-plan';
 import { createClient } from '@/lib/supabase/server';
 
 /** Perfil, MFA y gimnasios de la persona logueada. Decide a dónde va después de entrar. */
@@ -16,11 +17,16 @@ export const getWorkspaces = cache(async (): Promise<Workspace | null> => {
   return (data as unknown as Workspace) ?? null;
 });
 
-/** false si el gimnasio está suspendido o con la suscripción vencida: se ve, pero no se carga nada. */
-export const getGymWritable = cache(async (gymId: string): Promise<boolean> => {
+/** Plan, prueba, descuento y bloqueo del gimnasio (my_gym_access). null si la RPC falla. */
+export const getGymAccess = cache(async (gymId: string): Promise<GymAccess | null> => {
   const supabase = await createClient();
   const { data } = await supabase.rpc('my_gym_access', { p_gym_id: gymId });
-  return (data as { writable?: boolean } | null)?.writable !== false;
+  return (data as unknown as GymAccess | null) ?? null;
+});
+
+/** false si el gimnasio está suspendido o en solo lectura por exceso: se ve, pero no se carga nada. */
+export const getGymWritable = cache(async (gymId: string): Promise<boolean> => {
+  return (await getGymAccess(gymId))?.writable !== false;
 });
 
 /** Puerta de las pantallas a las que se llega por un link (invitaciones, gimnasio nuevo): sesión y onboarding hechos. */

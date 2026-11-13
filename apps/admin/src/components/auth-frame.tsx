@@ -7,14 +7,14 @@ export function AuthFrame({ title, lead, children }: { title: string; lead: Reac
       {/* Brillo lima de fondo, como acento de marca. */}
       <div
         aria-hidden
-        className="absolute -top-40 left-1/2 -z-10 size-[36rem] -translate-x-1/2 rounded-full bg-[#c8f032]/10 blur-3xl"
+        className="absolute -top-40 left-1/2 -z-10 size-[36rem] -translate-x-1/2 rounded-full bg-brand/10 blur-3xl"
       />
       <div className="grid w-full max-w-sm gap-8">
         <div className="grid gap-5">
           <div className="flex items-center justify-between">
             {/* eslint-disable-next-line @next/next/no-img-element -- SVG de marca, sin optimizar */}
             <img src="/brand/asset-2.svg" alt="GymBrOS" width={130} height={25} className="h-6 w-auto" />
-            <span className="flex items-center gap-1.5 rounded-full border border-[#c8f032]/40 px-3 py-1 text-[0.7rem] font-semibold uppercase tracking-[0.18em] text-[#c8f032]">
+            <span className="flex items-center gap-1.5 rounded-full border border-brand/40 px-3 py-1 text-[0.7rem] font-semibold uppercase tracking-[0.18em] text-brand">
               {/* Escudo dibujado acá: la Admin no tiene lucide-react entre sus dependencias. */}
               <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="size-3.5">
                 <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />

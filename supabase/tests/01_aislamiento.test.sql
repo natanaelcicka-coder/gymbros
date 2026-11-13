@@ -145,7 +145,11 @@ select tap.act('b0000000-0000-4000-8000-000000000001', 'aal2');
 select is(tap.visible_tables(:'gym_a'), '{}'::text[], 'B no ve filas de A en ninguna tabla');
 select is(tap.rpcs_letting_in(:'gym_a', 'FORBIDDEN|NOT_FOUND'), '{}'::text[], 'toda RPC de A le responde FORBIDDEN a B');
 
--- 3. A sin aal2 no ve nada de su propio gimnasio ni pasa por sus RPC.
+-- 3. A sin aal2, ya fuera de los 14 días de gracia, no ve nada de su propio gimnasio ni pasa por sus RPC.
+reset role;
+update public.gym_staff set created_at = now() - interval '15 days'
+ where gym_id = :'gym_a' and user_id = 'a0000000-0000-4000-8000-000000000001';
+set local role authenticated;
 select tap.act('a0000000-0000-4000-8000-000000000001', 'aal1');
 -- Su propia fila de gym_staff sí: la app la usa para saber que tiene que pedirle el segundo factor.
 select is(tap.visible_tables(:'gym_a'), '{gym_staff}'::text[], 'A sin MFA solo ve su fila de staff');

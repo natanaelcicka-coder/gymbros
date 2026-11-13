@@ -15,3 +15,5 @@ grant usage on schema public to anon, authenticated, service_role;
 -- Supabase otorga por defecto todo a anon/authenticated (lo que apply_grants corrige)
 alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
 alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
+-- Factores de MFA (en Supabase el estado es un enum; acá alcanza con texto)
+create table auth.mfa_factors (id uuid primary key default gen_random_uuid(), user_id uuid not null, status text not null, factor_type text not null default 'totp', created_at timestamptz not null default now());

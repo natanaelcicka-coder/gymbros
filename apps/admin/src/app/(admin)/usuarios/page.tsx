@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { PageHeader } from '@/components/admin-ui';
 import { requirePlatformStaff } from '@/server/guard';
 import { UserSearch } from './user-search';
 
@@ -10,12 +11,11 @@ export default async function UsersPage() {
 
   return (
     <div className="grid gap-6">
-      <div className="grid gap-1">
-        <h1 className="text-2xl font-semibold">Usuarios</h1>
-        <p className="text-sm text-muted-foreground">
-          Búsqueda exacta por email o teléfono. Nunca se muestran el email completo ni el teléfono.
-        </p>
-      </div>
+      <PageHeader
+        eyebrow="Personas"
+        title="Usuarios"
+        description="Búsqueda exacta por email o teléfono. Nunca se muestran el email completo ni el teléfono."
+      />
       <UserSearch canEdit={canEdit} />
     </div>
   );

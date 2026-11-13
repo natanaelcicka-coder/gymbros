@@ -14,12 +14,16 @@ const TITLES: Record<string, string> = {
   'invoice_overdue.v1': 'Tenés una cuota vencida',
   'price_increase.v1': 'Cambió el precio de tu plan',
   'membership_cancelled.v1': 'Registramos la baja de tu plan',
+  'plan_changed.v1': 'Cambió tu plan',
   'gym_join_request.v1': 'Nuevo pedido de ingreso',
   'member_invite.v1': 'Te invitaron a un gimnasio',
   'staff_invite.v1': 'Te invitaron al equipo',
   'support_access.v1': 'Acceso de soporte',
   'owner_weekly_summary.v1': 'Resumen semanal',
   'gym_status_changed.v1': 'Cambió el estado del gimnasio',
+  'trial_ending.v1': 'Tu prueba termina pronto',
+  'trial_ended.v1': 'Terminó tu prueba',
+  'plan_over_limit.v1': 'Te pasaste del límite de socios',
 };
 
 export default async function NotificationsPage() {

@@ -1,12 +1,29 @@
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
+import { AlertTriangle, Clock, Lock, XCircle } from 'lucide-react';
+import { gymToday, mfaDaysLeft } from '@gymbros/core';
 import { NotificationBell } from '@/components/notification-bell';
+import { planBanner } from '@/lib/saas-plan';
 import { createClient } from '@/lib/supabase/server';
-import { SUPPORT_EMAIL } from '@/lib/support';
-import { getGymWritable, getWorkspaces } from '@/server/workspaces';
+import { getGymAccess, getWorkspaces } from '@/server/workspaces';
+import { MfaBanner } from './mfa-banner';
 import { PanelNav } from './panel-nav';
 
 const ROLE_LABEL: Record<string, string> = { owner: 'Dueño', reception: 'Recepción', trainer: 'Entrenador' };
+
+// Nunca solo color: cada aviso lleva su ícono y el texto dice qué pasa.
+const BANNER = {
+  suspended: { Icon: XCircle, className: 'border-destructive/40 bg-destructive/10', iconClass: 'text-destructive' },
+  read_only: { Icon: Lock, className: 'border-destructive/40 bg-destructive/10', iconClass: 'text-destructive' },
+  over_limit: { Icon: AlertTriangle, className: 'border-warning/40 bg-warning/10', iconClass: 'text-warning' },
+  trial: { Icon: Clock, className: 'border-border bg-secondary', iconClass: 'text-foreground' },
+} as const;
+
+const DAY_MONTH = new Intl.DateTimeFormat('es-AR', {
+  day: '2-digit',
+  month: '2-digit',
+  timeZone: 'America/Argentina/Buenos_Aires',
+});
 
 const NAV: { href: string; label: string; roles: string[] }[] = [
   { href: '', label: 'Inicio', roles: ['owner', 'reception', 'trainer'] },
@@ -42,9 +59,15 @@ export default async function GymLayout({
     notFound();
   }
 
+  // La base ya no le muestra nada fuera de la gracia; acá lo mandamos a activarlo en vez de un panel vacío.
+  if (!current.mfa_ok) redirect(`/seguridad/mfa?next=/panel/${slug}`);
+  // Sin factor y en los 14 días de gracia: el aviso dice desde cuándo es obligatorio.
+  const mfaDays = workspace?.has_mfa ? null : mfaDaysLeft(current.mfa_required_from);
+
   const items = NAV.filter((item) => item.roles.includes(current.role)).map(({ href, label }) => ({ href, label }));
 
-  const writable = await getGymWritable(current.gym_id);
+  const banner = planBanner(await getGymAccess(current.gym_id), gymToday(), current.role === 'owner');
+  const bannerStyle = banner ? BANNER[banner.kind] : null;
 
   return (
     <div className="flex min-h-screen flex-col md:flex-row">
@@ -102,14 +125,25 @@ export default async function GymLayout({
           <NotificationBell />
         </header>
 
-        {!writable && (
-          <p
-            className="border-b border-destructive/40 bg-destructive/10 px-4 py-3 text-sm print:hidden md:px-8"
+        {banner && bannerStyle && (
+          <div
+            className={`flex items-start gap-2 border-b px-4 py-3 text-sm print:hidden md:px-8 ${bannerStyle.className}`}
             role="status"
           >
-            <strong>Tu gimnasio está suspendido en GymBrOS.</strong> Podés ver y exportar tus datos, pero no cargar
-            cambios. Escribinos a {SUPPORT_EMAIL}.
-          </p>
+            <bannerStyle.Icon aria-hidden className={`mt-0.5 size-4 shrink-0 ${bannerStyle.iconClass}`} />
+            <p className="min-w-0 break-words">
+              {banner.text}{' '}
+              {banner.choosePlan && (
+                <Link className="font-semibold underline underline-offset-4" href={`/panel/${slug}/plan-gymbros`}>
+                  Elegí tu plan
+                </Link>
+              )}
+            </p>
+          </div>
+        )}
+
+        {mfaDays !== null && (
+          <MfaBanner requiredFrom={DAY_MONTH.format(new Date(current.mfa_required_from))} daysLeft={mfaDays} />
         )}
 
         {/* min-w-0: sin esto, una tabla ancha estira toda la página en el celular en vez de deslizarse. */}

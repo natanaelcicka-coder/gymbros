@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
 import { safeNextPath } from '@gymbros/core';
+import { PRIVACY_VERSION, TERMS_VERSION, acceptedAtSignup } from '@/lib/legal';
+import { getClaims } from '@/lib/supabase/server';
 import { OnboardingForm } from './onboarding-form';
 
 export const metadata: Metadata = { title: 'Tus datos' };
@@ -14,8 +16,9 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
       </div>
       <OnboardingForm
         next={next}
-        termsVersion={process.env.TERMS_VERSION ?? '2026-11-01'}
-        privacyVersion={process.env.PRIVACY_VERSION ?? '2026-11-01'}
+        termsVersion={TERMS_VERSION}
+        privacyVersion={PRIVACY_VERSION}
+        termsAccepted={acceptedAtSignup((await getClaims())?.user_metadata)}
       />
     </main>
   );

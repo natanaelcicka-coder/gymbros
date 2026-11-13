@@ -28,7 +28,7 @@
 | `/c/[token]`                                              | deportista                                                 | Resultado del check-in                                                                                 |
 | `/equipo/aceptar/[token]`                                 | staff                                                      | Aceptar la invitación al equipo                                                                        |
 | `/panel`                                                  | staff                                                      | Elegir gimnasio (o redirige si hay uno solo)                                                           |
-| `/panel/nuevo`                                            | logueado + MFA                                             | Crear gimnasio                                                                                         |
+| `/panel/nuevo`                                            | logueado (código si ya activó el MFA)                      | Crear gimnasio                                                                                         |
 | `/panel/[slug]`                                           | staff                                                      | **Hoy** (inicio del panel)                                                                             |
 | `/panel/[slug]/socios` · `/nuevo` · `/importar` · `/[id]` | dueño, recepción (entrenador: solo lista y ficha reducida) | Socios                                                                                                 |
 | `/panel/[slug]/cobros/registrar`                          | dueño, recepción                                           | Registrar cobro                                                                                        |
@@ -39,7 +39,7 @@
 | `/panel/[slug]/reportes`                                  | dueño                                                      | Números del período + exportar                                                                         |
 | `/panel/[slug]/equipo`                                    | dueño                                                      | Staff e invitaciones                                                                                   |
 | `/panel/[slug]/configuracion`                             | dueño                                                      | Datos, cómo pagan los socios, recargos, sucursales                                                     |
-| `/panel/[slug]/plan-gymbros`                              | dueño                                                      | Plan SaaS, uso y facturas de GymBrOS                                                                   |
+| `/panel/[slug]/plan-gymbros`                              | dueño                                                      | Plan SaaS, uso, **Elegí tu plan**, código de promoción y facturas de GymBrOS                           |
 
 ### GymBrOS Admin (`apps/admin`)
 
@@ -55,7 +55,9 @@ Todas con `noindex`, sin scripts de terceros y con la barra superior en **color 
 
 ### 2.1 Primer ingreso del dueño
 
-`/` → "Soy dueño" → `/signup` → email de confirmación → `/onboarding` → `/seguridad/mfa` ("Para proteger los datos de tus socios, el panel pide un código de tu celular al entrar. Instalá Google Authenticator o similar y escaneá este código") → `/panel/nuevo` → `/panel/[slug]` con **Primeros pasos**:
+El segundo factor es obligatorio a los 14 días del alta en cada gimnasio (o apenas lo activa); antes, el panel muestra el aviso "Nos tomamos muy en serio la seguridad y la protección de tus datos. Por eso, protegé tu cuenta: activá el segundo factor. Es obligatorio desde el dd/mm." con "Activar ahora" (`/seguridad/mfa?next=<página actual>`), más visible con 3 días o menos.
+
+`/` → "Soy dueño" → `/empezar` → `/signup` → email de confirmación → `/onboarding` → `/panel/nuevo` → `/panel/[slug]` con **Primeros pasos**:
 
 1. Crear tu primer plan.
 2. Cargar socios (de a uno o con planilla).
@@ -94,6 +96,12 @@ La tablet muestra lo mismo en grande durante 6 segundos. Si el socio no tiene ap
 > "Hola Juan, te escribimos de Gym X. Tenés la cuota vencida desde el 05/11. Podés pagar por transferencia al alias GYMX.PAGOS o en la recepción. ¡Gracias!"
 
 Al lado, **Cobrar** abre el flujo 2.2.
+
+### 2.7 Plan GymBrOS: promociones, prueba y límite (Fase 2)
+
+- **Código de promoción:** campo opcional "Código de promoción (opcional)" en `/panel/nuevo`; se precarga desde `/empezar?codigo=X` (viaja en el `next` como `?codigo=`). Un código inválido, vencido o agotado frena el alta con su mensaje. Si el canje falla después de crear el gimnasio, va a `/plan-gymbros?promo=error&codigo=X&motivo=PROMO_…` con el código ya escrito y el motivo ("No pudimos aplicar el código del alta: …"; sin motivo conocido, "No pudimos aplicar el código. Probá de nuevo acá."). En Plan GymBrOS hay un formulario **"¿Tenés un código de promoción?"**.
+- **Elegí tu plan** (`/plan-gymbros`): una tarjeta por plan (socios, sedes, precio por mes; "Tu plan" en el actual). Si no le alcanza, el botón queda deshabilitado con el motivo ("Tenés 40 socios activos: este plan permite 10."). Antes de cambiar pide confirmación ("¿Pasás al plan Estándar por $ 50.000 por mes? El equipo de GymBrOS te manda la factura."). El cambio es inmediato; la factura la emite el equipo a mano.
+- **Banner del panel** (ícono + texto, en este orden): suspendido → solo lectura por exceso → aviso por exceso (7 días) → prueba por vencer (≤ 7 días, solo al dueño). El dueño ve el link **Elegí tu plan**; recepción y entrenador ven "Avisale al dueño del gimnasio.". En solo lectura se puede ver, exportar y dar de baja socios; Socios y Cobrar dicen "solo lectura" en vez de "suspendido".
 
 ---
 
