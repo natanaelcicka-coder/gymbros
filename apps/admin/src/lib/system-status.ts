@@ -48,6 +48,7 @@ export const SCHEDULED_JOBS: { job: string; label: string; maxAgeMs: number }[] 
   { job: 'saas_lifecycle', label: 'Ciclo del plan', maxAgeMs: 26 * HOUR },
   { job: 'owner_reports', label: 'Informe al dueño', maxAgeMs: 26 * HOUR },
   { job: 'cash_alerts', label: 'Alertas de caja', maxAgeMs: 26 * HOUR },
+  { job: 'auto_notices', label: 'Avisos automáticos', maxAgeMs: 26 * HOUR },
 ];
 
 /**

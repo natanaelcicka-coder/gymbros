@@ -84,6 +84,19 @@ describe('plantillas de avisos', () => {
     expect(msg.html).not.toContain('Ana');
   });
 
+  it('auto_inactive.v1 y auto_welcome.v1: el texto del dueño, escapado, y el botón a la app', () => {
+    const text = '¡Hola Martina! Hace 20 días que no te vemos <b>.';
+    const inactive = renderEmail('auto_inactive.v1', { gym_name: 'Gimnasio Norte', text });
+    expect(inactive.subject).toBe('Te esperamos en Gimnasio Norte');
+    expect(inactive.text).toBe(text);
+    expect(inactive.html).toContain('&lt;b&gt;');
+    expect(inactive.html).not.toContain('<b>.');
+    expect(inactive.html).toContain('/inicio');
+    expect(renderEmail('auto_welcome.v1', { gym_name: 'Gimnasio Norte', text }).subject).toBe(
+      'Bienvenida a Gimnasio Norte',
+    );
+  });
+
   it('falla con una plantilla desconocida', () => {
     expect(() => renderEmail('no_existe.v9', {})).toThrow();
   });

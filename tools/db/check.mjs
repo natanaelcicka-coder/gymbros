@@ -656,6 +656,7 @@ await db.query(`insert into public.owner_report_settings (gym_id, frequency) val
 await db.query(`select private.job_weekly_owner_summary()`);
 await db.query(`select private.job_owner_reports()`);
 await db.query(`select private.job_cash_alerts()`);
+await db.query(`select private.job_auto_notices()`);
 await db.query(`select private.job_end_memberships()`);
 await db.query(`select private.job_cleanup()`);
 ok(
@@ -1004,9 +1005,9 @@ ok(limited.limit_reached === 1, 'la fila que supera el plan queda limit_reached'
 ok((await db.query(`select count(*)::int n from public.gym_members where gym_id=$1 and display_name='Pasado de límite'`, [gA])).rows[0].n === 1, 'la ficha se crea igual sin membresía');
 
 // T19 · Perfil: preferencias, push y verificación del teléfono en persona
-await as(U.athlete, 'aal1', `select public.set_notification_preferences(false, true)`);
-const prefs = (await db.query(`select email_enabled, push_enabled from public.notification_preferences where user_id=$1`, [U.athlete])).rows[0];
-ok(prefs.email_enabled === false && prefs.push_enabled === true, 'guarda las preferencias de avisos');
+await as(U.athlete, 'aal1', `select public.set_notification_preferences(false, true, false)`);
+const prefs = (await db.query(`select email_enabled, push_enabled, motivation_enabled from public.notification_preferences where user_id=$1`, [U.athlete])).rows[0];
+ok(prefs.email_enabled === false && prefs.push_enabled === true && prefs.motivation_enabled === false, 'guarda las preferencias de avisos');
 
 await as(U.athlete, 'aal1', `select public.save_push_subscription('https://fcm.googleapis.com/fcm/send/abc',repeat('B', 60),'auth-secreto-1')`);
 ok((await db.query(`select count(*)::int n from public.push_subscriptions where user_id=$1`, [U.athlete])).rows[0].n === 1, 'guarda la suscripción push');

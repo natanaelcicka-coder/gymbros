@@ -12,3 +12,7 @@ export const onboardingSchema = z.object({
 });
 
 export type OnboardingInput = z.infer<typeof onboardingSchema>;
+
+// Preferencias de avisos del perfil. La motivación (avisos automáticos) se apaga aparte: los recordatorios de
+// cuota no dependen de ella.
+export const preferencesSchema = z.object({ email: z.boolean(), push: z.boolean(), motivation: z.boolean() });

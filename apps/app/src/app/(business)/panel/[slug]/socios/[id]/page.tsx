@@ -124,6 +124,18 @@ export default async function MemberPage({ params }: { params: Promise<{ slug: s
         )
       : null);
   const tenure = sinceDate ? memberTenure(sinceDate, today) : null;
+  // P6: historial de avisos automáticos, sin el texto (la RLS lo deja leer al dueño y a la recepción).
+  const autoNotices = canEdit
+    ? ((
+        await supabase
+          .from('auto_notice_log')
+          .select('id, rule, sent_on')
+          .eq('gym_id', gym.gym_id)
+          .eq('gym_member_id', member.gym_member_id)
+          .order('sent_on', { ascending: false })
+          .limit(10)
+      ).data ?? [])
+    : [];
   // T61: la foto ayuda a la recepción a reconocer al socio. Si no subió ninguna, van las iniciales.
   const avatarUrl = member.linked ? ((await memberAvatarUrls(supabase, gym.gym_id, [id])).get(id) ?? null) : null;
 
@@ -379,6 +391,24 @@ export default async function MemberPage({ params }: { params: Promise<{ slug: s
           )}
         </CardContent>
       </Card>
+
+      {autoNotices.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Avisos automáticos enviados</CardTitle>
+          </CardHeader>
+          <CardContent className="grid gap-1 text-sm">
+            {autoNotices.map((notice) => (
+              <div key={notice.id} className="flex gap-2">
+                <span>{formatDate(notice.sent_on)}</span>
+                <span className="text-muted-foreground">
+                  {notice.rule === 'inactive' ? 'Te esperamos' : 'Bienvenida'}
+                </span>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      )}
 
       {canEdit && (
         <Card>

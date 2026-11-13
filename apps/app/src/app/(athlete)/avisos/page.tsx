@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: 'Avisos' };
 type Row = {
   id: string;
   template: string;
-  payload: { gym_name?: string; slug?: unknown };
+  payload: { gym_name?: string; slug?: unknown; text?: unknown };
   read_at: string | null;
   created_at: string;
 };
@@ -31,7 +31,12 @@ const TITLES: Record<string, string> = {
   'trial_ended.v1': 'Terminó tu prueba',
   'plan_over_limit.v1': 'Te pasaste del límite de socios',
   'cash_alert.v1': 'Hay un patrón para revisar',
+  'auto_inactive.v1': 'Te esperamos en el gimnasio',
+  'auto_welcome.v1': 'Te damos la bienvenida',
 };
+
+// El mensaje del dueño en los avisos automáticos (React lo escapa).
+const WITH_TEXT = new Set(['auto_inactive.v1', 'auto_welcome.v1']);
 
 export default async function NotificationsPage() {
   const supabase = await createClient();
@@ -71,6 +76,7 @@ export default async function NotificationsPage() {
           {rows.map((row) => (
             <li key={row.id} className={`grid gap-1 rounded-lg border p-3 ${row.read_at ? '' : 'bg-accent'}`}>
               <span className="font-medium">{TITLES[row.template] ?? 'Aviso'}</span>
+              {WITH_TEXT.has(row.template) && typeof row.payload?.text === 'string' && <span>{row.payload.text}</span>}
               {row.payload?.gym_name && <span className="text-muted-foreground">{row.payload.gym_name}</span>}
               {/* La ruta igual exige ser dueño. */}
               {row.template === 'cash_alert.v1' && typeof row.payload?.slug === 'string' && (

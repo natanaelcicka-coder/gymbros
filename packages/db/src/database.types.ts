@@ -84,6 +84,33 @@ export type Database = {
         };
         Relationships: [];
       };
+      auto_notice_log: {
+        Row: {
+        id: number;
+        gym_id: string;
+        gym_member_id: string;
+        rule: string;
+        sent_on: string;
+        created_at: string;
+        };
+        Insert: {
+        id?: number;
+        gym_id?: string;
+        gym_member_id?: string;
+        rule?: string;
+        sent_on?: string;
+        created_at?: string;
+        };
+        Update: {
+        id?: number;
+        gym_id?: string;
+        gym_member_id?: string;
+        rule?: string;
+        sent_on?: string;
+        created_at?: string;
+        };
+        Relationships: [];
+      };
       cash_alerts: {
         Row: {
         id: string;
@@ -177,6 +204,36 @@ export type Database = {
         access_status?: string;
         created_by?: string | null;
         created_at?: string;
+        };
+        Relationships: [];
+      };
+      gym_auto_rules: {
+        Row: {
+        gym_id: string;
+        rule: string;
+        enabled: boolean;
+        days: number;
+        message: string;
+        updated_by: string | null;
+        updated_at: string;
+        };
+        Insert: {
+        gym_id?: string;
+        rule?: string;
+        enabled?: boolean;
+        days?: number;
+        message?: string;
+        updated_by?: string | null;
+        updated_at?: string;
+        };
+        Update: {
+        gym_id?: string;
+        rule?: string;
+        enabled?: boolean;
+        days?: number;
+        message?: string;
+        updated_by?: string | null;
+        updated_at?: string;
         };
         Relationships: [];
       };
@@ -1086,18 +1143,21 @@ export type Database = {
         email_enabled: boolean;
         push_enabled: boolean;
         updated_at: string;
+        motivation_enabled: boolean;
         };
         Insert: {
         user_id?: string;
         email_enabled?: boolean;
         push_enabled?: boolean;
         updated_at?: string;
+        motivation_enabled?: boolean;
         };
         Update: {
         user_id?: string;
         email_enabled?: boolean;
         push_enabled?: boolean;
         updated_at?: string;
+        motivation_enabled?: boolean;
         };
         Relationships: [];
       };
@@ -2679,6 +2739,16 @@ export type Database = {
         };
         Returns: Json;
       };
+      set_auto_rule: {
+        Args: {
+          p_gym_id: string;
+          p_rule: string;
+          p_enabled: boolean;
+          p_days: number;
+          p_message: string;
+        };
+        Returns: Json;
+      };
       set_cash_alert_settings: {
         Args: {
           p_gym_id: string;
@@ -2752,6 +2822,7 @@ export type Database = {
         Args: {
           p_email_enabled: boolean;
           p_push_enabled: boolean;
+          p_motivation_enabled: boolean;
         };
         Returns: Json;
       };

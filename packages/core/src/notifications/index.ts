@@ -152,6 +152,10 @@ const templates: Record<string, (p: Payload) => EmailMessage> = {
       html: layout('Hay un patrón para revisar', lines, { label: 'Ver alertas', path }),
     };
   },
+  // Avisos automáticos (P6): el cuerpo es el texto del dueño, ya con {nombre} y {dias} reemplazados en la base
+  // (sin links, emails ni $). layout() lo escapa. Sin montos ni salud; el push sigue con el texto fijo.
+  'auto_inactive.v1': (p) => autoNotice(`Te esperamos en ${p.gym_name}`, 'Te esperamos en el gimnasio', p),
+  'auto_welcome.v1': (p) => autoNotice(`Bienvenida a ${p.gym_name}`, 'Te damos la bienvenida', p),
   'gym_status_changed.v1': (p) => {
     const status = p.status === 'suspended' ? 'suspendido' : p.status === 'active' ? 'activo' : 'cerrado';
     const lines = [`El estado de tu gimnasio en GymBrOS cambió a: ${status}.`, 'Si tenés dudas, respondé este email.'];
@@ -273,6 +277,15 @@ const templates: Record<string, (p: Payload) => EmailMessage> = {
 function change(v: unknown) {
   if (typeof v !== 'string' || v === '') return 'sin dato anterior';
   return v.startsWith('-') || v === '0' ? `${v} %` : `+${v} %`;
+}
+
+function autoNotice(subject: string, title: string, p: Payload): EmailMessage {
+  const lines = [String(p.text ?? '')];
+  return {
+    subject,
+    text: lines.join('\n'),
+    html: layout(title, lines, { label: 'Abrir la app', path: '/inicio' }),
+  };
 }
 
 function planPath(p: Payload) {
