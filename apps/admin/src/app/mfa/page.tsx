@@ -1,4 +1,7 @@
 import type { Metadata } from 'next';
+import { Button, Input, Label } from '@gymbros/ui';
+import { AuthFrame } from '@/components/auth-frame';
+import { createClient } from '@/lib/supabase/server';
 
 export const metadata: Metadata = { title: 'Segundo factor' };
 
@@ -9,34 +12,56 @@ const ERRORS: Record<string, string> = {
 
 export default async function MfaPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const { error } = await searchParams;
+  const supabase = await createClient();
+  const { data } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+
+  // Sin un factor verificado no hay código para pedir: el alta se hace en la app, no acá.
+  if (data?.nextLevel !== 'aal2') {
+    const enrollUrl = `${(process.env.NEXT_PUBLIC_APP_URL ?? '').replace(/\/$/, '')}/login?next=/seguridad/mfa`;
+    return (
+      <AuthFrame title="Activá el segundo factor" lead="Para entrar a la Admin necesitás un código de una app de autenticación, y todavía no lo activaste.">
+        <ol className="grid list-decimal gap-2 pl-5 text-sm leading-relaxed text-white/80">
+          <li>Abrí la app GymBrOS y entrá con este mismo email y contraseña.</li>
+          <li>Escaneá el código QR con Google Authenticator, Authy o 1Password y escribí el código de 6 números.</li>
+          <li>Volvé acá, entrá de nuevo y poné el código que te muestra la app.</li>
+        </ol>
+        <Button asChild variant="brand" className="mt-1">
+          <a href={enrollUrl}>Activarlo en la app</a>
+        </Button>
+        <form action="/auth/logout" method="post">
+          <Button type="submit" variant="ghost" className="w-full text-white/70">
+            Ya lo activé, volver a entrar
+          </Button>
+        </form>
+      </AuthFrame>
+    );
+  }
+
   return (
-    <main className="mx-auto flex w-full max-w-sm flex-col gap-6 p-6">
-      <div className="grid gap-1">
-        <h1 className="text-2xl font-semibold">Segundo factor</h1>
-        <p className="text-sm text-muted-foreground">Escribí el código de 6 números de tu app de autenticación.</p>
-      </div>
-      <form action="/auth/mfa" method="post" className="grid gap-3">
-        <label className="grid gap-1.5 text-sm">
-          Código
-          <input
+    <AuthFrame title="Segundo factor" lead="Escribí el código de 6 números que muestra tu app de autenticación.">
+      <form action="/auth/mfa" method="post" className="grid gap-4">
+        <div className="grid gap-1.5">
+          <Label htmlFor="code">Código</Label>
+          <Input
+            id="code"
             name="code"
             inputMode="numeric"
             autoComplete="one-time-code"
             pattern="[0-9 ]{6,7}"
             required
             autoFocus
-            className="h-9 rounded-md border px-3 tracking-widest"
+            className="text-center text-xl tracking-[0.5em]"
           />
-        </label>
+        </div>
         {error && (
           <p role="alert" className="text-sm text-destructive">
             {ERRORS[error] ?? ERRORS.code}
           </p>
         )}
-        <button type="submit" className="h-9 rounded-md bg-primary px-4 text-sm text-primary-foreground">
+        <Button type="submit" variant="brand" className="mt-1">
           Verificar
-        </button>
+        </Button>
       </form>
-    </main>
+    </AuthFrame>
   );
 }
