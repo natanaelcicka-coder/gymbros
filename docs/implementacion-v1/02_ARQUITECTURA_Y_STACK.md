@@ -125,6 +125,7 @@ Archivo `.env.example` en cada app (sin valores reales). Las de servidor se carg
 | ----------------------------------------------------- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
 | `NEXT_PUBLIC_APP_URL`                                 | cliente      | `https://app.<dominio>` (en local, `http://localhost:3000`)                                                                             |
 | `NEXT_PUBLIC_SITE_URL`                                | cliente      | Solo en producción: `https://www.<dominio>`. Ahí se sirven la portada y lo legal; el resto redirige a la app. Vacía en local y previews |
+| `COMING_SOON`                                         | servidor     | `1` solo en Production hasta el lanzamiento: la portada muestra "Muy pronto". Para abrir: borrarla y volver a publicar |
 | `NEXT_PUBLIC_SUPABASE_URL`                            | cliente      | URL del proyecto                                                                                                                        |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`                | cliente      | `sb_publishable_…`                                                                                                                      |
 | `SUPABASE_SECRET_KEY`                                 | **servidor** | `sb_secret_…` (salta el RLS)                                                                                                            |

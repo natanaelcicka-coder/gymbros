@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { Highlight } from '@gymbros/ui';
 import { whatsappUrl, type LandingIcon } from '@gymbros/core';
+import { ComingSoon } from '@/components/coming-soon';
 import { LandingNav } from '@/components/landing-nav';
 import { appHref } from '@/lib/app-href';
 import { MemberCard } from '@/components/member-card';
@@ -36,7 +37,15 @@ import banco from '@/assets/landing/banco.jpg';
 import bici from '@/assets/landing/bici.jpg';
 import mancuerna from '@/assets/landing/mancuerna.jpg';
 
+// Interruptor de lanzamiento: con COMING_SOON=1 (solo Production) la portada muestra "Muy pronto". Se apaga sacando la variable y volviendo a publicar.
+const comingSoon = () => process.env.COMING_SOON === '1';
+
 export async function generateMetadata(): Promise<Metadata> {
+  if (comingSoon())
+    return {
+      title: { absolute: 'GymBrOS · Muy pronto' },
+      description: 'La mejor plataforma para gestionar tu gimnasio. Muy pronto.',
+    };
   const { meta } = await getLanding();
   return { title: { absolute: meta.title }, description: meta.description };
 }
@@ -87,6 +96,7 @@ const DEMO_CARD = {
 };
 
 export default async function Home() {
+  if (comingSoon()) return <ComingSoon />;
   const c = await getLanding();
   const whatsapp = whatsappUrl(c.whatsapp);
 
