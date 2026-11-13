@@ -29,8 +29,8 @@ export default async function LoginPage({
   // app.gymbros.ar/ cae acá: quien ya entró va directo a su inicio.
   if (await getClaims()) redirect(safeNext || homeFor(await getWorkspaces()));
 
-  // Si viene de un link del panel o de "crear gimnasio", ya sabemos que es del gimnasio.
-  const as: As = como === 'gimnasio' || (!como && safeNext.startsWith('/panel')) ? 'gimnasio' : 'socio';
+  // Por defecto, el dueño. Si viene de un link de socio (carnet, buscar, unirse), arranca en "Soy socio".
+  const as: As = como === 'socio' || (!como && safeNext && !safeNext.startsWith('/panel')) ? 'socio' : 'gimnasio';
   const tab = (value: As) => {
     const params = new URLSearchParams({ como: value });
     if (safeNext) params.set('next', safeNext);
@@ -56,7 +56,7 @@ export default async function LoginPage({
               as === value ? 'bg-foreground text-background' : 'text-muted-foreground hover:text-foreground'
             }`}
           >
-            {value === 'gimnasio' ? 'Soy del gimnasio' : 'Soy socio'}
+            {value === 'gimnasio' ? 'Dueño del gym' : 'Soy socio'}
           </Link>
         ))}
       </nav>
