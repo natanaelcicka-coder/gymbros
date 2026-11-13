@@ -76,7 +76,9 @@
   --highlight: #c93a12;
   --radius: 0.875rem;
   /* Alto de la barra de pestañas del celular: el único número que usan las barras sticky de abajo. */
-  --tab-bar-h: calc(3.5rem + env(safe-area-inset-bottom));
+  /* Aire abajo aunque el celular no tenga barra de gestos (iPhone SE, Android con botones): las etiquetas no tocan el borde. */
+  --tab-bar-pad: max(0.75rem, env(safe-area-inset-bottom));
+  --tab-bar-h: calc(3.5rem + 0.5rem + var(--tab-bar-pad));
   color-scheme: light;
 }
 

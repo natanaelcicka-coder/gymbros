@@ -37,7 +37,7 @@ export function TabBar({ items, hideOn = [], label }: { items: TabItem[]; hideOn
       <TabBarSpacer />
       <nav
         aria-label={label ?? 'Principal'}
-        className="fixed inset-x-0 bottom-0 z-40 border-t bg-card pb-[env(safe-area-inset-bottom)] md:hidden print:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 border-t bg-card px-2 pt-2 pb-[var(--tab-bar-pad)] md:hidden print:hidden"
       >
         <ul className="mx-auto grid max-w-md auto-cols-fr grid-flow-col">
           {items.map((item, index) => {
@@ -58,7 +58,7 @@ export function TabBar({ items, hideOn = [], label }: { items: TabItem[]; hideOn
                     className={cn(
                       'relative grid place-items-center rounded-full',
                       item.center
-                        ? '-mt-5 size-14 bg-brand text-brand-foreground shadow-md ring-4 ring-card'
+                        ? '-mt-7 size-14 bg-brand text-brand-foreground shadow-md ring-4 ring-card'
                         : cn('h-7 w-12', current && 'bg-brand text-brand-foreground'),
                     )}
                   >

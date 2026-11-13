@@ -23,7 +23,7 @@ export function AdminTabBar({ items, hideOn = [], label }: { items: Tab[]; hideO
       <div aria-hidden className="h-[var(--tab-bar-h)] md:hidden print:hidden" />
       <nav
         aria-label={label ?? 'Principal'}
-        className="fixed inset-x-0 bottom-0 z-40 border-t bg-card pb-[env(safe-area-inset-bottom)] md:hidden print:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 border-t bg-card px-2 pt-2 pb-[var(--tab-bar-pad)] md:hidden print:hidden"
       >
         <ul className="grid auto-cols-fr grid-flow-col">
           {items.map((item, i) => {
