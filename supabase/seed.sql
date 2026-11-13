@@ -21,11 +21,14 @@ insert into public.saas_plan_features (plan_code, feature, enabled)
 select p.code, f.feature, p.code <> 'free'
 from public.saas_plans p
 cross join (values ('member_import'), ('scheduled_price_increases'), ('medical_clearance'),
-                   ('csv_export'), ('custom_branding'), ('multi_branch')) as f(feature)
+                   ('csv_export'), ('custom_branding'), ('multi_branch'), ('early_access'),
+                   ('roadmap_votes')) as f(feature)
 on conflict (plan_code, feature) do nothing;
 
 -- Sedes adicionales solo en Max (13/11/2026); igual que la migración 20261121000003.
 update public.saas_plan_features set enabled = (plan_code = 'max') where feature = 'multi_branch';
+-- Acceso anticipado y votos solo en Max; igual que la migración 20261123000003.
+update public.saas_plan_features set enabled = (plan_code = 'max') where feature in ('early_access', 'roadmap_votes');
 update public.saas_plans set max_branches = case when code = 'max' then null else 1 end;
 
 -- Matriz del 13/11/2026; igual que la migración 20261123000002. El dueño cuenta en el equipo.

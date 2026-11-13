@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { atLimit, canExport, canUse, nearLimit, type GymPlan } from './gym-plan';
+import { atLimit, betaOnly, canExport, canUse, nearLimit, type GymPlan } from './gym-plan';
 
 describe('nearLimit / atLimit', () => {
   it.each([
@@ -39,9 +39,10 @@ describe('canUse', () => {
   const plan = {
     plan_code: 'free',
     plan_name: 'Free',
+    early_access: false,
     features: {
-      csv_export: { enabled: true, label: 'Exportar a CSV', min_plan: 'Free' },
-      multi_branch: { enabled: false, label: 'Sedes adicionales', min_plan: 'Max' },
+      csv_export: { enabled: true, label: 'Exportar a CSV', beta: false, min_plan: 'Free' },
+      multi_branch: { enabled: false, label: 'Sedes adicionales', beta: false, min_plan: 'Max' },
     },
     limits: {
       members: { used: 0, max: 10 },
@@ -67,5 +68,22 @@ describe('canUse', () => {
     expect(canExport(free, null)).toBe(false);
     expect(canExport(free, 'suspended')).toBe(false);
     expect(canExport(free, 'over_limit')).toBe(true);
+  });
+
+  it('en prueba: solo si está en beta, apagada y el plan incluye el acceso anticipado (Max fuera del grupo)', () => {
+    const report = { enabled: false, label: 'Informe', beta: true, min_plan: 'Max' };
+    const max = {
+      ...plan,
+      plan_name: 'Max',
+      features: { ...plan.features, owner_report: report, early_access: { ...report, beta: false, enabled: true } },
+    };
+    expect(betaOnly(max, 'owner_report')).toBe(true);
+    // En el grupo: la tiene.
+    expect(betaOnly({ ...max, features: { ...max.features, owner_report: { ...report, enabled: true } } }, 'owner_report')).toBe(false);
+    // Sin beta: es el cartel de siempre.
+    expect(betaOnly({ ...max, features: { ...max.features, owner_report: { ...report, beta: false } } }, 'owner_report')).toBe(false);
+    // Un plan sin acceso anticipado ve "Disponible en el plan Max".
+    expect(betaOnly({ ...plan, features: { ...plan.features, owner_report: report } }, 'owner_report')).toBe(false);
+    expect(betaOnly(null, 'owner_report')).toBe(false);
   });
 });

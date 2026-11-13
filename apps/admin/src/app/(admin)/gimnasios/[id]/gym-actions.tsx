@@ -20,7 +20,7 @@ function Form({
   danger = false,
   children,
 }: {
-  tipo: 'plan' | 'prueba' | 'precio' | 'estado';
+  tipo: 'plan' | 'prueba' | 'precio' | 'estado' | 'beta';
   gymId: string;
   label: string;
   title: string;
@@ -95,12 +95,14 @@ export function GymActions({
   planCode,
   status,
   trialing,
+  earlyAccess,
 }: {
   gymId: string;
   plans: { code: string; name: string }[];
   planCode: string;
   status: string;
   trialing: boolean;
+  earlyAccess: boolean;
 }) {
   return (
     <div className="grid gap-4 md:grid-cols-2">
@@ -151,6 +153,22 @@ export function GymActions({
           <input name="precio" inputMode="decimal" className={field} />
         </label>
       </Form>
+
+      {/* El grupo beta solo vale en Max (la base lo guarda igual si baja de plan). */}
+      {planCode === 'max' && (
+        <Form
+          tipo="beta"
+          gymId={gymId}
+          label="Guardar grupo beta"
+          title="Grupo beta"
+          hint="Las funciones en beta se ven solo en los gimnasios Max de este grupo."
+        >
+          <label className="flex items-center gap-2.5 text-sm font-semibold">
+            <input type="checkbox" name="beta" defaultChecked={earlyAccess} className="size-4 accent-brand" />
+            En el grupo de acceso anticipado
+          </label>
+        </Form>
+      )}
 
       <Form
         tipo="estado"

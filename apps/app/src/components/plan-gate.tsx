@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { Lock } from 'lucide-react';
 import { Button } from '@gymbros/ui';
-import { canUse, type GymPlan } from '@/lib/gym-plan';
+import { betaOnly, canUse, type GymPlan } from '@/lib/gym-plan';
 
 /**
  * Va en lugar del control de una función que el plan no incluye. No es un error: sin role="alert".
@@ -21,6 +21,18 @@ export function PlanGate({
   if (canUse(plan, feature)) return null;
   const info = plan?.features[feature];
   const label = info?.label ?? 'Esta función';
+  // Un Max fuera del grupo beta: "no está incluido en tu plan Max" sería falso.
+  if (betaOnly(plan, feature)) {
+    return (
+      <div className="flex max-w-md items-start gap-3 rounded-lg border p-3 text-sm">
+        <Lock aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+        <p>
+          <strong>Función en prueba.</strong> {label} está en prueba con un grupo de gimnasios. Te avisamos cuando esté
+          disponible para tu plan.
+        </p>
+      </div>
+    );
+  }
   return (
     <div className="flex max-w-md items-start gap-3 rounded-lg border p-3 text-sm">
       <Lock aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />

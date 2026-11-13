@@ -50,6 +50,7 @@ type Detail = {
   discount_percent: number | null;
   discount_until: string | null;
   over_limit_since: string | null;
+  early_access: boolean;
   write_block: 'suspended' | 'over_limit' | null;
   promos: { code: string; kind: string; redeemed_at: string }[];
   invoices: { id: string; period_start: string; amount: string; status: string; due_date: string }[];
@@ -263,6 +264,7 @@ export default async function GymDetailPage({ params }: { params: Promise<{ id: 
           planCode={gym.plan_code}
           status={gym.status}
           trialing={gym.subscription_status === 'trialing'}
+          earlyAccess={gym.early_access}
         />
       </Panel>
 

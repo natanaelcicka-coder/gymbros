@@ -6,8 +6,8 @@ select plan(18);
 select results_eq(
   $$ select code from public.saas_features order by sort_order $$,
   $$ values ('member_import'::text), ('scheduled_price_increases'), ('medical_clearance'), ('csv_export'),
-            ('custom_branding'), ('multi_branch') $$,
-  'el catálogo tiene las 6 funciones');
+            ('custom_branding'), ('multi_branch'), ('early_access'), ('roadmap_votes') $$,
+  'el catálogo tiene las 8 funciones (las dos últimas desde P2)');
 select is(
   (select count(*)::int from public.saas_plan_features where feature not in (select code from public.saas_features)),
   0, 'ninguna fila de saas_plan_features queda fuera del catálogo');

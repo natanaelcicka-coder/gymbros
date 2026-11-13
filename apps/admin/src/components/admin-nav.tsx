@@ -14,6 +14,7 @@ const GROUPS: { title: string; items: { href: string; label: string }[] }[] = [
       { href: '/planes', label: 'Planes' },
       { href: '/promociones', label: 'Promociones' },
       { href: '/altas', label: 'Altas' },
+      { href: '/votos', label: 'Votos' },
       { href: '/landing', label: 'Landing' },
     ],
   },

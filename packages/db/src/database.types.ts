@@ -438,6 +438,7 @@ export type Database = {
         discount_from: string | null;
         discount_until: string | null;
         over_limit_since: string | null;
+        early_access: boolean;
         };
         Insert: {
         gym_id?: string;
@@ -453,6 +454,7 @@ export type Database = {
         discount_from?: string | null;
         discount_until?: string | null;
         over_limit_since?: string | null;
+        early_access?: boolean;
         };
         Update: {
         gym_id?: string;
@@ -468,6 +470,7 @@ export type Database = {
         discount_from?: string | null;
         discount_until?: string | null;
         over_limit_since?: string | null;
+        early_access?: boolean;
         };
         Relationships: [];
       };
@@ -1368,21 +1371,81 @@ export type Database = {
         };
         Relationships: [];
       };
+      roadmap_options: {
+        Row: {
+        id: string;
+        title: string;
+        description: string | null;
+        active: boolean;
+        sort_order: number;
+        created_by: string;
+        created_at: string;
+        };
+        Insert: {
+        id?: string;
+        title?: string;
+        description?: string | null;
+        active?: boolean;
+        sort_order?: number;
+        created_by?: string;
+        created_at?: string;
+        };
+        Update: {
+        id?: string;
+        title?: string;
+        description?: string | null;
+        active?: boolean;
+        sort_order?: number;
+        created_by?: string;
+        created_at?: string;
+        };
+        Relationships: [];
+      };
+      roadmap_votes: {
+        Row: {
+        id: string;
+        gym_id: string;
+        option_id: string;
+        quarter: string;
+        voted_by: string;
+        created_at: string;
+        };
+        Insert: {
+        id?: string;
+        gym_id?: string;
+        option_id?: string;
+        quarter?: string;
+        voted_by?: string;
+        created_at?: string;
+        };
+        Update: {
+        id?: string;
+        gym_id?: string;
+        option_id?: string;
+        quarter?: string;
+        voted_by?: string;
+        created_at?: string;
+        };
+        Relationships: [];
+      };
       saas_features: {
         Row: {
         code: string;
         label: string;
         sort_order: number;
+        beta: boolean;
         };
         Insert: {
         code?: string;
         label?: string;
         sort_order?: number;
+        beta?: boolean;
         };
         Update: {
         code?: string;
         label?: string;
         sort_order?: number;
+        beta?: boolean;
         };
         Relationships: [];
       };
@@ -1925,6 +1988,22 @@ export type Database = {
         };
         Returns: string;
       };
+      admin_roadmap_results: {
+        Args: {
+          p_quarter?: string;
+        };
+        Returns: (Json)[];
+      };
+      admin_save_roadmap_option: {
+        Args: {
+          p_id: string;
+          p_title: string;
+          p_description: string;
+          p_active: boolean;
+          p_reason: string;
+        };
+        Returns: string;
+      };
       admin_search_user: {
         Args: {
           p_email?: string;
@@ -1936,6 +2015,22 @@ export type Database = {
         Args: {
           p_invoice_id: string;
           p_cae: string;
+        };
+        Returns: Json;
+      };
+      admin_set_early_access: {
+        Args: {
+          p_gym_id: string;
+          p_enabled: boolean;
+          p_reason: string;
+        };
+        Returns: Json;
+      };
+      admin_set_feature_beta: {
+        Args: {
+          p_feature: string;
+          p_beta: boolean;
+          p_reason: string;
         };
         Returns: Json;
       };
@@ -2027,6 +2122,13 @@ export type Database = {
           p_price_id: string;
         };
         Returns: Json;
+      };
+      cast_roadmap_vote: {
+        Args: {
+          p_gym_id: string;
+          p_option_id: string;
+        };
+        Returns: number;
       };
       change_staff_role: {
         Args: {

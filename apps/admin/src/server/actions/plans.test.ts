@@ -9,7 +9,7 @@ vi.mock('@/server/landing', () => landing);
 // Sin config de vitest el alias @/ no resuelve: se apunta a los módulos reales.
 vi.mock('@/lib/errors', () => import('../../lib/errors'));
 
-const { saveFeaturesAction, savePlanAction } = await import('./plans');
+const { saveBetaAction, saveFeaturesAction, savePlanAction } = await import('./plans');
 
 const form = (code: string, features: string[]) => {
   const data = new FormData();
@@ -85,5 +85,32 @@ describe('savePlanAction', () => {
     data.set('maxExports', '');
     await savePlanAction({}, data);
     expect(client.rpc.mock.lastCall?.[1]).toMatchObject({ p_max_csv_exports_per_day: null });
+  });
+});
+
+describe('saveBetaAction', () => {
+  const betaForm = (feature: string, beta: string, reason = 'a prueba con el grupo') => {
+    const data = new FormData();
+    data.set('feature', feature);
+    data.set('beta', beta);
+    data.set('reason', reason);
+    return data;
+  };
+
+  it('manda el booleano a la base y republica la landing', async () => {
+    const state = await saveBetaAction({}, betaForm('owner_report', 'true'));
+    expect(state).toEqual({ ok: 'La función quedó en beta.' });
+    expect(client.rpc).toHaveBeenCalledWith('admin_set_feature_beta', {
+      p_feature: 'owner_report',
+      p_beta: true,
+      p_reason: 'a prueba con el grupo',
+    });
+    expect(landing.publishLanding).toHaveBeenCalled();
+  });
+
+  it('rechaza un código raro o un motivo corto sin llamar a la base', async () => {
+    expect((await saveBetaAction({}, betaForm('Owner-Report', 'false'))).error).toBeTruthy();
+    expect((await saveBetaAction({}, betaForm('owner_report', 'false', 'abc'))).error).toMatch(/motivo/);
+    expect(client.rpc).not.toHaveBeenCalled();
   });
 });

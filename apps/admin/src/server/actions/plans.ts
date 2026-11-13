@@ -91,3 +91,33 @@ export async function saveFeaturesAction(_prev: PlanState, formData: FormData): 
   }
   return { ok: 'Funciones guardadas.' };
 }
+
+/** Pone o saca una función del beta. Lo que está en beta no entra en lo incluido de la landing: se republica. */
+export async function saveBetaAction(_prev: PlanState, formData: FormData): Promise<PlanState> {
+  const parsed = z
+    .object({
+      feature: z.string().regex(/^[a-z_]+$/),
+      beta: z.boolean(),
+      reason: z.string().trim().min(5, 'El motivo necesita 5 caracteres.'),
+    })
+    .safeParse({ feature: formData.get('feature'), beta: formData.get('beta') === 'true', reason: formData.get('reason') });
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? 'Revisá los datos.' };
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc('admin_set_feature_beta', {
+    p_feature: parsed.data.feature,
+    p_beta: parsed.data.beta,
+    p_reason: parsed.data.reason,
+  });
+  if (error)
+    return { error: toUserError(error, 'No pudimos guardar el cambio.', { ...OVERRIDES, NOT_FOUND: 'No encontramos esa función.' }) };
+
+  revalidatePath('/planes');
+  const done = parsed.data.beta ? 'La función quedó en beta.' : 'La función salió del beta.';
+  try {
+    await publishLanding(supabase, await readLanding(supabase));
+  } catch {
+    return { ok: `${done} La landing no se actualizó: publicala desde «Landing».` };
+  }
+  return { ok: done };
+}

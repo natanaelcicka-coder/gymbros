@@ -3,7 +3,7 @@
 import { useActionState } from 'react';
 import { Button } from '@gymbros/ui';
 import { DangerIcon, OkIcon } from '@/components/status-icons';
-import { saveFeaturesAction, savePlanAction, type PlanState } from '@/server/actions/plans';
+import { saveBetaAction, saveFeaturesAction, savePlanAction, type PlanState } from '@/server/actions/plans';
 
 const initial: PlanState = {};
 // Solo tokens: en la tarjeta de Max (.dark) los mismos nombres dan campos oscuros con buen contraste.
@@ -163,6 +163,42 @@ export function FeatureForm({
       )}
       {state.ok && (
         <p role="status" className="flex items-start gap-1.5 text-sm font-semibold text-success">
+          <OkIcon className="mt-px size-4" />
+          {state.ok}
+        </p>
+      )}
+    </form>
+  );
+}
+
+/** Interruptor "Beta" de una función del catálogo (solo superadmin). En beta la ven solo los Max del grupo beta. */
+export function BetaForm({ feature, beta }: { feature: { code: string; label: string }; beta: boolean }) {
+  const [state, action, pending] = useActionState(saveBetaAction, initial);
+  return (
+    <form action={action} className="flex flex-wrap items-end gap-2">
+      <input type="hidden" name="feature" value={feature.code} />
+      <input type="hidden" name="beta" value={String(!beta)} />
+      <label className="grid min-w-0 flex-1 basis-48 gap-1.5">
+        <span className="sr-only">Motivo para {feature.label}</span>
+        <input name="reason" required minLength={5} placeholder="Motivo (queda en la auditoría)" className={field} />
+      </label>
+      <Button
+        type="submit"
+        variant="outline"
+        disabled={pending}
+        aria-label={`${beta ? 'Sacar del beta' : 'Poner en beta'}: ${feature.label}`}
+        className="h-10 rounded-full bg-card px-4 font-semibold"
+      >
+        {pending ? 'Guardando…' : beta ? 'Sacar del beta' : 'Poner en beta'}
+      </Button>
+      {state.error && (
+        <p role="alert" className="flex basis-full items-start gap-1.5 text-sm font-medium text-destructive">
+          <DangerIcon className="mt-px size-4" />
+          {state.error}
+        </p>
+      )}
+      {state.ok && (
+        <p role="status" className="flex basis-full items-start gap-1.5 text-sm font-semibold text-success">
           <OkIcon className="mt-px size-4" />
           {state.ok}
         </p>

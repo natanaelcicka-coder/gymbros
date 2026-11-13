@@ -31,7 +31,7 @@ export async function freshPricingPlans(supabase: Supabase) {
       .from('saas_plans')
       .select('code, name, monthly_price, max_active_members, max_staff, max_csv_exports_per_day')
       .order('sort_order'),
-    supabase.from('saas_features').select('code, label').order('sort_order'),
+    supabase.from('saas_features').select('code, label, beta').order('sort_order'),
     supabase.from('saas_plan_features').select('plan_code, feature, enabled'),
   ]);
   if (plans.error || catalog.error || matrix.error) throw new Error('No pudimos leer los planes.');

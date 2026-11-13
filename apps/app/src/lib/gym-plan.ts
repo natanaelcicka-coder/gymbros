@@ -5,13 +5,20 @@ export type GymPlanLimit = { used: number; max: number | null }; // max null = s
 export type GymPlan = {
   plan_code: string | null;
   plan_name: string | null;
-  features: Record<string, { enabled: boolean; label: string; min_plan: string | null }>;
+  early_access: boolean; // grupo beta con efecto (solo vale en un plan que incluye early_access)
+  features: Record<string, { enabled: boolean; label: string; beta: boolean; min_plan: string | null }>;
   limits: { members: GymPlanLimit; staff: GymPlanLimit; branches: GymPlanLimit; csv_exports_today: GymPlanLimit };
 };
 
 /** ¿El plan incluye la función? Sin plan (la RPC falló) no se ofrece: la RPC igual frena. */
 export function canUse(plan: GymPlan | null, code: string): boolean {
   return plan?.features[code]?.enabled === true;
+}
+
+/** ¿La función está en prueba y este plan la tendría si no fuera beta? (un Max fuera del grupo beta) */
+export function betaOnly(plan: GymPlan | null, code: string): boolean {
+  const info = plan?.features[code];
+  return info?.beta === true && !info.enabled && canUse(plan, 'early_access');
 }
 
 /**

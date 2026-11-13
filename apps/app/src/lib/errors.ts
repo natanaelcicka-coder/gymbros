@@ -53,6 +53,8 @@ export const ERROR_MESSAGES: Record<string, string> = {
   PROMO_ALREADY_USED: 'Ya usaste ese código en este gimnasio.',
   PROMO_NOT_APPLICABLE: 'Ese código no se puede usar con tu plan actual.',
   PROMO_ALREADY_ACTIVE: 'Ya tenés una promoción activa. Vas a poder usar otra cuando termine.',
+  ALREADY_VOTED: 'Ya votaste esa idea este trimestre.',
+  VOTES_EXHAUSTED: 'Ya usaste tus 3 votos de este trimestre. ¡Gracias!',
   PLAN_TOO_SMALL:
     'Ese plan no te alcanza: tenés más socios activos, sedes o equipo de los que permite. Elegí uno más grande.',
 };

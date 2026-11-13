@@ -1,11 +1,11 @@
 import type { Metadata } from 'next';
 import { formatMoney, pricingMatches } from '@gymbros/core';
 import { cn } from '@gymbros/ui';
-import { EmptyState, Notice, PageHeader } from '@/components/admin-ui';
+import { EmptyState, Notice, PageHeader, Panel, StatusPill } from '@/components/admin-ui';
 import { OkIcon, TagIcon } from '@/components/status-icons';
 import { requirePlatformStaff } from '@/server/guard';
 import { freshPricingPlans, readLanding } from '@/server/landing';
-import { FeatureForm, PlanForm } from './plan-forms';
+import { BetaForm, FeatureForm, PlanForm } from './plan-forms';
 
 export const metadata: Metadata = { title: 'Planes SaaS' };
 
@@ -39,7 +39,7 @@ export default async function PlansPage() {
       .select('code, name, max_active_members, max_staff, max_branches, max_csv_exports_per_day, monthly_price')
       .order('sort_order'),
     supabase.from('saas_plan_features').select('plan_code, feature, enabled'),
-    supabase.from('saas_features').select('code, label').order('sort_order'),
+    supabase.from('saas_features').select('code, label, beta').order('sort_order'),
     landingInSync(supabase),
   ]);
 
@@ -162,6 +162,27 @@ export default async function PlansPage() {
             );
           })}
         </div>
+      )}
+
+      {catalog.length > 0 && (
+        <Panel
+          title="Funciones en beta"
+          description="Una función en beta la ven solo los gimnasios Max del grupo beta (se marca en la ficha del gimnasio) y no aparece en lo incluido de la landing. Al sacarla del beta la tienen todos los planes que la incluyen."
+        >
+          <ul className="grid gap-3">
+            {catalog.map((feature) => (
+              <li key={feature.code} className="grid gap-2 border-t pt-3 first:border-t-0 first:pt-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-sm font-semibold">{feature.label}</span>
+                  <StatusPill tone={feature.beta ? 'warning' : 'success'}>
+                    {feature.beta ? 'Beta' : 'Abierta'}
+                  </StatusPill>
+                </div>
+                {canEdit && <BetaForm feature={feature} beta={feature.beta} />}
+              </li>
+            ))}
+          </ul>
+        </Panel>
       )}
     </div>
   );
