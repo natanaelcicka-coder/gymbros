@@ -74,7 +74,7 @@ export function CloseGrant({ grantId }: { grantId: string }) {
   return (
     <form action={action} className="flex flex-wrap items-center gap-2">
       <input type="hidden" name="grantId" value={grantId} />
-      <Button type="submit" variant="outline" size="sm" disabled={pending} className="rounded-full bg-card">
+      <Button type="submit" variant="outline" disabled={pending} className="rounded-full bg-card">
         {pending ? 'Cerrando…' : 'Cerrar ahora'}
       </Button>
       {state.error && (
