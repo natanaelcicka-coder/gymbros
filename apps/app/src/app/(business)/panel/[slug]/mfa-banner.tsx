@@ -21,7 +21,8 @@ export function MfaBanner({ requiredFrom, daysLeft }: { requiredFrom: string; da
     >
       <ShieldAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />
       <p className="min-w-0 break-words">
-        Protegé tu cuenta: activá el segundo factor. Es obligatorio desde el {requiredFrom}.
+        Nos tomamos muy en serio la seguridad y la protección de tus datos. Por eso, protegé tu cuenta: activá el
+        segundo factor. Es obligatorio desde el {requiredFrom}.
         {urgent && (daysLeft === 1 ? ' Falta 1 día.' : ` Faltan ${daysLeft} días.`)}{' '}
         <Link
           className="font-semibold underline underline-offset-4"

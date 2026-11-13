@@ -63,7 +63,7 @@ test('dueño de punta a punta y socio con check-in por QR', async ({ browser }: 
   await expectAccessible(tablet, 'primeros pasos');
 
   // El aviso recomienda activarlo y dice desde cuándo es obligatorio; el link vuelve a esta página.
-  const mfaBanner = tablet.getByRole('status').filter({ hasText: 'Protegé tu cuenta' });
+  const mfaBanner = tablet.getByRole('status').filter({ hasText: 'Nos tomamos muy en serio la seguridad' });
   await expect(mfaBanner).toContainText(/Es obligatorio desde el \d{2}\/\d{2}\./);
   await mfaBanner.getByRole('link', { name: 'Activar ahora' }).click();
   await tablet.waitForURL(
@@ -75,7 +75,7 @@ test('dueño de punta a punta y socio con check-in por QR', async ({ browser }: 
   await tablet.getByLabel('Código de 6 números').fill(await totpCode(secret));
   await tablet.getByRole('button', { name: 'Verificar' }).click();
   await tablet.waitForURL(`${APP}/panel/${slug}`);
-  await expect(tablet.getByText('Protegé tu cuenta')).toHaveCount(0);
+  await expect(tablet.getByText('Nos tomamos muy en serio la seguridad')).toHaveCount(0);
 
   // Plan.
   await tablet.goto(`${APP}/panel/${slug}/planes`);

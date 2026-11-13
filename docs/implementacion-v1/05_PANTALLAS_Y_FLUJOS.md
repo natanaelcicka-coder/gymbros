@@ -55,7 +55,7 @@ Todas con `noindex`, sin scripts de terceros y con la barra superior en **color 
 
 ### 2.1 Primer ingreso del dueño
 
-El segundo factor es obligatorio a los 14 días del alta en cada gimnasio (o apenas lo activa); antes, el panel muestra el aviso "Protegé tu cuenta: activá el segundo factor. Es obligatorio desde el dd/mm." con "Activar ahora" (`/seguridad/mfa?next=<página actual>`), más visible con 3 días o menos.
+El segundo factor es obligatorio a los 14 días del alta en cada gimnasio (o apenas lo activa); antes, el panel muestra el aviso "Nos tomamos muy en serio la seguridad y la protección de tus datos. Por eso, protegé tu cuenta: activá el segundo factor. Es obligatorio desde el dd/mm." con "Activar ahora" (`/seguridad/mfa?next=<página actual>`), más visible con 3 días o menos.
 
 `/` → "Soy dueño" → `/empezar` → `/signup` → email de confirmación → `/onboarding` → `/panel/nuevo` → `/panel/[slug]` con **Primeros pasos**:
 
