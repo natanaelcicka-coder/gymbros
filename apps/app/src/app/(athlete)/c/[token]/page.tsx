@@ -28,7 +28,7 @@ export default async function CheckinPage({ params }: { params: Promise<{ token:
   if (error) {
     const { code, message } = toUserError(error);
     return (
-      <main className="flex min-h-screen flex-col items-center justify-center gap-4 p-6 text-center">
+      <main className="flex min-h-dvh flex-col items-center justify-center gap-4 p-6 text-center">
         <XCircle aria-hidden className="size-16 text-destructive" />
         <h1 className="text-2xl font-semibold">No pudimos registrar el ingreso</h1>
         <p className="text-sm text-muted-foreground">
@@ -39,7 +39,7 @@ export default async function CheckinPage({ params }: { params: Promise<{ token:
                 'Pedile a la recepción que registre tu ingreso.'
               : message}
         </p>
-        <Link className="text-sm underline" href="/inicio">
+        <Link className="inline-flex min-h-11 items-center text-sm underline" href="/inicio">
           Ir a mi inicio
         </Link>
       </main>
@@ -50,7 +50,7 @@ export default async function CheckinPage({ params }: { params: Promise<{ token:
   const { Icon } = view;
 
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center gap-3 p-6 text-center">
+    <main className="flex min-h-dvh flex-col items-center justify-center gap-3 p-6 text-center">
       <Icon aria-hidden className={`size-20 ${view.className}`} />
       <h1 className="text-3xl font-semibold">{view.title}</h1>
       <p className="text-lg">{view.detail}</p>
@@ -58,11 +58,11 @@ export default async function CheckinPage({ params }: { params: Promise<{ token:
         <p className="text-sm text-muted-foreground">Ya habías registrado tu ingreso hace un rato.</p>
       )}
       {view === VIEW.red && (
-        <Link className="text-sm underline" href="/cuotas">
+        <Link className="inline-flex min-h-11 items-center text-sm underline" href="/cuotas">
           Ver mis cuotas
         </Link>
       )}
-      <Link className="text-sm underline" href="/inicio">
+      <Link className="inline-flex min-h-11 items-center text-sm underline" href="/inicio">
         Ir a mi inicio
       </Link>
     </main>

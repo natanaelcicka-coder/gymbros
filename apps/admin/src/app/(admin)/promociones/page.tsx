@@ -34,7 +34,12 @@ export default async function PromosPage() {
       />
 
       {canEdit ? (
-        <Panel title="Nuevo código" description="Elegí qué da y hasta cuándo sirve. Lo podés pausar cuando quieras.">
+        <Panel
+          title="Nuevo código"
+          description="Elegí qué da y hasta cuándo sirve. Lo podés pausar cuando quieras."
+          // En el celular la lista va primero; sin códigos, el formulario queda arriba (el vacío dice "creá el primero arriba").
+          className={promos.length > 0 ? 'order-last md:order-none' : undefined}
+        >
           <CreatePromo plans={plans} />
         </Panel>
       ) : (

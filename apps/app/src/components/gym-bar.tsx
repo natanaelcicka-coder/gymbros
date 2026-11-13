@@ -39,12 +39,12 @@ export function GymBar({
   return (
     <header
       className={cn(
-        'sticky top-0 z-40 border-b',
+        'sticky top-0 z-40 border-b pt-[env(safe-area-inset-top)]',
         prominent ? 'bg-brand text-brand-foreground' : 'bg-background/95 backdrop-blur',
       )}
     >
-      {/* El padding derecho deja lugar a la campanita (con su contador), que flota en el layout (athlete) arriba a la derecha. */}
-      <div className={cn('flex items-center gap-2 py-2 pl-4 pr-20 sm:gap-3 sm:pr-36', prominent ? 'min-h-20' : 'min-h-14')}>
+      {/* Desde md el padding derecho deja lugar a la campanita flotante del layout (athlete); en el celular no hay campanita. */}
+      <div className={cn('flex items-center gap-2 py-2 pl-4 pr-4 sm:gap-3 md:pr-36', prominent ? 'min-h-16' : 'min-h-14')}>
         <GymLogo gym={active} className={prominent ? 'size-10 text-lg sm:size-12' : 'size-9'} />
         <p className="grid min-w-0 flex-1">
           <span className={cn('text-xs', prominent ? 'font-semibold uppercase tracking-wider' : 'text-muted-foreground')}>

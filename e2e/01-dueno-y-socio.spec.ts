@@ -133,9 +133,9 @@ test('dueño de punta a punta y socio con check-in por QR', async ({ browser }: 
   await phone.goto(`${APP}/inicio`);
   await expect(phone.getByRole('banner')).toContainText('Gimnasio E2E');
   await expect(phone.getByRole('link', { name: /Mostrar carnet/ })).toBeVisible();
-  await expect(phone.getByRole('link', { name: /¿Cuándo vence\?/ })).toBeVisible();
+  await expect(phone.getByRole('link', { name: 'Mis cuotas' })).toBeVisible();
   await expect(phone.getByRole('link', { name: /Cómo renovar/ })).toBeVisible();
-  await expect(phone.getByRole('region', { name: '¿Cuándo vence?' })).toContainText('No tenés cuotas pendientes.');
+  await expect(phone.getByRole('region', { name: 'Tu cuota' })).toContainText('No tenés cuotas pendientes.');
   await expectAccessible(phone, 'inicio del socio');
   await phone.getByRole('link', { name: /Mostrar carnet/ }).click();
   await expect(phone).toHaveURL(/\/carnet$/);

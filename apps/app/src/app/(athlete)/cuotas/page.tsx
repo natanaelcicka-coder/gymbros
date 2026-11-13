@@ -38,7 +38,8 @@ export default async function InvoicesPage() {
                     .sort((a, b) => (a.due_date < b.due_date ? 1 : -1))
                     .map((invoice) => (
                       <li key={invoice.invoice_id} className="rounded-lg border p-3">
-                        Vence {formatDate(invoice.due_date)} · {formatMoney(invoice.balance)}{' '}
+                        Vence {formatDate(invoice.due_date)} ·{' '}
+                        <span className="whitespace-nowrap">{formatMoney(invoice.balance)}</span>{' '}
                         <span className="text-muted-foreground">({invoiceStatusLabel(invoice.status)})</span>
                       </li>
                     ))}

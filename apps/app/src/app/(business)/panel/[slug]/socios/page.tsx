@@ -2,7 +2,8 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Button } from '@gymbros/ui';
-import { PAGE_SIZE, searchMembers } from '@/server/member-search';
+import { AccessBadge } from '@/components/access-badge';
+import { MEMBER_FILTERS, PAGE_SIZE, searchMembers, type MemberFilter } from '@/server/member-search';
 import { PlanGate } from '@/components/plan-gate';
 import { canUse } from '@/lib/gym-plan';
 import { writeBlockLabel } from '@/lib/saas-plan';
@@ -12,6 +13,12 @@ import { MemberSearch } from './member-search';
 import { MemberTable } from './member-table';
 
 export const metadata: Metadata = { title: 'Socios' };
+
+// Pastilla en el celular (44 px de toque); desde md, el botoncito de siempre.
+const pill = (active: boolean) =>
+  `inline-flex shrink-0 items-center whitespace-nowrap border px-3 max-md:min-h-11 max-md:rounded-full md:rounded-md md:px-2.5 md:py-1 ${
+    active ? 'bg-accent font-medium max-md:border-foreground max-md:font-semibold' : 'hover:bg-accent max-md:bg-card'
+  }`;
 
 export default async function MembersPage({
   params,
@@ -29,7 +36,10 @@ export default async function MembersPage({
   const isOwner = gym.role === 'owner';
   const isTrainer = gym.role === 'trainer';
   // El entrenador no ve plata: el filtro de deuda no aplica para él (la RPC además lo rechaza).
-  const filter = filtro === 'apto' || (filtro === 'deuda' && !isTrainer) ? (filtro as 'apto' | 'deuda') : null;
+  const filter =
+    (MEMBER_FILTERS as readonly string[]).includes(filtro) && !(filtro === 'deuda' && isTrainer)
+      ? (filtro as MemberFilter)
+      : null;
 
   const [access, plan] = await Promise.all([getGymAccess(gym.gym_id), getGymPlan(gym.gym_id)]);
   const canImport = canUse(plan, 'member_import');
@@ -37,6 +47,7 @@ export default async function MembersPage({
   const blocked = writeBlockLabel(access?.write_block ?? null);
   const offset = (Math.max(1, Number(page) || 1) - 1) * PAGE_SIZE;
   // Sin texto: la búsqueda con texto va por POST desde <MemberSearch> y nunca por la URL.
+  // El semáforo se filtra en la base: la lista se pagina ahí y filtrar una página en JS perdería socios.
   const { rows, avatars, error } = await searchMembers({
     gymId: gym.gym_id,
     query: '',
@@ -56,6 +67,7 @@ export default async function MembersPage({
     const params = new URLSearchParams(Object.entries(merged).filter(([, value]) => value !== ''));
     return `${base}${params.size ? `?${params.toString()}` : ''}`;
   };
+  const current = filter ?? '';
 
   return (
     <div className="grid gap-4">
@@ -67,8 +79,9 @@ export default async function MembersPage({
             <Button asChild>
               <Link href={`${base}/nuevo`}>Cargar socio</Link>
             </Button>
+            {/* Importar una planilla es tarea de PC: en el celular no se ofrece. */}
             {canImport && (
-              <Button asChild>
+              <Button asChild className="hidden md:inline-flex">
                 <Link href={`${base}/importar`}>Importar planilla</Link>
               </Button>
             )}
@@ -85,30 +98,40 @@ export default async function MembersPage({
       </div>
 
       {!isTrainer && writable && !canImport && (
-        <PlanGate plan={plan} feature="member_import" slug={slug} isOwner={isOwner} />
+        <div className="hidden md:block">
+          <PlanGate plan={plan} feature="member_import" slug={slug} isOwner={isOwner} />
+        </div>
       )}
 
       <MemberSearch
         slug={slug}
         archived={estado === 'archived'}
         filter={filter}
+        autoFocus
         filters={
-          <div className="flex flex-wrap gap-2 text-sm">
+          // En el celular las pastillas se deslizan de costado en un renglón; desde md, se acomodan en varios.
+          <div className="flex gap-2 text-sm max-md:-mx-4 max-md:overflow-x-auto max-md:px-4 max-md:pb-1 md:flex-wrap">
             {[
               { id: '', label: 'Todos' },
+              // El semáforo va con ícono y texto, nunca solo color (AGENTS §3).
+              { id: 'green', label: <AccessBadge status="green" /> },
+              { id: 'yellow', label: <AccessBadge status="yellow" /> },
+              { id: 'red', label: <AccessBadge status="red" /> },
               ...(isTrainer ? [] : [{ id: 'deuda', label: 'Con deuda' }]),
               { id: 'apto', label: isOwner ? 'Apto vencido o por vencer' : 'Apto vencido' },
             ].map((item) => (
               <Link
                 key={item.id || 'todos'}
                 href={withParams({ filtro: item.id, page: '1' })}
-                aria-current={filtro === item.id ? 'page' : undefined}
-                className={`rounded-md border px-2.5 py-1 ${filtro === item.id ? 'bg-accent font-medium' : 'hover:bg-accent'}`}
+                aria-current={current === item.id ? 'true' : undefined}
+                className={pill(current === item.id)}
               >
                 {item.label}
               </Link>
             ))}
-            <span className="mx-1 text-muted-foreground">·</span>
+            <span aria-hidden className="mx-1 self-center text-muted-foreground">
+              ·
+            </span>
             {[
               { id: 'active', label: 'Activos' },
               { id: 'archived', label: 'Archivados' },
@@ -116,8 +139,8 @@ export default async function MembersPage({
               <Link
                 key={item.id}
                 href={withParams({ estado: item.id, page: '1' })}
-                aria-current={estado === item.id ? 'page' : undefined}
-                className={`rounded-md border px-2.5 py-1 ${estado === item.id ? 'bg-accent font-medium' : 'hover:bg-accent'}`}
+                aria-current={estado === item.id ? 'true' : undefined}
+                className={pill(estado === item.id)}
               >
                 {item.label}
               </Link>
@@ -134,18 +157,18 @@ export default async function MembersPage({
             {filter || estado === 'archived' ? 'No hay socios con este filtro.' : 'Todavía no cargaste socios.'}
           </p>
         ) : (
-          <MemberTable base={base} rows={rows} avatars={avatars} />
+          <MemberTable rows={rows} avatars={avatars} href={(id) => `${base}/${id}`} />
         )}
         <div className="flex items-center gap-3 text-sm">
           {offset > 0 && (
-            <Link className="underline" href={withParams({ page: String(Number(page) - 1) })}>
-              Anterior
-            </Link>
+            <Button asChild variant="outline">
+              <Link href={withParams({ page: String(Number(page) - 1) })}>Anterior</Link>
+            </Button>
           )}
           {rows.length === PAGE_SIZE && (
-            <Link className="underline" href={withParams({ page: String(Number(page) + 1) })}>
-              Siguiente
-            </Link>
+            <Button asChild variant="outline">
+              <Link href={withParams({ page: String(Number(page) + 1) })}>Siguiente</Link>
+            </Button>
           )}
         </div>
       </MemberSearch>

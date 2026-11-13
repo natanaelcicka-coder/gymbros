@@ -1,6 +1,8 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import Link from 'next/link';
+import { useParams } from 'next/navigation';
 import { AlertTriangle, CheckCircle2, XCircle } from 'lucide-react';
 import {
   issueTokenAction,
@@ -11,6 +13,7 @@ import {
 
 const ICONS = { green: CheckCircle2, yellow: AlertTriangle, red: XCircle } as const;
 const COLORS = { green: 'text-success', yellow: 'text-warning', red: 'text-destructive' } as const;
+const noSubscribe = () => () => {};
 
 export function CheckinKiosk({ gymId, branchId }: { gymId: string; branchId: string }) {
   const [qr, setQr] = useState<string | null>(null);
@@ -19,6 +22,13 @@ export function CheckinKiosk({ gymId, branchId }: { gymId: string; branchId: str
   const shownAt = useRef(0);
   // El último ingreso visto, aparte de lo que está en pantalla: al borrarlo a los 6 s no se tiene que volver a mostrar.
   const seen = useRef<string | null>(null);
+  const { slug } = useParams<{ slug: string }>();
+  // En el iPhone no hay API de pantalla completa: sin esto el botón no hace nada. En el servidor, false.
+  const canFullscreen = useSyncExternalStore(
+    noSubscribe,
+    () => Boolean(document.fullscreenEnabled),
+    () => false,
+  );
 
   const refreshToken = useCallback(async () => {
     // Sin red la Server Action rechaza. Ante cualquier error se saca el QR: vence a los 45 s y taparía el aviso.
@@ -74,7 +84,14 @@ export function CheckinKiosk({ gymId, branchId }: { gymId: string; branchId: str
 
   return (
     // dark: el kiosco es negro fijo y los tokens claros de estado no llegan a 3:1 sobre negro.
-    <div className="dark grid min-h-screen place-items-center gap-6 bg-[#0b0b0b] p-6 text-center text-white">
+    // En el celular tapa el chrome del panel (header y barra) sin mover la ruta.
+    <div className="dark grid min-h-dvh place-items-center gap-6 bg-[#0b0b0b] p-6 text-center text-white max-md:fixed max-md:inset-0 max-md:z-50 max-md:overflow-y-auto">
+      <Link
+        href={`/panel/${slug}`}
+        className="absolute left-4 top-[calc(1rem+env(safe-area-inset-top))] inline-flex min-h-11 items-center rounded-full border border-white/30 px-5 text-sm font-bold hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand md:hidden"
+      >
+        Salir
+      </Link>
       {/* Siempre montado: si la región aparece junto con su contenido, el lector de pantalla no lo anuncia. */}
       <div aria-live="polite">
         {last && Icon ? (
@@ -110,13 +127,15 @@ export function CheckinKiosk({ gymId, branchId }: { gymId: string; branchId: str
         )}
       </div>
 
-      <button
-        type="button"
-        onClick={fullscreen}
-        className="rounded-full border border-white/30 px-5 py-2.5 text-sm font-bold hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-      >
-        Pantalla completa
-      </button>
+      {canFullscreen && (
+        <button
+          type="button"
+          onClick={fullscreen}
+          className="rounded-full border border-white/30 px-5 py-2.5 max-md:min-h-11 text-sm font-bold hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+        >
+          Pantalla completa
+        </button>
+      )}
     </div>
   );
 }

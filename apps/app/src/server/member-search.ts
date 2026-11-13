@@ -20,6 +20,10 @@ export type MemberSearchResult = { rows: MemberRow[]; avatars: Record<string, st
 
 export const PAGE_SIZE = 30;
 
+/** Filtros de la lista: deuda, apto y las tres luces del semáforo de acceso (08_MOBILE §9). */
+export const MEMBER_FILTERS = ['deuda', 'apto', 'green', 'yellow', 'red'] as const;
+export type MemberFilter = (typeof MEMBER_FILTERS)[number];
+
 /** Si lo que se escribió parece un teléfono, se busca por índice ciego (02 §5.2). */
 function asPhoneHmac(query: string): string | null {
   try {
@@ -35,7 +39,7 @@ export async function searchMembers(input: {
   gymId: string;
   query: string;
   archived: boolean;
-  filter: 'deuda' | 'apto' | null;
+  filter: MemberFilter | null;
   offset: number;
 }): Promise<MemberSearchResult> {
   const supabase = await createClient();

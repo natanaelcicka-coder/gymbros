@@ -80,7 +80,8 @@ export default async function AdminHome() {
         }
       />
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      {/* En el celular "Para revisar" sube arriba de los números (el encabezado queda primero). */}
+      <div className="order-last grid gap-4 lg:order-none lg:grid-cols-3">
         {/* Bloque negro con el número que importa, como los bloques oscuros de la landing */}
         <StatTile
           tone="hero"

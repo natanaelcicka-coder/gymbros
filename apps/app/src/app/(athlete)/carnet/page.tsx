@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { ChevronLeft } from 'lucide-react';
@@ -9,6 +9,8 @@ import { getActiveGym } from '@/server/active-gym';
 import { getMyMemberCard } from '@/server/member-card';
 
 export const metadata: Metadata = { title: 'Carnet' };
+// La barra del sistema en lima, como la cabecera destacada del carnet (es lima en los dos temas).
+export const viewport: Viewport = { themeColor: '#c8f032' };
 
 export default async function CarnetPage() {
   const { gyms, active } = await getActiveGym();
@@ -31,9 +33,10 @@ export default async function CarnetPage() {
             No pudimos cargar tu carnet. Probá de nuevo en un rato.
           </p>
         )}
+        {/* En el celular la salida es la barra de abajo: así el carnet entra entero en 375x667. */}
         <Link
           href="/inicio"
-          className="flex min-h-11 w-fit items-center gap-1 rounded-full border bg-background px-4 text-sm font-semibold hover:bg-accent"
+          className="hidden min-h-11 w-fit items-center gap-1 rounded-full border bg-background px-4 text-sm font-semibold hover:bg-accent md:inline-flex"
         >
           <ChevronLeft aria-hidden className="size-4" />
           Volver
