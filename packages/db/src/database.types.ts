@@ -1502,6 +1502,7 @@ export type Database = {
         currency: string;
         active: boolean;
         sort_order: number;
+        max_csv_exports_per_day: number | null;
         };
         Insert: {
         code?: string;
@@ -1513,6 +1514,7 @@ export type Database = {
         currency?: string;
         active?: boolean;
         sort_order?: number;
+        max_csv_exports_per_day?: number | null;
         };
         Update: {
         code?: string;
@@ -1524,6 +1526,7 @@ export type Database = {
         currency?: string;
         active?: boolean;
         sort_order?: number;
+        max_csv_exports_per_day?: number | null;
         };
         Relationships: [];
       };
@@ -1988,6 +1991,7 @@ export type Database = {
           p_max_active_members: number;
           p_max_staff: number;
           p_max_branches: number;
+          p_max_csv_exports_per_day: number;
           p_monthly_price: number;
           p_reason: string;
         };

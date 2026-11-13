@@ -3,8 +3,12 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { formatMoney, gymToday } from '@gymbros/core';
 import { Card, CardContent, CardHeader, CardTitle } from '@gymbros/ui';
+import { PlanGate } from '@/components/plan-gate';
+import { ERROR_MESSAGES } from '@/lib/errors';
+import { atLimit, canExport } from '@/lib/gym-plan';
 import { createClient } from '@/lib/supabase/server';
-import { getWorkspaces } from '@/server/workspaces';
+import { getGymPlan } from '@/server/gym-plan';
+import { getGymAccess, getWorkspaces } from '@/server/workspaces';
 
 export const metadata: Metadata = { title: 'Reportes' };
 
@@ -28,6 +32,12 @@ const METHOD: Record<string, string> = {
   card: 'Tarjeta',
   other: 'Otro',
 };
+
+function exportsLeftText(limit: { used: number; max: number | null } | undefined) {
+  if (!limit || limit.max === null) return 'Exportaciones sin tope.';
+  const left = Math.max(0, limit.max - limit.used);
+  return left === 1 ? 'Te queda 1 exportación hoy.' : `Te quedan ${left} exportaciones hoy.`;
+}
 
 const isoDate = /^\d{4}-\d{2}-\d{2}$/;
 const asText = (date: string) => date.split('-').reverse().join('/');
@@ -61,12 +71,14 @@ export default async function ReportsPage({
   const isPreviousMonth = from === previousMonth.from && to === previousMonth.to;
 
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc('report_summary', {
-    p_gym_id: gym.gym_id,
-    p_from: from,
-    p_to: to,
-  });
+  const [{ data, error }, plan, access] = await Promise.all([
+    supabase.rpc('report_summary', { p_gym_id: gym.gym_id, p_from: from, p_to: to }),
+    getGymPlan(gym.gym_id),
+    getGymAccess(gym.gym_id),
+  ]);
   const report = data as unknown as Report | null;
+  const exportOk = canExport(plan, access?.write_block);
+  const exports = plan?.limits.csv_exports_today;
 
   const base = `/panel/${slug}/reportes`;
 
@@ -193,18 +205,27 @@ export default async function ReportsPage({
             </Card>
           </div>
 
-          <div className="flex flex-wrap gap-3 text-sm">
-            <a className="rounded-md border px-3 py-2" href={`${base}/exportar?tipo=socios`} download>
-              Exportar socios (CSV)
-            </a>
-            <a
-              className="rounded-md border px-3 py-2"
-              href={`${base}/exportar?tipo=pagos&desde=${from}&hasta=${to}`}
-              download
-            >
-              Exportar pagos del rango (CSV)
-            </a>
-          </div>
+          {!exportOk ? (
+            <PlanGate plan={plan} feature="csv_export" slug={slug} isOwner />
+          ) : exports && atLimit(exports.used, exports.max) ? (
+            <p className="text-sm text-muted-foreground">{ERROR_MESSAGES.EXPORT_LIMIT_REACHED}</p>
+          ) : (
+            <div className="grid gap-2">
+              <div className="flex flex-wrap gap-3 text-sm">
+                <a className="rounded-md border px-3 py-2" href={`${base}/exportar?tipo=socios`} download>
+                  Exportar socios (CSV)
+                </a>
+                <a
+                  className="rounded-md border px-3 py-2"
+                  href={`${base}/exportar?tipo=pagos&desde=${from}&hasta=${to}`}
+                  download
+                >
+                  Exportar pagos del rango (CSV)
+                </a>
+              </div>
+              <p className="text-sm text-muted-foreground">{exportsLeftText(exports)}</p>
+            </div>
+          )}
         </>
       )}
     </div>

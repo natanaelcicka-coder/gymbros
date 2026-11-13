@@ -6,6 +6,7 @@ import {
   ArrowRight,
   BellRing,
   CalendarDays,
+  Check,
   Clock,
   Dumbbell,
   FileSpreadsheet,
@@ -93,6 +94,7 @@ const DEMO_CARD = {
   access_status: 'green',
   plan_name: 'Pase libre mensual',
   next_due_date: '2026-12-10',
+  gymbros_mark: false,
 };
 
 export default async function Home() {
@@ -315,10 +317,27 @@ export default async function Home() {
                 <p className="flex items-center gap-2 text-sm font-medium text-[#4a4a46]">
                   <Users aria-hidden className="size-4" /> {p.members}
                 </p>
-                <Link
-                  href={appHref('/empezar')}
-                  className={`${BTN} bg-[#0b0b0b] text-white hover:bg-[#2a2a2a]`}
-                >
+                {p.includes.length > 0 && (
+                  <ul className="grid gap-2 text-sm text-[#4a4a46]">
+                    {p.includes.map((item) => (
+                      <li key={item} className="flex items-start gap-2">
+                        <Check aria-hidden className="mt-0.5 size-4 shrink-0" />
+                        {item}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {p.comingSoon.length > 0 && (
+                  <div className="grid gap-2 text-[#6b6b66]">
+                    <p className="text-xs font-semibold uppercase">Próximamente</p>
+                    <ul className="grid gap-1.5 text-sm">
+                      {p.comingSoon.map((item) => (
+                        <li key={item}>{item}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                <Link href={appHref('/empezar')} className={`${BTN} bg-[#0b0b0b] text-white hover:bg-[#2a2a2a]`}>
                   Elegir {p.name}
                 </Link>
               </li>

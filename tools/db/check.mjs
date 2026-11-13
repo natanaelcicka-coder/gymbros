@@ -1180,8 +1180,11 @@ const paymentsExport = (await as(U.ownerA, 'aal2', `select public.export_payment
 ok(paymentsExport.length === 2 && paymentsExport[0].amount === '1000.00', 'el export de pagos trae los del rango');
 ok((await db.query(`select count(*)::int n from public.audit_logs where action='export.payments'`)).rows[0].n === 1, 'la exportación de pagos queda auditada');
 
-for (let i = 0; i < 9; i++) await as(U.ownerA, 'aal2', `select public.export_members($1)`, [gA]);
-ok((await err(() => as(U.ownerA, 'aal2', `select public.export_members($1)`, [gA])))?.includes('RATE_LIMITED'), 'el export tiene tope diario');
+// P1: el tope es del plan, por gimnasio y por día, y suma socios y pagos. A está en Max (sin tope): se pasa a Estándar (10).
+await db.query(`update public.gym_saas_subscriptions set plan_code='estandar' where gym_id=$1`, [gA]);
+for (let i = 0; i < 8; i++) await as(U.ownerA, 'aal2', `select public.export_members($1)`, [gA]);
+ok((await err(() => as(U.ownerA, 'aal2', `select public.export_members($1)`, [gA])))?.includes('EXPORT_LIMIT_REACHED'), 'el export tiene tope diario del plan');
+await db.query(`update public.gym_saas_subscriptions set plan_code='max' where gym_id=$1`, [gA]);
 
 // T39 · Avisos: una cuota por vencer avisa una sola vez y sin datos personales
 let soonMembership = (await db.query(`select ms.id from public.memberships ms
@@ -1300,17 +1303,20 @@ ok((await db.query(`select count(*)::int n from public.audit_logs where action i
 
 // T43 · Planes SaaS: límites y funciones
 const planPriceBefore = (await db.query(`select monthly_price from public.saas_plans where code='estandar'`)).rows[0].monthly_price;
-await as(U.admin, 'aal2', `select public.admin_update_saas_plan('estandar', 120, 6, 2, 55000, 'ajuste del dueño de producto')`);
-const tunedPlan = (await db.query(`select max_active_members, max_staff, monthly_price from public.saas_plans where code='estandar'`)).rows[0];
-ok(tunedPlan.max_active_members === 120 && tunedPlan.max_staff === 6 && tunedPlan.monthly_price === '55000.00', 'actualiza límites y precio del plan');
-await as(U.admin, 'aal2', `select public.admin_update_saas_plan('estandar', 100, null, null, $1, 'vuelve a los valores del piloto')`, [planPriceBefore]);
-ok((await err(() => as(finUser, 'aal2', `select public.admin_update_saas_plan('estandar', 1, 1, 1, 1, 'no es superadmin')`)))?.includes('FORBIDDEN'), 'finanzas no edita planes');
-ok((await err(() => as(U.admin, 'aal2', `select public.admin_update_saas_plan('estandar', 0, null, null, 1000, 'limite invalido')`)))?.includes('INVALID_INPUT'), 'los límites son positivos');
+await as(U.admin, 'aal2', `select public.admin_update_saas_plan('estandar', 120, 6, 2, 25, 55000, 'ajuste del dueño de producto')`);
+const tunedPlan = (await db.query(`select max_active_members, max_staff, max_csv_exports_per_day, monthly_price from public.saas_plans where code='estandar'`)).rows[0];
+ok(tunedPlan.max_active_members === 120 && tunedPlan.max_staff === 6 && tunedPlan.max_csv_exports_per_day === 25 && tunedPlan.monthly_price === '55000.00', 'actualiza límites y precio del plan');
+// Vuelve a la matriz de P1 (equipo 5, una sede, 10 exportaciones): los tramos que siguen la usan.
+await as(U.admin, 'aal2', `select public.admin_update_saas_plan('estandar', 100, 5, 1, 10, $1, 'vuelve a los valores del piloto')`, [planPriceBefore]);
+ok((await err(() => as(finUser, 'aal2', `select public.admin_update_saas_plan('estandar', 1, 1, 1, 1, 1, 'no es superadmin')`)))?.includes('FORBIDDEN'), 'finanzas no edita planes');
+ok((await err(() => as(U.admin, 'aal2', `select public.admin_update_saas_plan('estandar', 0, null, null, null, 1000, 'limite invalido')`)))?.includes('INVALID_INPUT'), 'los límites son positivos');
+ok((await err(() => as(U.admin, 'aal2', `select public.admin_update_saas_plan('estandar', 100, 5, 1, 0, 1000, 'cero exportaciones')`)))?.includes('INVALID_INPUT'), 'el tope de exportaciones es positivo o vacío');
 
-await as(U.admin, 'aal2', `select public.admin_set_plan_feature('free','csv_export',false,'el plan free no exporta')`);
-ok((await db.query(`select enabled from public.saas_plan_features where plan_code='free' and feature='csv_export'`)).rows[0].enabled === false, 'apaga una función del plan');
-await as(U.admin, 'aal2', `select public.admin_set_plan_feature('free','csv_export',true,'vuelve a habilitarla')`);
-ok((await db.query(`select enabled from public.saas_plan_features where plan_code='free' and feature='csv_export'`)).rows[0].enabled === true, 'vuelve a prenderla');
+// Plus tiene CSV desde P1: se apaga y se vuelve a prender (Free ya no lo tiene).
+await as(U.admin, 'aal2', `select public.admin_set_plan_feature('plus','csv_export',false,'el plan plus no exporta')`);
+ok((await db.query(`select enabled from public.saas_plan_features where plan_code='plus' and feature='csv_export'`)).rows[0].enabled === false, 'apaga una función del plan');
+await as(U.admin, 'aal2', `select public.admin_set_plan_feature('plus','csv_export',true,'vuelve a habilitarla')`);
+ok((await db.query(`select enabled from public.saas_plan_features where plan_code='plus' and feature='csv_export'`)).rows[0].enabled === true, 'vuelve a prenderla');
 ok((await err(() => as(U.admin, 'aal2', `select public.admin_set_plan_feature('free','inventada',true,'funcion desconocida')`)))?.includes('INVALID_INPUT'), 'rechaza funciones desconocidas');
 ok((await db.query(`select count(*)::int n from public.audit_logs where action in ('admin.saas_plan','admin.saas_feature')`)).rows[0].n >= 4, 'los cambios de planes quedan auditados');
 

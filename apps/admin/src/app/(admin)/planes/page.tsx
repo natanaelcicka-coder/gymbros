@@ -1,9 +1,10 @@
 import type { Metadata } from 'next';
-import { formatMoney } from '@gymbros/core';
+import { formatMoney, pricingMatches } from '@gymbros/core';
 import { cn } from '@gymbros/ui';
 import { EmptyState, Notice, PageHeader } from '@/components/admin-ui';
 import { OkIcon, TagIcon } from '@/components/status-icons';
 import { requirePlatformStaff } from '@/server/guard';
+import { freshPricingPlans, readLanding } from '@/server/landing';
 import { FeatureForm, PlanForm } from './plan-forms';
 
 export const metadata: Metadata = { title: 'Planes SaaS' };
@@ -14,20 +15,32 @@ type Plan = {
   max_active_members: number | null;
   max_staff: number | null;
   max_branches: number | null;
+  max_csv_exports_per_day: number | null;
   monthly_price: string;
 };
+
+/** ¿La landing publicada muestra lo mismo que estos planes? null si no se pudo comparar. */
+async function landingInSync(supabase: Awaited<ReturnType<typeof requirePlatformStaff>>['supabase']) {
+  try {
+    const [published, fresh] = await Promise.all([readLanding(supabase), freshPricingPlans(supabase)]);
+    return pricingMatches(published.pricing.plans, fresh);
+  } catch {
+    return null;
+  }
+}
 
 const limit = (value: number | null) => (value === null ? 'Sin límite' : value.toLocaleString('es-AR'));
 
 export default async function PlansPage() {
   const { supabase, platformRole } = await requirePlatformStaff();
-  const [plansResult, featuresResult, catalogResult] = await Promise.all([
+  const [plansResult, featuresResult, catalogResult, inSync] = await Promise.all([
     supabase
       .from('saas_plans')
-      .select('code, name, max_active_members, max_staff, max_branches, monthly_price')
+      .select('code, name, max_active_members, max_staff, max_branches, max_csv_exports_per_day, monthly_price')
       .order('sort_order'),
     supabase.from('saas_plan_features').select('plan_code, feature, enabled'),
     supabase.from('saas_features').select('code, label').order('sort_order'),
+    landingInSync(supabase),
   ]);
 
   const plans = (plansResult.data as Plan[] | null) ?? [];
@@ -44,6 +57,11 @@ export default async function PlansPage() {
       />
 
       {!canEdit && <Notice tone="info">Solo un superadmin puede editar los planes.</Notice>}
+      {inSync === false && (
+        <Notice tone="warning">
+          La landing muestra precios o límites que no coinciden con estos planes. Publicala de nuevo desde «Landing».
+        </Notice>
+      )}
 
       {plansResult.error || featuresResult.error || catalogResult.error ? (
         <Notice tone="danger">No pudimos traer los planes. Recargá la página para probar de nuevo.</Notice>
@@ -103,6 +121,12 @@ export default async function PlansPage() {
                     </div>
                   ))}
                 </dl>
+                <p className="text-sm">
+                  <span className="text-muted-foreground">Exportaciones por día: </span>
+                  <span className="font-semibold">
+                    {enabled.includes('csv_export') ? limit(plan.max_csv_exports_per_day) : 'No incluye'}
+                  </span>
+                </p>
 
                 {canEdit ? (
                   <>

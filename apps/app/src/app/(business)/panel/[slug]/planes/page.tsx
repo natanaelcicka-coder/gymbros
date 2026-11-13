@@ -1,7 +1,10 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { formatMoney, gymToday } from '@gymbros/core';
+import { PlanGate } from '@/components/plan-gate';
+import { canUse } from '@/lib/gym-plan';
 import { createClient } from '@/lib/supabase/server';
+import { getGymPlan } from '@/server/gym-plan';
 import { getWorkspaces } from '@/server/workspaces';
 import { CreatePlanForm, IncreaseForm } from './plan-forms';
 import { PlanRowActions } from './plan-row-actions';
@@ -17,7 +20,7 @@ export default async function PlansPage({ params }: { params: Promise<{ slug: st
   if (!gym || gym.role !== 'owner') notFound();
 
   const supabase = await createClient();
-  const [plans, prices, used] = await Promise.all([
+  const [plans, prices, used, gymPlan] = await Promise.all([
     supabase
       .from('gym_plans')
       .select('id, name, description, period_unit, period_count, active')
@@ -27,6 +30,7 @@ export default async function PlansPage({ params }: { params: Promise<{ slug: st
     // Solo para mostrar "Borrar" y cuántos socios se pasarían de plan; la base lo vuelve a controlar.
     // atajo: PostgREST trae hasta 1000 filas; con más, los números de la pantalla pueden quedar cortos y la base decide.
     supabase.from('memberships').select('plan_id, status, cancel_effective_date').eq('gym_id', gym.gym_id),
+    getGymPlan(gym.gym_id),
   ]);
   const usedPlans = new Set((used.data ?? []).map((m) => m.plan_id));
   // Las que ya tienen baja programada (incluidas las que se pasaron de plan) no se vuelven a mover.
@@ -153,12 +157,16 @@ export default async function PlansPage({ params }: { params: Promise<{ slug: st
         <p className="text-xs text-muted-foreground">
           Se aplica desde la fecha que elijas. Los socios con plan activo reciben el aviso.
         </p>
-        <IncreaseForm
-          gymId={gym.gym_id}
-          slug={slug}
-          plans={rows.map((p) => ({ id: p.id, name: p.name }))}
-          today={today}
-        />
+        {canUse(gymPlan, 'scheduled_price_increases') ? (
+          <IncreaseForm
+            gymId={gym.gym_id}
+            slug={slug}
+            plans={rows.map((p) => ({ id: p.id, name: p.name }))}
+            today={today}
+          />
+        ) : (
+          <PlanGate plan={gymPlan} feature="scheduled_price_increases" slug={slug} isOwner />
+        )}
       </section>
     </div>
   );

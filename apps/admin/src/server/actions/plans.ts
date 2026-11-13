@@ -30,7 +30,9 @@ export async function savePlanAction(_prev: PlanState, formData: FormData): Prom
     return { error: 'Precio inválido. Escribilo como 50.000 o 50000,50.' };
   }
   try {
-    limits = ['maxMembers', 'maxStaff', 'maxBranches'].map((key) => toPositiveInteger(String(formData.get(key) ?? '')));
+    limits = ['maxMembers', 'maxStaff', 'maxBranches', 'maxExports'].map((key) =>
+      toPositiveInteger(String(formData.get(key) ?? '')),
+    );
   } catch {
     return { error: 'Los límites son números enteros (por ejemplo 100 o 1.000). Vacío es sin límite.' };
   }
@@ -41,6 +43,7 @@ export async function savePlanAction(_prev: PlanState, formData: FormData): Prom
     p_max_active_members: limits[0] as unknown as number,
     p_max_staff: limits[1] as unknown as number,
     p_max_branches: limits[2] as unknown as number,
+    p_max_csv_exports_per_day: limits[3] as unknown as number,
     p_monthly_price: price as unknown as number,
     p_reason: parsed.data.reason,
   });

@@ -1,6 +1,6 @@
 -- P0 · Base de funciones por plan (20261123000001): catálogo, assert_feature y my_gym_plan.
 begin;
-select plan(17);
+select plan(18);
 
 -- 1. Catálogo.
 select results_eq(
@@ -50,10 +50,11 @@ select lives_ok($$ select public.admin_set_plan_feature('free', 'custom_branding
   'admin_set_plan_feature acepta un código del catálogo');
 reset role;
 
--- 3. assert_feature (el alta arranca en Free: multi_branch apagada).
+-- 3. assert_feature (el alta arranca en Free: multi_branch apagada). Desde P1 Free no tiene CSV: B va en Estándar.
 select throws_ok(format($$ select private.assert_feature(%L, 'multi_branch') $$, :'gym_a'),
   'P0001', 'FEATURE_NOT_IN_PLAN', 'assert_feature sin la función da FEATURE_NOT_IN_PLAN');
-select lives_ok(format($$ select private.assert_feature(%L, 'csv_export') $$, :'gym_a'),
+update public.gym_saas_subscriptions set plan_code = 'estandar' where gym_id = :'gym_b';
+select lives_ok(format($$ select private.assert_feature(%L, 'csv_export') $$, :'gym_b'),
   'assert_feature con la función no falla');
 
 -- 4. my_gym_plan.
@@ -66,8 +67,8 @@ select is(public.my_gym_plan(:'gym_a') #>> '{features,multi_branch,min_plan}', '
   'multi_branch: el plan más chico que la tiene es Max');
 select is(public.my_gym_plan(:'gym_a') #> '{features,multi_branch,enabled}', 'false'::jsonb,
   'multi_branch apagada en Free');
-select is(public.my_gym_plan(:'gym_a') #> '{limits,staff}', '{"used": 3, "max": null}'::jsonb,
-  'equipo: dueña, entrenador y recepción, sin tope');
+select is(public.my_gym_plan(:'gym_a') #> '{limits,staff}', '{"used": 3, "max": 2}'::jsonb,
+  'equipo: dueña, entrenador y recepción contra el tope de Free');
 select set_config('request.jwt.claims', :'recA', true);
 select is(public.my_gym_plan(:'gym_a') ->> 'plan_code', 'free', 'la recepción también lo lee');
 select set_config('request.jwt.claims', :'duenoA', true);
@@ -83,6 +84,8 @@ select set_config('request.jwt.claims', :'entreA', true);
 select is(public.my_gym_plan(:'gym_a') #> '{limits,branches,max}', 'null'::jsonb, 'Max: sedes sin tope');
 select is(public.my_gym_plan(:'gym_a') #> '{features,multi_branch,enabled}', 'true'::jsonb,
   'multi_branch prendida en Max');
+select is(public.my_gym_plan(:'gym_a') #> '{limits,staff}', '{"used": 3, "max": null}'::jsonb,
+  'Max: equipo sin tope');
 reset role;
 
 select * from finish();

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { atLimit, canUse, nearLimit, type GymPlan } from './gym-plan';
+import { atLimit, canExport, canUse, nearLimit, type GymPlan } from './gym-plan';
 
 describe('nearLimit / atLimit', () => {
   it.each([
@@ -47,6 +47,7 @@ describe('canUse', () => {
       members: { used: 0, max: 10 },
       staff: { used: 1, max: null },
       branches: { used: 1, max: 1 },
+      csv_exports_today: { used: 0, max: 10 },
     },
   } satisfies GymPlan;
 
@@ -55,5 +56,16 @@ describe('canUse', () => {
     expect(canUse(plan, 'multi_branch')).toBe(false);
     expect(canUse(plan, 'inventada')).toBe(false);
     expect(canUse(null, 'csv_export')).toBe(false);
+  });
+
+  it('exportar: con la función, o sin ella solo en solo lectura por exceso', () => {
+    const free = {
+      ...plan,
+      features: { ...plan.features, csv_export: { ...plan.features.csv_export, enabled: false } },
+    };
+    expect(canExport(plan, null)).toBe(true);
+    expect(canExport(free, null)).toBe(false);
+    expect(canExport(free, 'suspended')).toBe(false);
+    expect(canExport(free, 'over_limit')).toBe(true);
   });
 });

@@ -15,9 +15,11 @@ import {
 } from '@gymbros/ui';
 import { UsageBar } from '@/components/usage-bar';
 import { ERROR_MESSAGES } from '@/lib/errors';
+import { canUse } from '@/lib/gym-plan';
 import { discountActive, planTooSmallReason } from '@/lib/saas-plan';
 import { createClient } from '@/lib/supabase/server';
 import { SUPPORT_EMAIL } from '@/lib/support';
+import { getGymPlan } from '@/server/gym-plan';
 import { getGymAccess, getWorkspaces } from '@/server/workspaces';
 import { PlanPicker, PromoForm, type PlanOption } from './plan-forms';
 
@@ -69,7 +71,7 @@ export default async function GymPlanPage({
   if (!gym || gym.role !== 'owner') notFound();
 
   const supabase = await createClient();
-  const [access, subscription, plans, branches, staff, invoices, payments] = await Promise.all([
+  const [access, subscription, plans, branches, staff, invoices, payments, gymPlan] = await Promise.all([
     getGymAccess(gym.gym_id),
     supabase
       .from('gym_saas_subscriptions')
@@ -103,7 +105,10 @@ export default async function GymPlanPage({
       .eq('gym_id', gym.gym_id)
       .order('paid_at', { ascending: false })
       .limit(12),
+    getGymPlan(gym.gym_id),
   ]);
+  const seats = gymPlan?.limits.staff;
+  const exports = canUse(gymPlan, 'csv_export') ? gymPlan?.limits.csv_exports_today : undefined;
 
   const today = gymToday();
   const sub = subscription.data;
@@ -190,6 +195,46 @@ export default async function GymPlanPage({
           />
         </CardContent>
       </Card>
+
+      {seats && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Equipo</CardTitle>
+          </CardHeader>
+          <CardContent className="grid gap-2 text-sm">
+            <span>
+              {seats.max === null
+                ? `${seats.used} ${seats.used === 1 ? 'persona' : 'personas'} · sin tope`
+                : `${seats.used} de ${seats.max} personas del equipo (cuentan las invitaciones pendientes)`}
+            </span>
+            <UsageBar
+              used={seats.used}
+              max={seats.max}
+              label="Personas del equipo contra el límite del plan"
+              nearText={`Estás cerca del límite de ${seats.max} personas del plan ${plan?.name}.`}
+            />
+          </CardContent>
+        </Card>
+      )}
+
+      {exports && exports.max !== null && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Exportaciones de hoy</CardTitle>
+          </CardHeader>
+          <CardContent className="grid gap-2 text-sm">
+            <span>
+              {exports.used} de {exports.max} exportaciones CSV
+            </span>
+            <UsageBar
+              used={exports.used}
+              max={exports.max}
+              label="Exportaciones de hoy contra el límite del plan"
+              nearText={`Estás cerca del límite de ${exports.max} exportaciones por día del plan ${plan?.name}.`}
+            />
+          </CardContent>
+        </Card>
+      )}
 
       <section aria-labelledby="choose-plan" className="grid gap-3">
         <div className="grid gap-1">

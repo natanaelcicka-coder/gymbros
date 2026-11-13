@@ -18,7 +18,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
     'Ese plan tiene o tuvo socios, así que no se puede borrar. Desactivalo para que no se use en altas nuevas.',
   SAME_PLAN: 'Elegí un plan distinto del actual.',
   CANCEL_ALREADY_SCHEDULED: 'Ese plan ya tiene la baja programada. Solo se puede adelantar.',
-  PLAN_LIMIT_REACHED: 'Llegaste al límite de socios de tu plan. Pasate al plan siguiente para sumar más.',
+  PLAN_LIMIT_REACHED: 'Llegaste al límite de socios activos de tu plan. Elegí un plan más grande para sumar más.',
   GYM_NOT_WRITABLE: 'El gimnasio está suspendido. Podés ver los datos, pero no hacer cambios.',
   FREE_PLAN_ALREADY_USED: 'Ya tenés un gimnasio en el plan Gratis o en prueba. Escribinos para sumar otro.',
   SLUG_TAKEN: 'Esa dirección ya está en uso. Probá con otra.',
@@ -36,7 +36,9 @@ export const ERROR_MESSAGES: Record<string, string> = {
   PHONE_TAKEN: 'Ese teléfono ya está verificado en otra cuenta.',
   HAS_ACTIVE_MEMBERSHIP: 'El socio tiene planes activos. Dalos de baja antes de archivarlo.',
   LAST_OWNER: 'El gimnasio tiene que tener al menos un dueño.',
-  STAFF_LIMIT_REACHED: 'Llegaste al límite de personas del equipo de tu plan.',
+  STAFF_LIMIT_REACHED: 'Llegaste al límite de personas del equipo de tu plan. Elegí un plan más grande para sumar más.',
+  EXPORT_LIMIT_REACHED:
+    'Llegaste al límite de exportaciones de hoy de tu plan. Mañana podés exportar de nuevo, o elegí un plan más grande.',
   BRANCH_LIMIT_REACHED: 'Llegaste al límite de sedes de tu plan.',
   BRANCHES_NOT_IN_PLAN: 'Las sedes están en el plan Max. Mirá Plan GymBrOS para cambiarte.',
   // Lo ven también la recepción y el entrenador.

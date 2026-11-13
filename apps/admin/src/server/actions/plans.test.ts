@@ -9,7 +9,7 @@ vi.mock('@/server/landing', () => landing);
 // Sin config de vitest el alias @/ no resuelve: se apunta a los módulos reales.
 vi.mock('@/lib/errors', () => import('../../lib/errors'));
 
-const { saveFeaturesAction } = await import('./plans');
+const { saveFeaturesAction, savePlanAction } = await import('./plans');
 
 const form = (code: string, features: string[]) => {
   const data = new FormData();
@@ -56,5 +56,34 @@ describe('saveFeaturesAction', () => {
     const state = await saveFeaturesAction({}, form('max', []));
     expect(state.error).toBeTruthy();
     expect(client.rpc).not.toHaveBeenCalled();
+  });
+});
+
+describe('savePlanAction', () => {
+  it('manda el tope de exportaciones por día (vacío = sin tope)', async () => {
+    const data = new FormData();
+    for (const [k, v] of Object.entries({
+      code: 'plus',
+      reason: 'ajuste de matriz',
+      price: '100.000',
+      maxMembers: '599',
+      maxStaff: '15',
+      maxBranches: '',
+      maxExports: '30',
+    }))
+      data.set(k, v);
+    await savePlanAction({}, data);
+    expect(client.rpc).toHaveBeenCalledWith('admin_update_saas_plan', {
+      p_code: 'plus',
+      p_max_active_members: 599,
+      p_max_staff: 15,
+      p_max_branches: null,
+      p_max_csv_exports_per_day: 30,
+      p_monthly_price: '100000.00',
+      p_reason: 'ajuste de matriz',
+    });
+    data.set('maxExports', '');
+    await savePlanAction({}, data);
+    expect(client.rpc.mock.lastCall?.[1]).toMatchObject({ p_max_csv_exports_per_day: null });
   });
 });

@@ -14,6 +14,7 @@ export type MemberCardData = {
   access_status: string;
   plan_name: string | null;
   next_due_date: string | null;
+  gymbros_mark: boolean; // true sin custom_branding (Free)
 };
 
 /**
@@ -99,6 +100,7 @@ export function MemberCard({ card }: { card: MemberCardData }) {
             Abrí la cámara del celular y apuntá al QR de la recepción. El código cambia cada 30 segundos.
           </p>
         </details>
+        {card.gymbros_mark && <p className="text-center text-[11px] opacity-60">Hecho con GymBrOS</p>}
       </footer>
     </article>
   );

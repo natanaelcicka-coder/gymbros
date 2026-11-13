@@ -3,8 +3,10 @@ import { notFound, redirect } from 'next/navigation';
 import { AlertTriangle, Clock, Lock, XCircle } from 'lucide-react';
 import { gymToday, mfaDaysLeft } from '@gymbros/core';
 import { NotificationBell } from '@/components/notification-bell';
+import { canExport } from '@/lib/gym-plan';
 import { planBanner } from '@/lib/saas-plan';
 import { createClient } from '@/lib/supabase/server';
+import { getGymPlan } from '@/server/gym-plan';
 import { getGymAccess, getWorkspaces } from '@/server/workspaces';
 import { MfaBanner } from './mfa-banner';
 import { PanelNav } from './panel-nav';
@@ -66,7 +68,8 @@ export default async function GymLayout({
 
   const items = NAV.filter((item) => item.roles.includes(current.role)).map(({ href, label }) => ({ href, label }));
 
-  const banner = planBanner(await getGymAccess(current.gym_id), gymToday(), current.role === 'owner');
+  const [access, plan] = await Promise.all([getGymAccess(current.gym_id), getGymPlan(current.gym_id)]);
+  const banner = planBanner(access, gymToday(), current.role === 'owner', canExport(plan, access?.write_block));
   const bannerStyle = banner ? BANNER[banner.kind] : null;
 
   return (

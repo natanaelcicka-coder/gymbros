@@ -1,7 +1,7 @@
 -- =============================================================================
 -- GymBrOS v1 · seed: planes SaaS definidos el 05/11/2026 (precios en ARS/mes)
 -- Va en supabase/seed.sql (local) y como migración de datos en staging/prod.
--- max_staff y max_branches: null (ilimitado) hasta que el dueño de producto los defina.
+-- Equipo, sedes y exportaciones por día: los de la matriz del 13/11/2026 (igual que 20261123000002).
 -- Funciones por plan: solo códigos del catálogo public.saas_features (lo carga la migración
 -- 20261123000001, que corre antes del seed; la FK rechaza cualquier otro).
 -- =============================================================================
@@ -18,11 +18,16 @@ on conflict (code) do update set
   sort_order = excluded.sort_order;
 
 insert into public.saas_plan_features (plan_code, feature, enabled)
-select p.code, f.feature, true
+select p.code, f.feature, p.code <> 'free'
 from public.saas_plans p
-cross join (values ('medical_clearance'), ('csv_export'), ('member_import'), ('multi_branch')) as f(feature)
+cross join (values ('member_import'), ('scheduled_price_increases'), ('medical_clearance'),
+                   ('csv_export'), ('custom_branding'), ('multi_branch')) as f(feature)
 on conflict (plan_code, feature) do nothing;
 
 -- Sedes adicionales solo en Max (13/11/2026); igual que la migración 20261121000003.
 update public.saas_plan_features set enabled = (plan_code = 'max') where feature = 'multi_branch';
 update public.saas_plans set max_branches = case when code = 'max' then null else 1 end;
+
+-- Matriz del 13/11/2026; igual que la migración 20261123000002. El dueño cuenta en el equipo.
+update public.saas_plans set max_staff = case code when 'free' then 2 when 'estandar' then 5 when 'plus' then 15 end;
+update public.saas_plans set max_csv_exports_per_day = case code when 'free' then 10 when 'estandar' then 10 when 'plus' then 30 end;

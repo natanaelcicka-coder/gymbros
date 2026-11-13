@@ -273,9 +273,25 @@ export function LandingEditor({ initial, imageBase }: { initial: LandingContent;
           onChange={(v) => edit((d) => void (d.pricing.note = v))}
         />
         <p className="rounded-xl bg-muted px-3 py-2 text-xs text-muted-foreground">
-          Los planes y precios se toman de «Planes» cada vez que publicás:{' '}
+          Los planes, precios y lo incluido se toman de «Planes» cada vez que publicás:{' '}
           {c.pricing.plans.map((p) => `${p.name} ${p.price}`).join(' · ')}.
         </p>
+        {c.pricing.plans.some((p) => p.code) ? (
+          c.pricing.plans
+            .filter((p) => p.code)
+            .map((p) => (
+              <ComingSoon
+                key={p.code}
+                plan={p}
+                value={c.pricing.comingSoon[p.code] ?? []}
+                onChange={(items) => edit((d) => void (d.pricing.comingSoon[p.code] = items))}
+              />
+            ))
+        ) : (
+          <p className="text-xs text-muted-foreground">
+            Publicá una vez para poder escribir «Próximamente» en cada plan.
+          </p>
+        )}
       </Section>
 
       <Section n={9} title="Seguridad">
@@ -460,6 +476,46 @@ function Text({
       ) : (
         <input {...props} inputMode={inputMode} onChange={(e) => onChange(e.target.value)} />
       )}
+    </div>
+  );
+}
+
+/** "Próximamente" de un plan: una por línea, sin fechas. Lo incluido se muestra de solo lectura. */
+function ComingSoon({
+  plan,
+  value,
+  onChange,
+}: {
+  plan: LandingContent['pricing']['plans'][number];
+  value: string[];
+  onChange: (items: string[]) => void;
+}) {
+  const id = useId();
+  return (
+    <div className="grid min-w-0 gap-1.5 rounded-xl border p-3">
+      <p className="text-sm font-semibold">{plan.name}</p>
+      {plan.includes.length > 0 && (
+        <p className="text-xs text-muted-foreground">Incluye: {plan.includes.join(' · ')}.</p>
+      )}
+      <label htmlFor={id} className="text-sm font-semibold">
+        Próximamente (una por línea, sin fechas)
+      </label>
+      {/* Sin controlar: si se armara desde la lista, el renglón vacío del Enter se borraría al tipear. */}
+      <textarea
+        id={id}
+        rows={4}
+        defaultValue={value.join('\n')}
+        className={field}
+        onChange={(e) =>
+          onChange(
+            e.target.value
+              .split('\n')
+              .map((line) => line.trim())
+              .filter(Boolean),
+          )
+        }
+      />
+      <p className="text-xs text-muted-foreground">Hasta 8, de 80 letras cada una.</p>
     </div>
   );
 }

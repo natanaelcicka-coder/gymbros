@@ -49,7 +49,7 @@ function gymDay(days = 0) {
 
 /** Gimnasio Free con 11 socios activos (uno más que el límite) y el exceso marcado desde `since`. */
 async function gymOverLimit(name: string, since: string) {
-  const owner = await createOwnerWithGym(name);
+  const owner = await createOwnerWithGym(name, { plan: 'free' });
   // El plan Free no deja pasar de 10: se cargan con Estándar y después se vuelve a Free con la secret key.
   await rpc(owner.client, 'choose_saas_plan', { p_gym_id: owner.gymId, p_plan_code: 'estandar' });
   for (let i = 1; i <= 11; i++) {

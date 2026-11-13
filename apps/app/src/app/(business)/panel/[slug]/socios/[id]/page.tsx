@@ -16,8 +16,11 @@ import {
 } from '@gymbros/ui';
 import { AccessBadge } from '@/components/access-badge';
 import { Avatar } from '@/components/avatar';
+import { PlanGate } from '@/components/plan-gate';
+import { canUse } from '@/lib/gym-plan';
 import { createClient } from '@/lib/supabase/server';
 import { memberAvatarUrls } from '@/server/avatars';
+import { getGymPlan } from '@/server/gym-plan';
 import { getWorkspaces } from '@/server/workspaces';
 import { ArchiveMember } from './archive-member';
 import { MemberInvite } from './member-invite';
@@ -87,6 +90,9 @@ export default async function MemberPage({ params }: { params: Promise<{ slug: s
   const member = data as unknown as Member;
   const canEdit = member.viewer_role === 'owner' || member.viewer_role === 'reception';
   const isOwner = member.viewer_role === 'owner';
+  // Bajar de plan no esconde nada: el estado y el archivo del apto se siguen viendo; solo no se carga uno nuevo.
+  const gymPlan = canEdit ? await getGymPlan(gym.gym_id) : null;
+  const canMedical = canEdit && canUse(gymPlan, 'medical_clearance');
   const today = gymToday();
   const activePlans = isOwner
     ? ((await supabase.from('gym_plans').select('id, name').eq('gym_id', gym.gym_id).eq('active', true).order('name'))
@@ -195,7 +201,7 @@ export default async function MemberPage({ params }: { params: Promise<{ slug: s
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-muted-foreground">Apto físico:</span>
             <span>{member.medical_valid ? 'vigente' : 'vencido o sin cargar'}</span>
-            {canEdit && <MedicalForm gymId={gym.gym_id} memberId={member.gym_member_id} />}
+            {canMedical && <MedicalForm gymId={gym.gym_id} memberId={member.gym_member_id} />}
             {hasMedicalFile && (
               <a
                 className="text-sm underline"
@@ -210,6 +216,9 @@ export default async function MemberPage({ params }: { params: Promise<{ slug: s
               <span className="text-muted-foreground">vence {formatDate(member.medical_expires_on)}</span>
             )}
           </div>
+          {canEdit && !canMedical && (
+            <PlanGate plan={gymPlan} feature="medical_clearance" slug={slug} isOwner={isOwner} />
+          )}
         </CardContent>
       </Card>
 

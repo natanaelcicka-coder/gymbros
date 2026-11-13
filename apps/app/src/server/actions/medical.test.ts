@@ -3,11 +3,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const upload = vi.fn();
 const client = { storage: { from: () => ({ upload }) }, rpc: vi.fn() };
 const removeOrphanMedicalFile = vi.fn();
+const getGymPlan = vi.fn();
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('@gymbros/crypto', () => ({ encryptFile: (bytes: Buffer) => bytes }));
 // Sin alias @/ en vitest: los módulos reales entran por su ruta relativa.
 vi.mock('@/lib/file-type', () => import('../../lib/file-type'));
 vi.mock('@/lib/errors', () => import('../../lib/errors'));
+vi.mock('@/lib/gym-plan', () => import('../../lib/gym-plan'));
+vi.mock('@/server/gym-plan', () => ({ getGymPlan }));
 vi.mock('@/lib/supabase/server', () => ({ createClient: async () => client }));
 vi.mock('@/server/privileged/medical-storage', () => ({ removeOrphanMedicalFile }));
 
@@ -29,6 +32,15 @@ describe('recordMedicalAction', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     upload.mockResolvedValue({ error: null });
+    getGymPlan.mockResolvedValue({ features: { medical_clearance: { enabled: true } } });
+  });
+
+  it('si el plan no incluye el apto, no sube nada ni llama a la RPC', async () => {
+    getGymPlan.mockResolvedValue({ features: { medical_clearance: { enabled: false } } });
+    const state = await recordMedicalAction({}, form(true));
+    expect(state.error).toMatch(/no está en el plan del gimnasio/);
+    expect(upload).not.toHaveBeenCalled();
+    expect(client.rpc).not.toHaveBeenCalled();
   });
 
   it('si la RPC falla después de subir, borra el archivo recién subido', async () => {

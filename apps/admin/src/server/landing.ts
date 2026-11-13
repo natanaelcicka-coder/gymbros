@@ -24,21 +24,37 @@ export async function readLanding(supabase: Supabase): Promise<LandingContent> {
 const imagesOf = (c: LandingContent) =>
   [c.hero.image, c.dark.image, c.member.image, c.closing.image].filter((p): p is string => p !== null);
 
+/** Los planes SaaS como los muestra la landing (precio, socios y lo incluido), leídos de la base. */
+export async function freshPricingPlans(supabase: Supabase) {
+  const [plans, catalog, matrix] = await Promise.all([
+    supabase
+      .from('saas_plans')
+      .select('code, name, monthly_price, max_active_members, max_staff, max_csv_exports_per_day')
+      .order('sort_order'),
+    supabase.from('saas_features').select('code, label').order('sort_order'),
+    supabase.from('saas_plan_features').select('plan_code, feature, enabled'),
+  ]);
+  if (plans.error || catalog.error || matrix.error) throw new Error('No pudimos leer los planes.');
+
+  const on = new Set((matrix.data ?? []).filter((r) => r.enabled).map((r) => `${r.plan_code}:${r.feature}`));
+  const withFeatures = (plans.data ?? []).map((p) => ({
+    ...p,
+    features: (catalog.data ?? []).map((f) => ({ ...f, enabled: on.has(`${p.code}:${f.code}`) })),
+  }));
+  return withFeatures.map((p, i) => landingPlan(p, withFeatures[i - 1] ?? null));
+}
+
 /**
  * Sube content.json con los precios actuales de los planes SaaS y borra las fotos que nadie usa.
  * Lanza un Error con el mensaje para el usuario si algo falla.
  */
 export async function publishLanding(supabase: Supabase, content: LandingContent) {
-  const { data: plans, error: plansError } = await supabase
-    .from('saas_plans')
-    .select('name, monthly_price, max_active_members, max_branches')
-    .order('sort_order');
-  if (plansError) throw new Error('No pudimos leer los planes.');
-
-  const full = landingSchema.parse({
-    ...content,
-    pricing: { ...content.pricing, plans: (plans ?? []).map(landingPlan) },
-  });
+  // "Próximamente" se edita por código; lo que ya está incluido sale solo (función construida, prendida y no beta).
+  const plans = (await freshPricingPlans(supabase)).map((p) => ({
+    ...p,
+    comingSoon: (content.pricing.comingSoon[p.code] ?? []).filter((item) => !p.includes.includes(item)),
+  }));
+  const full = landingSchema.parse({ ...content, pricing: { ...content.pricing, plans } });
   const { error } = await supabase.storage.from(BUCKET).upload('content.json', JSON.stringify(full), {
     contentType: 'application/json',
     cacheControl: '60',

@@ -28,9 +28,18 @@ export type PlanBanner = {
 const DAY_MS = 86_400_000;
 const TRIAL_WARNING_DAYS = 7;
 
-/** El aviso de arriba del panel: suspendido, solo lectura, aviso por exceso o prueba por vencer (en ese orden). */
-export function planBanner(access: GymAccess | null, today: string, isOwner: boolean): PlanBanner | null {
+/**
+ * El aviso de arriba del panel: suspendido, solo lectura, aviso por exceso o prueba por vencer (en ese orden).
+ * canExport: si el plan deja exportar (Free no); sin eso el aviso no promete "exportar".
+ */
+export function planBanner(
+  access: GymAccess | null,
+  today: string,
+  isOwner: boolean,
+  canExport: boolean,
+): PlanBanner | null {
   if (!access) return null;
+  const see = canExport ? 'Podés ver y exportar tus datos' : 'Podés ver tus datos';
   const plan = access.plan_name ?? '';
   const members = access.active_members;
   const max = access.max_active_members ?? 0;
@@ -39,12 +48,12 @@ export function planBanner(access: GymAccess | null, today: string, isOwner: boo
   if (access.write_block === 'suspended') {
     return {
       kind: 'suspended',
-      text: `Tu gimnasio está suspendido en GymBrOS. Podés ver y exportar tus datos, pero no cargar cambios. Escribinos a ${SUPPORT_EMAIL}.`,
+      text: `Tu gimnasio está suspendido en GymBrOS. ${see}, pero no cargar cambios. Escribinos a ${SUPPORT_EMAIL}.`,
       choosePlan: false,
     };
   }
   if (access.write_block === 'over_limit') {
-    const base = `Tu panel está en solo lectura: tenés ${members} socios activos y el plan ${plan} permite ${max}. Podés ver y exportar tus datos, y dar de baja socios.`;
+    const base = `Tu panel está en solo lectura: tenés ${members} socios activos y el plan ${plan} permite ${max}. ${see}${canExport ? ',' : ''} y dar de baja socios.`;
     return isOwner
       ? {
           kind: 'read_only',

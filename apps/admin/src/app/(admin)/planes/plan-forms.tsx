@@ -22,6 +22,7 @@ export function PlanForm({
     max_active_members: number | null;
     max_staff: number | null;
     max_branches: number | null;
+    max_csv_exports_per_day: number | null;
     monthly_price: string;
   };
 }) {
@@ -71,6 +72,17 @@ export function PlanForm({
           />
         </label>
       </div>
+      <label className="grid gap-1.5">
+        <span className={labelText}>Exportaciones CSV por día</span>
+        <input
+          name="maxExports"
+          type="number"
+          min={1}
+          defaultValue={plan.max_csv_exports_per_day ?? ''}
+          aria-describedby={helpId}
+          className={field}
+        />
+      </label>
       <label className="grid gap-1.5">
         <span className={labelText}>Precio por mes</span>
         <input name="price" inputMode="decimal" defaultValue={plan.monthly_price} className={field} />
