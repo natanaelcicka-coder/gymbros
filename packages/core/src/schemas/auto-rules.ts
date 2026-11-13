@@ -17,8 +17,9 @@ export const AUTO_RULE_DEFAULTS: Record<AutoRule, { days: number; message: strin
   },
 };
 
-// Lo firma la app: sin links, emails ni montos con signo.
-export const AUTO_RULE_FORBIDDEN = /[<>$@]|http|www\./i;
+// Lo firma la app: sin links (tampoco dominios sueltos como algo.com.ar), emails ni montos con signo.
+// Es el mismo filtro que valida set_auto_rule en SQL.
+export const AUTO_RULE_FORBIDDEN = /[<>$@]|http|www\.|[a-z0-9-]{2,}\.[a-z]{2,}/i;
 
 export const autoRuleSchema = z.object({
   gymId: z.uuid({ error: 'Revisá los datos.' }),
@@ -34,7 +35,7 @@ export const autoRuleSchema = z.object({
     .trim()
     .min(10, 'El mensaje necesita al menos 10 caracteres.')
     .max(280, 'El mensaje tiene hasta 280 caracteres.')
-    .refine((value) => !AUTO_RULE_FORBIDDEN.test(value), 'No escribas links, emails ni montos con $.'),
+    .refine((value) => !AUTO_RULE_FORBIDDEN.test(value), 'No escribas links ni páginas (como algo.com), emails ni montos con $.'),
 });
 
 export type AutoRuleInput = z.infer<typeof autoRuleSchema>;

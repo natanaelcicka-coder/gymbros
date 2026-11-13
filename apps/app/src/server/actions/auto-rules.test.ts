@@ -24,7 +24,7 @@ describe('avisos automáticos', () => {
 
   it('un mensaje con un link no llega a la base', async () => {
     const res = await saveAutoRuleAction({}, form({ ...valid, message: 'Mirá www.promo.com' }));
-    expect(res.error).toBe('No escribas links, emails ni montos con $.');
+    expect(res.error).toBe('No escribas links ni páginas (como algo.com), emails ni montos con $.');
     expect(rpc).not.toHaveBeenCalled();
   });
 

@@ -3,7 +3,7 @@
 -- Las reglas de A se prueban con private.auto_notices_for y un día fijo en 2030 (así el job, que usa el día
 -- real, no las toca).
 begin;
-select plan(61);
+select plan(64);
 
 \set X '2030-03-10'
 \set TZ 'America/Argentina/Buenos_Aires'
@@ -48,6 +48,7 @@ create temp table soc (
   name    text not null,
   created timestamptz not null,
   ms      text not null default 'active',  -- active / cancel / pause / ended / none
+  src     text not null default 'manual',
   arch    boolean not null default false,
   id      uuid not null default gen_random_uuid()
 );
@@ -62,13 +63,15 @@ insert into soc (tag, gym, name, created, ms, arch) values
   ('arch',   :'gym_a', 'Ana Archivada',  ((:'X'::date - 100) + time '12:00') at time zone :'TZ', 'active', true),
   ('pref',   :'gym_a', 'Pedro Apagado',  ((:'X'::date - 100) + time '12:00') at time zone :'TZ', 'active', false),
   ('nouser', :'gym_a', 'Nico Sin Cuenta',((:'X'::date - 100) + time '12:00') at time zone :'TZ', 'active', false),
+  ('imp',    :'gym_a', 'Inés Importada', ((:'X'::date - 7)   + time '12:00') at time zone :'TZ', 'active', false),
   ('b',      :'gym_b', 'Beto Nuevo',     now() - interval '8 days', 'active', false),
   ('c',      :'gym_c', 'Ceci Nueva',     now() - interval '8 days', 'active', false);
 update soc set uid = null where tag = 'nouser';
+update soc set src = 'import' where tag = 'imp';
 insert into auth.users (id, email, email_confirmed_at, aud, role)
 select uid, 'auto-' || tag || '@tap.test', now(), 'authenticated', 'authenticated' from soc where uid is not null;
 insert into public.gym_members (id, gym_id, user_id, display_name, source, status, created_at)
-select id, gym, uid, name, 'manual', case when arch then 'archived' else 'active' end, created from soc;
+select id, gym, uid, name, src, case when arch then 'archived' else 'active' end, created from soc;
 insert into public.memberships (gym_id, gym_member_id, plan_id, status, start_date, anchor_date,
                                 paused_from, paused_until, cancel_effective_date, ended_at)
 select s.gym, s.id, p.id, case when s.ms = 'ended' then 'ended' else 'active' end,
@@ -124,6 +127,10 @@ select throws_ok(format($$ select public.set_auto_rule(%L, 'welcome', true, 7, '
   'P0001', 'INVALID_INPUT', 'un mensaje con http: INVALID_INPUT');
 select throws_ok(format($$ select public.set_auto_rule(%L, 'welcome', true, 7, 'Entrá a WWW.gimnasio.com.ar') $$, :'gym_a'),
   'P0001', 'INVALID_INPUT', 'un mensaje con www.: INVALID_INPUT');
+select throws_ok(format($$ select public.set_auto_rule(%L, 'inactive', true, 14, 'Hola {nombre}, renová tu cuota en pagos-gym.com.ar') $$, :'gym_a'),
+  'P0001', 'INVALID_INPUT', 'un dominio suelto (sin http ni www): INVALID_INPUT');
+select throws_ok(format($$ select public.set_auto_rule(%L, 'inactive', true, 14, 'Hola {nombre}, mirá bit.ly/promo') $$, :'gym_a'),
+  'P0001', 'INVALID_INPUT', 'un link acortado: INVALID_INPUT');
 select throws_ok(format($$ select public.set_auto_rule(%L, 'welcome', true, 7, 'Escribinos a hola@gym.com') $$, :'gym_a'),
   'P0001', 'INVALID_INPUT', 'un mensaje con un email: INVALID_INPUT');
 select throws_ok(format($$ select public.set_auto_rule(%L, 'welcome', true, 7, 'Volvé y pagá $5000 menos') $$, :'gym_a'),
@@ -177,6 +184,8 @@ select is((select count(*)::int from public.auto_notice_log l join soc s on s.id
   'con la motivación apagada no sale');
 select is((select count(*)::int from public.auto_notice_log l join soc s on s.id = l.gym_member_id where s.tag = 'nouser'), 0,
   'sin cuenta en la app no sale');
+select is((select count(*)::int from public.auto_notice_log l join soc s on s.id = l.gym_member_id where s.tag = 'imp'), 0,
+  'una ficha importada hace 7 días no recibe la bienvenida (ya entrenaba ahí)');
 
 -- 5. Texto y canales.
 select is((select payload from public.notifications where user_id = (select uid from soc where tag = 'real')),

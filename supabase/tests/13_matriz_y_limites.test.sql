@@ -1,7 +1,7 @@
 -- P1 · Matriz y límites (20261123000002): qué frena cada plan, equipo, CSV por día, socios al 100 %,
 -- bajar de plan sin perder nada, fin de la prueba, marca en el carnet y Admin → Planes.
 begin;
-select plan(53);
+select plan(55);
 
 -- 1. La matriz: 4 planes × 12 funciones (early_access y roadmap_votes desde P2, owner_report desde P3, cash_alerts desde P4, revenue_projection desde P5, auto_rules desde P6; solo Max).
 select results_eq(
@@ -288,6 +288,26 @@ select lives_ok($$ select public.admin_update_saas_plan('plus', 599, 15, 1, 25, 
   'admin_update_saas_plan guarda el tope de exportaciones');
 reset role;
 select is((select max_csv_exports_per_day from public.saas_plans where code = 'plus'), 25, 'queda guardado');
+
+-- 11. Bajar de plan con invitaciones pendientes: al aceptar se vuelve a mirar el tope del plan nuevo.
+-- gs2 (Estándar, el dueño + 4 invitaciones vigentes) pasa a Free (2): entra uno; el siguiente, no.
+update public.gym_saas_subscriptions set plan_code = 'free' where gym_id = :'gs2';
+insert into auth.users (id, email, email_confirmed_at, aud, role) values
+  ('d0000000-0000-4000-8000-000000000146', 'acepta1@tap.test', now(), 'authenticated', 'authenticated'),
+  ('d0000000-0000-4000-8000-000000000147', 'acepta2@tap.test', now(), 'authenticated', 'authenticated');
+insert into public.gym_staff_invites (gym_id, role, email_sha256, email_hint, token_sha256, expires_at, created_by)
+select :'gs2', 'trainer', private.sha256_hex(e), 'a•••@tap.test', private.sha256_hex(t), now() + interval '7 days',
+       'd0000000-0000-4000-8000-000000000135'
+  from (values ('acepta1@tap.test', repeat('a', 40)), ('acepta2@tap.test', repeat('b', 40))) x(e, t);
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"d0000000-0000-4000-8000-000000000146","aal":"aal2","role":"authenticated"}', true);
+select public.upsert_my_profile('Acepta Uno', true, 't1', 'p1');
+select lives_ok($$ select public.accept_staff_invite(repeat('a', 40)) $$, 'en Free, el dueño + 1 que acepta pasa');
+select set_config('request.jwt.claims', '{"sub":"d0000000-0000-4000-8000-000000000147","aal":"aal2","role":"authenticated"}', true);
+select public.upsert_my_profile('Acepta Dos', true, 't1', 'p1');
+select throws_ok($$ select public.accept_staff_invite(repeat('b', 40)) $$,
+  'P0001', 'STAFF_INVITE_OVER_LIMIT', 'una invitación de antes de bajar de plan no pasa el tope de Free');
+reset role;
 
 select * from finish();
 rollback;

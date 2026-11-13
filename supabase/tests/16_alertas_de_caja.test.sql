@@ -1,13 +1,14 @@
 -- P4 · Alertas de caja (20261123000006): umbral exacto, sin repetir, descuento acumulado por cuota,
 -- demora en días del gimnasio, umbrales del dueño, solo Max, aislamiento y aviso sin email.
 begin;
-select plan(41);
+select plan(45);
 
 insert into auth.users (id, email, email_confirmed_at, aud, role) values
   ('d0000000-0000-4000-8000-000000000171', 'caja-dueno-a@tap.test', now(), 'authenticated', 'authenticated'),
   ('d0000000-0000-4000-8000-000000000172', 'caja-recep-a@tap.test', now(), 'authenticated', 'authenticated'),
   ('d0000000-0000-4000-8000-000000000173', 'caja-dueno-b@tap.test', now(), 'authenticated', 'authenticated'),
-  ('d0000000-0000-4000-8000-000000000174', 'caja-dueno-c@tap.test', now(), 'authenticated', 'authenticated');
+  ('d0000000-0000-4000-8000-000000000174', 'caja-dueno-c@tap.test', now(), 'authenticated', 'authenticated'),
+  ('d0000000-0000-4000-8000-000000000175', 'caja-recep2-a@tap.test', now(), 'authenticated', 'authenticated');
 
 \set duenoA '{"sub":"d0000000-0000-4000-8000-000000000171","aal":"aal2","role":"authenticated"}'
 \set recA   '{"sub":"d0000000-0000-4000-8000-000000000172","aal":"aal2","role":"authenticated"}'
@@ -17,6 +18,7 @@ insert into auth.users (id, email, email_confirmed_at, aud, role) values
 \set uRA d0000000-0000-4000-8000-000000000172
 \set uDB d0000000-0000-4000-8000-000000000173
 \set uDC d0000000-0000-4000-8000-000000000174
+\set uR2 d0000000-0000-4000-8000-000000000175
 
 set local role authenticated;
 select set_config('request.jwt.claims', :'duenoA', true);
@@ -57,7 +59,7 @@ select is((select count(*)::int from public.invoices where gym_id = :'gym_a' and
 -- Cobros: los de las anulaciones se registraron ayer; p_late7 y p_late8, hace 7 y 8 días.
 create temp table pay (tag text primary key, id uuid not null default gen_random_uuid());
 insert into pay (tag) select 'a' || n from generate_series(1, 6) n;
-insert into pay (tag) values ('late7'), ('late8'), ('b1'), ('b2'), ('b3'), ('c1'), ('c2'), ('c3');
+insert into pay (tag) values ('d1'), ('d2'), ('d3'), ('late7'), ('late8'), ('b1'), ('b2'), ('b3'), ('c1'), ('c2'), ('c3');
 insert into public.payments (id, gym_id, gym_member_id, amount, currency, method, paid_at, registered_by, idempotency_key, created_at)
 select pay.id,
        case when tag like 'b%' then :'gym_b'::uuid when tag like 'c%' then :'gym_c'::uuid else :'gym_a'::uuid end,
@@ -193,7 +195,32 @@ reset role;
 select ok(not has_function_privilege('authenticated', 'private.cash_alerts_for(uuid)', 'EXECUTE'),
   'authenticated no ejecuta private.cash_alerts_for');
 
--- 8. Beta (se prende a mano: nace fuera del beta): un Max fuera del grupo no la configura.
+-- 8. La ventana se mide desde cada anulación, no desde la hora del job: 3 anulaciones en 6 días y 22 h
+-- alertan aunque la primera ya quedó a más de 7 días de ahora.
+insert into public.payment_voids (payment_id, gym_id, reason, voided_by, created_at)
+select id, :'gym_a'::uuid, 'cargado por error', :'uR2'::uuid,
+       case tag when 'd1' then now() - interval '7 days 30 minutes' when 'd2' then now() - interval '4 days'
+                else now() - interval '2 hours' end
+  from pay where tag in ('d1', 'd2', 'd3');
+select is(private.cash_alerts_for(:'gym_a'), 1, '3 anulaciones espaciadas en menos de 7 días: una alerta');
+select results_eq(
+  format($$ select source_id, metric, window_days from public.cash_alerts where staff_user_id = %L $$, :'uR2'),
+  $$ values ((select id from pay where tag = 'd3'), 3, 7) $$,
+  'marca la última anulación, cuenta 3 y guarda la ventana con la que se midió');
+
+-- 9. Una cuota de $1 con correcciones enormes no desborda el porcentaje ni frena las demás alertas.
+insert into public.invoices (gym_id, gym_member_id, membership_id, period_index, period_start, period_end, due_date,
+                             amount, currency, plan_price_id)
+select gym_id, gym_member_id, membership_id, 99, period_start, period_end, due_date, 1, currency, plan_price_id
+  from public.invoices where id = (select id from cuota where n = 1)
+returning id as cuota_rara \gset
+insert into public.invoice_adjustments (gym_id, invoice_id, kind, amount, reason, created_by) values
+  (:'gym_a', :'cuota_rara', 'correction', 9999999999, 'prueba', :'uDA'),
+  (:'gym_a', :'cuota_rara', 'correction', -9999999999, 'prueba', :'uDA');
+select is(private.cash_alerts_for(:'gym_a'), 1, 'la cuota rara da su alerta sin error');
+select is((select metric from public.cash_alerts where source_id = :'cuota_rara'), 100000, 'con el porcentaje topeado');
+
+-- 10. Beta (se prende a mano: nace fuera del beta): un Max fuera del grupo no la configura.
 update public.saas_features set beta = true where code = 'cash_alerts';
 set local role authenticated;
 select set_config('request.jwt.claims', :'duenoA', true);

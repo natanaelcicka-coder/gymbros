@@ -120,6 +120,7 @@ export type Database = {
         source_id: string;
         metric: number;
         threshold: number;
+        window_days: number | null;
         created_at: string;
         };
         Insert: {
@@ -130,6 +131,7 @@ export type Database = {
         source_id?: string;
         metric?: number;
         threshold?: number;
+        window_days?: number | null;
         created_at?: string;
         };
         Update: {
@@ -140,6 +142,7 @@ export type Database = {
         source_id?: string;
         metric?: number;
         threshold?: number;
+        window_days?: number | null;
         created_at?: string;
         };
         Relationships: [];

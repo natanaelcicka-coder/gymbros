@@ -30,6 +30,8 @@ describe('avisos automáticos', () => {
     'Mirá la promo en http://x.com',
     'Mirá la promo en HTTPS://x.com',
     'Entrá a WWW.gimnasio.com.ar',
+    'Hola {nombre}, renová tu cuota en pagos-gym.com.ar',
+    'Mirá bit.ly/promo',
     'Escribinos a hola@gym.com',
     'Volvé y pagá $5000 menos',
     '<b>Hola</b> te esperamos',

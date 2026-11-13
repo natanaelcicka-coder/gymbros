@@ -13,7 +13,7 @@ on conflict (plan_code, feature) do update set enabled = excluded.enabled;
 
 -- 2. Una sola consulta para Reportes y el informe.
 -- Copia de 20261122000005 (public.report_summary): sin assert_gym_role ni validación de rango, y suma
--- overdue_rate (socios con cuotas vencidas sobre socios activos de hoy, x100, 1 decimal).
+-- overdue_rate (socios con plan vigente y cuotas vencidas sobre socios activos de hoy, x100, 1 decimal).
 create or replace function private.gym_report(p_gym_id uuid, p_from date, p_to date)
 returns jsonb language plpgsql stable security definer set search_path = '' as $$
 declare
@@ -35,7 +35,13 @@ begin
          coalesce(sum(b.balance) filter (where b.status in ('open', 'partial')), 0) as pending,
          coalesce(sum(b.balance) filter (where b.status in ('open', 'partial') and b.due_date < v_today), 0) as overdue,
          count(distinct b.gym_member_id) filter (where b.status in ('open', 'partial') and b.due_date < v_today
-                                                   and m.status = 'active') as overdue_members
+                                                   and m.status = 'active') as overdue_members,
+         -- Para la tasa, el mismo conjunto que gym_active_member_count: quien ya terminó el plan y debe
+         -- cuenta en "N socios" pero no en "% de los socios activos" (si no, pasa del 100 %).
+         count(distinct b.gym_member_id) filter (where b.status in ('open', 'partial') and b.due_date < v_today
+                                                   and exists (select 1 from public.memberships ms
+                                                                where ms.gym_member_id = b.gym_member_id
+                                                                  and ms.status = 'active')) as overdue_active
     into v_inv
     from public.invoice_balances b
     join public.gym_members m on m.id = b.gym_member_id
@@ -62,7 +68,7 @@ begin
     'pending_total', v_inv.pending::numeric(12,2)::text,
     'overdue_total', v_inv.overdue::numeric(12,2)::text,
     'overdue_members', v_inv.overdue_members::int,
-    'overdue_rate', case when v_active = 0 then null else round(v_inv.overdue_members * 100.0 / v_active, 1)::text end,
+    'overdue_rate', case when v_active = 0 then null else round(v_inv.overdue_active * 100.0 / v_active, 1)::text end,
     'new_members', (
       select count(*)::int from public.gym_members m
        where m.gym_id = p_gym_id and m.created_at >= v_start and m.created_at < v_end

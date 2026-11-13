@@ -30,6 +30,7 @@ create table public.cash_alerts (
   source_id     uuid not null,                     -- payment_id (anulaciones) o invoice_id (descuento acumulado de la cuota)
   metric        integer not null,                  -- anulaciones / % de descuento acumulado / días de demora
   threshold     integer not null,
+  window_days   integer,                           -- voids_by_staff: la ventana con la que se midió (el texto no cambia si el dueño la cambia)
   created_at    timestamptz not null default now(),
   unique (gym_id, kind, source_id)                 -- sin actividad nueva no se repite
 );
@@ -97,26 +98,29 @@ begin
     left join public.gym_cash_alert_settings s on s.gym_id = p_gym_id;
   select g.timezone into v_tz from public.gyms g where g.id = p_gym_id;
 
-  -- Anulaciones de una misma persona: el origen es su última anulación, así una nueva que vuelve a
-  -- cruzar el umbral da otra alerta y sin nada nuevo el unique la descarta.
-  insert into public.cash_alerts (gym_id, kind, staff_user_id, source_id, metric, threshold)
-  select p_gym_id, 'voids_by_staff', x.voided_by, x.last_payment, x.n, v_set.void_count
-    from (
-      select v.voided_by, count(*)::int as n,
-             (array_agg(v.payment_id order by v.created_at desc, v.payment_id desc))[1] as last_payment
-        from public.payment_voids v
-       where v.gym_id = p_gym_id and v.created_at > now() - make_interval(days => v_set.void_days)
-       group by v.voided_by
+  -- Anulaciones de una misma persona, contadas en la ventana que termina en cada anulación (no en la hora
+  -- del job): así no se esquiva espaciándolas. El origen es su última anulación que cruza el umbral, así
+  -- una nueva que vuelve a cruzarlo da otra alerta y sin nada nuevo el unique la descarta.
+  insert into public.cash_alerts (gym_id, kind, staff_user_id, source_id, metric, threshold, window_days)
+  select distinct on (v.voided_by)
+         p_gym_id, 'voids_by_staff', v.voided_by, v.payment_id, x.n, v_set.void_count, v_set.void_days
+    from public.payment_voids v
+    cross join lateral (
+      select count(*)::int as n from public.payment_voids w
+       where w.gym_id = p_gym_id and w.voided_by = v.voided_by
+         and w.created_at > v.created_at - make_interval(days => v_set.void_days) and w.created_at <= v.created_at
     ) x
-   where x.n >= v_set.void_count
+   where v.gym_id = p_gym_id and v.created_at > v_since and x.n >= v_set.void_count
+   order by v.voided_by, v.created_at desc, v.payment_id desc
   on conflict (gym_id, kind, source_id) do nothing;
   get diagnostics v_n = row_count;
   v_total := v_total + v_n;
 
   -- Descuento acumulado por cuota. Una corrección negativa baja la cuota igual que un descuento:
   -- si no contara, la alerta se esquivaría eligiendo "corrección".
+  -- El tope evita que una cuota rara (de $1 con correcciones enormes) desborde el int y frene las demás alertas.
   insert into public.cash_alerts (gym_id, kind, staff_user_id, source_id, metric, threshold)
-  select p_gym_id, 'big_discount', x.last_by, x.invoice_id, floor(x.pct)::int, v_set.discount_percent
+  select p_gym_id, 'big_discount', x.last_by, x.invoice_id, least(floor(x.pct), 100000)::int, v_set.discount_percent
     from (
       select i.id as invoice_id,
              sum(-a.amount) * 100 / i.amount as pct,

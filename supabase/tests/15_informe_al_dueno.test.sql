@@ -1,7 +1,7 @@
 -- P3 · Informe al dueño (20261123000004): mismas cifras que Reportes, solo Max, sin duplicados,
 -- aislamiento, baja por dueño, sin datos personales en el payload y sin doble email los lunes.
 begin;
-select plan(43);
+select plan(45);
 
 insert into auth.users (id, email, email_confirmed_at, aud, role) values
   ('d0000000-0000-4000-8000-000000000161', 'ida-dueno-a@tap.test', now(), 'authenticated', 'authenticated'),
@@ -191,6 +191,22 @@ update public.saas_features set beta = false where code = 'owner_report';
 select private.job_owner_reports();
 select ok((select ok and detail ~ '^gimnasios=[0-9]+$' from public.job_runs where job = 'owner_reports' order by id desc limit 1),
   'job_owner_reports termina bien y el detalle solo cuenta gimnasios');
+
+-- 10. Morosidad: quien terminó su plan y sigue debiendo cuenta en "N socios", no en el % de activos.
+insert into public.gym_members (gym_id, display_name, source, status)
+select :'gym_b', 'Ex socio B' || n, 'manual', 'active' from generate_series(1, 3) n;
+insert into public.memberships (gym_id, gym_member_id, plan_id, status, start_date, anchor_date, ended_at)
+select :'gym_b', m.id, :'plan_b', 'ended', current_date - 40, current_date - 40, now()
+  from public.gym_members m where m.gym_id = :'gym_b' and m.display_name like 'Ex socio B%';
+insert into public.invoices (gym_id, gym_member_id, membership_id, period_index, period_start, period_end, due_date,
+                             amount, currency, plan_price_id)
+select :'gym_b', ms.gym_member_id, ms.id, 0, current_date - 40, current_date - 10, current_date - 10, 1000, 'ARS',
+       (select pp.id from public.gym_plan_prices pp where pp.plan_id = :'plan_b')
+  from public.memberships ms where ms.gym_id = :'gym_b' and ms.status = 'ended';
+select is((private.gym_report(:'gym_b', current_date - 7, current_date) ->> 'overdue_members')::int, 3,
+  'los 3 que terminaron el plan y deben cuentan como socios con cuotas vencidas');
+select is(private.gym_report(:'gym_b', current_date - 7, current_date) ->> 'overdue_rate', '0.0',
+  'pero no en el % de socios activos: no pasa del 100 %');
 
 select * from finish();
 rollback;

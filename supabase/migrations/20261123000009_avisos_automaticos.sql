@@ -67,8 +67,10 @@ begin
   if p_days is null or p_days not between 3 and 90 then
     perform private.fail('INVALID_INPUT', 'days');
   end if;
-  -- Lo firma la app: sin links, emails ni montos con signo (los datos de salud no se detectan: lo dice la ayuda).
-  if v_msg is null or char_length(v_msg) not between 10 and 280 or v_msg ~* '[<>$@]|http|www\.' then
+  -- Lo firma la app: sin links (tampoco dominios sueltos como algo.com.ar, que el email vuelve clickeables),
+  -- emails ni montos con signo (los datos de salud no se detectan: lo dice la ayuda). Mismo filtro que AUTO_RULE_FORBIDDEN.
+  if v_msg is null or char_length(v_msg) not between 10 and 280
+     or v_msg ~* '[<>$@]|http|www\.|[a-z0-9-]{2,}\.[a-z]{2,}' then
     perform private.fail('INVALID_INPUT', 'message');
   end if;
 
@@ -146,8 +148,9 @@ begin
          and not exists (select 1 from public.auto_notice_log l where l.gym_member_id = gm.id and l.sent_on > p_today - 7)
          and case r.rule
                -- Altas de los últimos N+30 días: así no se saluda a socios viejos el día que se prende la regla.
+               -- Los importados ya entrenaban ahí: su alta en GymBrOS no es cuando se sumaron.
                when 'welcome' then
-                 c.last_at is null
+                 c.last_at is null and gm.source <> 'import'
                  and (gm.created_at at time zone v_tz)::date between p_today - r.days - 30 and p_today - r.days
                  and not exists (select 1 from public.auto_notice_log l where l.gym_member_id = gm.id and l.rule = 'welcome')
                -- A quien nunca vino lo cubre la bienvenida.

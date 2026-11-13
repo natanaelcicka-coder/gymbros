@@ -19,6 +19,7 @@ type Alert = {
   staff_user_id: string | null;
   source_id: string;
   metric: number;
+  window_days: number | null;
   created_at: string;
 };
 
@@ -38,14 +39,8 @@ export default async function CashAlertsPage({ params }: { params: Promise<{ slu
       Alertas de caja {plan?.features.cash_alerts?.beta && <BetaBadge />}
     </h1>
   );
-  if (!canUse(plan, 'cash_alerts')) {
-    return (
-      <div className="grid gap-4">
-        {heading}
-        <PlanGate plan={plan} feature="cash_alerts" slug={slug} isOwner />
-      </div>
-    );
-  }
+  // Sin la función (bajó de Max) se siguen viendo las alertas viejas: solo se bloquean los umbrales.
+  const enabled = canUse(plan, 'cash_alerts');
 
   const supabase = await createClient();
   const [settings, alertsRes] = await Promise.all([
@@ -56,7 +51,7 @@ export default async function CashAlertsPage({ params }: { params: Promise<{ slu
       .maybeSingle(),
     supabase
       .from('cash_alerts')
-      .select('id, kind, staff_user_id, source_id, metric, created_at')
+      .select('id, kind, staff_user_id, source_id, metric, window_days, created_at')
       .eq('gym_id', gym.gym_id)
       .gte('created_at', since90Days())
       .order('created_at', { ascending: false })
@@ -99,7 +94,7 @@ export default async function CashAlertsPage({ params }: { params: Promise<{ slu
   function text(alert: Alert) {
     switch (alert.kind) {
       case 'voids_by_staff':
-        return `${who(alert.staff_user_id)} anuló ${alert.metric} cobros en ${thresholds.void_days} días.`;
+        return `${who(alert.staff_user_id)} anuló ${alert.metric} cobros en ${alert.window_days ?? thresholds.void_days} días.`;
       case 'big_discount':
         return (
           <>
@@ -122,44 +117,48 @@ export default async function CashAlertsPage({ params }: { params: Promise<{ slu
       <div className="grid gap-2">
         {heading}
         <p className="text-sm text-muted-foreground">
-          Son patrones para revisar, no acusaciones: puede haber una buena razón. Hablalo con tu equipo. Las alertas
-          no bloquean nada.
+          Son patrones para revisar, no acusaciones: puede haber una buena razón. Hablalo con tu equipo. Las alertas no
+          bloquean nada.
         </p>
       </div>
 
-      <section className="grid gap-2" aria-labelledby="alertas-lista">
-        <h2 id="alertas-lista" className="text-base font-semibold">
-          Últimos 90 días
-        </h2>
-        {alertsRes.error ? (
-          <p role="alert" className="text-sm text-destructive">
-            No pudimos traer las alertas. Recargá la página para probar de nuevo.
-          </p>
-        ) : alerts.length === 0 ? (
-          <p className="inline-flex items-center gap-2 text-sm text-success">
-            <CheckCircle2 aria-hidden className="size-4" />
-            No hay nada para revisar.
-          </p>
-        ) : (
-          <ul className="grid gap-2 text-sm">
-            {alerts.map((alert) => (
-              <li key={alert.id} className="flex gap-3 rounded-lg border p-3">
-                <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />
-                <span className="grid gap-1">
-                  <span>{text(alert)}</span>
-                  <span className="text-xs text-muted-foreground">{formatDateTime(alert.created_at)}</span>
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      {(enabled || alertsRes.error || alerts.length > 0) && (
+        <section className="grid gap-2" aria-labelledby="alertas-lista">
+          <h2 id="alertas-lista" className="text-base font-semibold">
+            Últimos 90 días
+          </h2>
+          {alertsRes.error ? (
+            <p role="alert" className="text-sm text-destructive">
+              No pudimos traer las alertas. Recargá la página para probar de nuevo.
+            </p>
+          ) : alerts.length === 0 ? (
+            <p className="inline-flex items-center gap-2 text-sm text-success">
+              <CheckCircle2 aria-hidden className="size-4" />
+              No hay nada para revisar.
+            </p>
+          ) : (
+            <ul className="grid gap-2 text-sm">
+              {alerts.map((alert) => (
+                <li key={alert.id} className="flex gap-3 rounded-lg border p-3">
+                  <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />
+                  <span className="grid gap-1">
+                    <span>{text(alert)}</span>
+                    <span className="text-xs text-muted-foreground">{formatDateTime(alert.created_at)}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
 
       <section className="grid gap-3" aria-labelledby="alertas-umbrales">
         <h2 id="alertas-umbrales" className="text-base font-semibold">
           Umbrales
         </h2>
-        {settings.error ? (
+        {!enabled ? (
+          <PlanGate plan={plan} feature="cash_alerts" slug={slug} isOwner />
+        ) : settings.error ? (
           <p role="alert" className="text-sm text-destructive">
             No pudimos traer los umbrales. Recargá la página para probar de nuevo.
           </p>

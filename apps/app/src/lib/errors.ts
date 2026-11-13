@@ -37,6 +37,9 @@ export const ERROR_MESSAGES: Record<string, string> = {
   HAS_ACTIVE_MEMBERSHIP: 'El socio tiene planes activos. Dalos de baja antes de archivarlo.',
   LAST_OWNER: 'El gimnasio tiene que tener al menos un dueño.',
   STAFF_LIMIT_REACHED: 'Llegaste al límite de personas del equipo de tu plan. Elegí un plan más grande para sumar más.',
+  // Lo ve quien acepta la invitación, no el dueño.
+  STAFF_INVITE_OVER_LIMIT:
+    'El equipo de este gimnasio ya está completo para su plan actual. Pedile al dueño que revise el plan en GymBrOS.',
   EXPORT_LIMIT_REACHED:
     'Llegaste al límite de exportaciones de hoy de tu plan. Mañana podés exportar de nuevo, o elegí un plan más grande.',
   BRANCH_LIMIT_REACHED: 'Llegaste al límite de sedes de tu plan.',

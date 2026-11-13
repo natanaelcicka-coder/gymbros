@@ -27,14 +27,8 @@ export default async function OwnerReportPage({ params }: { params: Promise<{ sl
       <h1 className="text-2xl font-semibold">Informe al dueño</h1>
     </div>
   );
-  if (!canUse(plan, 'owner_report')) {
-    return (
-      <div className="grid gap-4">
-        {heading}
-        <PlanGate plan={plan} feature="owner_report" slug={slug} isOwner />
-      </div>
-    );
-  }
+  // Sin la función (bajó de Max) se sigue viendo lo que ya salió: solo se bloquea la configuración.
+  const enabled = canUse(plan, 'owner_report');
 
   const supabase = await createClient();
   // Sin figures: esta pantalla solo lista que se envió.
@@ -66,33 +60,44 @@ export default async function OwnerReportPage({ params }: { params: Promise<{ sl
         </p>
       ) : (
         <>
-          <FrequencyForm gymId={gym.gym_id} frequency={settings.data?.frequency ?? 'weekly'} />
-          <SubscriptionForm gymId={gym.gym_id} enabled={!optout.data} />
+          {enabled ? (
+            <>
+              <FrequencyForm gymId={gym.gym_id} frequency={settings.data?.frequency ?? 'weekly'} />
+              <SubscriptionForm gymId={gym.gym_id} enabled={!optout.data} />
+            </>
+          ) : (
+            <PlanGate plan={plan} feature="owner_report" slug={slug} isOwner />
+          )}
 
-          <section className="grid gap-2" aria-labelledby="informe-enviados">
-            <h2 id="informe-enviados" className="text-base font-semibold">
-              Últimos informes
-            </h2>
-            {(runs.data ?? []).length === 0 ? (
-              <p className="text-sm text-muted-foreground">Todavía no salió ningún informe.</p>
-            ) : (
-              <ul className="grid gap-2 text-sm">
-                {(runs.data ?? []).map((run) => (
-                  <li key={run.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3">
-                    <span>
-                      {run.frequency === 'monthly' ? 'Mensual' : 'Semanal'}, del {formatDate(run.period_start)} al{' '}
-                      {formatDate(run.period_end)}
-                      <span className="block text-xs text-muted-foreground">{formatDateTime(run.created_at)}</span>
-                    </span>
-                    <span className="inline-flex items-center gap-1 text-success">
-                      <Check aria-hidden className="size-4" />
-                      Enviado
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
+          {(enabled || (runs.data ?? []).length > 0) && (
+            <section className="grid gap-2" aria-labelledby="informe-enviados">
+              <h2 id="informe-enviados" className="text-base font-semibold">
+                Últimos informes
+              </h2>
+              {(runs.data ?? []).length === 0 ? (
+                <p className="text-sm text-muted-foreground">Todavía no salió ningún informe.</p>
+              ) : (
+                <ul className="grid gap-2 text-sm">
+                  {(runs.data ?? []).map((run) => (
+                    <li
+                      key={run.id}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3"
+                    >
+                      <span>
+                        {run.frequency === 'monthly' ? 'Mensual' : 'Semanal'}, del {formatDate(run.period_start)} al{' '}
+                        {formatDate(run.period_end)}
+                        <span className="block text-xs text-muted-foreground">{formatDateTime(run.created_at)}</span>
+                      </span>
+                      <span className="inline-flex items-center gap-1 text-success">
+                        <Check aria-hidden className="size-4" />
+                        Enviado
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          )}
         </>
       )}
     </div>
