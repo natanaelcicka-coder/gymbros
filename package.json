@@ -15,7 +15,7 @@
     "db:start": "supabase start",
     "db:reset": "supabase db reset",
     "db:test": "supabase test db",
-    "db:types": "supabase gen types typescript --local > packages/db/src/database.types.ts",
+    "db:types": "node tools/db/gen-types.mjs",
     "db:types:local": "node tools/db/gen-types.mjs",
     "db:check": "node tools/db/check.mjs",
     "db:carga": "node tools/db/seed-carga.mjs",

@@ -1,6 +1,5 @@
 // Tipos generados desde la base. NO editar a mano:
-//   pnpm db:types        (Supabase local; requiere Docker)
-//   pnpm db:types:local  (PGlite, sin Docker; verifica las migraciones y genera lo mismo)
+//   pnpm db:types  (aplica las migraciones en PGlite, sin Docker; es lo mismo que verifica el CI)
 export type { Database, Json } from './database.types';
 
 import type { Database } from './database.types';

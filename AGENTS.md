@@ -102,7 +102,7 @@ Una tarea está terminada cuando **todo** esto es cierto:
 - [ ] Cumple los criterios de aceptación de la tarea en `04_PLAN_DE_TAREAS.md`.
 - [ ] `pnpm lint`, `pnpm typecheck` y `pnpm test` pasan.
 - [ ] Si tocó la base: `supabase db reset` aplica todo desde cero y `supabase test db` pasa, incluidos los tests de acceso cruzado.
-- [ ] Si tocó la base: `pnpm db:types` regeneró los tipos y quedaron commiteados.
+- [ ] Si tocó la base: `pnpm db:types` (PGlite, el mismo generador que verifica el CI) regeneró los tipos y quedaron commiteados.
 - [ ] Si tocó una pantalla: probada en 375 px (celular) y en 1280 px; navegable con teclado; sin errores en la consola.
 - [ ] No hay datos personales en logs nuevos.
 - [ ] El reporte final dice qué se salteó o no se verificó.
