@@ -1,4 +1,5 @@
 export * from './schemas/auth';
+export * from './schemas/cash-alerts';
 export * from './schemas/gym';
 export * from './schemas/profile';
 export * from './schemas/owner-report';

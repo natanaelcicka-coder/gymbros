@@ -59,6 +59,14 @@ describe('plantillas de avisos', () => {
     );
   });
 
+  it('cash_alert.v1: solo el gimnasio, sin nombres', () => {
+    const msg = renderEmail('cash_alert.v1', { gym_name: 'Gimnasio Norte', slug: 'gimnasio-norte', staff: 'Ana' });
+    expect(msg.subject).toBe('Hay un patrón para revisar');
+    expect(msg.text).toBe('Hay un patrón para revisar en la caja de Gimnasio Norte.');
+    expect(msg.html).toContain('/panel/gimnasio-norte/alertas');
+    expect(msg.html).not.toContain('Ana');
+  });
+
   it('falla con una plantilla desconocida', () => {
     expect(() => renderEmail('no_existe.v9', {})).toThrow();
   });

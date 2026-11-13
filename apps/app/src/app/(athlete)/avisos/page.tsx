@@ -7,7 +7,13 @@ import { markAllRead } from '@/server/actions/notifications';
 
 export const metadata: Metadata = { title: 'Avisos' };
 
-type Row = { id: string; template: string; payload: { gym_name?: string }; read_at: string | null; created_at: string };
+type Row = {
+  id: string;
+  template: string;
+  payload: { gym_name?: string; slug?: unknown };
+  read_at: string | null;
+  created_at: string;
+};
 
 const TITLES: Record<string, string> = {
   'invoice_due_soon.v1': 'Tu cuota está por vencer',
@@ -24,6 +30,7 @@ const TITLES: Record<string, string> = {
   'trial_ending.v1': 'Tu prueba termina pronto',
   'trial_ended.v1': 'Terminó tu prueba',
   'plan_over_limit.v1': 'Te pasaste del límite de socios',
+  'cash_alert.v1': 'Hay un patrón para revisar',
 };
 
 export default async function NotificationsPage() {
@@ -65,6 +72,12 @@ export default async function NotificationsPage() {
             <li key={row.id} className={`grid gap-1 rounded-lg border p-3 ${row.read_at ? '' : 'bg-accent'}`}>
               <span className="font-medium">{TITLES[row.template] ?? 'Aviso'}</span>
               {row.payload?.gym_name && <span className="text-muted-foreground">{row.payload.gym_name}</span>}
+              {/* La ruta igual exige ser dueño. */}
+              {row.template === 'cash_alert.v1' && typeof row.payload?.slug === 'string' && (
+                <Link className="w-fit underline underline-offset-4" href={`/panel/${row.payload.slug}/alertas`}>
+                  Ver alertas
+                </Link>
+              )}
               <span className="text-xs text-muted-foreground">
                 {formatDateTime(row.created_at)}
                 {row.read_at ? '' : ' · sin leer'}

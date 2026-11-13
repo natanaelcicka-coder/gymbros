@@ -136,6 +136,17 @@ const templates: Record<string, (p: Payload) => EmailMessage> = {
       }),
     };
   },
+  // Alertas de caja: sale solo en la app y el celular (el push dice "Tenés un aviso nuevo"); la plantilla existe
+  // por si algún día va por email. Sin nombres del staff ni de socios: eso se ve en el panel.
+  'cash_alert.v1': (p) => {
+    const path = typeof p.slug === 'string' && p.slug ? `/panel/${p.slug}/alertas` : '/panel';
+    const lines = [`Hay un patrón para revisar en la caja de ${p.gym_name}.`];
+    return {
+      subject: 'Hay un patrón para revisar',
+      text: lines.join('\n'),
+      html: layout('Hay un patrón para revisar', lines, { label: 'Ver alertas', path }),
+    };
+  },
   'gym_status_changed.v1': (p) => {
     const status = p.status === 'suspended' ? 'suspendido' : p.status === 'active' ? 'activo' : 'cerrado';
     const lines = [`El estado de tu gimnasio en GymBrOS cambió a: ${status}.`, 'Si tenés dudas, respondé este email.'];

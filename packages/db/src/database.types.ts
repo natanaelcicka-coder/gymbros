@@ -84,6 +84,39 @@ export type Database = {
         };
         Relationships: [];
       };
+      cash_alerts: {
+        Row: {
+        id: string;
+        gym_id: string;
+        kind: string;
+        staff_user_id: string | null;
+        source_id: string;
+        metric: number;
+        threshold: number;
+        created_at: string;
+        };
+        Insert: {
+        id?: string;
+        gym_id?: string;
+        kind?: string;
+        staff_user_id?: string | null;
+        source_id?: string;
+        metric?: number;
+        threshold?: number;
+        created_at?: string;
+        };
+        Update: {
+        id?: string;
+        gym_id?: string;
+        kind?: string;
+        staff_user_id?: string | null;
+        source_id?: string;
+        metric?: number;
+        threshold?: number;
+        created_at?: string;
+        };
+        Relationships: [];
+      };
       checkin_tokens: {
         Row: {
         id: string;
@@ -171,6 +204,36 @@ export type Database = {
         address?: string | null;
         active?: boolean;
         created_at?: string;
+        };
+        Relationships: [];
+      };
+      gym_cash_alert_settings: {
+        Row: {
+        gym_id: string;
+        void_count: number;
+        void_days: number;
+        discount_percent: number;
+        late_days: number;
+        updated_by: string | null;
+        updated_at: string;
+        };
+        Insert: {
+        gym_id?: string;
+        void_count?: number;
+        void_days?: number;
+        discount_percent?: number;
+        late_days?: number;
+        updated_by?: string | null;
+        updated_at?: string;
+        };
+        Update: {
+        gym_id?: string;
+        void_count?: number;
+        void_days?: number;
+        discount_percent?: number;
+        late_days?: number;
+        updated_by?: string | null;
+        updated_at?: string;
         };
         Relationships: [];
       };
@@ -2607,6 +2670,16 @@ export type Database = {
       search_gyms: {
         Args: {
           p_query: string;
+        };
+        Returns: Json;
+      };
+      set_cash_alert_settings: {
+        Args: {
+          p_gym_id: string;
+          p_void_count: number;
+          p_void_days: number;
+          p_discount_percent: number;
+          p_late_days: number;
         };
         Returns: Json;
       };

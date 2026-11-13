@@ -42,6 +42,7 @@ const NAV: { href: string; label: string; roles: string[]; feature?: string }[] 
   { href: '/checkin', label: 'Check-in', roles: ['owner', 'reception'] },
   { href: '/equipo', label: 'Equipo', roles: ['owner'] },
   { href: '/configuracion', label: 'Configuración', roles: ['owner'] },
+  { href: '/alertas', label: 'Alertas', roles: ['owner'], feature: 'cash_alerts' },
   { href: '/que-construimos', label: 'Qué construimos', roles: ['owner'], feature: 'roadmap_votes' },
 ];
 

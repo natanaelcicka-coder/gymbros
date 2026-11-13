@@ -3,22 +3,22 @@
 begin;
 select plan(53);
 
--- 1. La matriz: 4 planes × 9 funciones (early_access y roadmap_votes desde P2, owner_report desde P3; solo Max).
+-- 1. La matriz: 4 planes × 10 funciones (early_access y roadmap_votes desde P2, owner_report desde P3, cash_alerts desde P4; solo Max).
 select results_eq(
   $$ select plan_code, feature, enabled from public.saas_plan_features order by plan_code, feature $$,
   $$ values
-       ('estandar'::text, 'csv_export'::text, true), ('estandar', 'custom_branding', true),
+       ('estandar'::text, 'cash_alerts'::text, false), ('estandar', 'csv_export', true), ('estandar', 'custom_branding', true),
        ('estandar', 'early_access', false),
        ('estandar', 'medical_clearance', true), ('estandar', 'member_import', true),
        ('estandar', 'multi_branch', false), ('estandar', 'owner_report', false), ('estandar', 'roadmap_votes', false),
        ('estandar', 'scheduled_price_increases', true),
-       ('free', 'csv_export', false), ('free', 'custom_branding', false), ('free', 'early_access', false),
+       ('free', 'cash_alerts', false), ('free', 'csv_export', false), ('free', 'custom_branding', false), ('free', 'early_access', false),
        ('free', 'medical_clearance', false), ('free', 'member_import', false),
        ('free', 'multi_branch', false), ('free', 'owner_report', false), ('free', 'roadmap_votes', false), ('free', 'scheduled_price_increases', false),
-       ('max', 'csv_export', true), ('max', 'custom_branding', true), ('max', 'early_access', true),
+       ('max', 'cash_alerts', true), ('max', 'csv_export', true), ('max', 'custom_branding', true), ('max', 'early_access', true),
        ('max', 'medical_clearance', true), ('max', 'member_import', true),
        ('max', 'multi_branch', true), ('max', 'owner_report', true), ('max', 'roadmap_votes', true), ('max', 'scheduled_price_increases', true),
-       ('plus', 'csv_export', true), ('plus', 'custom_branding', true), ('plus', 'early_access', false),
+       ('plus', 'cash_alerts', false), ('plus', 'csv_export', true), ('plus', 'custom_branding', true), ('plus', 'early_access', false),
        ('plus', 'medical_clearance', true), ('plus', 'member_import', true),
        ('plus', 'multi_branch', false), ('plus', 'owner_report', false), ('plus', 'roadmap_votes', false), ('plus', 'scheduled_price_increases', true) $$,
   'la matriz de funciones es la aceptada');
