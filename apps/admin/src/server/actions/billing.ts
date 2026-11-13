@@ -60,7 +60,7 @@ export async function invoiceAction(_prev: BillingState, formData: FormData): Pr
       invoiceId: z.uuid(),
       monto: z.string().optional(),
       medio: z.string().optional(),
-      fecha: z.string().optional(),
+      fecha: z.iso.date().or(z.literal('')).optional(),
       referencia: z.string().optional(),
       motivo: z.string().optional(),
       cae: z.string().optional(),
@@ -87,7 +87,10 @@ export async function invoiceAction(_prev: BillingState, formData: FormData): Pr
       p_invoice_id: invoiceId,
       p_amount: amount as unknown as number,
       p_method: parsed.data.medio,
-      p_paid_at: (parsed.data.fecha || gymToday()) as unknown as string,
+      // Mediodía de Argentina y nunca después de ahora (como el cobro de la app): la fecha sola es 00:00 UTC = 21:00 del día anterior.
+      p_paid_at: new Date(
+        Math.min(Date.parse(`${parsed.data.fecha || gymToday()}T12:00:00-03:00`), Date.now()),
+      ).toISOString(),
       p_reference: (parsed.data.referencia || null) as unknown as string,
       p_idempotency_key: parsed.data.clave,
     });

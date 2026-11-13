@@ -38,13 +38,25 @@ export function PlatformStaffForm() {
       </label>
       <div className="grid gap-1 rounded-2xl bg-muted px-3.5 py-3">
         <label className="flex items-center gap-2 text-sm font-semibold">
-          <input type="checkbox" name="active" defaultChecked className="size-4 accent-[#0b0b0b]" />
+          <input type="checkbox" name="active" defaultChecked className="size-4 accent-primary" />
           Activo
         </label>
         <p className="pl-6 text-xs text-muted-foreground">
           Destildalo para quitarle el acceso sin borrarla de la lista.
         </p>
       </div>
+      <label className="grid gap-1.5 text-sm font-semibold">
+        Código de tu app
+        <Input
+          name="codigo"
+          required
+          inputMode="numeric"
+          pattern="\d{6}"
+          maxLength={6}
+          autoComplete="one-time-code"
+          className="h-10 w-36 rounded-xl bg-card font-semibold tracking-[0.3em] tabular-nums"
+        />
+      </label>
       {state.error && <Notice tone="danger">{state.error}</Notice>}
       {state.ok && (
         <p role="status" className="flex items-center gap-1.5 text-sm font-semibold">

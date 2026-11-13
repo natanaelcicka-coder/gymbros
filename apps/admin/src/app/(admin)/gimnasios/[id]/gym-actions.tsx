@@ -11,6 +11,17 @@ const field =
   'h-10 w-full rounded-xl border bg-background px-3 text-sm outline-none transition-shadow focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring';
 const labelText = 'text-sm font-semibold';
 
+type Tipo = 'plan' | 'prueba' | 'precio' | 'estado' | 'beta';
+
+// Los mismos roles que exige cada RPC admin_*: nadie completa (y gasta un código en) algo que la base rechaza.
+const ROLES: Record<Tipo, string[]> = {
+  plan: ['superadmin', 'finance'],
+  prueba: ['superadmin', 'finance', 'support'],
+  precio: ['superadmin', 'finance'],
+  beta: ['superadmin', 'support'],
+  estado: ['superadmin', 'support'],
+};
+
 function Form({
   tipo,
   gymId,
@@ -20,7 +31,7 @@ function Form({
   danger = false,
   children,
 }: {
-  tipo: 'plan' | 'prueba' | 'precio' | 'estado' | 'beta';
+  tipo: Tipo;
   gymId: string;
   label: string;
   title: string;
@@ -88,9 +99,10 @@ function Form({
   );
 }
 
-/** Acciones de T41. Cada una pide motivo y un código TOTP nuevo. */
+/** Acciones de T41. Cada una pide motivo y un código TOTP nuevo; cada rol ve solo las que puede usar. */
 export function GymActions({
   gymId,
+  role,
   plans,
   planCode,
   status,
@@ -98,35 +110,39 @@ export function GymActions({
   earlyAccess,
 }: {
   gymId: string;
+  role: string;
   plans: { code: string; name: string }[];
   planCode: string;
   status: string;
   trialing: boolean;
   earlyAccess: boolean;
 }) {
+  const can = (tipo: Tipo) => ROLES[tipo].includes(role);
   return (
     <div className="grid gap-4 md:grid-cols-2">
-      <Form
-        tipo="plan"
-        gymId={gymId}
-        label="Cambiar plan"
-        title="Plan"
-        hint="Cambia el plan que le cobramos y su límite de socios."
-      >
-        <label className="grid gap-1.5">
-          <span className={labelText}>Plan</span>
-          <select name="plan" required defaultValue={planCode} className={field}>
-            {plans.map((plan) => (
-              <option key={plan.code} value={plan.code}>
-                {plan.name}
-              </option>
-            ))}
-          </select>
-        </label>
-      </Form>
+      {can('plan') && (
+        <Form
+          tipo="plan"
+          gymId={gymId}
+          label="Cambiar plan"
+          title="Plan"
+          hint="Cambia el plan que le cobramos y su límite de socios."
+        >
+          <label className="grid gap-1.5">
+            <span className={labelText}>Plan</span>
+            <select name="plan" required defaultValue={planCode} className={field}>
+              {plans.map((plan) => (
+                <option key={plan.code} value={plan.code}>
+                  {plan.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        </Form>
+      )}
 
       {/* La base solo extiende pruebas en curso (NOT_IN_TRIAL). */}
-      {trialing && (
+      {trialing && can('prueba') && (
         <Form
           tipo="prueba"
           gymId={gymId}
@@ -141,21 +157,23 @@ export function GymActions({
         </Form>
       )}
 
-      <Form
-        tipo="precio"
-        gymId={gymId}
-        label="Guardar precio especial"
-        title="Precio especial"
-        hint="Reemplaza el precio del plan para este gimnasio."
-      >
-        <label className="grid gap-1.5">
-          <span className={labelText}>Precio por mes (vacío = quitarlo)</span>
-          <input name="precio" inputMode="decimal" className={field} />
-        </label>
-      </Form>
+      {can('precio') && (
+        <Form
+          tipo="precio"
+          gymId={gymId}
+          label="Guardar precio especial"
+          title="Precio especial"
+          hint="Reemplaza el precio del plan para este gimnasio."
+        >
+          <label className="grid gap-1.5">
+            <span className={labelText}>Precio por mes (vacío = quitarlo)</span>
+            <input name="precio" inputMode="decimal" className={field} />
+          </label>
+        </Form>
+      )}
 
       {/* El grupo beta solo vale en Max (la base lo guarda igual si baja de plan). */}
-      {planCode === 'max' && (
+      {planCode === 'max' && can('beta') && (
         <Form
           tipo="beta"
           gymId={gymId}
@@ -170,23 +188,25 @@ export function GymActions({
         </Form>
       )}
 
-      <Form
-        tipo="estado"
-        gymId={gymId}
-        label="Cambiar estado"
-        title="Estado del gimnasio"
-        hint="Suspendido o cerrado, el gimnasio deja de poder cargar datos."
-        danger
-      >
-        <label className="grid gap-1.5">
-          <span className={labelText}>Estado</span>
-          <select name="estado" defaultValue={status} className={field}>
-            <option value="active">Activo</option>
-            <option value="suspended">Suspendido</option>
-            <option value="closed">Cerrado</option>
-          </select>
-        </label>
-      </Form>
+      {can('estado') && (
+        <Form
+          tipo="estado"
+          gymId={gymId}
+          label="Cambiar estado"
+          title="Estado del gimnasio"
+          hint="Suspendido o cerrado, el gimnasio deja de poder cargar datos."
+          danger
+        >
+          <label className="grid gap-1.5">
+            <span className={labelText}>Estado</span>
+            <select name="estado" defaultValue={status} className={field}>
+              <option value="active">Activo</option>
+              <option value="suspended">Suspendido</option>
+              <option value="closed">Cerrado</option>
+            </select>
+          </label>
+        </Form>
+      )}
     </div>
   );
 }

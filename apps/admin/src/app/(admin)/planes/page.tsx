@@ -40,7 +40,8 @@ export default async function PlansPage() {
       .order('sort_order'),
     supabase.from('saas_plan_features').select('plan_code, feature, enabled'),
     supabase.from('saas_features').select('code, label, beta').order('sort_order'),
-    landingInSync(supabase),
+    // Solo superadmin puede leer la landing publicada: para el resto el aviso sería una falsa alarma.
+    platformRole === 'superadmin' ? landingInSync(supabase) : null,
   ]);
 
   const plans = (plansResult.data as Plan[] | null) ?? [];

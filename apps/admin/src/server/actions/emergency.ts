@@ -2,8 +2,10 @@
 
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
+import { toUserError } from '@/lib/errors';
 import { createClient } from '@/lib/supabase/server';
 import { revealPhone } from '@/server/privileged/break-glass';
+import { reauthenticate, totpCode } from '@/server/reauth';
 
 export type GrantState = { error?: string; ok?: string; phone?: string };
 
@@ -17,15 +19,19 @@ export async function openGrantAction(_prev: GrantState, formData: FormData): Pr
     .object({
       gymId: z.uuid().optional(),
       email: z.string().optional(),
-      scope: z.enum(['contact', 'gym_detail']),
       minutes: z.coerce.number().int().min(1).max(60),
       reason: z.string().trim().min(10, 'El motivo necesita al menos 10 caracteres.').max(500),
+      codigo: totpCode,
     })
     .safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? 'Revisá los datos.' };
   if (!parsed.data.gymId && !parsed.data.email) return { error: 'Elegí un gimnasio o un email.' };
 
   const supabase = await createClient();
+  // Abre teléfonos de socios: pide un código nuevo aunque la sesión ya sea aal2.
+  const codeError = await reauthenticate(supabase, parsed.data.codigo);
+  if (codeError) return { error: codeError };
+
   let targetUserId: string | null = null;
   if (parsed.data.email) {
     targetUserId = await userIdByEmail(supabase, parsed.data.email);
@@ -35,7 +41,8 @@ export async function openGrantAction(_prev: GrantState, formData: FormData): Pr
   const { error } = await supabase.rpc('admin_open_access_grant', {
     p_gym_id: (parsed.data.gymId || null) as unknown as string,
     p_target_user_id: targetUserId as unknown as string,
-    p_data_scope: parsed.data.scope,
+    // Solo "contact": nada lee un acceso "gym_detail" y abrirlo igual les avisaba a los dueños.
+    p_data_scope: 'contact',
     p_reason: parsed.data.reason,
     p_minutes: parsed.data.minutes,
   });
@@ -72,8 +79,13 @@ export async function revealPhoneAction(_prev: GrantState, formData: FormData): 
     p_grant_id: parsed.data.grantId,
     p_user_id: userId,
   });
-  if (error) return { error: 'Sin un acceso vigente de alcance "contacto" no se puede ver el teléfono.' };
-  if (!data) return { error: 'Ese usuario no tiene teléfono cargado.' };
+  if (error)
+    return {
+      error: toUserError(error, 'No pudimos buscar el teléfono.', {
+        FORBIDDEN: 'Sin un acceso vigente de alcance "contacto" no se puede ver el teléfono.',
+        NOT_FOUND: 'Ese usuario no tiene teléfono cargado.',
+      }),
+    };
 
   try {
     return { phone: revealPhone(data as string) };

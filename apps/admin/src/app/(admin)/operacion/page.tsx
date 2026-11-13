@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { formatDateTime } from '@gymbros/core';
 import { TableBody, TableCell, TableHead, TableHeader, TableRow, cn } from '@gymbros/ui';
 import { ActionLink, EmptyState, Notice, PageHeader, StatTile, StatusPill, TableCard } from '@/components/admin-ui';
-import { ClockIcon } from '@/components/status-icons';
+import { ClockIcon, ShieldIcon } from '@/components/status-icons';
 import { SCHEDULED_JOBS } from '@/lib/system-status';
 import { requirePlatformStaff } from '@/server/guard';
 
@@ -31,7 +31,20 @@ type DeliveryStats = {
 const JOB_LABEL = new Map(SCHEDULED_JOBS.map((j) => [j.job, j.label]));
 
 export default async function OperationsPage() {
-  const { supabase } = await requirePlatformStaff();
+  const { supabase, platformRole } = await requirePlatformStaff();
+
+  // admin_job_runs y admin_delivery_stats son solo para superadmin y soporte (mismo corte que /estado).
+  if (platformRole !== 'superadmin' && platformRole !== 'support') {
+    return (
+      <div className="grid gap-6">
+        <PageHeader eyebrow="Sistema" title="Operación" />
+        <EmptyState icon={<ShieldIcon />} title="La operación la ven superadmin y soporte.">
+          Si necesitás saber si algo anda mal, preguntale a alguien del equipo con uno de esos roles.
+        </EmptyState>
+      </div>
+    );
+  }
+
   const [runsResult, statsResult] = await Promise.all([
     supabase.rpc('admin_job_runs', { p_limit: 50 }),
     supabase.rpc('admin_delivery_stats'),
