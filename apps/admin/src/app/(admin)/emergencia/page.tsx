@@ -40,7 +40,7 @@ export default async function EmergencyPage() {
         aria-label="Antes de abrir un acceso"
         className="flex flex-col gap-4 rounded-3xl border-2 border-destructive/50 bg-card p-5 sm:flex-row sm:items-start"
       >
-        <span className="grid size-11 shrink-0 place-items-center rounded-full bg-destructive text-white">
+        <span className="grid size-11 shrink-0 place-items-center rounded-full bg-destructive text-destructive-foreground">
           <ShieldIcon className="size-6" />
         </span>
         <div className="grid gap-1 text-sm">
@@ -77,6 +77,8 @@ export default async function EmergencyPage() {
 
             <Panel
               title="Accesos vigentes"
+              // En el celular, si hay accesos abiertos van antes del formulario: lo urgente es cerrarlos.
+              className={grants.length > 0 ? 'order-first lg:order-none' : undefined}
               actions={
                 grants.length > 0 && (
                   <span className="rounded-full bg-foreground px-2.5 py-0.5 text-xs font-bold text-brand tabular-nums">

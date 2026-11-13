@@ -10,3 +10,5 @@ export { safeNextPath } from './url';
 export { slugify } from './slug';
 export * from './format';
 export * from './landing';
+export { activeTab, type NavMatch } from './nav';
+export { parseTheme, themeColorFor, themeSchema, THEME_COOKIE, type Theme } from './theme';

@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
-import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@gymbros/ui';
+import Link from 'next/link';
+import { cn, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@gymbros/ui';
 import { ActionLink, EmptyState, Notice, PageHeader, SearchBar, TableCard } from '@/components/admin-ui';
 import { AlertIcon, BuildingIcon, SearchIcon } from '@/components/status-icons';
 import { requirePlatformStaff } from '@/server/guard';
@@ -20,6 +21,27 @@ type Row = {
 };
 
 const PAGE = 50;
+
+/** Socios activos contra el límite: lo usan la tabla (escritorio) y las tarjetas (celular). */
+function Members({ row, className, end = false }: { row: Row; className?: string; end?: boolean }) {
+  const limit = row.max_active_members;
+  const near = limit ? row.active_members / limit >= 0.9 : false;
+  return (
+    <div className={cn('grid gap-1.5', className)}>
+      <span className={cn('flex items-center gap-1', end && 'justify-end')}>
+        {near && (
+          <>
+            <AlertIcon className="size-3.5 text-warning" />
+            <span className="sr-only">Al 90% del límite o más:</span>
+          </>
+        )}
+        <span className="font-bold">{row.active_members}</span>
+        <span className="text-muted-foreground">{limit ? `de ${limit}` : 'sin límite'}</span>
+      </span>
+      <MembersMeter active={row.active_members} limit={limit} />
+    </div>
+  );
+}
 
 export default async function GymsPage({ searchParams }: { searchParams: Promise<{ q?: string; p?: string }> }) {
   const { q = '', p = '' } = await searchParams;
@@ -92,23 +114,52 @@ export default async function GymsPage({ searchParams }: { searchParams: Promise
           </EmptyState>
         ))
       ) : (
-        <TableCard
-          title={q ? `Resultados para “${q}”` : 'Todos los gimnasios'}
-          description={`${rows.length} en esta página${page > 0 ? ` (página ${page + 1})` : ''}.`}
-        >
-          <TableHeader>
-            <TableRow>
-              <TableHead>Gimnasio</TableHead>
-              <TableHead>Estado</TableHead>
-              <TableHead>Plan</TableHead>
-              <TableHead className="text-right">Socios activos</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rows.map((row) => {
-              const limit = row.max_active_members;
-              const near = limit ? row.active_members / limit >= 0.9 : false;
-              return (
+        <>
+          {/* Celular: tarjetas enteras tocables (el link del nombre se estira a toda la tarjeta). */}
+          <ul aria-label={q ? `Resultados para “${q}”` : 'Todos los gimnasios'} className="grid gap-3 md:hidden">
+            {rows.map((row) => (
+              <li
+                key={row.gym_id}
+                className="relative grid min-h-16 gap-3 rounded-2xl border bg-card p-4 transition-colors focus-within:ring-2 focus-within:ring-ring hover:bg-muted"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="grid min-w-0 gap-0.5">
+                    <Link
+                      href={`/gimnasios/${row.gym_id}`}
+                      className="break-words font-bold after:absolute after:inset-0 after:rounded-2xl focus-visible:outline-none"
+                    >
+                      {row.name}
+                    </Link>
+                    {row.slug && <span className="text-xs text-muted-foreground">@{row.slug}</span>}
+                  </div>
+                  <GymStatusPill status={row.status} />
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <PlanChip>{planName.get(row.plan_code) ?? row.plan_code}</PlanChip>
+                  <SubscriptionPill status={row.saas_status} />
+                </div>
+                <div className="grid gap-1 text-sm tabular-nums">
+                  <span className="text-xs text-muted-foreground">Socios activos</span>
+                  <Members row={row} />
+                </div>
+              </li>
+            ))}
+          </ul>
+          <TableCard
+            className="hidden md:grid"
+            title={q ? `Resultados para “${q}”` : 'Todos los gimnasios'}
+            description={`${rows.length} en esta página${page > 0 ? ` (página ${page + 1})` : ''}.`}
+          >
+            <TableHeader>
+              <TableRow>
+                <TableHead>Gimnasio</TableHead>
+                <TableHead>Estado</TableHead>
+                <TableHead>Plan</TableHead>
+                <TableHead className="text-right">Socios activos</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {rows.map((row) => (
                 <TableRow key={row.gym_id}>
                   <TableCell>
                     <GymCell id={row.gym_id} name={row.name} slug={row.slug} />
@@ -123,25 +174,13 @@ export default async function GymsPage({ searchParams }: { searchParams: Promise
                     </div>
                   </TableCell>
                   <TableCell className="text-right tabular-nums">
-                    <div className="ml-auto grid w-32 gap-1.5">
-                      <span className="flex items-center justify-end gap-1">
-                        {near && (
-                          <>
-                            <AlertIcon className="size-3.5 text-warning" />
-                            <span className="sr-only">Al 90% del límite o más:</span>
-                          </>
-                        )}
-                        <span className="font-bold">{row.active_members}</span>
-                        <span className="text-muted-foreground">{limit ? `de ${limit}` : 'sin límite'}</span>
-                      </span>
-                      <MembersMeter active={row.active_members} limit={limit} />
-                    </div>
+                    <Members row={row} end className="ml-auto w-32" />
                   </TableCell>
                 </TableRow>
-              );
-            })}
-          </TableBody>
-        </TableCard>
+              ))}
+            </TableBody>
+          </TableCard>
+        </>
       )}
 
       {(page > 0 || rows.length === PAGE) && (

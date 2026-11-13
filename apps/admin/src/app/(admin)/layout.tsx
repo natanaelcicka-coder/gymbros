@@ -1,5 +1,8 @@
 import Link from 'next/link';
 import { AdminNav } from '@/components/admin-nav';
+import { ALL, GROUPS, isTab } from '@/components/admin-nav-items';
+import { AdminTabBar } from '@/components/admin-tab-bar';
+import { MenuIcon } from '@/components/status-icons';
 import { requirePlatformStaff } from '@/server/guard';
 
 const ROLE_LABEL: Record<string, string> = {
@@ -14,8 +17,18 @@ const ROLE_LABEL: Record<string, string> = {
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const { platformRole } = await requirePlatformStaff();
 
+  // Pestañas del celular, filtradas por rol en el servidor; el resto del menú vive en "Más".
+  const tabs = [
+    ...GROUPS.flatMap((group) => group.items)
+      .filter((item) => isTab(item, platformRole))
+      // La pestaña propia del rol (Estado o Facturación) va última, antes de "Más" (08 §5.2).
+      .sort((a, b) => Number(a.tab !== ALL) - Number(b.tab !== ALL))
+      .map(({ href, label, icon: Icon }) => ({ href, label, icon: <Icon className="size-5" /> })),
+    { href: '/mas', label: 'Más', icon: <MenuIcon className="size-5" />, rest: true },
+  ];
+
   return (
-    <div className="flex min-h-screen flex-col md:flex-row">
+    <div className="flex min-h-dvh flex-col md:flex-row">
       <a
         href="#contenido"
         className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded-md focus:bg-background focus:px-3 focus:py-2 focus:text-sm focus:shadow"
@@ -23,33 +36,29 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         Saltar al contenido
       </a>
 
-      {/* Barra negra con la marca, la misma del panel de los gimnasios */}
-      <aside className="bg-[#0b0b0b] text-white md:sticky md:top-0 md:flex md:h-screen md:w-64 md:shrink-0 md:flex-col">
-        <div className="flex items-center gap-3 px-4 pb-3 pt-4 md:grid md:gap-4 md:px-6 md:pb-6 md:pt-7">
+      {/* En el celular es la app bar (con tokens, sigue el tema); desde md, la barra negra de siempre. */}
+      <aside className="sticky top-0 z-30 border-b bg-card pt-[env(safe-area-inset-top)] text-foreground md:flex md:h-dvh md:w-64 md:shrink-0 md:flex-col md:border-b-0 md:bg-[#0b0b0b] md:pt-0 md:text-white">
+        <div className="flex min-h-14 items-center gap-3 px-4 py-2 md:grid md:min-h-0 md:gap-4 md:px-6 md:pb-6 md:pt-7">
           <Link
             href="/"
             aria-label="GymBrOS Admin, inicio"
-            className="w-fit rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+            // El logo es blanco y lima: en el celular va sobre una pastilla negra para leerse también en el tema claro.
+            className="w-fit rounded-full bg-[#0b0b0b] px-3 py-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:rounded-md md:bg-transparent md:p-0 md:focus-visible:ring-brand"
           >
             {/* eslint-disable-next-line @next/next/no-img-element -- SVG de marca, sin optimizar */}
-            <img src="/brand/asset-2.svg" alt="GymBrOS" width={130} height={25} className="h-6 w-auto" />
+            <img src="/brand/asset-2.svg" alt="GymBrOS" width={130} height={25} className="h-5 w-auto md:h-6" />
           </Link>
           <div className="ml-auto flex items-center gap-2 md:ml-0 md:rounded-2xl md:bg-white/5 md:px-3.5 md:py-3 md:ring-1 md:ring-white/10">
-            <span className="hidden text-sm font-bold md:inline">Admin</span>
+            <span className="text-xs font-bold uppercase tracking-[0.18em] md:text-sm md:normal-case md:tracking-normal">
+              Admin
+            </span>
             <span className="rounded-full bg-brand px-2.5 py-0.5 text-xs font-bold text-brand-foreground">
               {ROLE_LABEL[platformRole] ?? platformRole}
             </span>
           </div>
-          <form action="/auth/logout" method="post" className="md:hidden">
-            <button
-              type="submit"
-              className="rounded-full px-3 py-1.5 text-sm font-medium text-white/70 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-            >
-              Salir
-            </button>
-          </form>
         </div>
         <AdminNav />
+        {/* En el celular "Salir" vive en "Más". */}
         <form action="/auth/logout" method="post" className="hidden border-t border-white/10 px-3 py-4 md:block">
           <button
             type="submit"
@@ -64,6 +73,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       <main id="contenido" className="mx-auto w-full min-w-0 max-w-6xl flex-1 p-4 md:p-8">
         {children}
       </main>
+
+      {/* Sin barra en /landing: no tapa la barra "Publicar" del editor. */}
+      <AdminTabBar items={tabs} hideOn={['/landing']} />
     </div>
   );
 }

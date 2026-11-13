@@ -17,11 +17,13 @@ const buttonVariants = cva(
         ghost: 'hover:bg-accent hover:text-accent-foreground',
         link: 'text-primary underline-offset-4 hover:underline',
       },
+      // Toques de 44 px solo en el celular (sm en 40 para filas densas). max-md: y no md: para que un h-* del
+      // className siga mandando en escritorio (si no, md:h-9 le ganaría y el escritorio cambiaría).
       size: {
-        default: 'h-9 px-4 py-2 has-[>svg]:px-3',
-        sm: 'h-8 rounded-md gap-1.5 px-3 has-[>svg]:px-2.5',
-        lg: 'h-10 rounded-md px-6 has-[>svg]:px-4',
-        icon: 'size-9',
+        default: 'h-9 max-md:h-11 px-4 py-2 has-[>svg]:px-3',
+        sm: 'h-8 max-md:h-10 rounded-md gap-1.5 px-3 has-[>svg]:px-2.5',
+        lg: 'h-10 max-md:h-11 rounded-md px-6 has-[>svg]:px-4',
+        icon: 'size-9 max-md:size-11',
       },
     },
     defaultVariants: { variant: 'default', size: 'default' },

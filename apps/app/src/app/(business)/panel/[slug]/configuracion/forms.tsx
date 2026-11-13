@@ -114,7 +114,7 @@ export function SettingsForm({
       <input type="hidden" name="gymId" value={gymId} />
       <input type="hidden" name="slug" value={slug} />
 
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="grid gap-1.5">
           <Label htmlFor="graceDays">Días de gracia</Label>
           <Input id="graceDays" name="graceDays" type="number" min={0} max={60} defaultValue={settings.grace_days} />
@@ -169,7 +169,7 @@ export function SettingsForm({
             <option value="percent">Porcentaje</option>
           </select>
         </div>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="grid gap-1.5">
             <Label htmlFor="lateFeeValue">Valor</Label>
             <Input id="lateFeeValue" name="lateFeeValue" defaultValue={settings.late_fee_value} inputMode="decimal" />

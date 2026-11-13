@@ -1,9 +1,12 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { ChevronRight, LayoutDashboard } from 'lucide-react';
 import { Button } from '@gymbros/ui';
+import { ThemeSelect } from '@/components/theme-select';
 import { createClient } from '@/lib/supabase/server';
 import { signAvatarUrls } from '@/server/avatars';
 import { signOut, signOutEverywhere } from '@/server/actions/auth';
+import { getTheme } from '@/server/theme';
 import { getWorkspaces } from '@/server/workspaces';
 import { NameForm, PhoneForm, PreferencesForm, PushButton } from './settings-forms';
 import { RemoveMfa } from './remove-mfa';
@@ -12,7 +15,7 @@ import { AvatarForm } from './avatar-form';
 export const metadata: Metadata = { title: 'Tu perfil' };
 
 export default async function ProfilePage() {
-  const [workspace, supabase] = await Promise.all([getWorkspaces(), createClient()]);
+  const [workspace, supabase, theme] = await Promise.all([getWorkspaces(), createClient(), getTheme()]);
   const userId = workspace?.user_id ?? '';
 
   const [profile, contact, preferences, factors] = await Promise.all([
@@ -37,19 +40,28 @@ export default async function ProfilePage() {
   return (
     <main className="mx-auto flex w-full max-w-md flex-col gap-8 p-6">
       <div className="grid gap-1">
-        <div className="flex flex-wrap gap-4">
-          <Link className="text-sm underline" href="/inicio">
-            ← Inicio
-          </Link>
-          {/* El staff llega desde "Mi perfil" del panel y /inicio no lo devuelve ahí. */}
-          {(workspace?.staff.length ?? 0) > 0 && (
-            <Link className="text-sm underline" href="/panel">
-              ← Panel
-            </Link>
-          )}
-        </div>
+        <Link className="inline-flex min-h-11 w-fit items-center text-sm underline" href="/inicio">
+          ← Inicio
+        </Link>
         <h1 className="text-2xl font-semibold">Tu perfil</h1>
       </div>
+
+      {/* El staff llega desde "Mi perfil" del panel y /inicio no lo devuelve ahí. */}
+      {(workspace?.staff.length ?? 0) > 0 && (
+        <Link
+          href="/panel"
+          className="flex min-h-11 items-center gap-3 rounded-2xl border bg-card px-4 py-2 font-semibold hover:bg-accent focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+        >
+          <span
+            aria-hidden
+            className="grid size-8 shrink-0 place-items-center rounded-lg bg-accent text-accent-foreground"
+          >
+            <LayoutDashboard className="size-4" />
+          </span>
+          <span className="flex-1">Ir al panel</span>
+          <ChevronRight aria-hidden className="size-5 shrink-0 text-muted-foreground" />
+        </Link>
+      )}
 
       <section className="grid gap-2">
         <h2 className="text-lg font-medium">Tus datos</h2>
@@ -79,6 +91,11 @@ export default async function ProfilePage() {
           motivationEnabled={preferences.data?.motivation_enabled ?? true}
         />
         <PushButton />
+      </section>
+
+      <section className="grid gap-2">
+        <h2 className="text-lg font-medium">Apariencia</h2>
+        <ThemeSelect current={theme} />
       </section>
 
       <section className="grid gap-2">

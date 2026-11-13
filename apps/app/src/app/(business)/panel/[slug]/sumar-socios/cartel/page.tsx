@@ -9,8 +9,8 @@ import { PrintButton } from '../print-button';
 
 export const metadata: Metadata = { title: 'Cartel para imprimir' };
 
-// A4 vertical con margen: el cartel entra en una sola hoja.
-const PAGE_CSS = '@page { size: A4 portrait; margin: 16mm; }';
+// A4 vertical con margen: el cartel entra en una sola hoja. Fondo blanco al imprimir aunque el tema sea oscuro.
+const PAGE_CSS = '@page { size: A4 portrait; margin: 16mm; } @media print { body { background: #fff; } }';
 
 /** Cartel A4 para la recepción: logo, nombre y el QR grande. El menú del panel se oculta al imprimir. */
 export default async function JoinPosterPage({ params }: { params: Promise<{ slug: string }> }) {

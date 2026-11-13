@@ -1,0 +1,80 @@
+// Menú de la Admin, fuera del archivo 'use client': así lo leen el layout y "Más" (Server Components) y AdminNav.
+import type { ComponentType } from 'react';
+import {
+  ActivityIcon,
+  BuildingIcon,
+  ClipboardIcon,
+  GlobeIcon,
+  HomeIcon,
+  LayersIcon,
+  ReceiptIcon,
+  ShieldIcon,
+  TagIcon,
+  ThumbsUpIcon,
+  UserIcon,
+  UserPlusIcon,
+  UsersIcon,
+  WrenchIcon,
+} from './status-icons';
+
+export type PlatformRole = 'superadmin' | 'finance' | 'support' | 'content_editor' | 'content_reviewer' | 'readonly';
+
+export type AdminNavItem = {
+  href: string;
+  label: string;
+  icon: ComponentType<{ className?: string }>;
+  /** Roles que lo ven como pestaña de la barra de abajo (celular). */
+  tab?: PlatformRole[];
+  /** Roles que lo ven en el celular (barra y "Más"). Sin esto, todos. En escritorio no filtra: cada página chequea igual. */
+  roles?: PlatformRole[];
+};
+
+export const ALL: PlatformRole[] = [
+  'superadmin',
+  'finance',
+  'support',
+  'content_editor',
+  'content_reviewer',
+  'readonly',
+];
+const OPS: PlatformRole[] = ['superadmin', 'support'];
+
+export const GROUPS: { title: string; items: AdminNavItem[] }[] = [
+  {
+    title: 'Negocio',
+    items: [
+      { href: '/', label: 'Inicio', icon: HomeIcon, tab: ALL },
+      { href: '/gimnasios', label: 'Gimnasios', icon: BuildingIcon, tab: ALL },
+      {
+        href: '/facturacion',
+        label: 'Facturación',
+        icon: ReceiptIcon,
+        tab: ['finance', 'content_editor', 'content_reviewer', 'readonly'],
+      },
+      { href: '/planes', label: 'Planes', icon: LayersIcon },
+      { href: '/promociones', label: 'Promociones', icon: TagIcon },
+      { href: '/altas', label: 'Altas', icon: UserPlusIcon, tab: ALL },
+      { href: '/votos', label: 'Votos', icon: ThumbsUpIcon },
+      { href: '/landing', label: 'Landing', icon: GlobeIcon },
+    ],
+  },
+  {
+    title: 'Personas',
+    items: [
+      { href: '/usuarios', label: 'Usuarios', icon: UserIcon },
+      { href: '/equipo', label: 'Equipo', icon: UsersIcon },
+      { href: '/auditoria', label: 'Auditoría', icon: ClipboardIcon },
+    ],
+  },
+  {
+    title: 'Sistema',
+    items: [
+      { href: '/estado', label: 'Estado', icon: ActivityIcon, tab: OPS, roles: OPS },
+      { href: '/operacion', label: 'Operación', icon: WrenchIcon, roles: OPS },
+      { href: '/emergencia', label: 'Emergencia', icon: ShieldIcon, roles: ['superadmin'] },
+    ],
+  },
+];
+
+export const isTab = (item: AdminNavItem, role: string) => item.tab?.includes(role as PlatformRole) ?? false;
+export const canSee = (item: AdminNavItem, role: string) => !item.roles || item.roles.includes(role as PlatformRole);
