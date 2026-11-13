@@ -35,7 +35,7 @@ export function appCheck(ping: { status: number | null; ms: number } | null): Ch
 export type JobRun = { job: string; started_at: string; ok: boolean | null };
 
 const HOUR = 60 * 60 * 1000;
-// Lo que programa pg_cron (supabase/migrations/20261110000009_cron_storage.sql) y cuánto puede pasar sin correr.
+// Lo que programa pg_cron (supabase/migrations/*_cron_storage.sql) y cuánto puede pasar sin correr.
 // atajo: lista copiada a mano; si sumás o cambiás un job en pg_cron, actualizalo acá.
 export const SCHEDULED_JOBS: { job: string; label: string; maxAgeMs: number }[] = [
   { job: 'end_memberships', label: 'Cerrar membresías', maxAgeMs: 26 * HOUR },
@@ -45,6 +45,8 @@ export const SCHEDULED_JOBS: { job: string; label: string; maxAgeMs: number }[] 
   { job: 'cleanup', label: 'Limpieza', maxAgeMs: 26 * HOUR },
   { job: 'due_reminders', label: 'Avisos de vencimiento', maxAgeMs: 26 * HOUR },
   { job: 'weekly_owner_summary', label: 'Resumen semanal', maxAgeMs: 8 * 24 * HOUR },
+  { job: 'saas_lifecycle', label: 'Ciclo del plan', maxAgeMs: 26 * HOUR },
+  { job: 'owner_reports', label: 'Informe al dueño', maxAgeMs: 26 * HOUR },
 ];
 
 /**

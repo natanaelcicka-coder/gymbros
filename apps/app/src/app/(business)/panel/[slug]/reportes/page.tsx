@@ -5,7 +5,7 @@ import { formatMoney, gymToday } from '@gymbros/core';
 import { Card, CardContent, CardHeader, CardTitle } from '@gymbros/ui';
 import { PlanGate } from '@/components/plan-gate';
 import { ERROR_MESSAGES } from '@/lib/errors';
-import { atLimit, canExport } from '@/lib/gym-plan';
+import { atLimit, canExport, canUse } from '@/lib/gym-plan';
 import { createClient } from '@/lib/supabase/server';
 import { getGymPlan } from '@/server/gym-plan';
 import { getGymAccess, getWorkspaces } from '@/server/workspaces';
@@ -19,6 +19,7 @@ type Report = {
   pending_total: string;
   overdue_total: string;
   overdue_members: number;
+  overdue_rate: string | null; // % con 1 decimal (lo calcula Postgres); null sin socios activos
   new_members: number;
   ended_memberships: number;
   checkins: number;
@@ -165,6 +166,11 @@ export default async function ReportsPage({
                 <span className="text-xs text-muted-foreground">
                   {report.overdue_members} {report.overdue_members === 1 ? 'socio' : 'socios'}
                 </span>
+                {report.overdue_rate !== null && (
+                  <span className="text-xs text-muted-foreground">
+                    {report.overdue_rate.replace('.', ',')} % de los socios activos
+                  </span>
+                )}
               </CardContent>
             </Card>
 
@@ -228,6 +234,24 @@ export default async function ReportsPage({
           )}
         </>
       )}
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Informe al dueño</CardTitle>
+        </CardHeader>
+        <CardContent className="grid gap-2 text-sm">
+          {canUse(plan, 'owner_report') ? (
+            <>
+              <p className="text-muted-foreground">Estos mismos números te llegan por email cada semana o cada mes.</p>
+              <Link className="w-fit font-medium underline underline-offset-4" href={`${base}/informe`}>
+                Configurar el informe
+              </Link>
+            </>
+          ) : (
+            <PlanGate plan={plan} feature="owner_report" slug={slug} isOwner />
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 }

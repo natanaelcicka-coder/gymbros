@@ -109,6 +109,33 @@ const templates: Record<string, (p: Payload) => EmailMessage> = {
       }),
     };
   },
+  // Informe al dueño (solo email). El cuerpo lleva montos (decisión del dueño); el asunto, nunca.
+  // Sin nombres de socios ni datos de salud: el payload trae solo cifras del gimnasio.
+  'owner_report.v1': (p) => {
+    const f = (p.figures ?? {}) as { current?: Payload; change?: Payload };
+    const cur = f.current ?? {};
+    const ch = f.change ?? {};
+    const monthly = p.frequency === 'monthly';
+    const reports = typeof p.slug === 'string' && p.slug ? `/panel/${p.slug}/reportes` : '/panel';
+    const rate = typeof cur.overdue_rate === 'string' ? `${cur.overdue_rate.replace('.', ',')} %` : null;
+    const lines = [
+      `Del ${fmtDate(p.period_start)} al ${fmtDate(p.period_end)}.`,
+      `Cobrado: ${fmtMoney(cur.collected)} (${change(ch.collected)} contra el período anterior).`,
+      `Pendiente hoy: ${fmtMoney(cur.pending_total)} (${change(ch.pending_total)}) · Vencido hoy: ${fmtMoney(cur.overdue_total)} (${change(ch.overdue_total)}).`,
+      rate ? `Morosidad: ${rate} de los socios activos.` : 'Morosidad: sin socios activos.',
+      `Altas: ${cur.new_members ?? 0} (${change(ch.new_members)}) · Bajas: ${cur.ended_memberships ?? 0} (${change(ch.ended_memberships)}) · Asistencias: ${cur.checkins ?? 0} (${change(ch.checkins)}).`,
+      `Socios activos: ${cur.active_members ?? 0} (${change(ch.active_members)}).`,
+      `Para dejar de recibirlo, entrá a ${APP_URL()}${reports === '/panel' ? reports : `${reports}/informe`}.`,
+    ];
+    return {
+      subject: `Tu informe ${monthly ? 'mensual' : 'semanal'} de ${p.gym_name}`,
+      text: lines.join('\n'),
+      html: layout(monthly ? 'Tu informe mensual' : 'Tu informe semanal', lines, {
+        label: 'Ver en el panel',
+        path: reports,
+      }),
+    };
+  },
   'gym_status_changed.v1': (p) => {
     const status = p.status === 'suspended' ? 'suspendido' : p.status === 'active' ? 'activo' : 'cerrado';
     const lines = [`El estado de tu gimnasio en GymBrOS cambió a: ${status}.`, 'Si tenés dudas, respondé este email.'];
@@ -225,6 +252,12 @@ const templates: Record<string, (p: Payload) => EmailMessage> = {
     };
   },
 };
+
+/** Variación que ya calculó Postgres (texto, % entero): solo se le pone el signo. */
+function change(v: unknown) {
+  if (typeof v !== 'string' || v === '') return 'sin dato anterior';
+  return v.startsWith('-') || v === '0' ? `${v} %` : `+${v} %`;
+}
 
 function planPath(p: Payload) {
   return typeof p.slug === 'string' && p.slug ? `/panel/${p.slug}/plan-gymbros` : '/panel';

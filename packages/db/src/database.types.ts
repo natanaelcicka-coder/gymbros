@@ -1092,6 +1092,75 @@ export type Database = {
         };
         Relationships: [];
       };
+      owner_report_optouts: {
+        Row: {
+        gym_id: string;
+        user_id: string;
+        created_at: string;
+        };
+        Insert: {
+        gym_id?: string;
+        user_id?: string;
+        created_at?: string;
+        };
+        Update: {
+        gym_id?: string;
+        user_id?: string;
+        created_at?: string;
+        };
+        Relationships: [];
+      };
+      owner_report_runs: {
+        Row: {
+        id: string;
+        gym_id: string;
+        frequency: string;
+        period_start: string;
+        period_end: string;
+        figures: Json;
+        created_at: string;
+        };
+        Insert: {
+        id?: string;
+        gym_id?: string;
+        frequency?: string;
+        period_start?: string;
+        period_end?: string;
+        figures?: Json;
+        created_at?: string;
+        };
+        Update: {
+        id?: string;
+        gym_id?: string;
+        frequency?: string;
+        period_start?: string;
+        period_end?: string;
+        figures?: Json;
+        created_at?: string;
+        };
+        Relationships: [];
+      };
+      owner_report_settings: {
+        Row: {
+        gym_id: string;
+        frequency: string;
+        updated_by: string | null;
+        updated_at: string;
+        };
+        Insert: {
+        gym_id?: string;
+        frequency?: string;
+        updated_by?: string | null;
+        updated_at?: string;
+        };
+        Update: {
+        gym_id?: string;
+        frequency?: string;
+        updated_by?: string | null;
+        updated_at?: string;
+        };
+        Relationships: [];
+      };
       payment_allocations: {
         Row: {
         id: string;
@@ -2604,6 +2673,20 @@ export type Database = {
         Args: {
           p_email_enabled: boolean;
           p_push_enabled: boolean;
+        };
+        Returns: Json;
+      };
+      set_owner_report_frequency: {
+        Args: {
+          p_gym_id: string;
+          p_frequency: string;
+        };
+        Returns: Json;
+      };
+      set_owner_report_subscription: {
+        Args: {
+          p_gym_id: string;
+          p_enabled: boolean;
         };
         Returns: Json;
       };

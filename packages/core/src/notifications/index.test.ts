@@ -21,6 +21,44 @@ describe('plantillas de avisos', () => {
     for (const name of used) expect(() => renderEmail(name, {})).not.toThrow();
   });
 
+  it('owner_report.v1: montos en el cuerpo, nunca en el asunto', () => {
+    const payload = {
+      gym_name: 'Gimnasio Norte',
+      slug: 'gimnasio-norte',
+      frequency: 'weekly',
+      period_start: '2027-04-26',
+      period_end: '2027-05-02',
+      figures: {
+        current: {
+          collected: '123456.78',
+          pending_total: '5000.00',
+          overdue_total: '2000.00',
+          overdue_rate: '12.5',
+          new_members: 4,
+          ended_memberships: 1,
+          checkins: 321,
+          active_members: 40,
+        },
+        change: { collected: '12', pending_total: '-5', overdue_total: null, active_members: '0' },
+      },
+    };
+    const msg = renderEmail('owner_report.v1', payload);
+    expect(msg.subject).toBe('Tu informe semanal de Gimnasio Norte');
+    expect(msg.subject).not.toMatch(/[$\d]/);
+    // Intl separa el signo con un espacio duro.
+    expect(msg.text).toMatch(/\$\s123\.456,78/);
+    expect(msg.text).toContain('Del 26/04/2027 al 02/05/2027.');
+    expect(msg.text).toContain('(+12 % contra el período anterior)');
+    expect(msg.text).toContain('(-5 %)');
+    expect(msg.text).toMatch(/Vencido hoy: \$\s2\.000,00 \(sin dato anterior\)/);
+    expect(msg.text).toContain('Socios activos: 40 (0 %).');
+    expect(msg.text).toContain('Morosidad: 12,5 % de los socios activos.');
+    expect(msg.text).toContain('/panel/gimnasio-norte/reportes/informe');
+    expect(renderEmail('owner_report.v1', { ...payload, frequency: 'monthly' }).subject).toBe(
+      'Tu informe mensual de Gimnasio Norte',
+    );
+  });
+
   it('falla con una plantilla desconocida', () => {
     expect(() => renderEmail('no_existe.v9', {})).toThrow();
   });

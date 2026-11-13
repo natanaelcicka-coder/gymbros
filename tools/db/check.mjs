@@ -651,7 +651,10 @@ ok(
 );
 await db.query(`select private.job_due_reminders()`);
 await db.query(`select private.job_usage_snapshots()`);
+// A es Max: con el informe al dueño prendido no recibe el resumen viejo (P3). Se apaga para que lo reciba.
+await db.query(`insert into public.owner_report_settings (gym_id, frequency) values ($1,'off')`, [gA]);
 await db.query(`select private.job_weekly_owner_summary()`);
+await db.query(`select private.job_owner_reports()`);
 await db.query(`select private.job_end_memberships()`);
 await db.query(`select private.job_cleanup()`);
 ok(
