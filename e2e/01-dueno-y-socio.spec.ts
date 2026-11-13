@@ -102,6 +102,19 @@ test('dueño de punta a punta y socio con check-in por QR', async ({ browser }: 
   await tablet.goto(`${APP}/panel/${slug}/cobros/registrar?socio=${memberId}`);
   await expect(tablet.getByText(/Deuda total: \$\s?30\.000/)).toBeVisible();
   await expectAccessible(tablet, 'registrar cobro');
+  // Un error no resetea el formulario: monto, medio y fecha quedan como los dejó la recepción.
+  const suggestedDate = await tablet.getByLabel('Fecha').inputValue();
+  const otherDate = new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10);
+  await tablet.getByLabel('Monto').fill('$5000');
+  await tablet.getByLabel('Transferencia').check();
+  await tablet.getByLabel('Fecha').fill(otherDate);
+  await tablet.getByRole('button', { name: 'Confirmar cobro' }).click();
+  await expect(tablet.getByRole('alert').filter({ hasText: 'Revisá el monto.' })).toBeVisible();
+  await expect(tablet.getByLabel('Monto')).toHaveValue('$5000');
+  await expect(tablet.getByLabel('Transferencia')).toBeChecked();
+  await expect(tablet.getByLabel('Fecha')).toHaveValue(otherDate);
+  await tablet.getByLabel('Monto').fill('30.000');
+  await tablet.getByLabel('Fecha').fill(suggestedDate);
   await tablet.getByRole('button', { name: 'Confirmar cobro' }).click();
   await expect(tablet.getByText(/Comprobante interno de Martina Gómez/)).toBeVisible();
 

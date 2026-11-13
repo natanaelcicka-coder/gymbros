@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState, useState } from 'react';
+import { startTransition, useActionState, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { formatMoney } from '@gymbros/core';
 import { registerPaymentAction, type PaymentState } from '@/server/actions/payments';
@@ -33,12 +33,18 @@ export function PaymentForm({
   debt: string;
   today: string;
 }) {
+  // Un envío anterior a que cargue el JavaScript va por la acción del <form> y React sí lo resetea: no se deja confirmar antes.
+  const hydrated = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false,
+  );
   // Sin el catch, un corte de red tira la pantalla a error.tsx y el reintento monta un formulario con otra clave: cobro doble.
   const [state, action, pending] = useActionState(
     (prev: PaymentState, formData: FormData) =>
-      registerPaymentAction(prev, formData).catch(
-        (): PaymentState => ({ error: 'Sin conexión. Probá de nuevo: el cobro no se duplica.' }),
-      ),
+      registerPaymentAction(prev, formData).catch((): PaymentState => ({
+        error: 'Sin conexión. Probá de nuevo: el cobro no se duplica.',
+      })),
     initial,
   );
   // Se genera al abrir el formulario y sobrevive al error: un doble clic o un reintento no duplican el cobro.
@@ -69,7 +75,16 @@ export function PaymentForm({
   }
 
   return (
-    <form action={action} className="grid max-w-md gap-4">
+    <form
+      action={action}
+      // React resetea un <form action> al terminar, también con error: monto, medio y fecha volvían a lo sugerido y el reintento cobraba otra cosa.
+      onSubmit={(event) => {
+        event.preventDefault();
+        const formData = new FormData(event.currentTarget);
+        startTransition(() => action(formData));
+      }}
+      className="grid max-w-md gap-4"
+    >
       <input type="hidden" name="gymId" value={gymId} />
       <input type="hidden" name="slug" value={slug} />
       <input type="hidden" name="memberId" value={memberId} />
@@ -146,7 +161,7 @@ export function PaymentForm({
       <div className="sticky bottom-[var(--tab-bar-h)] z-20 -mx-4 border-t bg-background px-4 py-3 md:static md:mx-0 md:border-0 md:bg-transparent md:p-0">
         <button
           type="submit"
-          disabled={pending}
+          disabled={pending || !hydrated}
           className="h-12 w-full rounded-full bg-brand px-4 text-base font-semibold text-brand-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring disabled:opacity-50 md:h-11 md:rounded-md md:bg-primary md:font-normal md:text-primary-foreground"
         >
           {pending ? 'Registrando…' : 'Confirmar cobro'}
