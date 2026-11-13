@@ -1,5 +1,9 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { formatDateTime } from '@gymbros/core';
+import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@gymbros/ui';
+import { ActionLink, EmptyState, FilterChips, Notice, PageHeader, SearchBar, TableCard } from '@/components/admin-ui';
+import { AlertIcon, ClockIcon } from '@/components/status-icons';
 import { requirePlatformStaff } from '@/server/guard';
 
 export const metadata: Metadata = { title: 'Auditoría' };
@@ -13,6 +17,21 @@ type Row = {
   target_id: string | null;
   created_at: string;
 };
+
+// Atajos por prefijo de acción: la RPC busca por "contiene", así que "member." no trae "membership.".
+const SHORTCUTS = [
+  { q: '', label: 'Todo' },
+  { q: 'admin.', label: 'Equipo GymBrOS' },
+  { q: 'member.', label: 'Socios' },
+  { q: 'staff.', label: 'Staff' },
+  { q: 'payment.', label: 'Cobros' },
+  { q: 'saas.', label: 'Suscripción' },
+];
+
+const ACTOR: Record<string, string> = { user: 'Usuario', platform: 'Equipo GymBrOS', system: 'Sistema' };
+
+// Acciones que exponen o borran datos: se marcan para que salten a la vista al revisar.
+const SENSITIVE = /contact_revealed|medical|\.void|revoke|member\.view/;
 
 export default async function AuditPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const { q = '' } = await searchParams;
@@ -28,44 +47,107 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
   const rows = (data as unknown as Row[] | null) ?? [];
 
   return (
-    <div className="grid gap-4">
-      <h1 className="text-2xl font-semibold">Auditoría</h1>
-      <form className="flex gap-2" action="/auditoria">
-        <input
+    <div className="grid gap-6">
+      <PageHeader
+        eyebrow="Personas"
+        title="Auditoría"
+        description="Cada acción que toca datos queda registrada. Ves las últimas 100."
+      />
+
+      <div className="grid gap-3">
+        <SearchBar
+          action="/auditoria"
           name="q"
           defaultValue={q}
-          placeholder="Buscar por acción (member.view, staff.role…)"
-          className="h-9 w-full max-w-sm rounded-md border px-3 text-sm"
-          type="search"
+          label="Buscar por acción"
+          placeholder="member.view, staff.role…"
         />
-        <button type="submit" className="h-9 rounded-md border px-3 text-sm">
-          Buscar
-        </button>
-      </form>
+        {q.length === 1 && <p className="text-xs text-muted-foreground">Escribí al menos 2 letras para filtrar.</p>}
+        <FilterChips
+          label="Atajos de auditoría"
+          items={SHORTCUTS.map((s) => ({
+            href: s.q ? `/auditoria?q=${encodeURIComponent(s.q)}` : '/auditoria',
+            label: s.label,
+            active: s.q ? q === s.q : q.length < 2,
+          }))}
+        />
+      </div>
 
-      {error && <p className="text-sm text-destructive">No pudimos traer la auditoría.</p>}
+      {error && <Notice tone="danger">No pudimos traer la auditoría.</Notice>}
 
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="border-b text-left">
-            <th className="p-2">Cuándo</th>
-            <th className="p-2">Acción</th>
-            <th className="p-2">Quién</th>
-            <th className="p-2">Gimnasio</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => (
-            <tr key={row.id} className="border-b">
-              <td className="p-2">{formatDateTime(row.created_at)}</td>
-              <td className="p-2">{row.action}</td>
-              <td className="p-2">{row.actor_kind}</td>
-              <td className="p-2">{row.gym_id ?? '—'}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {rows.length === 0 && <p className="text-sm text-muted-foreground">Sin registros.</p>}
+      {!error && rows.length === 0 ? (
+        <EmptyState
+          icon={<ClockIcon />}
+          title="Sin registros."
+          action={
+            q ? (
+              <ActionLink href="/auditoria" variant="outline">
+                Ver todo
+              </ActionLink>
+            ) : undefined
+          }
+        >
+          {q.length >= 2
+            ? `No hay acciones que contengan “${q}”. Probá con otra palabra o mirá todo.`
+            : 'Todavía no se registró ninguna acción. Aparecen acá a medida que se usa GymBrOS.'}
+        </EmptyState>
+      ) : (
+        !error && (
+          <TableCard
+            title="Movimientos"
+            description={`${rows.length} ${rows.length === 1 ? 'registro' : 'registros'}, del más nuevo al más viejo.`}
+          >
+            <TableHeader>
+              <TableRow>
+                <TableHead>Cuándo</TableHead>
+                <TableHead>Acción</TableHead>
+                <TableHead>Quién</TableHead>
+                <TableHead>Gimnasio</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {rows.map((row) => {
+                const sensitive = SENSITIVE.test(row.action);
+                return (
+                  <TableRow key={row.id}>
+                    <TableCell className="whitespace-nowrap tabular-nums">{formatDateTime(row.created_at)}</TableCell>
+                    <TableCell>
+                      <span className="grid gap-0.5">
+                        <span
+                          className={`inline-flex w-fit items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-xs font-semibold ${
+                            sensitive ? 'border-highlight/50 bg-highlight/10' : 'bg-muted'
+                          }`}
+                        >
+                          {sensitive && <AlertIcon className="size-3.5 text-highlight" />}
+                          {row.action}
+                          {sensitive && <span className="sr-only"> (sensible)</span>}
+                        </span>
+                        {row.target_type && (
+                          <span className="text-xs text-muted-foreground">sobre {row.target_type}</span>
+                        )}
+                      </span>
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap">{ACTOR[row.actor_kind] ?? row.actor_kind}</TableCell>
+                    <TableCell>
+                      {row.gym_id ? (
+                        <Link
+                          href={`/gimnasios/${row.gym_id}`}
+                          title={row.gym_id}
+                          className="font-mono text-xs underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          {row.gym_id.slice(0, 8)}…<span className="sr-only"> ver gimnasio</span>
+                        </Link>
+                      ) : (
+                        <span className="text-muted-foreground">—</span>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </TableCard>
+        )
+      )}
     </div>
   );
 }

@@ -11,10 +11,12 @@ export function OnboardingForm({
   next,
   termsVersion,
   privacyVersion,
+  termsAccepted,
 }: {
   next: string;
   termsVersion: string;
   privacyVersion: string;
+  termsAccepted: boolean;
 }) {
   const [state, action, pending] = useActionState(completeOnboarding, initial);
 
@@ -53,23 +55,30 @@ export function OnboardingForm({
           </span>
         </label>
 
-        <label className="flex items-start gap-2">
-          <input type="checkbox" name="acceptTerms" className="mt-1 size-4" />
-          <span>
-            Acepto los{' '}
-            <Link className="underline" href="/legal/terminos" target="_blank">
-              términos
-            </Link>{' '}
-            y la{' '}
-            <Link className="underline" href="/legal/privacidad" target="_blank">
-              política de privacidad
-            </Link>
-            .
-            <span className="block text-xs text-muted-foreground">
-              Versión {termsVersion} / {privacyVersion}.
+        {termsAccepted ? (
+          <p className="text-muted-foreground">
+            Ya aceptaste los términos y la política de privacidad al crear tu cuenta (versión {termsVersion} /{' '}
+            {privacyVersion}).
+          </p>
+        ) : (
+          <label className="flex items-start gap-2">
+            <input type="checkbox" name="acceptTerms" className="mt-1 size-4" />
+            <span>
+              Acepto los{' '}
+              <Link className="underline" href="/legal/terminos" target="_blank">
+                términos
+              </Link>{' '}
+              y la{' '}
+              <Link className="underline" href="/legal/privacidad" target="_blank">
+                política de privacidad
+              </Link>
+              .
+              <span className="block text-xs text-muted-foreground">
+                Versión {termsVersion} / {privacyVersion}.
+              </span>
             </span>
-          </span>
-        </label>
+          </label>
+        )}
       </div>
 
       {state.error && (

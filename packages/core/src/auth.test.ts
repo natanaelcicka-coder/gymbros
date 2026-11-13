@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { safeNextPath } from './url';
-import { homeFor, type Workspace } from './workspaces';
+import { homeFor, mfaDaysLeft, needsMfa, type Workspace } from './workspaces';
 import { signInSchema, signUpSchema } from './schemas/auth';
 import { onboardingSchema } from './schemas/profile';
 
@@ -33,6 +33,7 @@ const base: Workspace = {
   aal: 'aal1',
   has_profile: true,
   has_phone: true,
+  has_mfa: false,
   platform_role: null,
   staff: [],
   memberships: [],
@@ -44,10 +45,31 @@ describe('homeFor', () => {
     expect(homeFor(null)).toBe('/onboarding');
   });
 
-  it('staff sin MFA va a activarlo', () => {
-    const staff = [{ gym_id: 'g', gym_name: 'Gym', slug: 'gym', role: 'owner' }];
-    expect(homeFor({ ...base, staff })).toBe('/seguridad/mfa');
-    expect(homeFor({ ...base, staff, aal: 'aal2' })).toBe('/panel');
+  const gym = { gym_id: 'g', gym_name: 'Gym', slug: 'gym', role: 'owner', mfa_required_from: '2026-11-27T12:00:00Z' };
+
+  it('staff en los 14 días de gracia entra al panel sin MFA', () => {
+    expect(homeFor({ ...base, staff: [{ ...gym, mfa_ok: true }] })).toBe('/panel');
+  });
+
+  it('staff fuera de la gracia, o con el factor activado y aal1, va al segundo factor', () => {
+    expect(homeFor({ ...base, staff: [{ ...gym, mfa_ok: false }] })).toBe('/seguridad/mfa');
+    expect(homeFor({ ...base, has_mfa: true, staff: [{ ...gym, mfa_ok: false }] })).toBe('/seguridad/mfa');
+    expect(homeFor({ ...base, aal: 'aal2', has_mfa: true, staff: [{ ...gym, mfa_ok: true }] })).toBe('/panel');
+  });
+
+  it('con un gimnasio vencido y otro en gracia, pide el segundo factor', () => {
+    const staff = [
+      { ...gym, mfa_ok: true },
+      { ...gym, gym_id: 'h', slug: 'h', mfa_ok: false },
+    ];
+    expect(needsMfa({ ...base, staff })).toBe(true);
+  });
+
+  it('cuenta los días que faltan para que sea obligatorio', () => {
+    const now = new Date('2026-11-13T15:00:00Z');
+    expect(mfaDaysLeft('2026-11-27T15:00:00Z', now)).toBe(14);
+    expect(mfaDaysLeft('2026-11-16T12:00:00Z', now)).toBe(3);
+    expect(mfaDaysLeft('2026-11-13T15:00:01Z', now)).toBe(1);
   });
 
   it('un socio va a su inicio', () => {
@@ -60,9 +82,16 @@ describe('esquemas de auth', () => {
     const parsed = signUpSchema.safeParse({
       email: '  Ana@Gym.COM ',
       password: '1234567890',
+      acceptTerms: true,
     });
     expect(parsed.success && parsed.data.email).toBe('ana@gym.com');
-    expect(signUpSchema.safeParse({ email: 'ana@gym.com', password: 'corta' }).success).toBe(false);
+    expect(signUpSchema.safeParse({ email: 'ana@gym.com', password: 'corta', acceptTerms: true }).success).toBe(false);
+  });
+
+  it('no deja crear la cuenta sin aceptar los términos', () => {
+    expect(signUpSchema.safeParse({ email: 'ana@gym.com', password: '1234567890', acceptTerms: false }).success).toBe(
+      false,
+    );
   });
 
   it('en el login no exige el mínimo: la cuenta ya existe', () => {

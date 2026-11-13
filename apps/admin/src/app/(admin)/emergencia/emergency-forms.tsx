@@ -1,43 +1,70 @@
 'use client';
 
-import { useActionState } from 'react';
+import { useActionState, useId } from 'react';
+import { Button, Input } from '@gymbros/ui';
+import { Notice } from '@/components/admin-ui';
 import { closeGrantAction, openGrantAction, revealPhoneAction, type GrantState } from '@/server/actions/emergency';
 
 const initial: GrantState = {};
-const field = 'h-8 rounded-md border px-2 text-sm';
+const label = 'grid content-start gap-1.5 text-sm font-semibold';
+const field = 'h-10 rounded-xl bg-card font-normal';
+const select =
+  'h-10 w-full rounded-xl border border-input bg-card px-3 text-base font-normal shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring md:text-sm';
+const helper = 'text-xs font-normal text-muted-foreground';
 
 /** Con gymId (ficha del gimnasio) el email es opcional; sin gymId el acceso es por persona. */
 export function OpenGrant({ gymId }: { gymId?: string }) {
   const [state, action, pending] = useActionState(openGrantAction, initial);
+  const helpId = useId();
   return (
-    <form action={action} className="grid gap-2 rounded-lg border p-3 md:grid-cols-4">
+    <form action={action} className="grid gap-4 md:grid-cols-4">
       {gymId && <input type="hidden" name="gymId" value={gymId} />}
-      <label className="grid gap-1 text-sm md:col-span-4">
+      <label className={`${label} md:col-span-4`}>
         {gymId ? 'Email del usuario (opcional, si el acceso es también por persona)' : 'Email del usuario'}
-        <input name="email" type="email" required={!gymId} className={field} />
+        <Input name="email" type="email" required={!gymId} autoComplete="off" className={field} />
       </label>
-      <label className="grid gap-1 text-sm">
+      <label className={`${label} md:col-span-2`}>
         Alcance
-        <select name="scope" className={field} defaultValue="contact">
+        <select name="scope" className={select} defaultValue="contact">
           <option value="contact">Contacto (teléfono)</option>
           <option value="gym_detail">Ficha del gimnasio</option>
         </select>
       </label>
-      <label className="grid gap-1 text-sm">
+      <label className={`${label} md:col-span-2`}>
         Minutos (máx. 60)
-        <input name="minutes" type="number" min={1} max={60} defaultValue={15} required className={field} />
+        <Input name="minutes" type="number" min={1} max={60} defaultValue={15} required className={field} />
       </label>
-      <label className="grid gap-1 text-sm md:col-span-2">
-        Motivo (mínimo 10 caracteres)
-        <input name="reason" required minLength={10} maxLength={500} className={field} />
-      </label>
-      <div className="flex items-end md:col-span-4">
-        <button type="submit" disabled={pending} className="h-8 rounded-md border px-3 text-sm">
-          {pending ? 'Abriendo…' : 'Abrir acceso'}
-        </button>
+      <div className="grid gap-1.5 md:col-span-4">
+        <label className={label}>
+          Motivo (mínimo 10 caracteres)
+          <Input
+            name="reason"
+            required
+            minLength={10}
+            maxLength={500}
+            aria-describedby={helpId}
+            className={field}
+          />
+        </label>
+        <p id={helpId} className={helper}>
+          Queda en la auditoría junto con tu nombre. Escribí para qué lo necesitás.
+        </p>
       </div>
-      {state.error && <p className="text-sm text-destructive md:col-span-4">{state.error}</p>}
-      {state.ok && <p className="text-sm text-success md:col-span-4">{state.ok}</p>}
+      <div className="flex flex-wrap items-center gap-3 md:col-span-4">
+        <Button type="submit" disabled={pending} className="h-10 rounded-full px-5">
+          {pending ? 'Abriendo…' : 'Abrir acceso'}
+        </Button>
+      </div>
+      {state.error && (
+        <Notice tone="danger" className="md:col-span-4">
+          {state.error}
+        </Notice>
+      )}
+      {state.ok && (
+        <Notice tone="success" className="md:col-span-4">
+          {state.ok}
+        </Notice>
+      )}
     </form>
   );
 }
@@ -45,12 +72,16 @@ export function OpenGrant({ gymId }: { gymId?: string }) {
 export function CloseGrant({ grantId }: { grantId: string }) {
   const [state, action, pending] = useActionState(closeGrantAction, initial);
   return (
-    <form action={action} className="flex items-center gap-2">
+    <form action={action} className="flex flex-wrap items-center gap-2">
       <input type="hidden" name="grantId" value={grantId} />
-      <button type="submit" disabled={pending} className="h-8 rounded-md border px-3 text-sm">
+      <Button type="submit" variant="outline" size="sm" disabled={pending} className="rounded-full bg-card">
         {pending ? 'Cerrando…' : 'Cerrar ahora'}
-      </button>
-      {state.error && <span className="text-xs text-destructive">{state.error}</span>}
+      </Button>
+      {state.error && (
+        <span role="alert" className="text-xs text-destructive">
+          {state.error}
+        </span>
+      )}
     </form>
   );
 }
@@ -58,10 +89,10 @@ export function CloseGrant({ grantId }: { grantId: string }) {
 export function RevealPhone({ grants }: { grants: { id: string; gym_name: string | null }[] }) {
   const [state, action, pending] = useActionState(revealPhoneAction, initial);
   return (
-    <form action={action} className="grid gap-2 rounded-lg border p-3 md:grid-cols-3">
-      <label className="grid gap-1 text-sm">
+    <form action={action} className="grid gap-4 md:grid-cols-[1fr_1fr_auto] md:items-end">
+      <label className={label}>
         Acceso vigente
-        <select name="grantId" required className={field}>
+        <select name="grantId" required className={select}>
           {grants.map((grant) => (
             <option key={grant.id} value={grant.id}>
               {grant.gym_name ?? 'usuario'}
@@ -69,17 +100,24 @@ export function RevealPhone({ grants }: { grants: { id: string; gym_name: string
           ))}
         </select>
       </label>
-      <label className="grid gap-1 text-sm">
+      <label className={label}>
         Email del usuario
-        <input name="email" type="email" required className={field} />
+        <Input name="email" type="email" required autoComplete="off" className={field} />
       </label>
-      <div className="flex items-end">
-        <button type="submit" disabled={pending} className="h-8 rounded-md border px-3 text-sm">
-          {pending ? 'Buscando…' : 'Ver teléfono'}
-        </button>
-      </div>
-      {state.error && <p className="text-sm text-destructive md:col-span-3">{state.error}</p>}
-      {state.phone && <p className="text-sm md:col-span-3">Teléfono: {state.phone}</p>}
+      <Button type="submit" disabled={pending} className="h-10 rounded-full px-5">
+        {pending ? 'Buscando…' : 'Ver teléfono'}
+      </Button>
+      {state.error && (
+        <Notice tone="danger" className="md:col-span-3">
+          {state.error}
+        </Notice>
+      )}
+      {state.phone && (
+        <p className="grid gap-1 rounded-2xl border border-brand bg-accent p-4 text-sm md:col-span-3">
+          <span className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">Teléfono:</span>{' '}
+          <span className="font-mono text-2xl font-black tracking-tight">{state.phone}</span>
+        </p>
+      )}
     </form>
   );
 }

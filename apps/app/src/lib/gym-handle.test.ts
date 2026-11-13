@@ -20,9 +20,17 @@ describe('newGymPath', () => {
 });
 
 describe('readNewGymPrefill', () => {
+  it('el código de promoción viaja por la URL y vuelve en mayúsculas', () => {
+    const path = newGymPath({ name: 'Ñandú', slug: 'nandu', code: 'MAX-30' });
+    expect(path).toBe('/panel/nuevo?nombre=%C3%91and%C3%BA&usuario=nandu&sede=Central&codigo=MAX-30');
+    expect(safeNextPath(path)).toBe(path);
+    expect(readNewGymPrefill(Object.fromEntries(new URL(`http://x${path}`).searchParams)).code).toBe('MAX-30');
+    expect(readNewGymPrefill({ codigo: ' max 30<b>' }).code).toBe('MAX30B');
+  });
+
   it('lee los datos que trae la URL', () => {
     const params = Object.fromEntries(new URL(`http://x${newGymPath({ name: 'Ñandú', slug: 'nandu' })}`).searchParams);
-    expect(readNewGymPrefill(params)).toEqual({ name: 'Ñandú', slug: 'nandu', branch: 'Central' });
+    expect(readNewGymPrefill(params)).toEqual({ name: 'Ñandú', slug: 'nandu', branch: 'Central', code: '' });
   });
 
   it('limpia lo que alguien editó a mano', () => {
@@ -30,10 +38,11 @@ describe('readNewGymPrefill', () => {
       name: 'a'.repeat(120),
       slug: 'script-hola-mundo',
       branch: 'Central',
+      code: '',
     });
   });
 
   it('ignora parámetros repetidos o ausentes', () => {
-    expect(readNewGymPrefill({ nombre: ['a', 'b'] })).toEqual({ name: '', slug: '', branch: 'Central' });
+    expect(readNewGymPrefill({ nombre: ['a', 'b'] })).toEqual({ name: '', slug: '', branch: 'Central', code: '' });
   });
 });

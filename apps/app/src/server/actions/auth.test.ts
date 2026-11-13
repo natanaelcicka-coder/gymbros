@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const auth = { getClaims: vi.fn(), updateUser: vi.fn(), signInWithPassword: vi.fn() };
+const auth = { getClaims: vi.fn(), updateUser: vi.fn(), signInWithPassword: vi.fn(), signUp: vi.fn() };
 const redirect = vi.fn((to: string) => {
   throw new Error(`redirect:${to}`);
 });
@@ -10,10 +10,11 @@ vi.mock('@gymbros/core', async (importOriginal) => ({
   homeFor: () => '/inicio',
 }));
 vi.mock('@/lib/errors', () => import('../../lib/errors'));
+vi.mock('@/lib/legal', () => import('../../lib/legal'));
 vi.mock('@/lib/supabase/server', () => ({ createClient: async () => ({ auth }) }));
 vi.mock('@/server/workspaces', () => ({ getWorkspaces: async () => [] }));
 
-const { resetPassword, signIn } = await import('./auth');
+const { resetPassword, signIn, signUp } = await import('./auth');
 
 const now = () => Math.floor(Date.now() / 1000);
 const form = (fields: Record<string, string>) => {
@@ -80,5 +81,30 @@ describe('signIn', () => {
   it('cualquier otro error sigue siendo genérico', async () => {
     auth.signInWithPassword.mockResolvedValue({ error: { status: 400 } });
     expect(await login()).toEqual({ error: 'Email o contraseña incorrectos.' });
+  });
+});
+
+describe('signUp', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    auth.signUp.mockResolvedValue({ error: null });
+  });
+  const fields = { email: 'ana@gym.com', password: 'una-clave-larga-123', next: '/panel/nuevo' };
+
+  it('sin aceptar los términos no crea la cuenta', async () => {
+    expect(await signUp({}, form(fields))).toEqual({
+      error: 'Para crear la cuenta tenés que aceptar los términos y la política de privacidad.',
+    });
+    expect(auth.signUp).not.toHaveBeenCalled();
+  });
+
+  it('con los términos aceptados guarda las versiones en la cuenta', async () => {
+    expect(await signUp({}, form({ ...fields, acceptTerms: 'on' }))).toHaveProperty('notice');
+    const options = auth.signUp.mock.calls[0]![0].options;
+    expect(options.data).toMatchObject({
+      intent: 'owner',
+      terms_version: expect.any(String),
+      privacy_version: expect.any(String),
+    });
   });
 });

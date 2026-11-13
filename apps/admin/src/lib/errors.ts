@@ -7,6 +7,7 @@ const MESSAGES: Record<string, string> = {
   ALREADY_EXISTS: 'Eso ya existe.',
   ALREADY_VOIDED: 'Esa factura ya estaba anulada.',
   PAYMENT_EXCEEDS_BALANCE: 'El pago supera el saldo de la factura.',
+  NOT_IN_TRIAL: 'Ese gimnasio no está en prueba.',
 };
 
 /** Mensaje para la UI. `overrides` cambia el texto de un código para una acción puntual. */

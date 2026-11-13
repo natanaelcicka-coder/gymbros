@@ -2,7 +2,7 @@
 -- Los 58 escenarios de comportamiento están en tools/db/check.mjs (PGlite):
 -- se portan a pgTAP cuando haya Docker (H-02) y `supabase test db` pueda correr.
 begin;
-select plan(18);
+select plan(20);
 
 -- 9. Toda tabla de public tiene RLS activa.
 select is(
@@ -41,15 +41,25 @@ select is(
      and p.prosrc ~* '(public\.(payments|payment_voids|payment_allocations|invoices|invoice_adjustments|invoice_balances|member_credits|gym_plan_prices))\M'),
   0, 'admin_* no lee el dinero de los socios');
 
--- 3. El MFA se exige en la base: private.is_aal2() mira el claim aal, y has_gym_role lo usa.
+-- 3. El MFA se exige en la base: private.is_aal2() mira el claim aal; staff_mfa_ok lo usa (con los
+-- 14 días de gracia del staff), y has_gym_role y assert_gym_role pasan por staff_mfa_ok.
 select ok(
   exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
           where n.nspname = 'private' and p.proname = 'is_aal2' and p.prosrc like '%aal2%'),
   'is_aal2 exige el claim aal2');
 select ok(
   exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-          where n.nspname = 'private' and p.proname = 'has_gym_role' and p.prosrc like '%is_aal2%'),
-  'has_gym_role pasa por is_aal2');
+          where n.nspname = 'private' and p.proname = 'staff_mfa_ok'
+            and p.prosrc like '%is_aal2%' and p.prosrc like '%user_has_verified_mfa%' and p.prosrc like '%14 days%'),
+  'staff_mfa_ok exige aal2 salvo en los 14 días de gracia sin factor');
+select ok(
+  exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+          where n.nspname = 'private' and p.proname = 'has_gym_role' and p.prosrc like '%staff_mfa_ok%'),
+  'has_gym_role pasa por staff_mfa_ok');
+select ok(
+  exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+          where n.nspname = 'private' and p.proname = 'assert_gym_role' and p.prosrc like '%staff_mfa_ok%'),
+  'assert_gym_role pasa por staff_mfa_ok');
 
 -- 8b. Toda función admin_* pasa por assert_platform_role y exige aal2 (T23).
 select is(

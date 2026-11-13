@@ -84,7 +84,11 @@ ok(
   "adulto requerido",
 );
 
-// Gimnasio sin MFA → MFA_REQUIRED
+// Sin factor, create_gym anda con aal1 (arranca la gracia). Con un factor verificado → MFA_REQUIRED.
+await db.query(
+  `insert into auth.mfa_factors(user_id,status) values ($1,'verified')`,
+  [U.ownerA],
+);
 ok(
   (
     await err(() =>
@@ -95,8 +99,11 @@ ok(
       ),
     )
   )?.includes("MFA_REQUIRED"),
-  "create_gym exige MFA",
+  "create_gym con factor exige MFA",
 );
+await db.query(`delete from auth.mfa_factors where user_id = $1`, [U.ownerA]);
+// La activación queda registrada aunque se quite el factor: se limpia para que A arranque con su gracia.
+await db.query(`delete from public.mfa_activations where user_id = $1`, [U.ownerA]);
 const gA = (
   await as(
     U.ownerA,
@@ -134,8 +141,9 @@ const branchA = (
 const branchB = (
   await db.query(`select id from public.gym_branches where gym_id=$1`, [gB])
 ).rows[0].id;
+// La recepcionista ya pasó los 14 días de gracia del segundo factor: sin aal2 no entra.
 await db.query(
-  `insert into public.gym_staff(gym_id,user_id,role) values ($1,$2,'reception')`,
+  `insert into public.gym_staff(gym_id,user_id,role,created_at) values ($1,$2,'reception',now() - interval '15 days')`,
   [gA, U.recA],
 );
 
@@ -1241,6 +1249,8 @@ ok((await err(() => as(sopUser, 'aal2', `select public.admin_change_gym_plan($1,
 ok((await err(() => as(finUser, 'aal2', `select public.admin_change_gym_plan($1,'plus','abc')`, [gA])))?.includes('INVALID_INPUT'), 'el cambio de plan pide motivo');
 ok((await err(() => as(finUser, 'aal2', `select public.admin_change_gym_plan($1,'no-existe','motivo suficientemente largo')`, [gA])))?.includes('NOT_FOUND'), 'rechaza un plan inexistente');
 
+ok((await err(() => as(sopUser, 'aal2', `select public.admin_extend_trial($1, current_date + 15, 'extiende la prueba')`, [gA])))?.includes('NOT_IN_TRIAL'), 'solo se extiende una prueba en curso');
+await db.query(`update public.gym_saas_subscriptions set status='trialing' where gym_id=$1`, [gA]);
 await as(sopUser, 'aal2', `select public.admin_extend_trial($1, current_date + 15, 'extiende la prueba')`, [gA]);
 ok((await db.query(`select trial_ends_on from public.gym_saas_subscriptions where gym_id=$1`, [gA])).rows[0].trial_ends_on !== null, 'soporte extiende la prueba');
 ok((await err(() => as(sopUser, 'aal2', `select public.admin_extend_trial($1, current_date - 1, 'fecha vieja')`, [gA])))?.includes('INVALID_INPUT'), 'la prueba no vence en el pasado');
@@ -1252,7 +1262,7 @@ ok((await err(() => as(finUser, 'aal2', `select public.admin_set_price_override(
 await as(finUser, 'aal2', `select public.admin_set_price_override($1, null, 'vuelve al precio de lista')`, [gA]);
 
 ok((await db.query(`select count(*)::int n from public.audit_logs where action='admin.gym_plan' and actor_kind='platform'`)).rows[0].n >= 1, 'las acciones de la Admin se auditan como plataforma');
-await db.query(`update public.gym_saas_subscriptions set plan_code=$2, price_override=null, trial_ends_on=null where gym_id=$1`, [gA, planBefore]);
+await db.query(`update public.gym_saas_subscriptions set plan_code=$2, price_override=null, trial_ends_on=null, status='active' where gym_id=$1`, [gA, planBefore]);
 
 // T42 · Facturación SaaS
 const detailWithInvoices = (await as(U.admin, 'aal2', `select public.admin_gym_detail($1) d`, [gA])).rows[0].d;
@@ -1680,7 +1690,8 @@ const detailOldKeys = ['gym_id', 'name', 'slug', 'status', 'timezone', 'created_
   'branch_count', 'invoices'];
 const detailNewKeys = ['city', 'currency', 'listed', 'join_from_search', 'has_logo', 'member_records_active', 'member_records_archived',
   'members_linked', 'members_new_30d', 'checkins_7d', 'checkins_30d', 'last_checkin_at', 'join_requests_pending', 'active_plans',
-  'staff_by_role', 'last_activity_at'];
+  'staff_by_role', 'last_activity_at',
+  'discount_percent', 'discount_until', 'over_limit_since', 'write_block', 'promos'];
 // Lista cerrada: una clave nueva (un monto o un dato de socios) hace fallar este escenario.
 ok(JSON.stringify(Object.keys(fullDetail).sort()) === JSON.stringify([...detailOldKeys, ...detailNewKeys].sort()),
   'la ficha del gimnasio trae las claves de siempre más las nuevas, y ninguna otra: ' + Object.keys(fullDetail).join(','));
@@ -1734,8 +1745,14 @@ const covWsOwner = (await as(U.ownerA, 'aal2', `select public.my_workspaces() w`
 ok(covWsOwner.user_id === U.ownerA && covWsOwner.aal === 'aal2' && covWsOwner.has_profile === true && covWsOwner.platform_role === null
   && covWsOwner.staff.length === 1 && covWsOwner.staff[0].gym_id === gA && covWsOwner.staff[0].role === 'owner' && typeof covWsOwner.staff[0].slug === 'string',
   'el dueño ve su gimnasio y su rol: ' + JSON.stringify(covWsOwner));
-ok(JSON.stringify(Object.keys(covWsOwner).sort()) === JSON.stringify(['aal', 'has_phone', 'has_profile', 'memberships', 'platform_role', 'staff', 'user_id']),
+ok(JSON.stringify(Object.keys(covWsOwner).sort()) === JSON.stringify(['aal', 'has_mfa', 'has_phone', 'has_profile', 'memberships', 'platform_role', 'staff', 'user_id']),
   'my_workspaces no trae claves de más');
+ok(covWsOwner.has_mfa === false && covWsOwner.staff[0].mfa_ok === true && typeof covWsOwner.staff[0].mfa_required_from === 'string',
+  'my_workspaces trae el estado del segundo factor');
+const covWsRec = (await as(U.recA, 'aal1', `select public.my_workspaces() w`)).rows[0].w;
+ok(covWsRec.staff[0].mfa_ok === false, 'fuera de la gracia y sin aal2, mfa_ok es false');
+ok((await as(U.ownerA, 'aal1', `select count(*)::int n from public.gyms where id=$1`, [gA])).rows[0].n === 1,
+  'en la gracia, el dueño ve su gimnasio con aal1');
 const covWsAthlete = (await as(U.athlete, 'aal1', `select public.my_workspaces() w`)).rows[0].w;
 const covAthleteFichas = (await db.query(`select id from public.gym_members where user_id=$1 and status='active' order by id`, [U.athlete])).rows.map((r) => r.id);
 ok(covWsAthlete.aal === 'aal1' && covWsAthlete.staff.length === 0 && covAthleteFichas.length >= 1
@@ -1825,6 +1842,110 @@ const covOwnRow = (await as(U.admin, 'aal2', `select public.admin_list_access_gr
 ok(covOwnRow?.mine === true, 'quien abrió el acceso lo ve como propio');
 await as(U.admin, 'aal2', `select public.admin_close_access_grant($1)`, [covGrant]);
 ok((await as(U.admin, 'aal2', `select public.admin_list_access_grants() g`)).rows[0].g.every((g) => g.id !== covGrant), 'cerrado, deja de aparecer');
+
+// Fase 2 · Códigos de promoción, fin de la prueba, "Elegí tu plan" y solo lectura por exceso (20261122000001)
+const pfOwner = '00000000-0000-0000-0000-0000000000b1';
+const pfOther = '00000000-0000-0000-0000-0000000000b2';
+await db.query(`insert into auth.users(id,email,email_confirmed_at) values ($1,'pf1@x.com',now()),($2,'pf2@x.com',now())`, [pfOwner, pfOther]);
+for (const u of [pfOwner, pfOther]) await as(u, 'aal1', `select public.upsert_my_profile('Nombre', true, 't1', 'p1')`);
+const pfGym = (await as(pfOwner, 'aal2', `select public.create_gym('Gym Promo','gym-promo','Central') id`)).rows[0].id;
+const pfGym2 = (await as(pfOther, 'aal2', `select public.create_gym('Gym Promo 2','gym-promo-2','Central') id`)).rows[0].id;
+const pfSub = async (g = pfGym) => (await db.query(`select s.*, s.trial_ends_on = private.gym_today(s.gym_id) + 30 as trial30,
+  s.over_limit_since = private.gym_today(s.gym_id) as over_today from public.gym_saas_subscriptions s where gym_id=$1`, [g])).rows[0];
+
+const pfMax = (await as(finUser, 'aal2', `select public.admin_create_promo_code('pf-max30','free_days','max',30,null,null,null,1,'piloto') r`)).rows[0].r.id;
+await as(U.admin, 'aal2', `select public.admin_create_promo_code('PF-20OFF','percent_off',null,null,20,3,null,null,null)`);
+ok(!!pfMax, 'finanzas crea un código de días gratis');
+ok((await err(() => as(sopUser, 'aal2', `select public.admin_create_promo_code('PF-SOP','percent_off',null,null,10,1,null,null,null)`)))?.includes('FORBIDDEN'), 'soporte no crea códigos');
+ok((await err(() => as(U.admin, 'aal2', `select public.admin_create_promo_code('PF-MAX30','percent_off',null,null,10,1,null,null,null)`)))?.includes('ALREADY_EXISTS'), 'no repite un código');
+ok((await as(pfOwner, 'aal1', `select count(*)::int n from public.promo_codes`)).rows[0].n === 0, 'la app no lee los códigos');
+const pfAnon = (await db.query(`select bool_or(has_function_privilege('anon', p.oid, 'EXECUTE')) x from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+  where n.nspname = 'public' and p.proname in ('check_promo_code','redeem_promo_code','choose_saas_plan','admin_create_promo_code','admin_signup_funnel')`)).rows[0].x;
+ok(pfAnon === false, 'anon no ejecuta las funciones nuevas');
+
+const pfCheck = (await as(pfOwner, 'aal1', `select public.check_promo_code(' pf-max30 ') r`)).rows[0].r;
+ok(pfCheck.valid === true && pfCheck.kind === 'free_days' && pfCheck.plan_name === 'Max' && pfCheck.free_days === 30, 'check describe un código válido');
+ok((await as(pfOwner, 'aal1', `select public.check_promo_code('NO-HAY') r`)).rows[0].r.reason === 'not_found', 'check de un código inexistente');
+
+ok((await err(() => as(pfOther, 'aal2', `select public.redeem_promo_code($1,'PF-MAX30')`, [pfGym])))?.includes('FORBIDDEN'), 'otro dueño no canjea en tu gimnasio');
+ok((await as(pfOwner, 'aal2', `select public.redeem_promo_code($1,'NO-HAY') r`, [pfGym])).rows[0].r.error === 'PROMO_INVALID', 'canje de un código inexistente');
+const pfRedeem = (await as(pfOwner, 'aal2', `select public.redeem_promo_code($1,'pf-max30') r`, [pfGym])).rows[0].r;
+let pfS = await pfSub();
+ok(pfRedeem.kind === 'free_days' && pfS.plan_code === 'max' && pfS.status === 'trialing' && pfS.trial30 === true, 'días gratis: queda en prueba del plan Max');
+ok((await as(pfOwner, 'aal2', `select public.redeem_promo_code($1,'PF-MAX30') r`, [pfGym])).rows[0].r.error === 'PROMO_ALREADY_USED', 'no se usa dos veces en el mismo gimnasio');
+ok((await as(pfOther, 'aal2', `select public.redeem_promo_code($1,'PF-MAX30') r`, [pfGym2])).rows[0].r.error === 'PROMO_EXHAUSTED', 'con el cupo lleno no entra');
+// Cada intento fallido queda contado (son transacciones reales): al 11.º en la hora, RATE_LIMITED.
+for (let i = 0; i < 9; i++) await as(pfOther, 'aal2', `select public.redeem_promo_code($1,'ADIVINO-' || $2)`, [pfGym2, i]);
+ok((await err(() => as(pfOther, 'aal2', `select public.redeem_promo_code($1,'PF-20OFF')`, [pfGym2])))?.includes('RATE_LIMITED'), 'adivinar códigos choca contra el tope de 10/h');
+await db.query(`update public.promo_codes set expires_on = current_date - 1 where code='PF-20OFF'`);
+ok((await as(pfOwner, 'aal2', `select public.redeem_promo_code($1,'PF-20OFF') r`, [pfGym])).rows[0].r.error === 'PROMO_EXPIRED', 'un código vencido no entra');
+await db.query(`update public.promo_codes set expires_on = null where code='PF-20OFF'`);
+const pfDisc = (await as(pfOwner, 'aal2', `select public.redeem_promo_code($1,'PF-20OFF') r`, [pfGym])).rows[0].r;
+ok(pfDisc.discount_percent === 20 && !!pfDisc.discount_until, 'descuento: 20 % por 3 meses');
+
+const pfInv = (await as(finUser, 'aal2', `select public.admin_issue_saas_invoice($1, current_date, current_date + 30, current_date + 10) r`, [pfGym])).rows[0].r.invoice_id;
+const pfAmounts = (await db.query(`select i.amount = round(p.monthly_price * 0.8, 2) ok from public.saas_invoices i join public.saas_plans p on p.code = 'max' where i.id=$1`, [pfInv])).rows[0].ok;
+ok(pfAmounts === true, 'la factura por defecto descuenta el 20 %');
+const pfDay = (await db.query(`select private.gym_today($1)::text d`, [pfGym])).rows[0].d;
+const pfAfter = (await as(finUser, 'aal2', `select public.admin_issue_saas_invoice($1, ($2::date + interval '3 months')::date,
+  ($2::date + interval '4 months')::date, $2::date + 100) r`, [pfGym, pfDay])).rows[0].r.invoice_id;
+ok((await db.query(`select i.amount = p.monthly_price ok from public.saas_invoices i join public.saas_plans p on p.code = 'max' where i.id=$1`, [pfAfter])).rows[0].ok === true,
+  '3 meses de descuento: la factura del aniversario ya va a precio de lista');
+
+// Tarea diaria: prueba vencida → Gratis; exceso → aviso y, a los 7 días, solo lectura.
+await db.query(`update public.gym_saas_subscriptions set trial_ends_on = current_date - 1 where gym_id=$1`, [pfGym]);
+await db.query(`select private.job_saas_lifecycle()`);
+pfS = await pfSub();
+ok(pfS.plan_code === 'free' && pfS.status === 'active', 'la prueba vencida pasa al plan Gratis');
+ok((await db.query(`select count(*)::int n from public.notifications where gym_id=$1 and template='trial_ended.v1'`, [pfGym])).rows[0].n === 1, 'avisa el fin de la prueba');
+
+const pfPlan = (await db.query(`insert into public.gym_plans(gym_id,name,period_unit,period_count) values ($1,'Mensual','month',1) returning id`, [pfGym])).rows[0].id;
+await db.query(`insert into public.gym_members (gym_id, display_name, source) select $1, 'Socio ' || i, 'manual' from generate_series(1, 11) i`, [pfGym]);
+await db.query(`insert into public.memberships (gym_id, gym_member_id, plan_id, start_date, anchor_date)
+  select $1, m.id, $2, current_date, current_date from public.gym_members m where m.gym_id = $1`, [pfGym, pfPlan]);
+await db.query(`select private.job_saas_lifecycle()`);
+ok((await pfSub()).over_today === true, 'la tarea marca el exceso');
+const pfNotice = (await db.query(`select payload from public.notifications where gym_id=$1 and template='plan_over_limit.v1'`, [pfGym])).rows[0]?.payload;
+ok(pfNotice?.active_members === 11 && pfNotice.max_active_members === 10 && /^\d\d\/\d\d$/.test(pfNotice.read_only_on), 'el aviso de exceso trae la fecha de la solo lectura');
+ok((await as(pfOwner, 'aal2', `select public.my_gym_access($1) a`, [pfGym])).rows[0].a.writable === true, 'durante el aviso se sigue cargando');
+
+await db.query(`update public.gym_saas_subscriptions set over_limit_since = current_date - 7 where gym_id=$1`, [pfGym]);
+const pfAccess = (await as(pfOwner, 'aal2', `select public.my_gym_access($1) a`, [pfGym])).rows[0].a;
+ok(pfAccess.write_block === 'over_limit' && pfAccess.writable === false && pfAccess.max_active_members === 10, 'a los 7 días queda en solo lectura');
+ok((await err(() => as(pfOwner, 'aal2', `select public.create_gym_member($1,'X','v1:k:n:c:t',$2,'1234')`, [pfGym, H('e')])))?.includes('GYM_OVER_LIMIT'), 'en solo lectura no hay altas');
+const pfMs = (await db.query(`select id from public.memberships where gym_id=$1 and status='active' limit 1`, [pfGym])).rows[0].id;
+await as(pfOwner, 'aal2', `select public.cancel_membership($1,$2,current_date,'baja para bajar al límite')`, [pfGym, pfMs]);
+ok((await as(pfOwner, 'aal2', `select public.my_gym_access($1) a`, [pfGym])).rows[0].a.write_block === null, 'dar de baja un plan lo destraba al instante');
+
+// "Elegí tu plan"
+await db.query(`update public.memberships set status='active', ended_at=null, cancel_effective_date=null where id=$1`, [pfMs]);
+ok((await err(() => as(pfOwner, 'aal2', `select public.choose_saas_plan($1,'inventado')`, [pfGym])))?.includes('NOT_FOUND'), 'plan inexistente');
+const pfChoose = (await as(pfOwner, 'aal2', `select public.choose_saas_plan($1,'estandar') r`, [pfGym])).rows[0].r;
+pfS = await pfSub();
+ok(pfChoose.plan_code === 'estandar' && pfS.status === 'active' && pfS.over_limit_since === null && pfS.trial_ends_on === null, 'elige un plan que le alcanza');
+ok((await err(() => as(pfOwner, 'aal2', `select public.choose_saas_plan($1,'free')`, [pfGym])))?.includes('PLAN_TOO_SMALL'), 'no elige un plan chico');
+ok((await err(() => as(pfOther, 'aal2', `select public.choose_saas_plan($1,'max')`, [pfGym])))?.includes('FORBIDDEN'), 'otro dueño no elige tu plan');
+
+// Un solo gimnasio Free por dueño, también al volver a Free o con una prueba en curso.
+await as(pfOwner, 'aal2', `select public.create_gym('Gym Promo B','gym-promo-b','Central')`);
+ok((await err(() => as(pfOwner, 'aal2', `select public.choose_saas_plan($1,'free')`, [pfGym])))?.includes('FREE_PLAN_ALREADY_USED'), 'no vuelve a Free con otro gimnasio en Free');
+await db.query(`update public.gym_saas_subscriptions set plan_code='max', status='trialing', trial_ends_on=current_date + 5 where gym_id=$1`, [pfGym2]);
+ok((await err(() => as(pfOther, 'aal2', `select public.create_gym('Gym Promo 2B','gym-promo-2b','Central')`)))?.includes('FREE_PLAN_ALREADY_USED'), 'con una prueba en curso no crea otro gimnasio en Free');
+await as(finUser, 'aal2', `select public.admin_change_gym_plan($1,'plus','acordó pagar el plan')`, [pfGym2]);
+pfS = await pfSub(pfGym2);
+ok(pfS.plan_code === 'plus' && pfS.status === 'active' && pfS.trial_ends_on === null, 'el plan que pone la Admin termina la prueba');
+
+// Admin: prueba, ficha, códigos y embudo.
+ok((await err(() => as(sopUser, 'aal2', `select public.admin_extend_trial($1, current_date + 5, 'extiende la prueba')`, [pfGym])))?.includes('NOT_IN_TRIAL'), 'no extiende la prueba de un gimnasio fuera de prueba');
+const pfDetail = (await as(sopUser, 'aal2', `select public.admin_gym_detail($1) d`, [pfGym])).rows[0].d;
+ok(pfDetail.promos.length === 2 && pfDetail.discount_percent === 20 && pfDetail.write_block === null, 'la ficha muestra códigos, descuento y bloqueo');
+const pfList = (await as(sopUser, 'aal2', `select public.admin_list_promo_codes() l`)).rows[0].l;
+ok(pfList.find((c) => c.code === 'PF-MAX30')?.redemptions === 1, 'la lista de códigos cuenta los usos');
+ok((await as(sopUser, 'aal2', `select public.admin_promo_redemptions($1) r`, [pfMax])).rows[0].r[0]?.gym_id === pfGym, 'los canjes traen el gimnasio');
+const pfFunnel = (await as(sopUser, 'aal2', `select public.admin_signup_funnel(30) f`)).rows[0].f;
+ok(pfFunnel.created >= 2 && pfFunnel.with_promo >= 1 && pfFunnel.recent.some((r) => r.gym_id === pfGym && r.step === 'pago' && r.promo_code === 'PF-MAX30'), 'el embudo cuenta altas, pasos y códigos');
+const pfOverview = (await as(U.admin, 'aal2', `select public.admin_overview() o`)).rows[0].o;
+ok(['gyms_trialing', 'gyms_read_only_over_limit', 'gyms_in_over_limit_grace'].every((k) => typeof pfOverview[k] === 'number'), 'el tablero trae prueba y exceso');
 
 console.log(`\n${pass} OK, ${fail} fallas`);
 process.exit(fail ? 1 : 0);

@@ -1,11 +1,18 @@
 'use client';
 
 import { useActionState } from 'react';
+import { Button } from '@gymbros/ui';
+import { DangerIcon, OkIcon } from '@/components/status-icons';
 import { FEATURE_LABELS, FEATURES } from '@/lib/plan-features';
 import { saveFeaturesAction, savePlanAction, type PlanState } from '@/server/actions/plans';
 
 const initial: PlanState = {};
-const field = 'h-8 w-full rounded-md border px-2 text-sm';
+// Solo tokens: en la tarjeta de Max (.dark) los mismos nombres dan campos oscuros con buen contraste.
+const field =
+  'h-10 w-full min-w-0 rounded-xl border border-input bg-card px-3 text-sm text-foreground outline-none transition-shadow focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring';
+const labelText = 'text-sm font-semibold';
+const sectionTitle = 'text-sm font-bold';
+const formBox = 'grid gap-3 border-t pt-5';
 
 export function PlanForm({
   plan,
@@ -20,37 +27,74 @@ export function PlanForm({
   };
 }) {
   const [state, action, pending] = useActionState(savePlanAction, initial);
+  const helpId = `plan-help-${plan.code}`;
   return (
-    <form action={action} className="grid gap-2 rounded-lg border p-3 md:grid-cols-6">
+    <form action={action} className={formBox}>
       <input type="hidden" name="code" value={plan.code} />
-      <span className="self-center font-medium md:col-span-6">{plan.name}</span>
-      <label className="grid gap-1 text-sm">
-        Socios
-        <input name="maxMembers" type="number" min={1} defaultValue={plan.max_active_members ?? ''} className={field} />
-      </label>
-      <label className="grid gap-1 text-sm">
-        Equipo
-        <input name="maxStaff" type="number" min={1} defaultValue={plan.max_staff ?? ''} className={field} />
-      </label>
-      <label className="grid gap-1 text-sm">
-        Sedes
-        <input name="maxBranches" type="number" min={1} defaultValue={plan.max_branches ?? ''} className={field} />
-      </label>
-      <label className="grid gap-1 text-sm">
-        Precio por mes
+      <div className="grid gap-0.5">
+        <h3 className={sectionTitle}>Límites y precio</h3>
+        <p id={helpId} className="text-xs text-muted-foreground">
+          Límite vacío = sin límite. El precio nuevo se publica en la landing.
+        </p>
+      </div>
+      <div className="grid grid-cols-3 gap-2">
+        <label className="grid gap-1.5">
+          <span className={labelText}>Socios</span>
+          <input
+            name="maxMembers"
+            type="number"
+            min={1}
+            defaultValue={plan.max_active_members ?? ''}
+            aria-describedby={helpId}
+            className={field}
+          />
+        </label>
+        <label className="grid gap-1.5">
+          <span className={labelText}>Equipo</span>
+          <input
+            name="maxStaff"
+            type="number"
+            min={1}
+            defaultValue={plan.max_staff ?? ''}
+            aria-describedby={helpId}
+            className={field}
+          />
+        </label>
+        <label className="grid gap-1.5">
+          <span className={labelText}>Sedes</span>
+          <input
+            name="maxBranches"
+            type="number"
+            min={1}
+            defaultValue={plan.max_branches ?? ''}
+            aria-describedby={helpId}
+            className={field}
+          />
+        </label>
+      </div>
+      <label className="grid gap-1.5">
+        <span className={labelText}>Precio por mes</span>
         <input name="price" inputMode="decimal" defaultValue={plan.monthly_price} className={field} />
       </label>
-      <label className="grid gap-1 text-sm md:col-span-2">
-        Motivo
-        <input name="reason" required minLength={5} className={field} />
+      <label className="grid gap-1.5">
+        <span className={labelText}>Motivo</span>
+        <input name="reason" required minLength={5} placeholder="Queda en la auditoría" className={field} />
       </label>
-      <div className="flex items-end md:col-span-6">
-        <button type="submit" disabled={pending} className="h-8 rounded-md border px-3 text-sm">
-          {pending ? 'Guardando…' : 'Guardar plan'}
-        </button>
-      </div>
-      {state.error && <p className="text-sm text-destructive md:col-span-6">{state.error}</p>}
-      {state.ok && <p className="text-sm text-success md:col-span-6">{state.ok}</p>}
+      <Button type="submit" disabled={pending} className="h-10 w-fit rounded-full px-5 font-semibold">
+        {pending ? 'Guardando…' : 'Guardar plan'}
+      </Button>
+      {state.error && (
+        <p role="alert" className="flex items-start gap-1.5 text-sm font-medium text-destructive">
+          <DangerIcon className="mt-px size-4" />
+          {state.error}
+        </p>
+      )}
+      {state.ok && (
+        <p role="status" className="flex items-start gap-1.5 text-sm font-semibold text-success">
+          <OkIcon className="mt-px size-4" />
+          {state.ok}
+        </p>
+      )}
     </form>
   );
 }
@@ -58,27 +102,52 @@ export function PlanForm({
 export function FeatureForm({ code, enabled }: { code: string; enabled: string[] }) {
   const [state, action, pending] = useActionState(saveFeaturesAction, initial);
   return (
-    <form action={action} className="grid gap-2 rounded-lg border p-3">
+    <form action={action} className={formBox}>
       <input type="hidden" name="code" value={code} />
-      <div className="grid gap-1 sm:grid-cols-2">
-        {FEATURES.map((feature) => (
-          <label key={feature} className="flex items-center gap-2 text-sm">
-            <input type="checkbox" name="feature" value={feature} defaultChecked={enabled.includes(feature)} />
-            {FEATURE_LABELS[feature]}
-          </label>
-        ))}
-      </div>
-      <div className="flex flex-wrap items-end gap-2">
-        <label className="grid flex-1 gap-1 text-sm">
-          Motivo
-          <input name="reason" required minLength={5} className={field} />
-        </label>
-        <button type="submit" disabled={pending} className="h-8 rounded-md border px-3 text-sm">
-          {pending ? 'Guardando…' : 'Guardar funciones'}
-        </button>
-      </div>
-      {state.error && <p className="text-sm text-destructive">{state.error}</p>}
-      {state.ok && <p className="text-sm text-success">{state.ok}</p>}
+      <fieldset className="grid gap-2">
+        <legend className={`${sectionTitle} mb-2`}>Funciones incluidas</legend>
+        <div className="grid gap-1.5 sm:grid-cols-2 lg:grid-cols-1 2xl:grid-cols-2">
+          {FEATURES.map((feature) => (
+            <label
+              key={feature}
+              className="flex cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 text-sm transition-colors hover:bg-muted has-[:checked]:border-brand has-[:checked]:bg-accent has-[:checked]:text-accent-foreground"
+            >
+              <input
+                type="checkbox"
+                name="feature"
+                value={feature}
+                defaultChecked={enabled.includes(feature)}
+                className="size-4 shrink-0 accent-brand"
+              />
+              {FEATURE_LABELS[feature]}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <label className="grid gap-1.5">
+        <span className={labelText}>Motivo</span>
+        <input name="reason" required minLength={5} placeholder="Queda en la auditoría" className={field} />
+      </label>
+      <Button
+        type="submit"
+        variant="outline"
+        disabled={pending}
+        className="h-10 w-fit rounded-full bg-card px-5 font-semibold"
+      >
+        {pending ? 'Guardando…' : 'Guardar funciones'}
+      </Button>
+      {state.error && (
+        <p role="alert" className="flex items-start gap-1.5 text-sm font-medium text-destructive">
+          <DangerIcon className="mt-px size-4" />
+          {state.error}
+        </p>
+      )}
+      {state.ok && (
+        <p role="status" className="flex items-start gap-1.5 text-sm font-semibold text-success">
+          <OkIcon className="mt-px size-4" />
+          {state.ok}
+        </p>
+      )}
     </form>
   );
 }

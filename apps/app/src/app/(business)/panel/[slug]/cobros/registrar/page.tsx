@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 import { gymToday } from '@gymbros/core';
 import { createClient } from '@/lib/supabase/server';
 import { SUPPORT_EMAIL } from '@/lib/support';
-import { getGymWritable, getWorkspaces } from '@/server/workspaces';
+import { getGymAccess, getWorkspaces } from '@/server/workspaces';
 import { PaymentForm } from './payment-form';
 
 export const metadata: Metadata = { title: 'Registrar cobro' };
@@ -24,7 +24,8 @@ export default async function RegisterPaymentPage({
   const gym = workspace?.staff.find((s) => s.slug === slug);
   if (!gym || gym.role === 'trainer') notFound();
 
-  if (!(await getGymWritable(gym.gym_id))) {
+  const access = await getGymAccess(gym.gym_id);
+  if (access?.writable === false) {
     return (
       <div className="grid max-w-md gap-3">
         <Link className="text-sm underline" href={`/panel/${slug}`}>
@@ -32,8 +33,9 @@ export default async function RegisterPaymentPage({
         </Link>
         <h1 className="text-2xl font-semibold">Registrar cobro</h1>
         <p className="text-sm text-muted-foreground">
-          El gimnasio está suspendido o la suscripción venció: no se pueden registrar cobros. Escribinos a{' '}
-          {SUPPORT_EMAIL}.
+          {access.write_block === 'over_limit'
+            ? 'El panel está en solo lectura porque el gimnasio tiene más socios activos de los que permite su plan: no se pueden registrar cobros hasta que se resuelva.'
+            : `El gimnasio está suspendido o la suscripción venció: no se pueden registrar cobros. Escribinos a ${SUPPORT_EMAIL}.`}
         </p>
       </div>
     );

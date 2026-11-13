@@ -5,15 +5,12 @@ import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { homeFor, onboardingSchema, safeNextPath } from '@gymbros/core';
 import { protectPhone, rethrowConfigError } from '@gymbros/crypto';
-import { createClient } from '@/lib/supabase/server';
+import { createClient, getClaims } from '@/lib/supabase/server';
 import { toUserError } from '@/lib/errors';
+import { PRIVACY_VERSION, TERMS_VERSION, acceptedAtSignup } from '@/lib/legal';
 import { getWorkspaces } from '@/server/workspaces';
 
 export type OnboardingState = { error?: string; field?: 'displayName' | 'phone' };
-
-// Las versiones de los textos legales se guardan con la aceptación (07: las define el dueño).
-const TERMS_VERSION = process.env.TERMS_VERSION ?? '2026-11-01';
-const PRIVACY_VERSION = process.env.PRIVACY_VERSION ?? '2026-11-01';
 
 const field = (formData: FormData, key: string) =>
   typeof formData.get(key) === 'string' ? String(formData.get(key)) : '';
@@ -23,7 +20,8 @@ export async function completeOnboarding(_prev: OnboardingState, formData: FormD
     displayName: field(formData, 'displayName'),
     phone: field(formData, 'phone'),
     adult: formData.get('adult') === 'on',
-    acceptTerms: formData.get('acceptTerms') === 'on',
+    // Quien ya aceptó estas versiones al crear la cuenta no vuelve a tildar la casilla.
+    acceptTerms: formData.get('acceptTerms') === 'on' || acceptedAtSignup((await getClaims())?.user_metadata),
   });
   if (!parsed.success) {
     const issue = parsed.error.issues[0];

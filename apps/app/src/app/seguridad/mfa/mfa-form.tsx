@@ -81,8 +81,8 @@ export function MfaForm({ mode, next }: { mode: Mode; next: string }) {
     return (
       <div className="grid gap-3">
         <p className="text-sm">
-          Para proteger los datos de tus socios, el panel pide un código de tu celular al entrar. Instalá Google
-          Authenticator o similar y escaneá este código.
+          Instalá Google Authenticator o una app parecida, tocá el botón y escaneá el código QR con la app. Desde ahí,
+          cada vez que entres al panel te va a pedir el código de 6 números que muestra.
         </p>
         {error && (
           <p role="alert" className="text-sm text-destructive">

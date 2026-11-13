@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { formatDateTime } from '@gymbros/core';
+import { TableBody, TableCell, TableHead, TableHeader, TableRow, cn } from '@gymbros/ui';
+import { ActionLink, EmptyState, FilterChips, Notice, PageHeader, Panel, StatusPill, TableCard, type Tone } from '@/components/admin-ui';
+import { AlertIcon, DangerIcon, OkIcon, ShieldIcon } from '@/components/status-icons';
 import { projectFilterSchema, projectLabel, projectOf, substatusLabel } from '@/lib/sentry';
 import {
   appCheck,
@@ -21,17 +23,18 @@ import { fetchSentryOverview, sentryOrg } from '@/server/sentry-api';
 export const metadata: Metadata = { title: 'Estado' };
 
 // Nunca solo color: cada estado lleva ícono y texto (AGENTS.md §3).
-const STATE: Record<CheckState, { icon: string; label: string; className: string }> = {
-  ok: { icon: '✓', label: 'OK', className: 'text-success' },
-  warn: { icon: '!', label: 'Atención', className: 'text-warning' },
-  fail: { icon: '✕', label: 'Falla', className: 'text-destructive' },
-  unknown: { icon: '?', label: 'Sin datos', className: 'text-muted-foreground' },
+const STATE: Record<CheckState, { tone: Tone; label: string; border: string }> = {
+  ok: { tone: 'success', label: 'OK', border: '' },
+  warn: { tone: 'warning', label: 'Atención', border: 'border-warning/60' },
+  fail: { tone: 'danger', label: 'Falla', border: 'border-destructive/50' },
+  unknown: { tone: 'neutral', label: 'Sin datos', border: '' },
 };
 
-const OVERALL: Record<Overall, { icon: string; label: string; className: string }> = {
-  ok: { icon: '✓', label: 'Todo funcionando', className: 'border-success text-success' },
-  warn: { icon: '!', label: 'Hay algo para mirar', className: 'border-warning text-warning' },
-  fail: { icon: '✕', label: 'Algo no anda', className: 'border-destructive text-destructive' },
+// Sobre el negro: círculo de color con el ícono adentro (lima con negro; naranja o rojo con blanco, ambos pasan AA).
+const OVERALL: Record<Overall, { Icon: typeof OkIcon; label: string; circle: string }> = {
+  ok: { Icon: OkIcon, label: 'Todo funcionando', circle: 'bg-brand text-brand-foreground' },
+  warn: { Icon: AlertIcon, label: 'Hay algo para mirar', circle: 'bg-warning text-white' },
+  fail: { Icon: DangerIcon, label: 'Algo no anda', circle: 'bg-destructive text-white' },
 };
 
 const TABLE_LIMIT = 25;
@@ -42,6 +45,9 @@ const FILTERS = [
   { id: 'admin', label: 'Admin', href: '/estado?proyecto=admin' },
 ] as const;
 
+const pill =
+  'inline-flex w-fit items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2';
+
 export default async function StatusPage({ searchParams }: { searchParams: Promise<{ proyecto?: string | string[] }> }) {
   const { supabase, platformRole } = await requirePlatformStaff();
   const project = projectFilterSchema.parse((await searchParams).proyecto);
@@ -49,9 +55,11 @@ export default async function StatusPage({ searchParams }: { searchParams: Promi
   // admin_job_runs y admin_delivery_stats son solo para superadmin y soporte.
   if (platformRole !== 'superadmin' && platformRole !== 'support') {
     return (
-      <div className="grid gap-2">
-        <h1 className="text-2xl font-semibold">Estado</h1>
-        <p className="text-sm text-muted-foreground">El estado del sistema lo ven superadmin y soporte.</p>
+      <div className="grid gap-6">
+        <PageHeader eyebrow="Sistema" title="Estado" />
+        <EmptyState icon={<ShieldIcon />} title="El estado del sistema lo ven superadmin y soporte.">
+          Si necesitás saber si algo anda mal, preguntale a alguien del equipo con uno de esos roles.
+        </EmptyState>
       </div>
     );
   }
@@ -68,6 +76,7 @@ export default async function StatusPage({ searchParams }: { searchParams: Promi
     sentryCheck(sentry, now),
   ];
   const overall = OVERALL[overallStatus(checks)];
+  const okCount = checks.filter((c) => c.state === 'ok').length;
 
   const org = sentryOrg();
   const issues = sentry.kind === 'ok' ? sentry.data.issues : [];
@@ -76,70 +85,87 @@ export default async function StatusPage({ searchParams }: { searchParams: Promi
   // atajo: con filtro, "N más" cuenta solo los 100 traídos; alcanza mientras haya menos de 100 sin resolver.
   const more = (project ? filtered.length : sentry.kind === 'ok' ? sentry.data.total : 0) - shown.length;
   const series = sentry.kind === 'ok' ? hourlySeries(sentry.data.hourly) : null;
+  const chips = (
+    <FilterChips
+      label="Filtrar por proyecto"
+      items={FILTERS.map((f) => ({ href: f.href, label: f.label, active: project === f.id }))}
+    />
+  );
 
   return (
     <div className="grid gap-6">
-      <div className="flex flex-wrap items-end justify-between gap-2">
-        <div className="grid gap-1">
-          <h1 className="text-2xl font-semibold">Estado</h1>
-          <p className="text-sm text-muted-foreground">
+      <PageHeader
+        eyebrow="Sistema"
+        title="Estado"
+        description={
+          <>
             Actualizado: <time dateTime={now.toISOString()}>{formatDateTime(now)}</time>
-          </p>
-        </div>
-        {/* <a> y no <Link>: una recarga completa vuelve a correr todos los chequeos. */}
-        <a
-          href={project ? `/estado?proyecto=${project}` : '/estado'}
-          className="rounded-md border px-3 py-1.5 text-sm hover:bg-accent"
-        >
-          Actualizar
-        </a>
+          </>
+        }
+        actions={
+          // <a> y no <Link>: una recarga completa vuelve a correr todos los chequeos.
+          <a href={project ? `/estado?proyecto=${project}` : '/estado'} className={cn(pill, 'border bg-card hover:bg-muted')}>
+            Actualizar
+          </a>
+        }
+      />
+
+      {/* Semáforo general: el bloque negro de la pantalla */}
+      <div className="relative isolate grid gap-4 overflow-hidden rounded-3xl bg-[#0b0b0b] p-6 text-white">
+        <div aria-hidden className="absolute -right-16 -top-16 -z-10 size-56 rounded-full bg-brand/15 blur-3xl" />
+        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-white/60">Estado general</p>
+        <p role="status" className="flex items-center gap-3 text-2xl font-black tracking-tight sm:text-3xl">
+          <span className={`grid size-11 shrink-0 place-items-center rounded-full ${overall.circle}`}>
+            <overall.Icon className="size-6" />
+          </span>
+          {overall.label}
+        </p>
+        <p className="text-sm text-white/60">
+          <span className="font-semibold text-brand tabular-nums">
+            {okCount} de {checks.length}
+          </span>{' '}
+          chequeos en OK. Los demás dicen abajo qué pasa.
+        </p>
       </div>
 
-      <p role="status" className={`flex items-center gap-2 rounded-lg border-2 p-3 text-lg font-semibold ${overall.className}`}>
-        <span aria-hidden="true">{overall.icon}</span>
-        {overall.label}
-      </p>
-
-      <section aria-labelledby="chequeos" className="grid gap-2">
-        <h2 id="chequeos" className="text-lg font-medium">
-          Chequeos
-        </h2>
-        <ul className="grid gap-2 sm:grid-cols-2">
+      <Panel
+        title="Chequeos"
+        aria-label="Chequeos"
+        actions={
+          <ActionLink href="/operacion" variant="outline">
+            Ver tareas y avisos en Operación
+          </ActionLink>
+        }
+      >
+        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {checks.map((check) => {
             const state = STATE[check.state];
             return (
-              <li key={check.id} className="grid gap-1 rounded-lg border p-3">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-medium">{check.name}</span>
-                  <span className={`flex items-center gap-1 text-sm font-medium ${state.className}`}>
-                    <span aria-hidden="true">{state.icon}</span>
-                    {state.label}
-                  </span>
+              <li key={check.id} className={cn('grid content-start gap-2 rounded-2xl border bg-background/60 p-4', state.border)}>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-bold">{check.name}</span>
+                  <StatusPill tone={state.tone}>{state.label}</StatusPill>
                 </div>
                 <p className="text-sm text-muted-foreground">{check.detail}</p>
               </li>
             );
           })}
         </ul>
-        <p className="text-sm">
-          <Link className="underline" href="/operacion">
-            Ver tareas y avisos en Operación
-          </Link>
-        </p>
-      </section>
+      </Panel>
 
-      <section aria-labelledby="por-hora" className="grid gap-2">
-        <h2 id="por-hora" className="text-lg font-medium">
-          Errores por hora (últimas 24 h)
-        </h2>
+      <Panel title="Errores por hora (últimas 24 h)" aria-label="Errores por hora (últimas 24 h)">
         {series ? (
-          <figure className="grid gap-1">
-            <div role="img" aria-labelledby="por-hora-resumen" className="flex h-32 items-end gap-px border-b sm:gap-1">
+          <figure className="grid gap-2">
+            <div
+              role="img"
+              aria-labelledby="por-hora-resumen"
+              className="flex h-36 items-end gap-px rounded-2xl bg-muted px-2 pt-2 sm:gap-1"
+            >
               {series.bars.map((bar) => (
                 <div
                   key={bar.ts}
                   title={`${bar.hour} h: ${bar.count}`}
-                  className="flex-1 rounded-t-sm bg-primary"
+                  className={cn('flex-1 rounded-t-sm', bar.count === series.max && bar.count > 0 ? 'bg-highlight' : 'bg-foreground')}
                   style={{ height: series.max ? `${(bar.count / series.max) * 100}%` : 0, minHeight: bar.count ? 2 : 0 }}
                 />
               ))}
@@ -150,91 +176,84 @@ export default async function StatusPage({ searchParams }: { searchParams: Promi
                 <span>{series.bars.at(-1)?.hour} h</span>
               </div>
             )}
-            <figcaption id="por-hora-resumen" className="text-sm text-muted-foreground">{series.summary}</figcaption>
+            <figcaption id="por-hora-resumen" className="text-sm text-muted-foreground">
+              {series.summary}
+            </figcaption>
           </figure>
         ) : (
-          <p className="text-sm text-muted-foreground">Sin datos de Sentry.</p>
+          <Notice tone="info">Sin datos de Sentry. El chequeo de Sentry, arriba, dice por qué.</Notice>
         )}
-      </section>
+      </Panel>
 
-      <section aria-labelledby="sin-resolver" className="grid gap-2">
-        <h2 id="sin-resolver" className="text-lg font-medium">
-          Errores sin resolver
-        </h2>
-        {sentry.kind !== 'ok' ? (
-          <p className="text-sm text-muted-foreground">Sin datos de Sentry.</p>
-        ) : (
-          <>
-            <nav aria-label="Filtrar por proyecto" className="flex flex-wrap gap-2 text-sm">
-              {FILTERS.map((filter) => (
-                <Link
-                  key={filter.label}
-                  href={filter.href}
-                  aria-current={project === filter.id ? 'page' : undefined}
-                  className={`rounded-md border px-2.5 py-1 ${project === filter.id ? 'bg-accent font-medium' : 'hover:bg-accent'}`}
-                >
-                  {filter.label}
-                </Link>
+      {sentry.kind !== 'ok' ? (
+        <Panel title="Errores sin resolver" aria-label="Errores sin resolver">
+          <Notice tone="info">Sin datos de Sentry.</Notice>
+        </Panel>
+      ) : shown.length === 0 ? (
+        <Panel title="Errores sin resolver" aria-label="Errores sin resolver" actions={chips}>
+          <EmptyState icon={<OkIcon />} title="No hay errores sin resolver." className="border-dashed bg-background/60">
+            Sentry no tiene nada pendiente{project ? ' en este proyecto' : ''}.
+          </EmptyState>
+        </Panel>
+      ) : (
+        <div className="grid gap-2">
+          <TableCard title="Errores sin resolver" actions={chips}>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Error</TableHead>
+                <TableHead>Proyecto</TableHead>
+                <TableHead>Estado</TableHead>
+                <TableHead className="text-right tabular-nums">Veces</TableHead>
+                <TableHead>Última vez</TableHead>
+                <TableHead>
+                  <span className="sr-only">Enlace</span>
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {shown.map((issue) => (
+                <TableRow key={issue.id}>
+                  <TableCell className="min-w-56 whitespace-normal">
+                    <span className="font-semibold break-words">{issue.title}</span>
+                    {issue.culprit && <span className="block text-xs text-muted-foreground">{issue.culprit}</span>}
+                  </TableCell>
+                  <TableCell>{projectLabel(issue.project.slug)}</TableCell>
+                  <TableCell>
+                    <StatusPill tone={issue.substatus === 'regressed' || issue.substatus === 'escalating' ? 'warning' : 'neutral'}>
+                      {substatusLabel(issue.substatus)}
+                    </StatusPill>
+                  </TableCell>
+                  <TableCell className="text-right font-semibold tabular-nums">{issue.count}</TableCell>
+                  <TableCell className="whitespace-nowrap">{formatDateTime(issue.lastSeen)}</TableCell>
+                  <TableCell className="whitespace-nowrap">
+                    <a
+                      className="font-semibold underline underline-offset-4"
+                      href={issue.permalink}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Ver en Sentry<span className="sr-only"> (se abre en otra pestaña)</span>
+                    </a>
+                  </TableCell>
+                </TableRow>
               ))}
-            </nav>
-            {shown.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No hay errores sin resolver.</p>
-            ) : (
-              <div
-                // relative: sin esto los textos sr-only de la tabla escapan del scroll y desbordan la página en 375 px.
-                className="relative overflow-x-auto"
+            </TableBody>
+          </TableCard>
+          {more > 0 && (
+            <p className="px-1 text-sm text-muted-foreground">
+              y {more} más en{' '}
+              <a
+                className="font-semibold text-foreground underline underline-offset-4"
+                href={`https://${org}.sentry.io/issues/?query=is%3Aunresolved`}
+                target="_blank"
+                rel="noopener noreferrer"
               >
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="border-b text-left">
-                      <th className="p-2">Error</th>
-                      <th className="p-2">Proyecto</th>
-                      <th className="p-2">Estado</th>
-                      <th className="p-2">Veces</th>
-                      <th className="p-2">Última vez</th>
-                      <th className="p-2">
-                        <span className="sr-only">Enlace</span>
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {shown.map((issue) => (
-                      <tr key={issue.id} className="border-b align-top">
-                        <td className="min-w-56 p-2">
-                          <span className="font-medium break-words">{issue.title}</span>
-                          {issue.culprit && <span className="block text-xs text-muted-foreground">{issue.culprit}</span>}
-                        </td>
-                        <td className="p-2">{projectLabel(issue.project.slug)}</td>
-                        <td className="p-2 whitespace-nowrap">{substatusLabel(issue.substatus)}</td>
-                        <td className="p-2">{issue.count}</td>
-                        <td className="p-2 whitespace-nowrap">{formatDateTime(issue.lastSeen)}</td>
-                        <td className="p-2 whitespace-nowrap">
-                          <a className="underline" href={issue.permalink} target="_blank" rel="noopener noreferrer">
-                            Ver en Sentry<span className="sr-only"> (se abre en otra pestaña)</span>
-                          </a>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-            {more > 0 && (
-              <p className="text-sm">
-                y {more} más en{' '}
-                <a
-                  className="underline"
-                  href={`https://${org}.sentry.io/issues/?query=is%3Aunresolved`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  Sentry<span className="sr-only"> (se abre en otra pestaña)</span>
-                </a>
-              </p>
-            )}
-          </>
-        )}
-      </section>
+                Sentry<span className="sr-only"> (se abre en otra pestaña)</span>
+              </a>
+            </p>
+          )}
+        </div>
+      )}
     </div>
   );
 }

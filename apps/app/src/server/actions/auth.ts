@@ -10,6 +10,7 @@ import {
   signUpSchema,
 } from '@gymbros/core';
 import { ERROR_MESSAGES } from '@/lib/errors';
+import { PRIVACY_VERSION, TERMS_VERSION } from '@/lib/legal';
 import { createClient } from '@/lib/supabase/server';
 import { getWorkspaces } from '@/server/workspaces';
 
@@ -47,21 +48,30 @@ export async function signUp(_prev: AuthState, formData: FormData): Promise<Auth
   const parsed = signUpSchema.safeParse({
     email: field(formData, 'email'),
     password: field(formData, 'password'),
+    acceptTerms: formData.get('acceptTerms') === 'on',
   });
-  if (!parsed.success)
+  if (!parsed.success) {
+    const termsIssue = parsed.error.issues.find((issue) => issue.path[0] === 'acceptTerms');
     return {
-      error: 'Revisá el email y usá una contraseña de al menos 10 caracteres.',
+      error: termsIssue?.message ?? 'Revisá el email y usá una contraseña de al menos 10 caracteres.',
     };
+  }
 
   const next = requestedNext(formData);
   const supabase = await createClient();
   const { error } = await supabase.auth.signUp({
-    ...parsed.data,
+    email: parsed.data.email,
+    password: parsed.data.password,
     options: {
       emailRedirectTo: `${appUrl()}/auth/confirm?next=${encodeURIComponent(next)}`,
-      // Queda en raw_user_meta_data para el embudo del Admin (quién vino a crear un gimnasio y no
-      // lo creó). Lo puede editar el propio usuario: nunca sirve para dar permisos.
-      data: next.startsWith('/panel/nuevo') ? { intent: 'owner' } : undefined,
+      // Queda en raw_user_meta_data. intent: para el embudo del Admin. Las versiones aceptadas: para no
+      // volver a pedir la casilla en el onboarding (ahí se registra con fecha en el perfil). Lo puede
+      // editar el propio usuario: nunca sirve para dar permisos.
+      data: {
+        ...(next.startsWith('/panel/nuevo') ? { intent: 'owner' } : {}),
+        terms_version: TERMS_VERSION,
+        privacy_version: PRIVACY_VERSION,
+      },
     },
   });
   if (error && error.status !== 422) return { error: SIGNUP_NOTICE };

@@ -11,31 +11,68 @@ import {
   updateGymSchema,
 } from '@gymbros/core';
 import { createClient } from '@/lib/supabase/server';
-import { toUserError } from '@/lib/errors';
+import { ERROR_MESSAGES, toUserError } from '@/lib/errors';
 
-export type GymFormState = { error?: string; ok?: boolean };
+/** `values`: lo que escribió en el alta, para volver a mostrarlo (React vacía el formulario al terminar). */
+export type GymFormState = { error?: string; ok?: boolean; values?: Record<string, string> };
 
 const field = (formData: FormData, key: string) =>
   typeof formData.get(key) === 'string' ? String(formData.get(key)) : '';
+
+// Lo que responde check_promo_code cuando el código no sirve, con el mismo texto que el canje.
+const PROMO_REASON: Record<string, string> = {
+  not_found: ERROR_MESSAGES.PROMO_INVALID!,
+  expired: ERROR_MESSAGES.PROMO_EXPIRED!,
+  exhausted: ERROR_MESSAGES.PROMO_EXHAUSTED!,
+};
 
 export async function createGymAction(_prev: GymFormState, formData: FormData): Promise<GymFormState> {
   const parsed = createGymSchema.safeParse({
     name: field(formData, 'name'),
     slug: field(formData, 'slug'),
     branchName: field(formData, 'branchName'),
+    promoCode: field(formData, 'promoCode').trim() || undefined,
   });
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? 'Revisá los datos.' };
+  const values = {
+    name: field(formData, 'name'),
+    branchName: field(formData, 'branchName'),
+    promoCode: field(formData, 'promoCode'),
+  };
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? 'Revisá los datos.', values };
+  const { promoCode, slug } = parsed.data;
 
   const supabase = await createClient();
-  const { error } = await supabase.rpc('create_gym', {
+  // Un código que no sirve frena el alta: si no, el gimnasio quedaría creado sin lo que vino a buscar.
+  if (promoCode) {
+    const { data, error } = await supabase.rpc('check_promo_code', { p_code: promoCode });
+    if (error) return { error: toUserError(error).message, values };
+    const check = data as { valid?: boolean; reason?: string | null } | null;
+    if (!check?.valid) return { error: PROMO_REASON[check?.reason ?? ''] ?? ERROR_MESSAGES.PROMO_INVALID, values };
+  }
+
+  const { data: gymId, error } = await supabase.rpc('create_gym', {
     p_name: parsed.data.name,
-    p_slug: parsed.data.slug,
+    p_slug: slug,
     p_branch_name: parsed.data.branchName,
   });
   // SLUG_TAKEN y FREE_PLAN_ALREADY_USED ya tienen su mensaje en lib/errors.
-  if (error) return { error: toUserError(error).message };
+  if (error) return { error: toUserError(error).message, values };
 
-  redirect(`/panel/${parsed.data.slug}`);
+  if (promoCode) {
+    // El gimnasio ya existe: si el canje falla, se reintenta desde Plan GymBrOS en vez de perder el alta.
+    // Va el código (pudo venir en el link y no saberlo) y el motivo, para que no reintente a ciegas.
+    const { data, error: redeemError } = await supabase.rpc('redeem_promo_code', {
+      p_gym_id: gymId,
+      p_code: promoCode,
+    });
+    const reason = redeemError ? toUserError(redeemError).code : (data as { error?: string } | null)?.error;
+    if (reason) {
+      const query = new URLSearchParams({ promo: 'error', codigo: promoCode, motivo: reason });
+      redirect(`/panel/${slug}/plan-gymbros?${query}`);
+    }
+  }
+
+  redirect(`/panel/${slug}`);
 }
 
 export async function updateGymAction(_prev: GymFormState, formData: FormData): Promise<GymFormState> {

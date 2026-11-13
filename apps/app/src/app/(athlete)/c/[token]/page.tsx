@@ -34,7 +34,10 @@ export default async function CheckinPage({ params }: { params: Promise<{ token:
         <p className="text-sm text-muted-foreground">
           {code === 'TOKEN_INVALID' || code === 'UNKNOWN'
             ? 'El código puede haber vencido (dura 45 segundos). Escaneá el QR de nuevo o pedile a la recepción que lo registre a mano.'
-            : message}
+            : code === 'GYM_OVER_LIMIT' || code === 'GYM_NOT_WRITABLE'
+              ? // El socio no tiene que enterarse de la situación del gimnasio con GymBrOS.
+                'Pedile a la recepción que registre tu ingreso.'
+              : message}
         </p>
         <Link className="text-sm underline" href="/inicio">
           Ir a mi inicio
