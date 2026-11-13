@@ -65,15 +65,17 @@
   --destructive: #b42318;
   --destructive-foreground: #fff5f4;
   --border: #e1e1db;
-  --input: #d6d6cf;
+  /* Borde de los campos: 3:1 o más contra background, card, muted y secondary (WCAG 1.4.11). --border es decorativo. */
+  --input: #85857e;
   /* 3:1 o más contra background, card, muted y secondary (WCAG 1.4.11): es el anillo de foco. */
   --ring: #6b880a;
-  --success: #15803d;
-  --warning: #b45309;
+  /* Estados como texto: 4.5:1 o más contra background, card, muted, secondary y su propio tinte al 10 %. */
+  --success: #116b33;
+  --warning: #9a4708;
   --brand: #c8f032;
   --brand-foreground: #0b0b0b;
-  /* Naranja de apoyo (Pace Fire #ff5c34) para resaltar palabras. Sobre claro va más oscuro: 4.5:1 contra background y card. */
-  --highlight: #c93a12;
+  /* Naranja de apoyo (Pace Fire #ff5c34) para resaltar palabras. Sobre claro va más oscuro: 4.5:1 contra background, card, muted y secondary. */
+  --highlight: #b5330f;
   --radius: 0.875rem;
   /* Alto de la barra de pestañas del celular: el único número que usan las barras sticky de abajo. */
   /* Aire abajo aunque el celular no tenga barra de gestos (iPhone SE, Android con botones): las etiquetas no tocan el borde. */
@@ -100,7 +102,7 @@
   --destructive: #f97066;
   --destructive-foreground: #2a0a08;
   --border: #2a2a2a;
-  --input: #333333;
+  --input: #707070;
   --ring: #c8f032;
   --success: #4ade80;
   --warning: #fbbf24;
@@ -131,7 +133,7 @@
     --destructive: #f97066;
     --destructive-foreground: #2a0a08;
     --border: #2a2a2a;
-    --input: #333333;
+    --input: #707070;
     --ring: #c8f032;
     --success: #4ade80;
     --warning: #fbbf24;
@@ -146,6 +148,12 @@
 @layer base {
   * {
     border-color: var(--border);
+  }
+  /* Los campos nativos con `border` a secas también llegan a 3:1; border-ring y border-destructive le siguen ganando. */
+  input,
+  select,
+  textarea {
+    border-color: var(--input);
   }
 }
 

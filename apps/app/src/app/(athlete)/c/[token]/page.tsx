@@ -11,10 +11,11 @@ type Result = { status?: string; repeated?: boolean; message?: string };
 const VIEW = {
   green: { Icon: CheckCircle2, title: '¡Bienvenido!', detail: 'Al día', className: 'text-success' },
   yellow: { Icon: AlertTriangle, title: 'Podés entrar', detail: 'Vence pronto', className: 'text-warning' },
+  // Rojo también es "sin plan" o "plan en pausa": no se le puede decir a todos que deben una cuota.
   red: {
     Icon: XCircle,
-    title: 'Tenés una cuota vencida',
-    detail: 'Pasá por la recepción',
+    title: 'Pasá por la recepción',
+    detail: 'Tu cuota está vencida o no tenés un plan activo.',
     className: 'text-destructive',
   },
 } as const;
