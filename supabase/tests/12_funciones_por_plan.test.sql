@@ -6,8 +6,8 @@ select plan(18);
 select results_eq(
   $$ select code from public.saas_features order by sort_order $$,
   $$ values ('member_import'::text), ('scheduled_price_increases'), ('medical_clearance'), ('csv_export'),
-            ('custom_branding'), ('multi_branch'), ('early_access'), ('roadmap_votes'), ('owner_report'), ('cash_alerts') $$,
-  'el catálogo tiene las 10 funciones (early_access y roadmap_votes desde P2, owner_report desde P3, cash_alerts desde P4)');
+            ('custom_branding'), ('multi_branch'), ('early_access'), ('roadmap_votes'), ('owner_report'), ('cash_alerts'), ('revenue_projection') $$,
+  'el catálogo tiene las 11 funciones (early_access y roadmap_votes desde P2, owner_report desde P3, cash_alerts desde P4, revenue_projection desde P5)');
 select is(
   (select count(*)::int from public.saas_plan_features where feature not in (select code from public.saas_features)),
   0, 'ninguna fila de saas_plan_features queda fuera del catálogo');

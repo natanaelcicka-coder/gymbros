@@ -118,6 +118,8 @@ const templates: Record<string, (p: Payload) => EmailMessage> = {
     const monthly = p.frequency === 'monthly';
     const reports = typeof p.slug === 'string' && p.slug ? `/panel/${p.slug}/reportes` : '/panel';
     const rate = typeof cur.overdue_rate === 'string' ? `${cur.overdue_rate.replace('.', ',')} %` : null;
+    // Proyección (solo el semanal de un Max): los montos vienen de Postgres como string; acá solo se formatean.
+    const proj = (p.projection ?? {}) as Payload;
     const lines = [
       `Del ${fmtDate(p.period_start)} al ${fmtDate(p.period_end)}.`,
       `Cobrado: ${fmtMoney(cur.collected)} (${change(ch.collected)} contra el período anterior).`,
@@ -125,6 +127,9 @@ const templates: Record<string, (p: Payload) => EmailMessage> = {
       rate ? `Morosidad: ${rate} de los socios activos.` : 'Morosidad: sin socios activos.',
       `Altas: ${cur.new_members ?? 0} (${change(ch.new_members)}) · Bajas: ${cur.ended_memberships ?? 0} (${change(ch.ended_memberships)}) · Asistencias: ${cur.checkins ?? 0} (${change(ch.checkins)}).`,
       `Socios activos: ${cur.active_members ?? 0} (${change(ch.active_members)}).`,
+      ...(typeof proj.min === 'string' && typeof proj.max === 'string'
+        ? [`Estimación de este mes: entre ${fmtMoney(proj.min)} y ${fmtMoney(proj.max)} (no es una promesa).`]
+        : []),
       `Para dejar de recibirlo, entrá a ${APP_URL()}${reports === '/panel' ? reports : `${reports}/informe`}.`,
     ];
     return {

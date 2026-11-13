@@ -2622,6 +2622,12 @@ export type Database = {
         };
         Returns: string;
       };
+      revenue_projection: {
+        Args: {
+          p_gym_id: string;
+        };
+        Returns: Json;
+      };
       revoke_staff: {
         Args: {
           p_gym_id: string;

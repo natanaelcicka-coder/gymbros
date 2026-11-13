@@ -59,6 +59,23 @@ describe('plantillas de avisos', () => {
     );
   });
 
+  it('owner_report.v1: la línea de proyección sale solo con rango', () => {
+    const base = { gym_name: 'Gimnasio Norte', slug: 'gimnasio-norte', frequency: 'weekly', figures: {} };
+    const line = /Estimación de este mes: entre \$\s1\.520\.000,00 y \$\s1\.680\.000,00 \(no es una promesa\)\./;
+    const withRange = renderEmail('owner_report.v1', {
+      ...base,
+      projection: { min: '1520000.00', max: '1680000.00', pending: '800000.00' },
+    });
+    expect(withRange.text).toMatch(line);
+    expect(withRange.subject).not.toMatch(/[$\d]/);
+    const noRange = renderEmail('owner_report.v1', {
+      ...base,
+      projection: { min: null, max: null, pending: '800000.00' },
+    });
+    expect(noRange.text).not.toContain('Estimación');
+    expect(renderEmail('owner_report.v1', base).text).not.toContain('Estimación');
+  });
+
   it('cash_alert.v1: solo el gimnasio, sin nombres', () => {
     const msg = renderEmail('cash_alert.v1', { gym_name: 'Gimnasio Norte', slug: 'gimnasio-norte', staff: 'Ana' });
     expect(msg.subject).toBe('Hay un patrón para revisar');
