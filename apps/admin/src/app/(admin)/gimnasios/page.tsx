@@ -1,6 +1,9 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@gymbros/ui';
+import { ActionLink, EmptyState, Notice, PageHeader, SearchBar, TableCard } from '@/components/admin-ui';
+import { AlertIcon, BuildingIcon, SearchIcon } from '@/components/status-icons';
 import { requirePlatformStaff } from '@/server/guard';
+import { GymCell, GymStatusPill, MembersMeter, PlanChip, SubscriptionPill } from './gym-pills';
 
 export const metadata: Metadata = { title: 'Gimnasios' };
 
@@ -23,11 +26,16 @@ export default async function GymsPage({ searchParams }: { searchParams: Promise
   const page = Math.max(0, Number.parseInt(p, 10) || 0);
   const { supabase } = await requirePlatformStaff();
 
-  const { data, error } = await supabase.rpc('admin_list_gyms', {
-    p_search: q || (null as unknown as string),
-    p_limit: PAGE,
-    p_offset: page * PAGE,
-  });
+  const [{ data, error }, planRows] = await Promise.all([
+    supabase.rpc('admin_list_gyms', {
+      p_search: q || (null as unknown as string),
+      p_limit: PAGE,
+      p_offset: page * PAGE,
+    }),
+    // La lista trae solo el código ("estandar"); el nombre con tilde sale del catálogo.
+    supabase.from('saas_plans').select('code, name'),
+  ]);
+  const planName = new Map((planRows.data ?? []).map((plan) => [plan.code, plan.name]));
 
   const rows = (data as unknown as Row[] | null) ?? [];
   const pageHref = (n: number) => {
@@ -36,70 +44,119 @@ export default async function GymsPage({ searchParams }: { searchParams: Promise
   };
 
   return (
-    <div className="grid gap-4">
-      <h1 className="text-2xl font-semibold">Gimnasios</h1>
-      <form className="flex gap-2" action="/gimnasios">
-        <input
-          name="q"
-          defaultValue={q}
-          placeholder="Buscar por nombre o dirección"
-          className="h-9 w-full max-w-sm rounded-md border px-3 text-sm"
-          type="search"
-        />
-        <button type="submit" className="h-9 rounded-md border px-3 text-sm">
-          Buscar
-        </button>
-      </form>
+    <div className="grid gap-6">
+      <PageHeader
+        eyebrow="Negocio"
+        title="Gimnasios"
+        description="Todos los gimnasios que usan GymBrOS, con su plan y cuántos socios activos tienen."
+      />
 
-      {error && <p className="text-sm text-destructive">No pudimos traer la lista.</p>}
+      <SearchBar
+        action="/gimnasios"
+        name="q"
+        defaultValue={q}
+        label="Buscar por nombre o dirección"
+        placeholder="Nombre o dirección"
+      />
+
+      {error && <Notice tone="danger">No pudimos traer la lista. Probá de nuevo en un rato.</Notice>}
 
       {rows.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No hay gimnasios{q ? ` con “${q}”` : ''}.</p>
+        !error &&
+        (q ? (
+          <EmptyState
+            icon={<SearchIcon />}
+            title={`No hay gimnasios con “${q}”`}
+            action={
+              <ActionLink href="/gimnasios" variant="outline">
+                Ver todos los gimnasios
+              </ActionLink>
+            }
+          >
+            Probá con otra parte del nombre o de la dirección.
+          </EmptyState>
+        ) : page > 0 ? (
+          <EmptyState
+            title="No hay más gimnasios"
+            action={
+              <ActionLink href="/gimnasios" variant="outline">
+                Volver a la primera página
+              </ActionLink>
+            }
+          >
+            Esta página quedó vacía: ya viste toda la lista.
+          </EmptyState>
+        ) : (
+          <EmptyState icon={<BuildingIcon />} title="Todavía no hay gimnasios">
+            Cuando un dueño se dé de alta en /empezar, aparece acá.
+          </EmptyState>
+        ))
       ) : (
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b text-left">
-              <th className="p-2">Gimnasio</th>
-              <th className="p-2">Estado</th>
-              <th className="p-2">Plan</th>
-              <th className="p-2">Socios activos</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr key={row.gym_id} className="border-b">
-                <td className="p-2">
-                  <Link className="underline" href={`/gimnasios/${row.gym_id}`}>
-                    {row.name}
-                  </Link>
-                  <span className="ml-2 text-xs text-muted-foreground">/{row.slug}</span>
-                </td>
-                <td className="p-2">{row.status}</td>
-                <td className="p-2">
-                  {row.plan_code} · {row.saas_status}
-                </td>
-                <td className="p-2">
-                  {row.active_members}
-                  {row.max_active_members ? ` de ${row.max_active_members}` : ''}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <TableCard
+          title={q ? `Resultados para “${q}”` : 'Todos los gimnasios'}
+          description={`${rows.length} en esta página${page > 0 ? ` (página ${page + 1})` : ''}.`}
+        >
+          <TableHeader>
+            <TableRow>
+              <TableHead>Gimnasio</TableHead>
+              <TableHead>Estado</TableHead>
+              <TableHead>Plan</TableHead>
+              <TableHead className="text-right">Socios activos</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.map((row) => {
+              const limit = row.max_active_members;
+              const near = limit ? row.active_members / limit >= 0.9 : false;
+              return (
+                <TableRow key={row.gym_id}>
+                  <TableCell>
+                    <GymCell id={row.gym_id} name={row.name} slug={row.slug} />
+                  </TableCell>
+                  <TableCell>
+                    <GymStatusPill status={row.status} />
+                  </TableCell>
+                  <TableCell>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <PlanChip>{planName.get(row.plan_code) ?? row.plan_code}</PlanChip>
+                      <SubscriptionPill status={row.saas_status} />
+                    </div>
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums">
+                    <div className="ml-auto grid w-32 gap-1.5">
+                      <span className="flex items-center justify-end gap-1">
+                        {near && (
+                          <>
+                            <AlertIcon className="size-3.5 text-warning" />
+                            <span className="sr-only">Al 90% del límite o más:</span>
+                          </>
+                        )}
+                        <span className="font-bold">{row.active_members}</span>
+                        <span className="text-muted-foreground">{limit ? `de ${limit}` : 'sin límite'}</span>
+                      </span>
+                      <MembersMeter active={row.active_members} limit={limit} />
+                    </div>
+                  </TableCell>
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </TableCard>
       )}
 
       {(page > 0 || rows.length === PAGE) && (
-        <nav aria-label="Páginas" className="flex gap-3 text-sm">
+        <nav aria-label="Páginas" className="flex flex-wrap items-center gap-2">
           {page > 0 && (
-            <Link className="underline" href={pageHref(page - 1)}>
-              Anterior
-            </Link>
+            <ActionLink href={pageHref(page - 1)} variant="outline">
+              <span aria-hidden>←</span> Anterior
+            </ActionLink>
           )}
+          <span className="px-2 text-sm text-muted-foreground">Página {page + 1}</span>
           {/* atajo: con exactamente 50 en la última página, "Siguiente" lleva a una vacía. */}
           {rows.length === PAGE && (
-            <Link className="underline" href={pageHref(page + 1)}>
-              Siguiente
-            </Link>
+            <ActionLink href={pageHref(page + 1)} variant="outline">
+              Siguiente <span aria-hidden>→</span>
+            </ActionLink>
           )}
         </nav>
       )}

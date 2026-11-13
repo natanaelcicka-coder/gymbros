@@ -38,6 +38,8 @@ reset role;
 insert into public.gym_staff (gym_id, user_id, role) values
   (:'gym_a', 'e0000000-0000-4000-8000-000000000003', 'reception'),
   (:'gym_a', 'f0000000-0000-4000-8000-000000000003', 'trainer');
+-- Todo el staff ya pasó los 14 días de gracia del segundo factor: sin aal2 no ve nada.
+update public.gym_staff set created_at = now() - interval '15 days' where gym_id in (:'gym_a', :'gym_b');
 insert into public.gym_members (gym_id, user_id, display_name, source, status)
 values (:'gym_a', 'c0000000-0000-4000-8000-000000000003', 'Socio Uno', 'manual', 'active') returning id as own_a \gset
 insert into public.gym_members (gym_id, user_id, display_name, source, status)

@@ -47,6 +47,7 @@ type Member = {
     plan_name: string;
     status: string;
     start_date: string;
+    cancel_effective_date?: string | null;
     paused_from?: string | null;
     paused_until?: string | null;
   }[];
@@ -252,6 +253,9 @@ export default async function MemberPage({ params }: { params: Promise<{ slug: s
                   <span className="font-medium">{ms.plan_name}</span>
                   <span className="text-muted-foreground">
                     {ms.status === 'active' ? 'activo' : 'dado de baja'} · desde {formatDate(ms.start_date)}
+                    {ms.status === 'active' &&
+                      ms.cancel_effective_date &&
+                      ` · hasta ${formatDate(ms.cancel_effective_date)}`}
                   </span>
                   {ms.status === 'active' && isPaused(ms, today) && (
                     <span className="font-medium">
@@ -259,7 +263,9 @@ export default async function MemberPage({ params }: { params: Promise<{ slug: s
                     </span>
                   )}
                 </div>
-                {isOwner && ms.status === 'active' && (
+                {/* Con la baja ya programada (o pasándose de plan) no se pausa ni se mueve la fecha: la base
+                    solo deja adelantarla y acá no hace falta. */}
+                {isOwner && ms.status === 'active' && !ms.cancel_effective_date && (
                   <MembershipActions
                     gymId={gym.gym_id}
                     slug={slug}

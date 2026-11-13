@@ -20,7 +20,7 @@ export default async function SignUpPage({ searchParams }: { searchParams: Promi
       }
     >
       <SignUpForm next={safeNext} />
-      <p className="text-sm text-muted-foreground">
+      <p className="text-center text-sm text-muted-foreground">
         ¿Ya tenés cuenta?{' '}
         <Link
           className="font-semibold text-foreground underline underline-offset-4"

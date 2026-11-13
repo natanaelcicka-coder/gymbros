@@ -3,7 +3,8 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Button } from '@gymbros/ui';
 import { PAGE_SIZE, searchMembers } from '@/server/member-search';
-import { getGymWritable, getWorkspaces } from '@/server/workspaces';
+import { writeBlockLabel } from '@/lib/saas-plan';
+import { getGymAccess, getWorkspaces } from '@/server/workspaces';
 import { MemberSearch } from './member-search';
 import { MemberTable } from './member-table';
 
@@ -27,7 +28,9 @@ export default async function MembersPage({
   // El entrenador no ve plata: el filtro de deuda no aplica para él (la RPC además lo rechaza).
   const filter = filtro === 'apto' || (filtro === 'deuda' && !isTrainer) ? (filtro as 'apto' | 'deuda') : null;
 
-  const writable = await getGymWritable(gym.gym_id);
+  const access = await getGymAccess(gym.gym_id);
+  const writable = access?.writable !== false;
+  const blocked = writeBlockLabel(access?.write_block ?? null);
   const offset = (Math.max(1, Number(page) || 1) - 1) * PAGE_SIZE;
   // Sin texto: la búsqueda con texto va por POST desde <MemberSearch> y nunca por la URL.
   const { rows, avatars, error } = await searchMembers({
@@ -67,10 +70,10 @@ export default async function MembersPage({
         ) : (
           <span
             aria-disabled
-            title="El gimnasio está suspendido: no se pueden cargar socios."
+            title={`El panel está ${blocked}: no se pueden cargar socios.`}
             className="rounded-md border px-3 py-2 text-sm text-muted-foreground"
           >
-            Cargar socio (suspendido)
+            Cargar socio ({blocked})
           </span>
         )}
       </div>

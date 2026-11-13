@@ -1,5 +1,9 @@
 import type { Metadata } from 'next';
 import { formatDateTime } from '@gymbros/core';
+import { TableBody, TableCell, TableHead, TableHeader, TableRow, cn } from '@gymbros/ui';
+import { ActionLink, EmptyState, Notice, PageHeader, StatTile, StatusPill, TableCard } from '@/components/admin-ui';
+import { ClockIcon } from '@/components/status-icons';
+import { SCHEDULED_JOBS } from '@/lib/system-status';
 import { requirePlatformStaff } from '@/server/guard';
 
 export const metadata: Metadata = { title: 'Operación' };
@@ -24,6 +28,8 @@ type DeliveryStats = {
   last_attempt_at: string | null;
 };
 
+const JOB_LABEL = new Map(SCHEDULED_JOBS.map((j) => [j.job, j.label]));
+
 export default async function OperationsPage() {
   const { supabase } = await requirePlatformStaff();
   const [runsResult, statsResult] = await Promise.all([
@@ -36,61 +42,96 @@ export default async function OperationsPage() {
 
   return (
     <div className="grid gap-6">
-      <div className="grid gap-1">
-        <h1 className="text-2xl font-semibold">Operación</h1>
-        <p className="text-sm text-muted-foreground">Tareas programadas y cola de avisos.</p>
-      </div>
+      <PageHeader
+        eyebrow="Sistema"
+        title="Operación"
+        description="Tareas programadas y cola de avisos."
+        actions={
+          <ActionLink href="/estado" variant="outline">
+            Ver estado del sistema
+          </ActionLink>
+        }
+      />
 
       {(runsResult.error || statsResult.error) && (
-        <p role="alert" className="text-sm text-destructive">
-          No pudimos leer todo el estado de la operación. Probá de nuevo.
-        </p>
+        <Notice tone="danger">No pudimos leer todo el estado de la operación. Probá de nuevo.</Notice>
       )}
 
       {stats && (
-        <section className="grid gap-1 text-sm">
-          <h2 className="text-lg font-medium">Avisos</h2>
-          <p>
-            Pendientes: {stats.pending} · Enviándose: {stats.sending} · Enviados: {stats.sent} · Omitidos:{' '}
-            {stats.skipped} · Fallidos: {stats.failed}
-          </p>
-          {stats.last_attempt_at && (
-            <p className="text-muted-foreground">Último intento: {formatDateTime(stats.last_attempt_at)}</p>
-          )}
+        <section aria-labelledby="avisos" className="grid gap-3">
+          <h2 id="avisos" className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+            Avisos
+          </h2>
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-6">
+            <StatTile
+              tone="hero"
+              label="Enviados"
+              value={stats.sent}
+              hint={stats.last_attempt_at ? `Último intento: ${formatDateTime(stats.last_attempt_at)}` : 'Sin intentos registrados.'}
+              className="col-span-2"
+            />
+            <StatTile label="Pendientes" value={stats.pending} />
+            <StatTile label="Enviándose" value={stats.sending} />
+            <StatTile label="Omitidos" value={stats.skipped} />
+            <StatTile
+              label="Fallidos"
+              value={stats.failed}
+              tone={stats.failed > 0 ? 'danger' : 'success'}
+              hint={stats.failed > 0 ? 'Avisos que no salieron.' : 'Ninguno.'}
+            />
+          </div>
         </section>
       )}
 
-      <section className="grid gap-2">
-        <h2 className="text-lg font-medium">Últimas tareas</h2>
-        {runs.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Todavía no corrió ninguna tarea.</p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b text-left">
-                  <th className="p-2">Tarea</th>
-                  <th className="p-2">Empezó</th>
-                  <th className="p-2">Resultado</th>
-                  <th className="p-2">Procesados</th>
-                  <th className="p-2">Errores</th>
-                </tr>
-              </thead>
-              <tbody>
-                {runs.map((run) => (
-                  <tr key={run.id} className="border-b">
-                    <td className="p-2">{run.job}</td>
-                    <td className="p-2">{formatDateTime(run.started_at)}</td>
-                    <td className="p-2">{run.ok === null ? 'corriendo' : run.ok ? 'ok' : (run.detail ?? 'error')}</td>
-                    <td className="p-2">{run.processed}</td>
-                    <td className="p-2">{run.errors}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
+      {runs.length === 0 ? (
+        <section aria-labelledby="ultimas-tareas" className="grid gap-3">
+          <h2 id="ultimas-tareas" className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+            Últimas tareas
+          </h2>
+          <EmptyState icon={<ClockIcon />} title="Todavía no corrió ninguna tarea.">
+            Las tareas programadas corren solas en la base (pg_cron). Apenas corra la primera, aparece acá con su resultado.
+          </EmptyState>
+        </section>
+      ) : (
+        <TableCard title="Últimas tareas" description={`Las últimas ${runs.length} corridas, de la más nueva a la más vieja.`}>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Tarea</TableHead>
+              <TableHead>Empezó</TableHead>
+              <TableHead>Resultado</TableHead>
+              <TableHead className="text-right tabular-nums">Procesados</TableHead>
+              <TableHead className="text-right tabular-nums">Errores</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {runs.map((run) => (
+              <TableRow key={run.id}>
+                <TableCell>
+                  <span className="block font-semibold">{JOB_LABEL.get(run.job) ?? run.job}</span>
+                  {JOB_LABEL.has(run.job) && <span className="block font-mono text-xs text-muted-foreground">{run.job}</span>}
+                </TableCell>
+                <TableCell>{formatDateTime(run.started_at)}</TableCell>
+                <TableCell className="whitespace-normal">
+                  {run.ok === null ? (
+                    <StatusPill tone="neutral">Corriendo</StatusPill>
+                  ) : run.ok ? (
+                    <StatusPill tone="success">OK</StatusPill>
+                  ) : (
+                    <div className="grid min-w-48 gap-1">
+                      <StatusPill tone="danger">Error</StatusPill>
+                      {run.detail && <span className="text-xs text-muted-foreground break-words">{run.detail}</span>}
+                    </div>
+                  )}
+                </TableCell>
+                <TableCell className="text-right tabular-nums">{run.processed}</TableCell>
+                <TableCell className={cn('text-right tabular-nums', run.errors > 0 && 'font-bold text-destructive')}>
+                  {run.errors}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </TableCard>
+      )}
     </div>
   );
 }

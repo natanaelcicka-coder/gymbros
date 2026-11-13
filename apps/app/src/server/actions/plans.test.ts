@@ -6,7 +6,7 @@ vi.mock('@gymbros/core', () => ({ gymToday: () => '2026-11-11', toAmountString: 
 vi.mock('@/lib/errors', () => import('../../lib/errors'));
 vi.mock('@/lib/supabase/server', () => ({ createClient: async () => ({ rpc }) }));
 
-const { previewIncreaseAction, scheduleIncreaseAction } = await import('./plans');
+const { movePlanMembersAction, planRowAction, previewIncreaseAction, scheduleIncreaseAction } = await import('./plans');
 
 const GYM = '11111111-1111-4111-8111-111111111111';
 const PLAN = '22222222-2222-4222-8222-222222222222';
@@ -51,5 +51,86 @@ describe('aumento de precios', () => {
     const result = await previewIncreaseAction({}, form({ percent, roundTo: '100', validFrom: '2026-12-01' }));
     expect(result.error).toBe(message);
     expect(rpc).not.toHaveBeenCalled();
+  });
+});
+
+describe('acciones de la fila de un plan', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    rpc.mockResolvedValue({ data: null, error: null });
+  });
+  const row = (intent: string) => form({ planId: PLAN, intent, name: 'Mensual', description: 'Pase libre' });
+
+  it('borrar llama a delete_gym_plan', async () => {
+    expect(await planRowAction({}, row('delete'))).toEqual({ ok: true });
+    expect(rpc).toHaveBeenLastCalledWith('delete_gym_plan', { p_gym_id: GYM, p_plan_id: PLAN });
+  });
+
+  it('desactivar reenvía nombre y descripción para no borrarlos', async () => {
+    await planRowAction({}, row('deactivate'));
+    expect(rpc).toHaveBeenLastCalledWith('update_gym_plan', {
+      p_gym_id: GYM,
+      p_plan_id: PLAN,
+      p_name: 'Mensual',
+      p_description: 'Pase libre',
+      p_active: false,
+    });
+  });
+
+  it('un plan con socios muestra cómo seguir', async () => {
+    rpc.mockResolvedValue({ data: null, error: { code: 'P0001', message: 'PLAN_IN_USE' } });
+    expect((await planRowAction({}, row('delete'))).error).toMatch(/Desactivalo/);
+  });
+});
+
+describe('pasar socios a otro plan', () => {
+  const TO = '33333333-3333-4333-8333-333333333333';
+  const result = (moved: number, paused = 0, cancelling = 0, duplicate = 0) => ({
+    data: { moved, skipped_paused: paused, skipped_cancelling: cancelling, skipped_duplicate: duplicate },
+    error: null,
+  });
+  beforeEach(() => vi.clearAllMocks());
+
+  it('llama a move_plan_members y cuenta los que quedaron como estaban', async () => {
+    rpc.mockResolvedValue(result(12, 1, 1));
+    expect(await movePlanMembersAction({}, form({ planId: PLAN, toPlanId: TO }))).toEqual({
+      message: 'Listo: pasaste 12 socios. 2 quedaron como estaban (1 en pausa, 1 con baja programada).',
+      allMoved: false,
+    });
+    expect(rpc).toHaveBeenLastCalledWith('move_plan_members', {
+      p_gym_id: GYM,
+      p_from_plan_id: PLAN,
+      p_to_plan_id: TO,
+    });
+  });
+
+  it('si pasaron todos, avisa que el plan viejo quedó libre', async () => {
+    rpc.mockResolvedValue(result(1));
+    expect(await movePlanMembersAction({}, form({ planId: PLAN, toPlanId: TO }))).toEqual({
+      message: 'Listo: pasaste 1 socio.',
+      allMoved: true,
+    });
+  });
+
+  it('el que ya estaba en el destino se cuenta aparte', async () => {
+    rpc.mockResolvedValue(result(0, 0, 0, 1));
+    expect((await movePlanMembersAction({}, form({ planId: PLAN, toPlanId: TO }))).message).toBe(
+      'No pasaste a ningún socio. 1 quedó como estaba (1 que ya estaba en ese plan).',
+    );
+  });
+
+  it.each([
+    ['', 'Elegí el plan nuevo.'],
+    [PLAN, 'Elegí un plan distinto del actual.'],
+  ])('destino %j responde sin llamar a la base', async (toPlanId, message) => {
+    expect((await movePlanMembersAction({}, form({ planId: PLAN, toPlanId }))).error).toBe(message);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it('traduce el error de la base', async () => {
+    rpc.mockResolvedValue({ data: null, error: { code: 'P0001', message: 'SAME_PLAN' } });
+    expect((await movePlanMembersAction({}, form({ planId: PLAN, toPlanId: TO }))).error).toBe(
+      'Elegí un plan distinto del actual.',
+    );
   });
 });

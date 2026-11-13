@@ -1,0 +1,116 @@
+import { formatDate } from '@gymbros/core';
+import { SUPPORT_EMAIL } from './support';
+
+/** Lo que devuelve la RPC my_gym_access (03 §5.11). Las fechas llegan como "AAAA-MM-DD". */
+export type GymAccess = {
+  status: string;
+  subscription_status: string | null;
+  plan_code: string | null;
+  plan_name: string | null;
+  period_end: string | null;
+  active_members: number;
+  max_active_members: number | null;
+  trial_ends_on: string | null;
+  over_limit_since: string | null;
+  read_only_on: string | null;
+  write_block: 'suspended' | 'over_limit' | null;
+  discount_percent: number | null;
+  discount_until: string | null;
+  writable: boolean;
+};
+
+export type PlanBanner = {
+  kind: 'suspended' | 'read_only' | 'over_limit' | 'trial';
+  text: string;
+  choosePlan: boolean;
+};
+
+const DAY_MS = 86_400_000;
+const TRIAL_WARNING_DAYS = 7;
+
+/** El aviso de arriba del panel: suspendido, solo lectura, aviso por exceso o prueba por vencer (en ese orden). */
+export function planBanner(access: GymAccess | null, today: string, isOwner: boolean): PlanBanner | null {
+  if (!access) return null;
+  const plan = access.plan_name ?? '';
+  const members = access.active_members;
+  const max = access.max_active_members ?? 0;
+  const tellOwner = ' Avisale al dueño del gimnasio.';
+
+  if (access.write_block === 'suspended') {
+    return {
+      kind: 'suspended',
+      text: `Tu gimnasio está suspendido en GymBrOS. Podés ver y exportar tus datos, pero no cargar cambios. Escribinos a ${SUPPORT_EMAIL}.`,
+      choosePlan: false,
+    };
+  }
+  if (access.write_block === 'over_limit') {
+    const base = `Tu panel está en solo lectura: tenés ${members} socios activos y el plan ${plan} permite ${max}. Podés ver y exportar tus datos, y dar de baja socios.`;
+    return isOwner
+      ? {
+          kind: 'read_only',
+          text: `${base} Para seguir cargando, elegí un plan o dejá ${max} socios activos.`,
+          choosePlan: true,
+        }
+      : { kind: 'read_only', text: base + tellOwner, choosePlan: false };
+  }
+  // Exceso en los 7 días de aviso. Si ya bajó al límite, la tarea diaria limpia over_limit_since.
+  if (access.over_limit_since && access.read_only_on && access.max_active_members !== null && members > max) {
+    const until = formatDate(access.read_only_on);
+    const base = `Tenés ${members} socios activos y el plan ${plan} permite ${max}.`;
+    return isOwner
+      ? {
+          kind: 'over_limit',
+          text: `${base} Elegí un plan antes del ${until} o el panel queda en solo lectura.`,
+          choosePlan: true,
+        }
+      : {
+          kind: 'over_limit',
+          text: `${base} Si no se resuelve antes del ${until}, el panel queda en solo lectura.${tellOwner}`,
+          choosePlan: false,
+        };
+  }
+  if (
+    isOwner &&
+    access.subscription_status === 'trialing' &&
+    access.trial_ends_on &&
+    daysBetween(today, access.trial_ends_on) <= TRIAL_WARNING_DAYS
+  ) {
+    return {
+      kind: 'trial',
+      text: `Tu prueba del plan ${plan} termina el ${formatDate(access.trial_ends_on)}. Elegí tu plan para no pasar al plan Gratis.`,
+      choosePlan: true,
+    };
+  }
+  return null;
+}
+
+/** Frase para las pantallas que no dejan cargar: según por qué está bloqueado el panel. */
+export function writeBlockLabel(block: GymAccess['write_block']): string {
+  return block === 'over_limit' ? 'en solo lectura' : 'suspendido';
+}
+
+type Limits = { max_active_members: number | null; max_branches: number | null; max_staff: number | null };
+type Usage = { members: number; branches: number; staff: number };
+
+/** Por qué un plan no le alcanza (la misma cuenta que choose_saas_plan), o null si le alcanza. */
+export function planTooSmallReason(plan: Limits, usage: Usage): string | null {
+  if (plan.max_active_members !== null && usage.members > plan.max_active_members) {
+    return `Tenés ${usage.members} socios activos: este plan permite ${plan.max_active_members}.`;
+  }
+  if (plan.max_branches !== null && usage.branches > plan.max_branches) {
+    return `Tenés ${usage.branches} sedes activas: este plan permite ${plan.max_branches}.`;
+  }
+  if (plan.max_staff !== null && usage.staff > plan.max_staff) {
+    return `Tenés ${usage.staff} personas en el equipo: este plan permite ${plan.max_staff}.`;
+  }
+  return null;
+}
+
+/** true si el descuento sigue vigente: my_gym_access devuelve discount_until aunque ya haya pasado. */
+export function discountActive(access: Pick<GymAccess, 'discount_percent' | 'discount_until'>, today: string) {
+  return Boolean(access.discount_percent && access.discount_until && access.discount_until >= today);
+}
+
+function daysBetween(from: string, to: string) {
+  return Math.round((Date.parse(to) - Date.parse(from)) / DAY_MS);
+}

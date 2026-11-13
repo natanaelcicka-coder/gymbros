@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { formatMoney } from '@gymbros/core';
+import { ActionLink, Notice, PageHeader, Panel, StatTile } from '@/components/admin-ui';
+import { AlertIcon, OkIcon } from '@/components/status-icons';
 import { requirePlatformStaff } from '@/server/guard';
 
 export const metadata: Metadata = { title: 'Inicio' };
@@ -15,53 +17,37 @@ type Overview = {
   active_access_grants: number;
   jobs_with_error_24h: number;
   failed_deliveries: number;
+  gyms_trialing: number;
+  gyms_read_only_over_limit: number;
 };
 
-const STATUS: { key: string; label: string }[] = [
-  { key: 'active', label: 'Activos' },
-  { key: 'suspended', label: 'Suspendidos' },
-  { key: 'closed', label: 'Cerrados' },
+const STATUS: { key: string; label: string; one: string }[] = [
+  { key: 'active', label: 'Activos', one: 'activo' },
+  { key: 'suspended', label: 'Suspendidos', one: 'suspendido' },
+  { key: 'closed', label: 'Cerrados', one: 'cerrado' },
 ];
-
-// Íconos dibujados acá: la Admin no tiene lucide-react entre sus dependencias.
-function OkIcon() {
-  return (
-    <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round" className="size-5">
-      <circle cx="12" cy="12" r="9" />
-      <path d="m8.5 12 2.5 2.5 4.5-5" />
-    </svg>
-  );
-}
-function AlertIcon() {
-  return (
-    <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round" className="size-5">
-      <path d="M10.3 3.9 2.4 17.5A2 2 0 0 0 4.1 20.5h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" />
-      <path d="M12 9v4M12 17h.01" />
-    </svg>
-  );
-}
-
-function Panel({ title, children, className = '' }: { title: string; children: React.ReactNode; className?: string }) {
-  return (
-    <section className={`grid content-start gap-4 rounded-3xl border bg-card p-5 ${className}`}>
-      <h2 className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">{title}</h2>
-      {children}
-    </section>
-  );
-}
 
 export default async function AdminHome() {
   const { supabase } = await requirePlatformStaff();
-  const { data, error } = await supabase.rpc('admin_overview');
+  const [{ data, error }, planRows] = await Promise.all([
+    supabase.rpc('admin_overview'),
+    // El resumen agrupa por código ("estandar"); el nombre con tilde sale del catálogo.
+    supabase.from('saas_plans').select('code, name'),
+  ]);
+  const planName = new Map((planRows.data ?? []).map((plan) => [plan.code, plan.name]));
   const overview = data as unknown as Overview | null;
 
   if (error || !overview) {
     return (
-      <div className="grid gap-3">
-        <h1 className="text-3xl font-black uppercase tracking-tight">Inicio</h1>
-        <p role="alert" className="rounded-2xl border border-destructive/40 bg-destructive/10 p-4 text-sm">
-          No pudimos traer los números. <Link href="/" className="font-semibold underline underline-offset-4">Probá de nuevo</Link>.
-        </p>
+      <div className="grid gap-6">
+        <PageHeader eyebrow="Negocio" title="Inicio" />
+        <Notice tone="danger">
+          No pudimos traer los números.{' '}
+          <Link href="/" className="font-semibold underline underline-offset-4">
+            Probá de nuevo
+          </Link>
+          .
+        </Notice>
       </div>
     );
   }
@@ -74,6 +60,7 @@ export default async function AdminHome() {
   const checks = [
     { label: 'Facturas vencidas', value: overview.saas_invoices_overdue, href: '/facturacion?vencidas=1' },
     { label: 'Gimnasios al 90% del límite de socios', value: overview.gyms_at_limit, href: '/gimnasios' },
+    { label: 'Gimnasios en solo lectura por límite', value: overview.gyms_read_only_over_limit, href: '/gimnasios' },
     { label: 'Gimnasios sin check-ins en 7 días', value: overview.gyms_without_checkins_7d, href: '/gimnasios' },
     { label: 'Accesos de emergencia abiertos', value: overview.active_access_grants, href: '/emergencia' },
     { label: 'Tareas con error (últimas 24 h)', value: overview.jobs_with_error_24h, href: '/operacion' },
@@ -83,41 +70,46 @@ export default async function AdminHome() {
 
   return (
     <div className="grid gap-6">
-      <div className="grid gap-1">
-        <h1 className="text-3xl font-black uppercase tracking-tight">Inicio</h1>
-        <p className="text-sm text-muted-foreground">
-          El negocio de GymBrOS de un vistazo. <span className="text-highlight">Sin datos de socios</span>.
-        </p>
-      </div>
+      <PageHeader
+        eyebrow="Negocio"
+        title="Inicio"
+        description={
+          <>
+            El negocio de GymBrOS de un vistazo. <span className="text-highlight">Sin datos de socios</span>.
+          </>
+        }
+      />
 
       <div className="grid gap-4 lg:grid-cols-3">
         {/* Bloque negro con el número que importa, como los bloques oscuros de la landing */}
-        <section className="relative isolate grid content-between gap-6 overflow-hidden rounded-3xl bg-[#0b0b0b] p-6 text-white">
-          <div aria-hidden className="absolute -right-16 -top-16 -z-10 size-56 rounded-full bg-brand/15 blur-3xl" />
-          <h2 className="text-xs font-semibold uppercase tracking-[0.18em] text-white/60">Ingreso mensual (MRR)</h2>
-          <div className="grid gap-1">
-            <p className="break-words text-4xl font-black tracking-tight text-brand sm:text-5xl">{formatMoney(overview.mrr)}</p>
-            <p className="text-sm text-white/60">Lo que GymBrOS cobra por mes en planes activos.</p>
-          </div>
-          <Link
-            href="/facturacion"
-            className="w-fit rounded-full bg-white/10 px-4 py-2 text-sm font-semibold hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-          >
+        <StatTile
+          tone="hero"
+          label="Ingreso mensual (MRR)"
+          value={formatMoney(overview.mrr)}
+          hint="Lo que GymBrOS cobra por mes en planes activos."
+        >
+          <ActionLink href="/facturacion" variant="dark">
             Ver facturación
-          </Link>
-        </section>
+          </ActionLink>
+        </StatTile>
 
         <Panel title="Gimnasios">
           <p className="text-5xl font-black tracking-tight">{totalGyms}</p>
           {totalGyms === 0 ? (
-            <p className="text-sm text-muted-foreground">Todavía no hay gimnasios. Aparecen acá cuando se da de alta el primero.</p>
+            <p className="text-sm text-muted-foreground">
+              Todavía no hay gimnasios. Aparecen acá cuando se da de alta el primero.
+            </p>
           ) : (
             <ul className="flex flex-wrap gap-2">
               {STATUS.map((s) => (
                 <li key={s.key} className="rounded-full bg-secondary px-3 py-1 text-sm">
-                  <span className="font-bold">{overview.gyms_by_status[s.key] ?? 0}</span> {s.label.toLowerCase()}
+                  <span className="font-bold">{overview.gyms_by_status[s.key] ?? 0}</span>{' '}
+                  {(overview.gyms_by_status[s.key] ?? 0) === 1 ? s.one : s.label.toLowerCase()}
                 </li>
               ))}
+              <li className="rounded-full bg-secondary px-3 py-1 text-sm">
+                <span className="font-bold">{overview.gyms_trialing}</span> en prueba
+              </li>
             </ul>
           )}
           <Link href="/gimnasios" className="w-fit text-sm font-semibold underline-offset-4 hover:underline">
@@ -127,15 +119,15 @@ export default async function AdminHome() {
 
         <Panel title="Gimnasios por plan">
           {plans.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Sin suscripciones todavía. Cuando un gimnasio elija un plan, lo ves acá.</p>
+            <p className="text-sm text-muted-foreground">
+              Sin suscripciones todavía. Cuando un gimnasio elija un plan, lo ves acá.
+            </p>
           ) : (
             <ul className="grid gap-3">
               {plans.map(([plan, count]) => (
                 <li key={plan} className="grid gap-1.5">
                   <div className="flex items-baseline justify-between gap-3 text-sm">
-                    <span className="min-w-0 truncate font-medium" title={plan}>
-                      {plan}
-                    </span>
+                    <span className="min-w-0 truncate font-medium">{planName.get(plan) ?? plan}</span>
                     <span className="font-bold">{count}</span>
                   </div>
                   <div aria-hidden className="h-2 rounded-full bg-secondary">
@@ -156,15 +148,12 @@ export default async function AdminHome() {
           <div className="grid gap-0.5">
             <h2 className="text-xl font-black uppercase tracking-tight">Para revisar</h2>
             <p className="text-sm text-muted-foreground">
-              {pending === 0 ? 'Nada pendiente: todo en orden.' : `${pending} ${pending === 1 ? 'cosa necesita' : 'cosas necesitan'} una mirada.`}
+              {pending === 0
+                ? 'Nada pendiente: todo en orden.'
+                : `${pending} ${pending === 1 ? 'cosa necesita' : 'cosas necesitan'} una mirada.`}
             </p>
           </div>
-          <Link
-            href="/estado"
-            className="rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-          >
-            Ver estado del sistema
-          </Link>
+          <ActionLink href="/estado">Ver estado del sistema</ActionLink>
         </div>
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {checks.map((check) => {
@@ -180,7 +169,9 @@ export default async function AdminHome() {
                   <span className="min-w-12 text-3xl font-black tabular-nums">{check.value}</span>
                   <span className="grid min-w-0 gap-1">
                     <span className="text-sm font-medium leading-snug">{check.label}</span>
-                    <span className={`flex items-center gap-1 text-xs font-semibold ${ok ? 'text-success' : 'text-warning'}`}>
+                    <span
+                      className={`flex items-center gap-1 text-xs font-semibold ${ok ? 'text-success' : 'text-warning'}`}
+                    >
                       {ok ? <OkIcon /> : <AlertIcon />}
                       {ok ? 'Todo bien' : 'Revisar'}
                     </span>

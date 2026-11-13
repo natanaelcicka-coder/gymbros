@@ -21,8 +21,14 @@ export default async function MfaPage({ searchParams }: { searchParams: Promise<
         <h1 className="text-2xl font-semibold">Verificación en dos pasos</h1>
         {current === 'aal2' ? (
           <p className="text-sm text-muted-foreground">Ya está activa en esta sesión. No hace falta nada más.</p>
+        ) : pending === 'aal2' ? (
+          <p className="text-sm text-muted-foreground">Escribí el código de tu app para entrar al panel.</p>
         ) : (
-          <p className="text-sm text-muted-foreground">Te pedimos el código cada vez que entrás al panel.</p>
+          <p className="text-sm text-muted-foreground">
+            Además de tu contraseña, el panel te pide un código que genera tu celular. Así, aunque alguien llegue a
+            saber tu contraseña, no puede ver los datos de tus socios ni tus cobros. Se configura una sola vez y lleva
+            un minuto.
+          </p>
         )}
       </div>
 

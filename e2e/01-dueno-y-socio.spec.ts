@@ -1,5 +1,5 @@
-// T51 flujos 1 y 2: el dueño se da de alta desde la landing, activa el MFA, crea el gimnasio, un plan
-// y un socio, le asigna el plan y le cobra; después lo invita, el socio se registra, ve su cuota y
+// T51 flujos 1 y 2: el dueño se da de alta desde la landing, crea el gimnasio sin MFA (14 días de gracia),
+// ve el aviso y activa el MFA desde ahí, crea un plan y un socio, le asigna el plan y le cobra; después lo invita, el socio se registra, ve su cuota y
 // hace el check-in por QR (dos navegadores: la tablet del kiosco y el celular del socio).
 import { randomBytes } from 'node:crypto';
 import { expect, test, type Browser, type Page } from '@playwright/test';
@@ -23,6 +23,7 @@ async function signUp(page: Page, email: string, next: string, name: string) {
   await page.getByLabel('Email').fill(email);
   // exact: el botón "Mostrar contraseña" también contiene la palabra.
   await page.getByLabel('Contraseña', { exact: true }).fill(password);
+  await page.locator('input[name=acceptTerms]').check();
   await page.getByRole('button', { name: /crear/i }).click();
   await expect(page.getByRole('status')).toContainText('te mandamos un link');
 
@@ -32,7 +33,8 @@ async function signUp(page: Page, email: string, next: string, name: string) {
   await page.getByLabel('Tu nombre').fill(name);
   await page.getByLabel('Teléfono').fill('11 5555 0' + Math.floor(100 + Math.random() * 899));
   await page.locator('input[name=adult]').check();
-  await page.locator('input[name=acceptTerms]').check();
+  // Los términos ya se aceptaron al crear la cuenta: el onboarding no vuelve a pedirlos.
+  await expect(page.locator('input[name=acceptTerms]')).toHaveCount(0);
   await page.getByRole('button', { name: /continuar|guardar|listo/i }).click();
   await page.waitForURL((url) => url.pathname !== '/onboarding');
 }
@@ -49,15 +51,7 @@ test('dueño de punta a punta y socio con check-in por QR', async ({ browser }: 
 
   await signUp(tablet, ownerEmail, '/panel/nuevo', 'Dueña E2E');
 
-  // MFA obligatorio antes de crear el gimnasio.
-  await tablet.waitForURL(/\/seguridad\/mfa\?next=%2Fpanel%2Fnuevo|\/seguridad\/mfa\?next=\/panel\/nuevo/);
-  await tablet.getByRole('button', { name: 'Mostrar el código QR' }).click();
-  const secret = (await tablet.locator('code.font-mono').textContent())!.trim();
-  await expectAccessible(tablet, 'alta del MFA');
-  await tablet.getByLabel('Código de 6 números').fill(await totpCode(secret));
-  await tablet.getByRole('button', { name: 'Verificar' }).click();
-
-  // Gimnasio.
+  // Gimnasio: sin pasar por el MFA, que es obligatorio recién a los 14 días.
   await tablet.waitForURL(`${APP}/panel/nuevo`);
   const slug = unique('e2e');
   await tablet.getByLabel('Nombre del gimnasio').fill('Gimnasio E2E');
@@ -67,6 +61,21 @@ test('dueño de punta a punta y socio con check-in por QR', async ({ browser }: 
   await tablet.waitForURL(`${APP}/panel/${slug}`);
   await expect(tablet.getByText('Pendiente')).toHaveCount(5);
   await expectAccessible(tablet, 'primeros pasos');
+
+  // El aviso recomienda activarlo y dice desde cuándo es obligatorio; el link vuelve a esta página.
+  const mfaBanner = tablet.getByRole('status').filter({ hasText: 'Protegé tu cuenta' });
+  await expect(mfaBanner).toContainText(/Es obligatorio desde el \d{2}\/\d{2}\./);
+  await mfaBanner.getByRole('link', { name: 'Activar ahora' }).click();
+  await tablet.waitForURL(
+    (url) => url.pathname === '/seguridad/mfa' && url.searchParams.get('next') === `/panel/${slug}`,
+  );
+  await tablet.getByRole('button', { name: 'Mostrar el código QR' }).click();
+  const secret = (await tablet.locator('code.font-mono').textContent())!.trim();
+  await expectAccessible(tablet, 'alta del MFA');
+  await tablet.getByLabel('Código de 6 números').fill(await totpCode(secret));
+  await tablet.getByRole('button', { name: 'Verificar' }).click();
+  await tablet.waitForURL(`${APP}/panel/${slug}`);
+  await expect(tablet.getByText('Protegé tu cuenta')).toHaveCount(0);
 
   // Plan.
   await tablet.goto(`${APP}/panel/${slug}/planes`);

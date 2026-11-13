@@ -1,4 +1,7 @@
 import type { Metadata } from 'next';
+import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@gymbros/ui';
+import { EmptyState, Notice, PageHeader, Panel, StatTile, StatusPill, TableCard } from '@/components/admin-ui';
+import { ShieldIcon, UsersIcon } from '@/components/status-icons';
 import { requirePlatformStaff } from '@/server/guard';
 import { PlatformStaffForm } from './team-form';
 
@@ -6,51 +9,98 @@ export const metadata: Metadata = { title: 'Equipo' };
 
 type Row = { user_id: string; role: string; active: boolean; display_name: string | null; created_at: string };
 
+const ROLE_LABEL: Record<string, string> = {
+  superadmin: 'Superadmin',
+  finance: 'Finanzas',
+  support: 'Soporte',
+  content_editor: 'Contenido',
+  content_reviewer: 'Revisión',
+  readonly: 'Solo lectura',
+};
+
 export default async function PlatformTeamPage() {
   const { supabase, platformRole } = await requirePlatformStaff();
   const { data, error } = await supabase.rpc('admin_list_platform_staff');
   const rows = (data as unknown as Row[] | null) ?? [];
+  const active = rows.filter((row) => row.active);
 
   return (
     <div className="grid gap-6">
-      <h1 className="text-2xl font-semibold">Equipo de GymBrOS</h1>
-      <p className="text-sm text-muted-foreground">
-        Solo un superadmin puede cambiar accesos. Los usuarios se crean desde Supabase Auth.
-      </p>
+      <PageHeader
+        eyebrow="Personas"
+        title="Equipo de GymBrOS"
+        description="Solo un superadmin puede cambiar accesos. Los usuarios se crean desde Supabase Auth."
+      />
 
-      {error && (
-        <p role="alert" className="text-sm text-destructive">
-          No pudimos leer el equipo. Probá de nuevo.
-        </p>
+      {error && <Notice tone="danger">No pudimos leer el equipo. Probá de nuevo.</Notice>}
+
+      {!error && rows.length > 0 && (
+        <div className="grid gap-4 sm:grid-cols-3">
+          <StatTile tone="hero" label="Con acceso" value={active.length} hint="Personas activas en la Admin." />
+          <StatTile
+            label="Superadmins"
+            value={active.filter((row) => row.role === 'superadmin').length}
+            hint="Pueden cambiar accesos."
+          />
+          <StatTile label="Sin acceso" value={rows.length - active.length} hint="Desactivadas, siguen en la lista." />
+        </div>
       )}
 
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="border-b text-left">
-            <th className="p-2">Persona</th>
-            <th className="p-2">Rol</th>
-            <th className="p-2">Estado</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => (
-            <tr key={row.user_id} className="border-b">
-              <td className="p-2">
-                {row.display_name ?? 'Sin nombre'}
-                <span className="ml-2 font-mono text-xs text-muted-foreground">{row.user_id}</span>
-              </td>
-              <td className="p-2">{row.role}</td>
-              <td className="p-2">{row.active ? 'activo' : 'inactivo'}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        {error ? null : rows.length === 0 ? (
+          <EmptyState icon={<UsersIcon />} title="Todavía no hay nadie en el equipo">
+            Creá el usuario en Supabase Auth y después dale un rol con el formulario.
+          </EmptyState>
+        ) : (
+          <TableCard title="Personas con acceso" description={`${rows.length} en total`}>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Persona</TableHead>
+                <TableHead>Rol</TableHead>
+                <TableHead>Estado</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {rows.map((row) => (
+                <TableRow key={row.user_id}>
+                  <TableCell>
+                    <span className="grid gap-0.5">
+                      <span className="font-semibold">{row.display_name ?? 'Sin nombre'}</span>
+                      <span className="font-mono text-xs text-muted-foreground">{row.user_id}</span>
+                    </span>
+                  </TableCell>
+                  <TableCell>
+                    <span
+                      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-bold ${
+                        row.role === 'superadmin' ? 'bg-[#0b0b0b] text-brand' : 'border bg-card text-foreground'
+                      }`}
+                    >
+                      {row.role === 'superadmin' && <ShieldIcon className="size-3.5" />}
+                      {ROLE_LABEL[row.role] ?? row.role}
+                    </span>
+                  </TableCell>
+                  <TableCell>
+                    <StatusPill tone={row.active ? 'success' : 'neutral'}>
+                      {row.active ? 'Activo' : 'Inactivo'}
+                    </StatusPill>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </TableCard>
+        )}
 
-      {platformRole === 'superadmin' ? (
-        <PlatformStaffForm />
-      ) : (
-        <p className="text-sm text-muted-foreground">Tu rol no permite cambiar accesos.</p>
-      )}
+        {platformRole === 'superadmin' ? (
+          <Panel
+            title="Dar o cambiar acceso"
+            description="Pegá el UUID que figura en Supabase Auth. Si la persona ya está, se actualiza su rol."
+          >
+            <PlatformStaffForm />
+          </Panel>
+        ) : (
+          <Notice tone="info">Tu rol no permite cambiar accesos.</Notice>
+        )}
+      </div>
     </div>
   );
 }

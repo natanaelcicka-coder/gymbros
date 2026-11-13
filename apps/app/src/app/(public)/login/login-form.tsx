@@ -1,6 +1,7 @@
 'use client';
 
 import { useActionState } from 'react';
+import Link from 'next/link';
 import { Button, Input, Label } from '@gymbros/ui';
 import { PasswordInput } from '@/components/password-input';
 import { signIn, signInWithGoogle, type AuthState } from '@/server/actions/auth';
@@ -20,7 +21,12 @@ export function LoginForm({ next }: { next: string }) {
           <Input id="email" name="email" type="email" autoComplete="email" required inputMode="email" />
         </div>
         <div className="grid gap-1.5">
-          <Label htmlFor="password">Contraseña</Label>
+          <div className="flex items-baseline justify-between gap-4">
+            <Label htmlFor="password">Contraseña</Label>
+            <Link className="text-sm font-medium underline underline-offset-4" href="/forgot-password">
+              Olvidé mi contraseña
+            </Link>
+          </div>
           <PasswordInput id="password" name="password" autoComplete="current-password" required />
         </div>
         {(state.error ?? googleState.error) && (

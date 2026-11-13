@@ -1,5 +1,12 @@
 import { z } from 'zod';
 
+// El formato de promo_codes.code (03 §5.11): se normaliza a mayúsculas antes de validar.
+export const promoCodeSchema = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .regex(/^[A-Z0-9][A-Z0-9-]{2,30}[A-Z0-9]$/, 'Revisá el código: tiene de 4 a 32 letras, números o guiones.');
+
 // Los mismos límites que valida la RPC create_gym (03 §5.2).
 export const createGymSchema = z.object({
   name: z.string().trim().min(2, 'El nombre necesita al menos 2 caracteres.').max(120),
@@ -9,6 +16,7 @@ export const createGymSchema = z.object({
     .toLowerCase()
     .regex(/^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/, 'Usá entre 3 y 40 letras minúsculas, números o guiones.'),
   branchName: z.string().trim().min(1, 'Poné el nombre de la primera sucursal.').max(80),
+  promoCode: promoCodeSchema.optional(),
 });
 
 export type CreateGymInput = z.infer<typeof createGymSchema>;
@@ -40,4 +48,11 @@ export const branchSchema = z.object({
 export const updateBranchSchema = branchSchema.omit({ gymId: true }).extend({
   branchId: z.uuid(),
   active: z.boolean(),
+});
+
+export const redeemPromoSchema = z.object({ gymId: z.uuid(), code: promoCodeSchema });
+
+export const chooseSaasPlanSchema = z.object({
+  gymId: z.uuid(),
+  planCode: z.string().trim().min(1).max(40),
 });
