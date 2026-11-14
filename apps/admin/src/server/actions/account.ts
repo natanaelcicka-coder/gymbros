@@ -1,11 +1,10 @@
 'use server';
 
 import { redirect } from 'next/navigation';
-import { z } from 'zod';
 import { changePasswordSchema } from '@gymbros/core';
 import { toAuthError } from '@/lib/errors';
 import { requirePlatformStaff } from '@/server/guard';
-import { reauthenticate, totpCode } from '@/server/reauth';
+import { reauthenticate } from '@/server/reauth';
 
 export type AccountState = { error?: string; ok?: boolean };
 
@@ -17,18 +16,18 @@ const SIGN_OUT_FAILED = 'No pudimos cerrar las sesiones. Probá de nuevo.';
 /** Cambia la contraseña de la propia cuenta. Las llaves de acceso quedan: solo se borran al recuperar la cuenta por email (App). */
 export async function changePasswordAction(_prev: AccountState, formData: FormData): Promise<AccountState> {
   const { supabase } = await requirePlatformStaff();
-  const parsed = z.object({ change: changePasswordSchema, codigo: totpCode }).safeParse({
+  const parsed = changePasswordSchema.safeParse({
     // Sin trim: los espacios son parte de la contraseña.
-    change: { password: String(formData.get('password') ?? ''), confirm: String(formData.get('confirm') ?? '') },
-    codigo: String(formData.get('codigo') ?? ''),
+    password: String(formData.get('password') ?? ''),
+    confirm: String(formData.get('confirm') ?? ''),
   });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? PASSWORD_FAILED };
 
   // Con la sesión abierta no alcanza: quien encuentra la compu desbloqueada no puede cambiar la contraseña.
-  const codeError = await reauthenticate(supabase, parsed.data.codigo);
+  const codeError = await reauthenticate(supabase, formData);
   if (codeError) return { error: codeError };
 
-  const { error } = await supabase.auth.updateUser({ password: parsed.data.change.password });
+  const { error } = await supabase.auth.updateUser({ password: parsed.data.password });
   if (error) return { error: toAuthError(error, PASSWORD_FAILED) };
   return { ok: true };
 }
