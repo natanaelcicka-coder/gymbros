@@ -69,6 +69,7 @@ export default async function LandingPage() {
         <LandingEditor
           initial={content ?? LANDING_DEFAULT}
           imageBase={`${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/landing/`}
+          publicUrl={publicUrl}
         />
       ) : (
         <EmptyState icon={<ShieldIcon />} title="Solo un superadmin puede editar la landing.">

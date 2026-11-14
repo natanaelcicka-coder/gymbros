@@ -31,6 +31,38 @@ async function signInAdmin(browser: Browser, staff: Account) {
 const FEATURE = { code: 'medical_clearance', label: 'Apto físico' };
 const PUBLISHED = 'La landing lo muestra en hasta un minuto.';
 
+test('el editor de la landing no pierde los íconos al publicar y lleva a ver la landing', async ({ browser }) => {
+  const staff = await createSuperadmin();
+  const admin = await signInAdmin(browser, staff);
+  try {
+    await admin.page.goto(`${ADMIN}/landing`);
+    const icons = admin.page.getByLabel('Ícono');
+    const before = await icons.evaluateAll((els) => els.map((el) => (el as HTMLSelectElement).value));
+    expect(new Set(before).size, 'la landing trae íconos distintos').toBeGreaterThan(1);
+    const second = icons.nth(1);
+    const original = before[1]!;
+    const publish = async () => {
+      await admin.page.getByRole('button', { name: 'Publicar' }).click();
+      await expect(admin.page.getByRole('status').filter({ hasText: PUBLISHED })).toBeVisible();
+    };
+
+    await second.selectOption(original === 'clock' ? 'star' : 'clock');
+    const edited = await icons.evaluateAll((els) => els.map((el) => (el as HTMLSelectElement).value));
+    await publish();
+    // Antes, React reseteaba el form al terminar y todos los <select> quedaban en "Billetera".
+    expect(await icons.evaluateAll((els) => els.map((el) => (el as HTMLSelectElement).value))).toEqual(edited);
+
+    const link = admin.page.getByRole('link', { name: 'Ver la landing (se abre en otra pestaña)' });
+    await expect(link).toHaveAttribute('href', `${APP}/`);
+    await expect(link).toHaveAttribute('target', '_blank');
+
+    await second.selectOption(original);
+    await publish();
+  } finally {
+    await admin.context.close();
+  }
+});
+
 test('lo que se guarda en Planes se ve en los precios de la landing', async ({ browser }) => {
   // Hasta cuatro esperas de 90 s (el minuto del CDN de Storage en cada publicación).
   test.setTimeout(7 * 60_000);
