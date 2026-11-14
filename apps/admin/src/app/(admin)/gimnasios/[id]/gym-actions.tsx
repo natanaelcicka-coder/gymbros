@@ -139,7 +139,8 @@ export function GymActions({
 }) {
   const can = (tipo: Tipo) => ROLES[tipo].includes(role);
   return (
-    <div className="grid gap-4 md:grid-cols-2">
+    // En pantallas muy anchas va en la columna del costado: una sola columna.
+    <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-1">
       {can('plan') && (
         <Form
           tipo="plan"
