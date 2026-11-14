@@ -3,17 +3,16 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
+import { createServerClient } from '@supabase/ssr';
 import { homeFor, onboardingSchema, preferencesSchema, safeNextPath } from '@gymbros/core';
 import { protectPhone, rethrowConfigError } from '@gymbros/crypto';
+import { field } from '@/lib/form';
 import { createClient, getClaims } from '@/lib/supabase/server';
 import { toUserError } from '@/lib/errors';
 import { PRIVACY_VERSION, TERMS_VERSION, acceptedAtSignup } from '@/lib/legal';
 import { getWorkspaces } from '@/server/workspaces';
 
 export type OnboardingState = { error?: string; field?: 'displayName' | 'phone' };
-
-const field = (formData: FormData, key: string) =>
-  typeof formData.get(key) === 'string' ? String(formData.get(key)) : '';
 
 export async function completeOnboarding(_prev: OnboardingState, formData: FormData): Promise<OnboardingState> {
   const parsed = onboardingSchema.safeParse({
@@ -68,11 +67,8 @@ export async function completeOnboarding(_prev: OnboardingState, formData: FormD
 
 export type ProfileState = { error?: string; ok?: boolean };
 
-const value = (formData: FormData, key: string) =>
-  typeof formData.get(key) === 'string' ? String(formData.get(key)) : '';
-
 export async function updateNameAction(_prev: ProfileState, formData: FormData): Promise<ProfileState> {
-  const name = value(formData, 'displayName').trim();
+  const name = field(formData, 'displayName').trim();
   if (!name || name.length > 80) return { error: 'Poné un nombre de hasta 80 caracteres.' };
 
   const supabase = await createClient();
@@ -99,10 +95,10 @@ export async function updateNameAction(_prev: ProfileState, formData: FormData):
 
 /** Cambiar el teléfono pide la contraseña: es el dato con el que el gimnasio te contacta. */
 export async function changePhoneAction(_prev: ProfileState, formData: FormData): Promise<ProfileState> {
-  const password = value(formData, 'password');
+  const password = field(formData, 'password');
   let phone: { encrypted: string; hmac: string; hint: string };
   try {
-    phone = protectPhone(value(formData, 'phone'));
+    phone = protectPhone(field(formData, 'phone'));
   } catch (error) {
     rethrowConfigError(error);
     return { error: 'Revisá el número.' };
@@ -114,7 +110,13 @@ export async function changePhoneAction(_prev: ProfileState, formData: FormData)
   const email = typeof claims?.claims?.email === 'string' ? claims.claims.email : null;
   if (!email) return { error: 'Volvé a entrar y probá de nuevo.' };
 
-  const reauth = await supabase.auth.signInWithPassword({ email, password });
+  // Cliente aparte sin cookies: entrar con el de la sesión la reemplaza por una sin 2FA (aal1) y el panel te saca.
+  const verifier = createServerClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
+    { cookies: { getAll: () => [], setAll: () => {} } },
+  );
+  const reauth = await verifier.auth.signInWithPassword({ email, password });
   if (reauth.error) return { error: 'La contraseña no es correcta.' };
 
   // Al cambiarlo se pierde la verificación: la hace la recepción en persona.

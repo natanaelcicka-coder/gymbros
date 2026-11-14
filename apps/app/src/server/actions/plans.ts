@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { gymToday, toAmountString } from '@gymbros/core';
 import { createClient } from '@/lib/supabase/server';
+import { field } from '@/lib/form';
 import { toUserError } from '@/lib/errors';
 
 export type PlanState = {
@@ -13,9 +14,6 @@ export type PlanState = {
   // Lo que se usó en la vista previa: el formulario de confirmación lo reenvía tal cual.
   params?: { percent: string; roundTo: string; validFrom: string };
 };
-
-const field = (formData: FormData, key: string) =>
-  typeof formData.get(key) === 'string' ? String(formData.get(key)) : '';
 
 export async function createPlanAction(_prev: PlanState, formData: FormData): Promise<PlanState> {
   const parsed = z
@@ -58,7 +56,8 @@ export async function createPlanAction(_prev: PlanState, formData: FormData): Pr
     p_billing_anchor: parsed.data.anchor,
     p_fixed_day: (parsed.data.anchor === 'fixed_day' ? Number(parsed.data.fixedDay ?? 0) : null) as unknown as number,
     p_amount: amount as unknown as number,
-    p_valid_from: gymToday(),
+    // 31 días atrás (lo máximo que create_membership acepta): un plan nuevo sirve para altas e importaciones atrasadas.
+    p_valid_from: gymToday(new Date(Date.now() - 31 * 86_400_000)),
   });
   if (error) return { error: toUserError(error).message };
 

@@ -9,8 +9,12 @@ type ScrubbableEvent = {
   breadcrumbs?: Crumb[];
 };
 
-// Lo que va después del "?" puede traer texto que escribió alguien.
-const withoutQuery = (value: unknown) => (typeof value === 'string' ? value.split(/[?#]/)[0] : value);
+// Lo que va después del "?" puede traer texto que escribió alguien, y el token de un link de invitación o
+// de ingreso sirve para usarlo: quien vea Sentry no puede abrirlo.
+const withoutQuery = (value: unknown) =>
+  typeof value === 'string'
+    ? value.split(/[?#]/)[0]!.replace(/\/(i|c|j|equipo\/aceptar)\/[^/]+/, '/$1/:token')
+    : value;
 
 export function scrubSentryEvent<E extends ScrubbableEvent>(event: E): E {
   if (event.request) {

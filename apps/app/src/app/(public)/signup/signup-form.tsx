@@ -14,7 +14,11 @@ export function SignUpForm({ next }: { next: string }) {
 
   if (state.notice) {
     return (
-      <EmailSentNotice title="Revisá tu correo" retryHref={`/signup?next=${encodeURIComponent(next)}`}>
+      <EmailSentNotice
+        title="Revisá tu correo"
+        retryHref={`/signup?next=${encodeURIComponent(next)}`}
+        accountNext={next}
+      >
         {state.notice}
       </EmailSentNotice>
     );

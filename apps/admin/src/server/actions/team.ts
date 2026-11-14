@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { toUserError } from '@/lib/errors';
 import { createClient } from '@/lib/supabase/server';
+import { reauthenticate, totpCode } from '@/server/reauth';
 
 export type StaffState = { error?: string; ok?: boolean };
 
@@ -17,17 +18,22 @@ export async function setPlatformStaffAction(_prev: StaffState, formData: FormDa
   const parsed = z
     .object({
       userId: z.uuid('Pegá el UUID del usuario.'),
-      role: z.enum(['superadmin', 'support', 'finance', 'readonly']),
+      role: z.enum(['superadmin', 'support', 'finance', 'readonly'], 'Elegí un rol.'),
       active: z.boolean(),
+      codigo: totpCode,
     })
     .safeParse({
       userId: String(formData.get('userId') ?? ''),
       role: String(formData.get('role') ?? ''),
       active: formData.get('active') === 'on',
+      codigo: String(formData.get('codigo') ?? ''),
     });
-  if (!parsed.success) return { error: 'Revisá el usuario y el rol.' };
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? 'Revisá el usuario y el rol.' };
 
   const supabase = await createClient();
+  // Dar o quitar superadmin es lo más grave de la Admin: pide un código nuevo, como los cambios a un gimnasio.
+  const codeError = await reauthenticate(supabase, parsed.data.codigo);
+  if (codeError) return { error: codeError };
   const { error } = await supabase.rpc('admin_set_platform_staff', {
     p_user_id: parsed.data.userId,
     p_role: parsed.data.role,

@@ -606,7 +606,7 @@ const nInv = (
     [ms],
   )
 ).rows[0].n;
-ok(nInv === 2, "emisión idempotente con lead 31 días: " + nInv);
+ok(nInv === 1, "emisión idempotente con lead 31 días: " + nInv);
 // Simular cuota vencida: membresía que arrancó hace 20 días
 const m2 = (
   await as(
@@ -629,6 +629,10 @@ const ms2 = (
     [gA, m2.gym_member_id, plan],
   )
 ).rows[0].id;
+// La gracia del recargo corre desde que se creó la cuota: se da por emitida hace un mes.
+await db.query(`alter table public.invoices disable trigger invoices_guard`);
+await db.query(`update public.invoices set created_at = now() - interval '30 days' where membership_id=$1`, [ms2]);
+await db.query(`alter table public.invoices enable trigger invoices_guard`);
 await db.query(`select private.job_apply_late_fees()`);
 await db.query(`select private.job_apply_late_fees()`);
 const lf = (
@@ -855,6 +859,9 @@ ok((await as(U.ownerB, 'aal2', `select public.search_gym_members($1,null,$2) r`,
 ok((await err(() => as(U.ownerB, 'aal2', `select public.search_gym_members($1,'Juan',null)`, [gA])))?.includes('FORBIDDEN'), 'B no busca en A');
 const forTrainer = (await as(invited, 'aal2', `select public.search_gym_members($1,'Juan',null) r`, [gA])).rows[0].r;
 ok(forTrainer.length === 1 && forTrainer[0].balance_due === null, 'el entrenador ve la lista sin plata');
+ok(forTrainer[0].phone_hint === null && forTrainer[0].email_hint === null, 'el entrenador no recibe pistas de contacto en la lista');
+ok((await err(() => as(invited, 'aal2', `select public.search_gym_members($1,null,$2)`, [gA, H('a')])))?.includes('FORBIDDEN'), 'el entrenador no busca por teléfono');
+ok((await err(() => as(invited, 'aal2', `select phone_encrypted, phone_hmac from public.gym_members where gym_id=$1`, [gA])))?.includes('permission denied'), 'el entrenador no lee el teléfono cifrado ni su índice por select directo');
 
 const memberOwner = (await as(U.ownerA, 'aal2', `select public.get_gym_member($1,$2) r`, [gA, m1id])).rows[0].r;
 ok(memberOwner.payments.length >= 1 && memberOwner.invoices.length >= 1, 'la ficha trae cuotas y pagos');
@@ -1077,14 +1084,14 @@ const freeInv = (await db.query(`select i.id from public.invoices i where i.gym_
 if (freeInv) {
   await as(U.ownerA, 'aal2', `select public.void_invoice($1,$2,'cargada por error')`, [gA, freeInv.id]);
   ok((await db.query(`select voided_at from public.invoices where id=$1`, [freeInv.id])).rows[0].voided_at !== null, 'anula una cuota sin pagos');
-} else { ok(true, 'sin cuota libre para anular'); }
+} else { ok(false, 'falta una cuota sin pagos para probar void_invoice'); }
 
 const paidInv = (await db.query(`select pa.invoice_id as id from public.payment_allocations pa
   where pa.gym_id=$1 and not exists (select 1 from public.payment_voids v where v.payment_id = pa.payment_id)
     and not exists (select 1 from public.invoices i where i.id = pa.invoice_id and i.voided_at is not null) limit 1`, [gA])).rows[0];
 if (paidInv) {
   ok((await err(() => as(U.ownerA, 'aal2', `select public.void_invoice($1,$2,'motivo de prueba')`, [gA, paidInv.id])))?.includes('INVOICE_HAS_PAYMENTS'), 'no se anula una cuota con pagos');
-} else { ok(true, 'sin cuota con pagos vivos'); }
+} else { ok(false, 'falta una cuota con pagos vivos para probar INVOICE_HAS_PAYMENTS'); }
 
 // T34 · Avisos: marcar como leídos
 ok((await as(U.athlete, 'aal1', `select public.mark_notifications_read(null) r`)).rows[0].r >= 1, 'marca sus avisos como leídos');
@@ -1957,6 +1964,25 @@ const pfFunnel = (await as(sopUser, 'aal2', `select public.admin_signup_funnel(3
 ok(pfFunnel.created >= 2 && pfFunnel.with_promo >= 1 && pfFunnel.recent.some((r) => r.gym_id === pfGym && r.step === 'pago' && r.promo_code === 'PF-MAX30'), 'el embudo cuenta altas, pasos y códigos');
 const pfOverview = (await as(U.admin, 'aal2', `select public.admin_overview() o`)).rows[0].o;
 ok(['gyms_trialing', 'gyms_read_only_over_limit', 'gyms_in_over_limit_grace'].every((k) => typeof pfOverview[k] === 'number'), 'el tablero trae prueba y exceso');
+
+// Llave de acceso: el stub de auth no trae webauthn_credentials, así que la migración se aplicó sin trigger.
+// Se crea la tabla y se vuelve a aplicar la migración (es idempotente) para probar la rama con tabla.
+ok((await db.query(`select count(*)::int n from pg_trigger where tgname='webauthn_credentials_notify_added'`)).rows[0].n === 0, 'sin la tabla de llaves la migración aplica y no crea el trigger');
+await db.exec(`create table auth.webauthn_credentials (id uuid primary key default gen_random_uuid(), user_id uuid not null references auth.users (id) on delete cascade, credential_id bytea not null, public_key bytea not null, friendly_name text not null default '')`);
+await db.exec(readFileSync(join(ROOT, 'supabase', 'migrations', '20261127000001_aviso_llave_de_acceso.sql'), 'utf8'));
+const [pkUser, pkOther] = ['00000000-0000-0000-0000-00000000aa01', '00000000-0000-0000-0000-00000000aa02'];
+await db.query(`insert into auth.users(id,email,email_confirmed_at) values ($1,'llave1@x.com',now()),($2,'llave2@x.com',now())`, [pkUser, pkOther]);
+const pkCount = async (table, user) => (await db.query(`select count(*)::int n from public.${table} where template='passkey_added.v1' and user_id=$1`, [user])).rows[0].n;
+await db.query(`insert into auth.webauthn_credentials(user_id,credential_id,public_key,friendly_name) values ($1,'\\x01','\\x02','iPhone de Ana')`, [pkUser]);
+ok((await pkCount('notifications', pkUser)) === 1 && (await pkCount('notification_deliveries', pkUser)) === 2, 'agregar una llave avisa en la app, por email y por push');
+ok((await pkCount('notifications', pkOther)) === 0 && (await pkCount('notification_deliveries', pkOther)) === 0, 'y a nadie más');
+ok((await db.query(`select payload::text p from public.notifications where template='passkey_added.v1' and user_id=$1`, [pkUser])).rows[0]?.p === '{}', 'el aviso no lleva el nombre de la llave');
+ok((await as(pkUser, 'aal1', `select count(*)::int n from public.notifications where template='passkey_added.v1'`)).rows[0].n === 1 && (await as(pkOther, 'aal1', `select count(*)::int n from public.notifications where template='passkey_added.v1'`)).rows[0].n === 0, 'cada uno lee solo su aviso');
+// Si el aviso no se puede encolar, la llave se registra igual.
+await db.exec(`alter table public.notifications add constraint pk_tmp check (template <> 'passkey_added.v1') not valid`);
+await db.query(`insert into auth.webauthn_credentials(user_id,credential_id,public_key) values ($1,'\\x03','\\x04')`, [pkOther]);
+await db.exec(`alter table public.notifications drop constraint pk_tmp`);
+ok((await db.query(`select count(*)::int n from auth.webauthn_credentials where user_id=$1`, [pkOther])).rows[0].n === 1 && (await pkCount('notification_deliveries', pkOther)) === 0, 'un aviso que falla no impide registrar la llave');
 
 console.log(`\n${pass} OK, ${fail} fallas`);
 process.exit(fail ? 1 : 0);

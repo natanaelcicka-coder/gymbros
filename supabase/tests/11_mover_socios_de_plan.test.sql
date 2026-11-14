@@ -1,6 +1,7 @@
 -- Pasar socios de un plan a otro (20261122000005): rige desde la próxima cuota de cada uno, sin tocar
 -- cuotas emitidas ni pagos, sin doble cuota ni hueco en el período de transición.
 begin;
+set timezone = 'America/Argentina/Buenos_Aires';
 select plan(39);
 
 insert into auth.users (id, email, email_confirmed_at, aud, role) values

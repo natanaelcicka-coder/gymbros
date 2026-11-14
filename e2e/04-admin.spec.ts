@@ -2,26 +2,16 @@
 import { randomBytes } from 'node:crypto';
 import { expect, test, type Browser } from '@playwright/test';
 import {
+  accessToken,
   ADMIN,
-  createAccount,
   createOwnerWithGym,
+  createSuperadmin,
   expectAccessible,
   rpc,
-  service,
   totpCode,
   unique,
   type Account,
 } from './ayuda';
-
-const accessToken = () => fetch('http://127.0.0.1:3999/token').then((r) => r.text());
-
-/** Cuenta del equipo de GymBrOS con rol superadmin (no tiene pantalla de alta: va con la secret key). */
-async function createSuperadmin() {
-  const staff = await createAccount('Admin E2E');
-  const { error } = await service().from('platform_staff').insert({ user_id: staff.userId, role: 'superadmin' });
-  if (error) throw error;
-  return staff;
-}
 
 /** Entra a la Admin detrás del Access falso: contraseña y segundo factor. */
 async function signInAdmin(browser: Browser, staff: Account) {

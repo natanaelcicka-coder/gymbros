@@ -7,7 +7,7 @@ import { forgotPassword, type AuthState } from '@/server/actions/auth';
 
 const initial: AuthState = {};
 
-export function ForgotPasswordForm() {
+export function ForgotPasswordForm({ next }: { next: string }) {
   const [state, action, pending] = useActionState(forgotPassword, initial);
 
   if (state.notice) {
@@ -20,6 +20,7 @@ export function ForgotPasswordForm() {
 
   return (
     <form action={action} className="grid gap-3">
+      <input type="hidden" name="next" value={next} />
       <div className="grid gap-1.5">
         <Label htmlFor="email">Email</Label>
         <Input id="email" name="email" type="email" autoComplete="email" required inputMode="email" />

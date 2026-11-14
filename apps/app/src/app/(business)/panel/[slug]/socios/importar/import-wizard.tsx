@@ -70,7 +70,11 @@ export function ImportWizard({ gymId, slug }: { gymId: string; slug: string }) {
       );
       // Antes el select mostraba la columna detectada pero el estado quedaba vacío: se tenía que elegir de nuevo.
       if (next.step === 'map' && next.headers) setMapping(detectMapping(next.headers));
-      if (next.step === 'preview') setImportId(crypto.randomUUID());
+      // Las elecciones van por número de fila: las de otro archivo mandarían "Omitir" o "Vincular" a otro socio.
+      if (next.step === 'preview') {
+        setImportId(crypto.randomUUID());
+        setDecisions({});
+      }
       // Si falla la confirmación, la vista previa queda para reintentar con el mismo importId.
       if (action === commitImportAction && next.error) setState((prev) => ({ ...prev, error: next.error }));
       else setState(next);
@@ -220,7 +224,7 @@ export function ImportWizard({ gymId, slug }: { gymId: string; slug: string }) {
                 <TableHead>Qué hago</TableHead>
               </TableRow>
             </TableHeader>
-            <TableBody>
+            <TableBody key={importId}>
               {state.preview.map((row) => (
                 <TableRow key={row.row}>
                   <TableCell>{row.row}</TableCell>

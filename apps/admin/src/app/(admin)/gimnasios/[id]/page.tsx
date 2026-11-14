@@ -254,19 +254,23 @@ export default async function GymDetailPage({ params }: { params: Promise<{ id: 
         />
       </div>
 
-      <Panel
-        title="Acciones"
-        description="Cada acción queda auditada y pide el código de tu app: son cambios sobre el servicio que le cobramos al gimnasio."
-      >
-        <GymActions
-          gymId={id}
-          plans={plans}
-          planCode={gym.plan_code}
-          status={gym.status}
-          trialing={gym.subscription_status === 'trialing'}
-          earlyAccess={gym.early_access}
-        />
-      </Panel>
+      {/* Solo lectura no puede ninguna acción; los demás roles ven las suyas (GymActions). */}
+      {platformRole !== 'readonly' && (
+        <Panel
+          title="Acciones"
+          description="Cada acción queda auditada y pide el código de tu app: son cambios sobre el servicio que le cobramos al gimnasio."
+        >
+          <GymActions
+            gymId={id}
+            role={platformRole}
+            plans={plans}
+            planCode={gym.plan_code}
+            status={gym.status}
+            trialing={gym.subscription_status === 'trialing'}
+            earlyAccess={gym.early_access}
+          />
+        </Panel>
+      )}
 
       {gym.invoices.length === 0 ? (
         <Panel title="Facturas SaaS" className={bareForm}>

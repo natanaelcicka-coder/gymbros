@@ -3,6 +3,7 @@
 -- Las reglas de A se prueban con private.auto_notices_for y un día fijo en 2030 (así el job, que usa el día
 -- real, no las toca).
 begin;
+set timezone = 'America/Argentina/Buenos_Aires';
 select plan(64);
 
 \set X '2030-03-10'

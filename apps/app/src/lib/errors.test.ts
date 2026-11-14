@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { toUserError } from './errors';
+import { passkeyError, toUserError } from './errors';
 
 const FALLBACK = 'Algo salió mal. Probá de nuevo en un momento.';
 
@@ -23,4 +23,38 @@ describe('toUserError', () => {
   ])('%j cae en el mensaje genérico', (error) => {
     expect(toUserError(error)).toEqual({ code: 'UNKNOWN', message: FALLBACK });
   });
+});
+
+describe('passkeyError', () => {
+  // Se mapea por error.code (Supabase Auth) o por el ERROR_* de WebAuthn; el mensaje en inglés ni se mira.
+  it.each([
+    ['webauthn_challenge_expired', 'PASSKEY_CHALLENGE_EXPIRED'],
+    ['too_many_passkeys', 'PASSKEY_LIMIT_REACHED'],
+    ['insufficient_aal', 'PASSKEY_MFA_REQUIRED'],
+    ['passkey_disabled', 'PASSKEY_DISABLED'],
+    ['webauthn_credential_exists', 'PASSKEY_ALREADY_REGISTERED'],
+    ['ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED', 'PASSKEY_ALREADY_REGISTERED'],
+    ['webauthn_credential_not_found', 'PASSKEY_NOT_RECOGNIZED'],
+    ['over_request_rate_limit', 'RATE_LIMITED'],
+  ])('%s → %s, con texto en español', (authCode, code) => {
+    const result = passkeyError({ code: authCode });
+    expect(result?.code).toBe(code);
+    expect(result?.message).not.toBe(FALLBACK);
+  });
+
+  it('cerrar el cartel del navegador no es un error', () => {
+    expect(passkeyError({ name: 'NotAllowedError', code: 'ERROR_PASSTHROUGH_SEE_CAUSE_PROPERTY' })).toBeNull();
+    expect(passkeyError({ name: 'AbortError', code: 'ERROR_CEREMONY_ABORTED' })).toBeNull();
+  });
+
+  // "Browser does not support WebAuthn" llega sin código: tampoco se muestra crudo.
+  it.each([{ code: 'codigo_nuevo_de_auth' }, { code: 'toString' }, { name: 'AuthUnknownError' }, {}, null, undefined])(
+    '%j cae en el mensaje genérico de llaves',
+    (error) => {
+      expect(passkeyError(error)).toEqual({
+        code: 'PASSKEY_FAILED',
+        message: 'No pudimos usar la llave de acceso. Probá de nuevo.',
+      });
+    },
+  );
 });

@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
+import { field } from '@/lib/form';
 import { toUserError } from '@/lib/errors';
 import { appUrl, inviteShareText, whatsappShareUrl } from '@/lib/share';
 import { qrDataUrl } from '@/server/qr';
@@ -17,8 +18,6 @@ export type InviteState = {
   emailed?: boolean;
 };
 
-const field = (formData: FormData, key: string) =>
-  typeof formData.get(key) === 'string' ? String(formData.get(key)) : '';
 // Los tokens de invitación son opacos: solo se corta lo que no puede ser uno.
 const tokenSchema = z.string().regex(/^[A-Za-z0-9_-]{16,128}$/);
 
@@ -38,7 +37,8 @@ export async function createMemberInviteAction(_prev: InviteState, formData: For
 
   const [gym, member] = await Promise.all([
     supabase.from('gyms').select('name').eq('id', parsed.data.gymId).maybeSingle(),
-    supabase.from('gym_members').select('email_hint').eq('id', parsed.data.memberId).maybeSingle(),
+    // Las pistas de contacto no se leen de la tabla (hallazgo 21): salen de la RPC, que mira el rol.
+    supabase.rpc('get_gym_member', { p_gym_id: parsed.data.gymId, p_member_id: parsed.data.memberId }),
   ]);
   const path = `/i/${token}`;
   const url = appUrl(path);
@@ -47,7 +47,7 @@ export async function createMemberInviteAction(_prev: InviteState, formData: For
     path: url,
     qr: await qrDataUrl(path),
     whatsapp: whatsappShareUrl(inviteShareText(gym.data?.name ?? 'Tu gimnasio', url)),
-    emailed: Boolean(member.data?.email_hint),
+    emailed: Boolean((member.data as { email_hint?: string | null } | null)?.email_hint),
   };
 }
 

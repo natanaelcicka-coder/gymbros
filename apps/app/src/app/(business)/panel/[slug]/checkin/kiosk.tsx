@@ -10,12 +10,14 @@ import {
   type KioskToken,
   type RecentCheckin as Checkin,
 } from '@/server/actions/checkin';
+import { KeepScreenOn } from '@/components/keep-screen-on';
+import { nextCheckin } from './next-checkin';
 
 const ICONS = { green: CheckCircle2, yellow: AlertTriangle, red: XCircle } as const;
 const COLORS = { green: 'text-success', yellow: 'text-warning', red: 'text-destructive' } as const;
 const noSubscribe = () => () => {};
 
-export function CheckinKiosk({ gymId, branchId }: { gymId: string; branchId: string }) {
+export function CheckinKiosk({ branchId }: { branchId: string }) {
   const [qr, setQr] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [last, setLast] = useState<Checkin | null>(null);
@@ -32,12 +34,12 @@ export function CheckinKiosk({ gymId, branchId }: { gymId: string; branchId: str
 
   const refreshToken = useCallback(async () => {
     // Sin red la Server Action rechaza. Ante cualquier error se saca el QR: vence a los 45 s y taparía el aviso.
-    const result = await issueTokenAction(gymId, branchId).catch((): KioskToken => ({
+    const result = await issueTokenAction(branchId).catch((): KioskToken => ({
       error: 'Sin conexión. Reintentando…',
     }));
     setError(result.error ?? null);
     setQr(result.error ? null : (result.qr ?? null));
-  }, [gymId, branchId]);
+  }, [branchId]);
 
   useEffect(() => {
     queueMicrotask(() => void refreshToken());
@@ -60,24 +62,21 @@ export function CheckinKiosk({ gymId, branchId }: { gymId: string; branchId: str
       if (document.hidden) return;
       // Un corte de red se ignora: el próximo tick reintenta.
       const rows: Checkin[] = await recentCheckinsAction(branchId).catch(() => []);
-      const newest = rows[0];
+      const next = nextCheckin(rows, seen.current);
       // Se muestra 6 s cada ingreso nuevo; el mismo no se repite.
-      if (newest && newest.created_at !== seen.current && Date.now() - shownAt.current > 6_000) {
-        seen.current = newest.created_at;
+      if (next && Date.now() - shownAt.current > 6_000) {
+        seen.current = next.created_at;
         shownAt.current = Date.now();
-        setLast(newest);
+        setLast(next);
         setTimeout(() => setLast(null), 6_000);
       }
-    }, 2_000);
+    }, 4_000); // Alcanza (cada ingreso se ve 6 s) y es la mitad de llamadas que cada 2 s.
     return () => clearInterval(timer);
   }, [branchId]);
 
   async function fullscreen() {
     if (document.fullscreenElement) await document.exitFullscreen();
     else await document.documentElement.requestFullscreen();
-    // atajo: el Wake Lock se pierde al cambiar de pestaña; se vuelve a pedir al tocar de nuevo.
-    const wakeLock = (navigator as Navigator & { wakeLock?: { request: (t: string) => Promise<unknown> } }).wakeLock;
-    if (wakeLock) await wakeLock.request('screen').catch(() => {});
   }
 
   const Icon = last ? (ICONS[last.access_status as keyof typeof ICONS] ?? ICONS.red) : null;
@@ -103,7 +102,7 @@ export function CheckinKiosk({ gymId, branchId }: { gymId: string; branchId: str
                 ? 'Al día'
                 : last.access_status === 'yellow'
                   ? 'Vence pronto'
-                  : 'Cuota vencida'}
+                  : 'Vencida / sin plan'}
             </p>
             {last.medical_valid === false && <p className="text-2xl font-semibold text-warning">Apto vencido</p>}
           </div>
@@ -126,6 +125,8 @@ export function CheckinKiosk({ gymId, branchId }: { gymId: string; branchId: str
           <p className="text-xl">{error ?? 'Generando el código…'}</p>
         )}
       </div>
+      {/* La tablet de la recepción no se tiene que apagar aunque nadie toque "Pantalla completa". */}
+      <KeepScreenOn />
 
       {canFullscreen && (
         <button

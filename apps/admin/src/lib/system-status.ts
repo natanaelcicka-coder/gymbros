@@ -98,7 +98,7 @@ export function deliveriesCheck(stats: DeliveryStats | null): Check {
     return {
       ...base,
       state: 'fail',
-      detail: `La cola está trabada: ${plural(overdue, 'aviso atrasado', 'avisos atrasados')} más de 15 minutos. Revisá app_url y cron_secret en el Vault de Supabase. ${queue}`,
+      detail: `La cola está trabada: ${plural(overdue, 'aviso atrasado', 'avisos atrasados')} más de 15 minutos. Revisá app_url y cron_secret en el Vault de Supabase, y en Vercel las variables de envío (RESEND_API_KEY, EMAIL_FROM y las VAPID). ${queue}`,
     };
   }
   if (failed24h > 0) {

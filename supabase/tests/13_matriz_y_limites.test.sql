@@ -1,6 +1,7 @@
 -- P1 · Matriz y límites (20261123000002): qué frena cada plan, equipo, CSV por día, socios al 100 %,
 -- bajar de plan sin perder nada, fin de la prueba, marca en el carnet y Admin → Planes.
 begin;
+set timezone = 'America/Argentina/Buenos_Aires';
 select plan(55);
 
 -- 1. La matriz: 4 planes × 12 funciones (early_access y roadmap_votes desde P2, owner_report desde P3, cash_alerts desde P4, revenue_projection desde P5, auto_rules desde P6; solo Max).

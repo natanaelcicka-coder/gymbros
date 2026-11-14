@@ -245,14 +245,27 @@ Para **buscar** por teléfono: `blindIndex(normalizePhone(q).indexKey)` y se com
 ### 5.3 Auth: rutas y configuración
 
 - **Email y contraseña:** `signUp` con `emailRedirectTo = ${APP_URL}/auth/confirm`. Contraseña de 10 caracteres como mínimo.
-- **`/auth/confirm`** (Route Handler): lee `token_hash` y `type`, llama a `supabase.auth.verifyOtp({ type, token_hash })` y redirige a `next` (validado) o a `/onboarding`. Las plantillas de email de Supabase tienen que apuntar a `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email` (tarea humana).
+- **`/auth/confirm`** (Route Handler): valida con Zod `type` (lista cerrada: signup, recovery, email) y la forma de `token_hash`, y llama a `supabase.auth.verifyOtp({ type, token_hash })`. Si es un alta y `confirmation_sent_at` es más de 5 segundos posterior a `created_at` (hubo un segundo registro o un reenvío), anula la contraseña guardada y redirige a `/auth/reset?next=…` para que la elija quien abrió el link; una recuperación va siempre a `/auth/reset`; el resto sigue a `next` (validado) o al inicio. Las plantillas de email de Supabase tienen que apuntar a `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email` (tarea humana).
 - **Google:** `signInWithOAuth({ provider: 'google', options: { redirectTo: ${APP_URL}/auth/callback?next=… } })`. **`/auth/callback`** llama a `exchangeCodeForSession(code)`.
-- **Recuperar contraseña:** `resetPasswordForEmail(email, { redirectTo: ${APP_URL}/auth/confirm?next=/auth/reset })`. El mensaje es siempre el mismo: "Si el email existe, te mandamos un link".
+- **Recuperar contraseña:** `resetPasswordForEmail(email, { redirectTo: ${APP_URL}/auth/confirm?next=<next interno o /auth/reset> })`. El mensaje es siempre el mismo: "Si el email existe, te mandamos un link".
 - **MFA (TOTP):** en `/seguridad/mfa`:
   1. `supabase.auth.mfa.enroll({ factorType: 'totp' })` → mostrar `totp.qr_code` y el secreto;
   2. `mfa.challenge({ factorId })`;
   3. `mfa.verify({ factorId, challengeId, code })` → la sesión pasa a `aal2`;
   4. en cada login de staff, si `mfa.getAuthenticatorAssuranceLevel()` da `nextLevel = aal2` y `currentLevel = aal1`, se pide el código.
+- **Llaves de acceso (passkeys, WebAuthn de Supabase Auth):** otra forma de **entrar**, además de la contraseña y de Google. Reemplazan a la contraseña, **nunca al segundo factor**: la sesión queda en `aal1` (amr `passkey`), así que el staff con MFA y toda la Admin siguen pasando por el código. No cambia ninguna regla de `aal2`.
+  - **App:** en `/login`, `supabase.auth.signInWithPasskey()` en el navegador. En `/perfil` se listan (`auth.passkey.list()`, en el servidor), se agregan (`auth.registerPasskey()` y después `auth.passkey.update({ passkeyId, friendlyName })`) y se quitan (`auth.passkey.delete({ passkeyId })`). Con un factor MFA verificado, Auth exige `aal2` para agregar o quitar (`insufficient_aal`). Los errores pasan por `passkeyError()` de `src/lib/errors.ts`.
+  - **Admin:** sigue sin cliente de Supabase en el navegador. `POST /auth/passkey/start` (`auth.passkey.startAuthentication()` → `{ challengeId, options }`) y `POST /auth/passkey/verify` (`Origin` propio, JSON de hasta 16 KB, `passkeyVerifySchema`, bit de verificación del usuario en `authenticatorData` y `auth.passkey.verifyAuthentication()`), que deja la sesión en la cookie HttpOnly; después el proxy manda a `/mfa`. En la Admin no se agregan ni se quitan llaves: se usa la que la persona agregó en la App.
+  - **Al agregar una llave** la base le avisa a la persona (`passkey_added.v1`, `03 §5.1`). **Al guardar una contraseña nueva en `/auth/reset`** se quitan todas las llaves de la cuenta.
+  - **RP ID y orígenes** (Auth rechaza cualquier otro origen; App y Admin comparten el RP ID para que la misma llave sirva en las dos):
+
+    | Entorno    | `rp_id`      | Orígenes                                                          | Dónde se configura                                              |
+    | ---------- | ------------ | ----------------------------------------------------------------- | --------------------------------------------------------------- |
+    | Local      | `localhost`  | `http://localhost:3000` y `http://localhost:3001`                 | `supabase/config.toml`: `[auth.passkey]` y `[auth.webauthn]`    |
+    | Staging    | `gymbros.ar` | `https://staging.gymbros.ar` y `https://admin-staging.gymbros.ar` | Dashboard de Supabase, antes de publicar el código (`07`, H-20) |
+    | Producción | `gymbros.ar` | `https://app.gymbros.ar` y `https://admin.gymbros.ar`             | Igual que staging                                               |
+
+    **Cambiar el `rp_id` invalida todas las llaves ya creadas.** En local el origen es `localhost`, no `127.0.0.1` (WebAuthn no acepta una IP como RP ID), y después de tocar `config.toml` hay que reiniciar Supabase. `[auth.mfa.web_authn]` queda apagado: la llave no es un segundo factor.
 - **Después del login:** se llama a `rpc('my_workspaces')` y se decide a dónde ir:
   - sin perfil → `/onboarding`;
   - staff sin `aal2` → `/seguridad/mfa`;

@@ -44,7 +44,8 @@ Docker corre en una PC de escritorio; Supabase (São Paulo) puede dar otros núm
 - `invoices_gym_due` (gym_id, due_date) y `invoices_member_due` (gym_member_id, due_date).
 - `checkins_gym_time` (gym_id, created_at desc) y `checkins_member_time`.
 - `payment_allocations_invoice`, `invoice_adjustments_invoice` (los usan los laterales de `invoice_balances`).
-- `gym_members_gym_name` (gym_id, lower(display_name)), `gym_members_gym_phone`.
+- `gym_members_gym_phone`. (`gym_members_gym_name` se borró en 20261126000004: ninguna consulta lo usaba.)
+- `memberships_member_start` (gym_member_id, start_date) y `audit_logs_time` (occurred_at desc), agregados en 20261126000004.
 
 No se agregaron índices: `list_debtors` y `report_summary` agregan **todo** el gimnasio (60.000 cuotas), así que el recorrido completo es el plan esperado, y no apareció ningún `Seq Scan` sobre `gym_members` que se pueda evitar.
 

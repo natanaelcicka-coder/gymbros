@@ -24,15 +24,20 @@ export function OpenGrant({ gymId }: { gymId?: string }) {
         <Input name="email" type="email" required={!gymId} autoComplete="off" className={field} />
       </label>
       <label className={`${label} md:col-span-2`}>
-        Alcance
-        <select name="scope" className={select} defaultValue="contact">
-          <option value="contact">Contacto (teléfono)</option>
-          <option value="gym_detail">Ficha del gimnasio</option>
-        </select>
-      </label>
-      <label className={`${label} md:col-span-2`}>
         Minutos (máx. 60)
         <Input name="minutes" type="number" min={1} max={60} defaultValue={15} required className={field} />
+      </label>
+      <label className={`${label} md:col-span-2`}>
+        Código de tu app
+        <Input
+          name="codigo"
+          required
+          inputMode="numeric"
+          pattern="\d{6}"
+          maxLength={6}
+          autoComplete="one-time-code"
+          className={`${field} w-36 font-semibold tracking-[0.3em] tabular-nums`}
+        />
       </label>
       <div className="grid gap-1.5 md:col-span-4">
         <label className={label}>

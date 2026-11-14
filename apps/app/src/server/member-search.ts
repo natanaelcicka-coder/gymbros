@@ -41,10 +41,12 @@ export async function searchMembers(input: {
   archived: boolean;
   filter: MemberFilter | null;
   offset: number;
+  /** El entrenador no busca por teléfono (la RPC le responde FORBIDDEN): lo que escriba se busca como nombre. */
+  byPhone?: boolean;
 }): Promise<MemberSearchResult> {
   const supabase = await createClient();
   const query = input.query.trim();
-  const hmac = query.length >= 6 ? asPhoneHmac(query) : null;
+  const hmac = input.byPhone && query.length >= 6 ? asPhoneHmac(query) : null;
 
   const { data, error } = await supabase.rpc('search_gym_members', {
     p_gym_id: input.gymId,

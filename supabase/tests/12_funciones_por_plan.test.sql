@@ -1,5 +1,6 @@
 -- P0 · Base de funciones por plan (20261123000001): catálogo, assert_feature y my_gym_plan.
 begin;
+set timezone = 'America/Argentina/Buenos_Aires';
 select plan(18);
 
 -- 1. Catálogo.

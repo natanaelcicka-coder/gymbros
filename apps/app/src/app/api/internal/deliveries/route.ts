@@ -4,6 +4,7 @@
 import 'server-only';
 import { timingSafeEqual } from 'node:crypto';
 import { NextResponse } from 'next/server';
+import * as Sentry from '@sentry/nextjs';
 import { Resend } from 'resend';
 import { sendNotification, WebPushError } from 'web-push';
 import { decryptField } from '@gymbros/crypto';
@@ -19,6 +20,11 @@ const BUDGET_MS = 45_000;
 const BATCH_SIZE = 50; // svc_claim_deliveries acepta hasta 200
 // 5 envíos por tanda de al menos 1 s: ≤5/s, la mitad del límite de Resend (10/s por equipo).
 const CHUNK_SIZE = 5;
+const SEND_ENV = ['RESEND_API_KEY', 'EMAIL_FROM', 'VAPID_PRIVATE_KEY', 'NEXT_PUBLIC_VAPID_PUBLIC_KEY', 'VAPID_SUBJECT'];
+// Avisos de seguridad: el email sale aunque la persona haya apagado los emails (quien roba la cuenta también puede apagarlos).
+const SECURITY_TEMPLATES = new Set(['passkey_added.v1']);
+// El worker corre cada minuto: un aviso a Sentry por hora y por instancia alcanza y no se come la cuota.
+let misconfigReportedAt = 0;
 
 type Db = ReturnType<typeof createSecretClient>;
 type Delivery = {
@@ -40,39 +46,44 @@ function authorized(req: Request) {
 
 async function wantsChannel(db: Db, userId: string | null, channel: 'email' | 'push') {
   if (!userId) return true; // socio sin cuenta: solo email, sin preferencias guardadas
-  const { data } = await db
+  const { data, error } = await db
     .from('notification_preferences')
     .select('email_enabled, push_enabled')
     .eq('user_id', userId)
     .maybeSingle();
+  // Una lectura caída no es "sin preferencias": se reintenta, no se le manda a quien lo apagó.
+  if (error) throw new Error(`prefs: ${error.code}`);
   if (!data) return true;
   return channel === 'email' ? data.email_enabled : data.push_enabled;
 }
 
 async function recipientEmail(db: Db, d: Delivery): Promise<string | null> {
   if (d.user_id) {
-    const { data } = await db.auth.admin.getUserById(d.user_id);
+    const { data, error } = await db.auth.admin.getUserById(d.user_id);
+    // 404 = la cuenta ya no existe (skipped); cualquier otro error es pasajero y se reintenta.
+    if (error && error.code !== 'user_not_found') throw new Error(`auth: ${error.code ?? error.status}`);
     return data.user?.email ?? null;
   }
   if (d.gym_member_id && d.gym_id) {
-    const { data } = await db
+    const { data, error } = await db
       .from('gym_members')
       .select('email_encrypted')
       .eq('id', d.gym_member_id)
       .eq('gym_id', d.gym_id)
       .maybeSingle();
+    if (error) throw new Error(`member: ${error.code}`);
     return data?.email_encrypted ? decryptField(data.email_encrypted, 'email') : null;
   }
   return null;
 }
 
 async function deliverEmail(db: Db, d: Delivery): Promise<Result> {
-  // En local sin clave no se intenta: el aviso queda skipped y en el log va solo el id.
+  // En local y staging sin clave no se intenta (en producción el POST corta antes): el aviso queda skipped y en el log va solo el id.
   if (!process.env.RESEND_API_KEY || !process.env.EMAIL_FROM) {
     console.warn('deliveries: email skipped (sin RESEND_API_KEY o EMAIL_FROM)', d.id);
     return { status: 'skipped' };
   }
-  if (!(await wantsChannel(db, d.user_id, 'email'))) return { status: 'skipped' };
+  if (!SECURITY_TEMPLATES.has(d.template) && !(await wantsChannel(db, d.user_id, 'email'))) return { status: 'skipped' };
   const to = await recipientEmail(db, d);
   if (!to) return { status: 'skipped' };
   const msg = renderEmail(d.template, d.payload); // { subject, text, html } — sin datos de salud
@@ -101,10 +112,11 @@ async function deliverPush(db: Db, d: Delivery): Promise<Result> {
     console.warn('deliveries: push skipped (sin claves VAPID)', d.id);
     return { status: 'skipped' };
   }
-  const { data: subs } = await db
+  const { data: subs, error } = await db
     .from('push_subscriptions')
     .select('id, endpoint, p256dh, auth_secret')
     .eq('user_id', d.user_id);
+  if (error) throw new Error(`subs: ${error.code}`);
   if (!subs?.length) return { status: 'skipped' };
 
   // El push NUNCA lleva contenido sensible: el detalle se ve en la app.
@@ -174,6 +186,19 @@ async function processDelivery(db: Db, d: Delivery): Promise<boolean> {
 
 export async function POST(req: Request) {
   if (!authorized(req)) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+
+  // En producción no se reclama con la configuración incompleta: skipped es final y los avisos se perderían.
+  // Quedan pendientes, Estado los muestra atrasados y salen solos al corregir la variable.
+  const missing = process.env.VERCEL_ENV === 'production' ? SEND_ENV.filter((name) => !process.env[name]) : [];
+  if (missing.length) {
+    if (Date.now() - misconfigReportedAt > 60 * 60 * 1000) {
+      misconfigReportedAt = Date.now();
+      // Solo los nombres de las variables, nunca sus valores.
+      Sentry.captureMessage(`deliveries: falta configuración (${missing.join(', ')})`, 'error');
+      await Sentry.flush(2000); // la función termina al responder: sin esto el aviso puede no salir
+    }
+    return NextResponse.json({ error: 'misconfigured' }, { status: 500 });
+  }
 
   const db = createSecretClient();
   let claimed = 0;

@@ -33,6 +33,7 @@ const TITLES: Record<string, string> = {
   'cash_alert.v1': 'Hay un patrón para revisar',
   'auto_inactive.v1': 'Te esperamos en el gimnasio',
   'auto_welcome.v1': 'Te damos la bienvenida',
+  'passkey_added.v1': 'Se agregó una llave de acceso a tu cuenta',
 };
 
 // El mensaje del dueño en los avisos automáticos (React lo escapa).
@@ -83,6 +84,14 @@ export default async function NotificationsPage() {
                 <Link className="w-fit underline underline-offset-4" href={`/panel/${row.payload.slug}/alertas`}>
                   Ver alertas
                 </Link>
+              )}
+              {row.template === 'passkey_added.v1' && (
+                <>
+                  <span>Si no fuiste vos, quitala y cambiá tu contraseña.</span>
+                  <Link className="w-fit underline underline-offset-4" href="/perfil">
+                    Ver mis llaves de acceso
+                  </Link>
+                </>
               )}
               <span className="text-xs text-muted-foreground">
                 {formatDateTime(row.created_at)}

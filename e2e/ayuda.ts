@@ -1,4 +1,4 @@
-// Ayudas compartidas por los E2E: variables locales, cuentas de prueba, código TOTP, mails de Mailpit y axe.
+// Ayudas compartidas por los E2E: variables locales, cuentas de prueba, código TOTP, llaves de acceso, mails de Mailpit y axe.
 import { readFileSync } from 'node:fs';
 import { randomBytes, randomUUID } from 'node:crypto';
 import AxeBuilder from '@axe-core/playwright';
@@ -97,6 +97,36 @@ export async function createAccount(name: string, { mfa = true } = {}): Promise<
     p_privacy_version: '1',
   });
   return { email, password, secret, userId: data.user.id, client };
+}
+
+/** Cuenta del equipo de GymBrOS con rol superadmin (no tiene pantalla de alta: va con la secret key). */
+export async function createSuperadmin() {
+  const staff = await createAccount('Admin E2E');
+  const { error } = await service().from('platform_staff').insert({ user_id: staff.userId, role: 'superadmin' });
+  if (error) throw error;
+  return staff;
+}
+
+/** Token del Cloudflare Access falso (e2e/cf-access-falso.mjs): la Admin lo espera en `cf-access-jwt-assertion`. */
+export const accessToken = () => fetch('http://127.0.0.1:3999/token').then((r) => r.text());
+
+/**
+ * Autenticador virtual de Chromium (CDP) para las llaves de acceso: aprueba solo la presencia y la huella o el PIN.
+ * Vive en la página: sigue al navegar entre la App y la Admin, pero una página nueva arranca sin llaves.
+ */
+export async function virtualAuthenticator(page: Page) {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('WebAuthn.enable');
+  await cdp.send('WebAuthn.addVirtualAuthenticator', {
+    options: {
+      protocol: 'ctap2',
+      transport: 'internal',
+      hasResidentKey: true,
+      hasUserVerification: true,
+      isUserVerified: true,
+      automaticPresenceSimulation: true,
+    },
+  });
 }
 
 export async function rpc<T = unknown>(

@@ -1,6 +1,7 @@
 -- Alta del dueño: check_gym_handle (libre, ocupado, reservado, formato, alias de los últimos 90 días,
 -- sugerencias libres) y los @ reservados por las rutas de la app.
 begin;
+set timezone = 'America/Argentina/Buenos_Aires';
 select plan(18);
 
 insert into auth.users (id, email, email_confirmed_at, aud, role) values

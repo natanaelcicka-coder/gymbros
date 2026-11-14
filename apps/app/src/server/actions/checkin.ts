@@ -3,13 +3,11 @@
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
+import { field } from '@/lib/form';
 import { toUserError } from '@/lib/errors';
 import { qrDataUrl } from '@/server/qr';
 
 export type CheckinState = { error?: string; ok?: boolean };
-
-const field = (formData: FormData, key: string) =>
-  typeof formData.get(key) === 'string' ? String(formData.get(key)) : '';
 
 /** Check-in manual desde la ficha: el socio no tiene app o no puede escanear. */
 export async function manualCheckinAction(_prev: CheckinState, formData: FormData): Promise<CheckinState> {
@@ -58,16 +56,15 @@ export type RecentCheckin = {
   display_name: string;
   access_status: string;
   created_at: string;
-  medical_valid?: boolean;
+  medical_valid?: boolean | null; // null = el gimnasio no usa aptos o el socio no tiene ninguno cargado
 };
 
 /** El kiosco pide un token nuevo cada 30 s y lo dibuja (T35). */
-export async function issueTokenAction(gymId: string, branchId: string): Promise<KioskToken> {
-  const parsed = z.object({ gymId: z.uuid(), branchId: z.uuid() }).safeParse({ gymId, branchId });
-  if (!parsed.success) return { error: 'Elegí una sucursal.' };
+export async function issueTokenAction(branchId: string): Promise<KioskToken> {
+  if (!z.uuid().safeParse(branchId).success) return { error: 'Elegí una sucursal.' };
 
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc('issue_checkin_token', { p_branch_id: parsed.data.branchId });
+  const { data, error } = await supabase.rpc('issue_checkin_token', { p_branch_id: branchId });
   if (error) {
     // La pantalla de la entrada la leen los socios: no se muestra la situación del gimnasio con GymBrOS.
     const { code, message } = toUserError(error);
