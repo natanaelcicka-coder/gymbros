@@ -45,6 +45,10 @@ describe('avisos', () => {
     expect(describeNotice(row('member_invite.v1', { path: 'https://x.com' }), slugOf).href).toBeNull();
   });
 
+  it('el aviso de llave de acceso lleva al perfil', () => {
+    expect(describeNotice(row('passkey_added.v1', {}), slugOf)).toMatchObject({ href: '/perfil', kind: 'alert' });
+  });
+
   it('una plantilla desconocida no rompe', () => {
     expect(describeNotice(row('nuevo.v9', {}), slugOf)).toMatchObject({ title: 'Aviso', href: null });
   });

@@ -201,6 +201,14 @@ export function describeNotice(row: NoticeRow, slugOf: (gymId: string | null) =>
         cta: 'Ver alertas',
         kind: 'alert',
       };
+    case 'passkey_added.v1':
+      return {
+        title: 'Se agregó una llave de acceso a tu cuenta',
+        detail: 'Si no fuiste vos, quitala y cambiá tu contraseña.',
+        href: '/perfil',
+        cta: 'Ver mis llaves de acceso',
+        kind: 'alert',
+      };
     case 'auto_inactive.v1':
       return { title: 'Te esperamos en el gimnasio', detail: text(p.text), href: null, cta: null, kind: 'people' };
     case 'auto_welcome.v1':
