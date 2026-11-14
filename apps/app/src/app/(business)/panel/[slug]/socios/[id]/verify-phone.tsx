@@ -13,7 +13,12 @@ export function VerifyPhone({ gymId, memberId }: { gymId: string; memberId: stri
     <form action={action} className="grid gap-2">
       <input type="hidden" name="gymId" value={gymId} />
       <input type="hidden" name="memberId" value={memberId} />
-      <Button type="submit" variant="outline" className="w-fit" disabled={pending}>
+      <Button
+        type="submit"
+        variant="outline"
+        className="h-auto min-h-9 w-fit max-w-full whitespace-normal py-2 text-left"
+        disabled={pending}
+      >
         {pending ? 'Verificando…' : 'Verificar teléfono (con el socio presente)'}
       </Button>
       {state.error && (
