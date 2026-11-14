@@ -1,6 +1,6 @@
 // T51 flujo 5: la Admin detrás de Cloudflare Access (falso, con firma real), lista de gimnasios y suspensión.
 import { randomBytes } from 'node:crypto';
-import { expect, test, type Browser } from '@playwright/test';
+import { expect, test, type Browser, type Page } from '@playwright/test';
 import {
   accessToken,
   ADMIN,
@@ -13,10 +13,8 @@ import {
   type Account,
 } from './ayuda';
 
-/** Entra a la Admin detrás del Access falso: contraseña y segundo factor. */
-async function signInAdmin(browser: Browser, staff: Account) {
-  const context = await browser.newContext({ extraHTTPHeaders: { 'cf-access-jwt-assertion': await accessToken() } });
-  const page = await context.newPage();
+/** Contraseña y segundo factor en la pantalla de login de la Admin. */
+async function enterAdmin(page: Page, staff: Pick<Account, 'email' | 'password' | 'secret'>) {
   await page.goto(`${ADMIN}/login`);
   await page.locator('input[name=email]').fill(staff.email);
   await page.locator('input[name=password]').fill(staff.password);
@@ -25,6 +23,13 @@ async function signInAdmin(browser: Browser, staff: Account) {
   await page.locator('input[name=code]').fill(await totpCode(staff.secret!));
   await page.locator('input[name=code]').press('Enter');
   await page.waitForURL((url) => url.pathname !== '/mfa' && url.pathname !== '/login');
+}
+
+/** Entra a la Admin detrás del Access falso: contraseña y segundo factor. */
+async function signInAdmin(browser: Browser, staff: Account) {
+  const context = await browser.newContext({ extraHTTPHeaders: { 'cf-access-jwt-assertion': await accessToken() } });
+  const page = await context.newPage();
+  await enterAdmin(page, staff);
   return { context, page };
 }
 
@@ -117,6 +122,41 @@ test('superadmin: planes, socios del gimnasio, dos cobros parciales y salir', as
   // Sin sesión la Admin ya no muestra nada.
   await page.goto(`${ADMIN}/gimnasios`);
   await expect(page.getByRole('navigation', { name: 'Secciones' })).toHaveCount(0);
+  await context.close();
+});
+
+// /configuracion: quien entra solo por la Admin (sin perfil en la App) maneja su cuenta ahí. Acá, la contraseña.
+test('superadmin sin perfil en la App cambia su contraseña en Configuración y entra con la nueva', async ({
+  browser,
+}) => {
+  // Usa tres códigos seguidos (entrar, cambiar la contraseña, volver a entrar) y cada uno nuevo puede tardar 30 s.
+  test.setTimeout(240_000);
+  const staff = await createSuperadmin({ profile: false });
+  const { context, page } = await signInAdmin(browser, staff);
+
+  await page.goto(`${ADMIN}/configuracion`);
+  await expect(page.getByRole('heading', { name: 'Configuración', exact: true })).toBeVisible();
+  await expect(page.getByText(staff.email)).toBeVisible();
+  await expectAccessible(page, 'admin: configuración');
+
+  const password = randomBytes(12).toString('base64url');
+  const form = page.locator('form').filter({ has: page.getByRole('button', { name: 'Cambiar contraseña' }) });
+  await form.getByLabel('Contraseña nueva').fill(password);
+  await form.getByLabel('Repetí la contraseña').fill(password);
+  await form.locator('input[name=codigo]').fill(await totpCode(staff.secret!));
+  await form.getByRole('button', { name: 'Cambiar contraseña' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Contraseña cambiada.' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Salir' }).click();
+  await page.waitForURL(`${ADMIN}/login`);
+  await enterAdmin(page, { ...staff, password });
+  await page.goto(`${ADMIN}/configuracion`);
+  await expect(page.getByRole('heading', { name: 'Configuración', exact: true })).toBeVisible();
+
+  // En el celular la pantalla no se desborda.
+  await page.setViewportSize({ width: 375, height: 812 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+  await expectAccessible(page, 'admin: configuración en 375 px');
   await context.close();
 });
 

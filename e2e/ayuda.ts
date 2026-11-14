@@ -73,8 +73,8 @@ export async function linkFromMail(to: string, contains: string): Promise<string
 
 export type Account = { email: string; password: string; secret?: string; userId: string; client: SupabaseClient };
 
-/** Cuenta confirmada con perfil y, si `mfa`, con TOTP activo (sesión aal2 en `client`). Para lo que no es el recorrido bajo prueba. */
-export async function createAccount(name: string, { mfa = true } = {}): Promise<Account> {
+/** Cuenta confirmada con perfil (salvo `profile: false`) y, si `mfa`, con TOTP activo (sesión aal2 en `client`). Para lo que no es el recorrido bajo prueba. */
+export async function createAccount(name: string, { mfa = true, profile = true } = {}): Promise<Account> {
   const email = `${unique('e2e')}@gymbros.test`;
   const password = randomBytes(12).toString('base64url');
   const { data, error } = await service().auth.admin.createUser({ email, password, email_confirm: true });
@@ -90,20 +90,27 @@ export async function createAccount(name: string, { mfa = true } = {}): Promise<
     const verify = await client.auth.mfa.challengeAndVerify({ factorId: enroll.data.id, code: await totpCode(secret) });
     if (verify.error) throw verify.error;
   }
-  await rpc(client, 'upsert_my_profile', {
-    p_display_name: name,
-    p_adult_declared: true,
-    p_terms_version: '1',
-    p_privacy_version: '1',
-  });
+  // Sin perfil: la cuenta de quien entra solo por la Admin (en la App la mandarían a /onboarding).
+  if (profile)
+    await rpc(client, 'upsert_my_profile', {
+      p_display_name: name,
+      p_adult_declared: true,
+      p_terms_version: '1',
+      p_privacy_version: '1',
+    });
   return { email, password, secret, userId: data.user.id, client };
 }
 
 /** Cuenta del equipo de GymBrOS con rol superadmin (no tiene pantalla de alta: va con la secret key). */
-export async function createSuperadmin() {
-  const staff = await createAccount('Admin E2E');
+export async function createSuperadmin(options: { profile?: boolean } = {}) {
+  const staff = await createAccount('Admin E2E', options);
   const { error } = await service().from('platform_staff').insert({ user_id: staff.userId, role: 'superadmin' });
   if (error) throw error;
+  // El caso del dueño es un superadmin sin perfil: si la opción dejara de saltearlo, que el test lo diga.
+  if (options.profile === false) {
+    const { data } = await service().from('profiles').select('user_id').eq('user_id', staff.userId);
+    if (data?.length) throw new Error('createSuperadmin: la cuenta quedó con perfil');
+  }
   return staff;
 }
 
