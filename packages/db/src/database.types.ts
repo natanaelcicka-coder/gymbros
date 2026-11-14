@@ -2096,6 +2096,12 @@ export type Database = {
         };
         Returns: Json;
       };
+      admin_growth: {
+        Args: {
+          p_gym_id?: string;
+        };
+        Returns: Json;
+      };
       admin_gym_detail: {
         Args: {
           p_gym_id: string;

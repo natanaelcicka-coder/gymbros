@@ -135,9 +135,18 @@ test('superadmin ve el estado del sistema', async ({ browser }) => {
   const staff = await createSuperadmin();
   const { context, page } = await signInAdmin(browser, staff);
 
+  // Inicio: las cuatro tarjetas de crecimiento (con gráfico, o con el aviso de que todavía no hay datos).
+  await page.goto(`${ADMIN}/`);
+  const growth = page.getByRole('region', { name: 'Crecimiento' });
+  await expect(growth.locator('section')).toHaveCount(4);
+  await expect(growth.getByRole('alert')).toHaveCount(0);
+  await expectAccessible(page, 'admin: inicio con crecimiento');
+
   await page.goto(`${ADMIN}/estado`);
   await expect(page.getByRole('heading', { name: 'Estado', exact: true })).toBeVisible();
-  await expect(page.getByRole('status').filter({ hasText: /Todo funcionando|Hay algo para mirar|Algo no anda/ })).toBeVisible();
+  await expect(
+    page.getByRole('status').filter({ hasText: /Todo funcionando|Hay algo para mirar|Algo no anda/ }),
+  ).toBeVisible();
   const checks = page.getByRole('region', { name: 'Chequeos' }).getByRole('listitem');
   await expect(checks).toHaveCount(5);
   await expect(checks.filter({ hasText: 'Base de datos' })).toContainText('OK');
