@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { TriangleAlert } from 'lucide-react';
 import { formatDate, formatMoney } from '@gymbros/core';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@gymbros/ui';
 import { createClient } from '@/lib/supabase/server';
@@ -21,6 +22,15 @@ type Debtor = {
 type Debtors = { overdue_total: string; members: number; items: Debtor[] };
 
 const DEFAULT_INSTRUCTIONS = 'Podés pagar en la recepción.';
+
+function initials(name: string) {
+  return name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part.charAt(0).toUpperCase())
+    .join('');
+}
 
 export default async function DebtorsPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
@@ -46,8 +56,9 @@ export default async function DebtorsPage({ params }: { params: Promise<{ slug: 
   return (
     <div className="grid gap-4">
       <div className="grid gap-1">
-        <h1 className="text-2xl font-semibold">Morosos</h1>
-        <p className="text-sm text-muted-foreground">
+        <h1 className="text-2xl font-semibold max-md:font-black max-md:tracking-tight">Morosos</h1>
+        {/* En el celular el resumen lo da la tarjeta "Total vencido". */}
+        <p className="text-sm text-muted-foreground max-md:hidden">
           {debtors.members === 0
             ? 'Socios con cuotas vencidas.'
             : `${debtors.members} ${debtors.members === 1 ? 'socio' : 'socios'} · ${formatMoney(debtors.overdue_total)} en cuotas vencidas`}
@@ -58,90 +69,124 @@ export default async function DebtorsPage({ params }: { params: Promise<{ slug: 
         <p role="alert" className="text-sm text-destructive">
           No pudimos traer la lista. Probá de nuevo.
         </p>
-      ) : debtors.items.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No hay cuotas vencidas.</p>
       ) : (
-        <>
-          {/* En el celular, tarjetas; el teléfono no se muestra: sigue en la ficha, detrás del "ver completo" auditado. */}
-          <ul className="grid gap-2 md:hidden">
-            {debtors.items.map((debtor) => (
-              <li key={debtor.gym_member_id} className="grid gap-3 rounded-2xl border bg-card p-4 text-card-foreground">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="grid min-w-0 gap-0.5">
+        <section
+          aria-labelledby="morosos-total"
+          className="rounded-2xl border bg-card p-5 text-card-foreground md:hidden"
+        >
+          <h2 id="morosos-total" className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+            <TriangleAlert aria-hidden className="size-4" />
+            Total vencido
+          </h2>
+          <p
+            className={`mt-3 text-3xl font-black tabular-nums tracking-tight ${debtors.members > 0 ? 'text-destructive' : ''}`}
+          >
+            {formatMoney(debtors.overdue_total)}
+          </p>
+          <p className="mt-3 border-t pt-3 text-xs text-muted-foreground">
+            {debtors.members === 0
+              ? 'Nadie debe cuotas'
+              : `${debtors.members} ${debtors.members === 1 ? 'socio debe' : 'socios deben'}`}
+          </p>
+        </section>
+      )}
+
+      {!error &&
+        (debtors.items.length === 0 ? (
+          // En el celular ya lo dice el pie de la tarjeta.
+          <p className="text-sm text-muted-foreground max-md:hidden">No hay cuotas vencidas.</p>
+        ) : (
+          <>
+            {/* En el celular, una lista; el teléfono no se muestra: sigue en la ficha, detrás del "ver completo" auditado. */}
+            <ul
+              aria-label="Socios con cuotas vencidas"
+              className="divide-y overflow-hidden rounded-2xl border bg-card md:hidden"
+            >
+              {debtors.items.map((debtor) => (
+                <li key={debtor.gym_member_id} className="grid gap-3 bg-destructive/5 px-4 py-3 text-card-foreground">
+                  <div className="flex items-center gap-3">
+                    {/* Avatar y nombre dentro del link: toque de 44 px y la fila se lee como tocable. */}
                     <Link
-                      className="truncate font-semibold underline underline-offset-4"
+                      className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       href={`/panel/${slug}/socios/${debtor.gym_member_id}`}
                     >
-                      {debtor.display_name}
+                      <span
+                        aria-hidden
+                        className="flex size-10 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-bold"
+                      >
+                        {initials(debtor.display_name)}
+                      </span>
+                      <span className="grid min-w-0 gap-0.5">
+                        <span className="truncate font-semibold">{debtor.display_name}</span>
+                        <span className="text-xs text-muted-foreground">
+                          Vencida desde el {formatDate(debtor.oldest_due_date)} ({debtor.days_overdue}{' '}
+                          {debtor.days_overdue === 1 ? 'día' : 'días'})
+                        </span>
+                      </span>
                     </Link>
-                    <span className="text-xs text-muted-foreground">
-                      Vencida desde el {formatDate(debtor.oldest_due_date)} ({debtor.days_overdue}{' '}
-                      {debtor.days_overdue === 1 ? 'día' : 'días'})
+                    <span className="whitespace-nowrap font-bold tabular-nums text-destructive">
+                      <span className="sr-only">Debe </span>
+                      {formatMoney(debtor.overdue_total)}
                     </span>
                   </div>
-                  <span className="whitespace-nowrap font-semibold text-destructive">
-                    <span className="sr-only">Debe </span>
-                    {formatMoney(debtor.overdue_total)}
-                  </span>
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <CopyNotice text={notice(debtor)} />
-                  <Link
-                    className="inline-flex h-11 items-center justify-center rounded-full bg-brand px-3 text-sm font-semibold text-brand-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    href={`/panel/${slug}/cobros/registrar?socio=${debtor.gym_member_id}`}
-                  >
-                    Cobrar<span className="sr-only"> a {debtor.display_name}</span>
-                  </Link>
-                </div>
-              </li>
-            ))}
-          </ul>
+                  <div className="grid grid-cols-2 gap-2">
+                    <CopyNotice text={notice(debtor)} />
+                    <Link
+                      className="inline-flex min-h-11 items-center justify-center rounded-full bg-brand px-3 text-sm font-bold text-brand-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      href={`/panel/${slug}/cobros/registrar?socio=${debtor.gym_member_id}`}
+                    >
+                      Cobrar<span className="sr-only"> a {debtor.display_name}</span>
+                    </Link>
+                  </div>
+                </li>
+              ))}
+            </ul>
 
-          <div className="hidden md:block">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Socio</TableHead>
-                  <TableHead>Deuda</TableHead>
-                  <TableHead>Vencida desde</TableHead>
-                  <TableHead>Teléfono</TableHead>
-                  <TableHead>Acciones</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {debtors.items.map((debtor) => (
-                  <TableRow key={debtor.gym_member_id}>
-                    <TableCell>
-                      <Link className="underline" href={`/panel/${slug}/socios/${debtor.gym_member_id}`}>
-                        {debtor.display_name}
-                      </Link>
-                    </TableCell>
-                    <TableCell>{formatMoney(debtor.overdue_total)}</TableCell>
-                    <TableCell>
-                      {formatDate(debtor.oldest_due_date)}{' '}
-                      <span className="text-xs text-muted-foreground">
-                        ({debtor.days_overdue} {debtor.days_overdue === 1 ? 'día' : 'días'})
-                      </span>
-                    </TableCell>
-                    <TableCell>{debtor.phone_hint ? `•••• ${debtor.phone_hint}` : '—'}</TableCell>
-                    <TableCell>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <CopyNotice text={notice(debtor)} />
-                        <Link
-                          className="rounded-md bg-primary px-2.5 py-1 text-xs text-primary-foreground"
-                          href={`/panel/${slug}/cobros/registrar?socio=${debtor.gym_member_id}`}
-                        >
-                          Cobrar
-                        </Link>
-                      </div>
-                    </TableCell>
+            <div className="hidden md:block">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Socio</TableHead>
+                    <TableHead>Deuda</TableHead>
+                    <TableHead>Vencida desde</TableHead>
+                    <TableHead>Teléfono</TableHead>
+                    <TableHead>Acciones</TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-        </>
-      )}
+                </TableHeader>
+                <TableBody>
+                  {debtors.items.map((debtor) => (
+                    <TableRow key={debtor.gym_member_id}>
+                      <TableCell>
+                        <Link className="underline" href={`/panel/${slug}/socios/${debtor.gym_member_id}`}>
+                          {debtor.display_name}
+                        </Link>
+                      </TableCell>
+                      <TableCell>{formatMoney(debtor.overdue_total)}</TableCell>
+                      <TableCell>
+                        {formatDate(debtor.oldest_due_date)}{' '}
+                        <span className="text-xs text-muted-foreground">
+                          ({debtor.days_overdue} {debtor.days_overdue === 1 ? 'día' : 'días'})
+                        </span>
+                      </TableCell>
+                      <TableCell>{debtor.phone_hint ? `•••• ${debtor.phone_hint}` : '—'}</TableCell>
+                      <TableCell>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <CopyNotice text={notice(debtor)} />
+                          <Link
+                            className="rounded-md bg-primary px-2.5 py-1 text-xs text-primary-foreground"
+                            href={`/panel/${slug}/cobros/registrar?socio=${debtor.gym_member_id}`}
+                          >
+                            Cobrar<span className="sr-only"> a {debtor.display_name}</span>
+                          </Link>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          </>
+        ))}
     </div>
   );
 }

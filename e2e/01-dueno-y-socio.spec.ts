@@ -59,7 +59,10 @@ test('dueño de punta a punta y socio con check-in por QR', async ({ browser }: 
   await tablet.getByLabel('Primera sucursal').fill('Central');
   await tablet.getByRole('button', { name: /crear/i }).click();
   await tablet.waitForURL(`${APP}/panel/${slug}`);
-  await expect(tablet.getByText('Pendiente')).toHaveCount(5);
+  // La tarjeta lista solo los pasos pendientes; getByRole ignora la copia oculta del otro tamaño de pantalla.
+  const steps = tablet.getByRole('region', { name: 'Primeros pasos' });
+  await expect(steps.getByText('0 de 5 listos')).toBeVisible();
+  await expect(steps.getByRole('listitem')).toHaveCount(5);
   await expectAccessible(tablet, 'primeros pasos');
 
   // El aviso recomienda activarlo y dice desde cuándo es obligatorio; el link vuelve a esta página.
@@ -120,7 +123,8 @@ test('dueño de punta a punta y socio con check-in por QR', async ({ browser }: 
 
   // Primeros pasos: plan y socio ya tildados.
   await tablet.goto(`${APP}/panel/${slug}`);
-  await expect(tablet.getByText('Listo')).toHaveCount(2);
+  await expect(steps.getByText('2 de 5 listos')).toBeVisible();
+  await expect(steps.getByRole('listitem')).toHaveCount(3);
 
   // Invitación personal.
   await tablet.goto(memberUrl);

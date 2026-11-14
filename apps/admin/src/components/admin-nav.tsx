@@ -10,25 +10,28 @@ export function AdminNav() {
 
   return (
     <nav aria-label="Secciones" className="hidden min-w-0 md:block md:flex-1 md:overflow-y-auto">
-      <div className="grid gap-5 px-3 pb-6">
+      <div className="grid gap-4 px-3 pb-6">
         {GROUPS.map((group) => (
-          <div key={group.title} className="grid gap-1">
-            <h2 className="px-3.5 text-[0.7rem] font-semibold uppercase tracking-[0.18em] text-white/60">
+          <div key={group.title} className="grid gap-0.5">
+            <h2 className="px-2.5 pb-1 text-[0.7rem] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
               {group.title}
             </h2>
-            <ul className="grid gap-1">
-              {group.items.map((item) => {
-                const active = item.href === '/' ? pathname === '/' : pathname.startsWith(item.href);
+            <ul className="grid gap-0.5">
+              {group.items.map(({ href, label, icon: Icon }) => {
+                const active = href === '/' ? pathname === '/' : pathname.startsWith(href);
                 return (
-                  <li key={item.href}>
+                  <li key={href}>
                     <Link
-                      href={item.href}
+                      href={href}
                       aria-current={active ? 'page' : undefined}
-                      className={`block whitespace-nowrap rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
-                        active ? 'bg-brand text-brand-foreground' : 'text-white/70 hover:bg-white/10 hover:text-white'
+                      className={`flex items-center gap-2.5 whitespace-nowrap rounded-xl px-2.5 py-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                        active
+                          ? 'bg-accent font-bold text-accent-foreground'
+                          : 'font-medium text-foreground hover:bg-muted'
                       }`}
                     >
-                      {item.label}
+                      <Icon className={`size-[18px] ${active ? 'text-accent-foreground' : 'text-muted-foreground'}`} />
+                      {label}
                     </Link>
                   </li>
                 );

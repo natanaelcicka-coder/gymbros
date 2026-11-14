@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { Plus, Upload } from 'lucide-react';
 import { Button } from '@gymbros/ui';
 import { AccessBadge } from '@/components/access-badge';
 import { MEMBER_FILTERS, PAGE_SIZE, searchMembers, type MemberFilter } from '@/server/member-search';
@@ -14,10 +15,14 @@ import { MemberTable } from './member-table';
 
 export const metadata: Metadata = { title: 'Socios' };
 
-// Pastilla en el celular (44 px de toque); desde md, el botoncito de siempre.
+// Pastilla con la activa en primary; en el celular más alta (44 px de toque), desde md más baja.
+// En el celular el anillo de foco es propio: el renglón que se desliza recorta el contorno nativo.
+// En la activa el semáforo toma el color del texto: verde o ámbar sobre negro/lima no pasa el contraste AA.
 const pill = (active: boolean) =>
-  `inline-flex shrink-0 items-center whitespace-nowrap border px-3 max-md:min-h-11 max-md:rounded-full md:rounded-md md:px-2.5 md:py-1 ${
-    active ? 'bg-accent font-medium max-md:border-foreground max-md:font-semibold' : 'hover:bg-accent max-md:bg-card'
+  `inline-flex shrink-0 items-center whitespace-nowrap rounded-full border px-3 max-md:min-h-11 max-md:outline-none max-md:focus-visible:ring-2 max-md:focus-visible:ring-ring max-md:focus-visible:ring-offset-2 max-md:focus-visible:ring-offset-background md:h-9 md:px-3.5 ${
+    active
+      ? 'border-primary bg-primary font-bold text-primary-foreground [&>span]:text-current'
+      : 'hover:bg-accent max-md:bg-card md:bg-card md:font-medium'
   }`;
 
 export default async function MembersPage({
@@ -72,25 +77,41 @@ export default async function MembersPage({
   return (
     <div className="grid gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <h1 className="text-2xl font-semibold">Socios</h1>
+        <h1 className="text-2xl font-black tracking-tight md:text-3xl">Socios</h1>
         {/* El entrenador no carga socios: las pantallas de alta le dan 404. */}
         {isTrainer ? null : writable ? (
           <div className="flex flex-wrap gap-2">
-            <Button asChild>
-              <Link href={`${base}/nuevo`}>Cargar socio</Link>
-            </Button>
-            {/* Importar una planilla es tarea de PC: en el celular no se ofrece. */}
+            {/* Importar una planilla es tarea de PC: en el celular no se ofrece. Va antes para que el principal quede a la derecha. */}
             {canImport && (
-              <Button asChild className="hidden md:inline-flex">
-                <Link href={`${base}/importar`}>Importar planilla</Link>
+              <Button
+                asChild
+                variant="outline"
+                className="hidden md:inline-flex md:h-10 md:rounded-full md:px-5 md:font-bold"
+              >
+                <Link href={`${base}/importar`}>
+                  {/* Envuelto como en Cargar socio: un svg hijo directo activa has-[>svg]:px-3 y le gana a md:px-5. */}
+                  <span aria-hidden className="inline-flex">
+                    <Upload />
+                  </span>
+                  Importar planilla
+                </Link>
               </Button>
             )}
+            <Button asChild className="rounded-full px-5 font-bold md:h-10">
+              <Link href={`${base}/nuevo`}>
+                {/* El ícono va envuelto: un svg hijo directo activa has-[>svg]:px-3 y le gana a px-5. */}
+                <span aria-hidden className="inline-flex">
+                  <Plus />
+                </span>
+                Cargar socio
+              </Link>
+            </Button>
           </div>
         ) : (
           <span
             aria-disabled
             title={`El panel está ${blocked}: no se pueden cargar socios.`}
-            className="rounded-md border px-3 py-2 text-sm text-muted-foreground"
+            className="rounded-md border px-3 py-2 text-sm text-muted-foreground max-md:rounded-full max-md:px-4"
           >
             Cargar socio ({blocked})
           </span>
@@ -110,7 +131,7 @@ export default async function MembersPage({
         autoFocus
         filters={
           // En el celular las pastillas se deslizan de costado en un renglón; desde md, se acomodan en varios.
-          <div className="flex gap-2 text-sm max-md:-mx-4 max-md:overflow-x-auto max-md:px-4 max-md:pb-1 md:flex-wrap">
+          <div className="flex gap-2 text-sm max-md:-mx-4 max-md:overflow-x-auto max-md:px-4 max-md:py-1 md:flex-wrap">
             {[
               { id: '', label: 'Todos' },
               // El semáforo va con ícono y texto, nunca solo color (AGENTS §3).
@@ -161,12 +182,12 @@ export default async function MembersPage({
         )}
         <div className="flex items-center gap-3 text-sm">
           {offset > 0 && (
-            <Button asChild variant="outline">
+            <Button asChild variant="outline" className="max-md:rounded-full max-md:px-5">
               <Link href={withParams({ page: String(Number(page) - 1) })}>Anterior</Link>
             </Button>
           )}
           {rows.length === PAGE_SIZE && (
-            <Button asChild variant="outline">
+            <Button asChild variant="outline" className="max-md:rounded-full max-md:px-5">
               <Link href={withParams({ page: String(Number(page) + 1) })}>Siguiente</Link>
             </Button>
           )}

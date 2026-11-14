@@ -1,11 +1,13 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { Banknote, CheckCircle2, ChevronRight, ScanLine, Search, TrendingDown, UserPlus } from 'lucide-react';
+import { Suspense } from 'react';
+import { Banknote, ChevronRight, ScanLine, Search, TrendingDown, UserPlus } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
 import { getWorkspaces } from '@/server/workspaces';
+import { HomeDashboard } from './home-dashboard';
 
-export const metadata: Metadata = { title: 'Primeros pasos' };
+export const metadata: Metadata = { title: 'Inicio' };
 
 // Accesos de mostrador del celular; las páginas y las RPC vuelven a chequear el rol.
 const QUICK = [
@@ -71,12 +73,15 @@ export default async function GymHomePage({ params }: { params: Promise<{ slug: 
 
   return (
     <div className="grid gap-6">
-      {/* Solo en el celular: el escritorio sigue igual que antes. */}
+      {/* Solo en el celular: saludo, check-in y accesos arriba del tablero (el tablero esconde los suyos debajo de md). */}
       <section aria-label="Accesos rápidos" className="grid gap-4 md:hidden">
-        <p className="text-2xl font-bold">
-          {greeting}
-          {firstName ? `, ${firstName}` : ''}
-        </p>
+        <div>
+          <h1 className="text-2xl font-black tracking-tight">
+            {greeting}
+            {firstName ? `, ${firstName}` : ''}
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">¿Qué hacemos hoy en {gym.gym_name}?</p>
+        </div>
         {desk && (
           <Link
             href={`/panel/${slug}/checkin`}
@@ -92,14 +97,16 @@ export default async function GymHomePage({ params }: { params: Promise<{ slug: 
             <ChevronRight aria-hidden className="size-5 shrink-0" />
           </Link>
         )}
-        <ul className="grid grid-cols-2 gap-3">
+        <ul className="grid auto-cols-fr grid-flow-col gap-2">
           {quick.map((item) => (
             <li key={item.href}>
               <Link
                 href={`/panel/${slug}${item.href}`}
-                className="flex min-h-24 flex-col justify-between gap-3 rounded-2xl border bg-card p-4 font-semibold hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="flex h-full min-h-20 flex-col items-center justify-center gap-1.5 rounded-2xl border bg-card px-1 py-2 text-center text-xs font-semibold leading-tight hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <span className="flex size-10 items-center justify-center rounded-xl bg-accent text-accent-foreground">
+                <span
+                  className={`flex size-9 items-center justify-center rounded-xl ${item.href === '/cobros/registrar' ? 'bg-brand text-brand-foreground' : 'bg-accent text-accent-foreground'}`}
+                >
                   <item.icon aria-hidden className="size-5" />
                 </span>
                 {item.label}
@@ -109,33 +116,19 @@ export default async function GymHomePage({ params }: { params: Promise<{ slug: 
         </ul>
       </section>
 
-      <div className="grid gap-1">
-        <h1 className="text-2xl font-semibold">Primeros pasos</h1>
-        <p className="text-sm text-muted-foreground">
-          Un gimnasio vacío no sirve: hagamos <span className="text-highlight">lo mínimo para cobrar</span>.
-        </p>
-      </div>
-
-      <ol className="grid gap-2">
-        {steps.map((step, index) => (
-          <li key={step.label}>
-            <Link
-              href={`/panel/${slug}${step.href}`}
-              className="flex items-center gap-3 rounded-2xl border bg-card p-4 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              {step.done ? (
-                <CheckCircle2 aria-hidden className="size-8 shrink-0 text-success" />
-              ) : (
-                <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-brand text-sm font-bold text-brand-foreground">
-                  {index + 1}
-                </span>
-              )}
-              <span className={`text-sm ${step.done ? 'text-muted-foreground line-through' : ''}`}>{step.label}</span>
-              <span className="ml-auto text-xs font-medium">{step.done ? 'Listo' : 'Pendiente'}</span>
-            </Link>
-          </li>
-        ))}
-      </ol>
+      {/* Con Suspense, las lecturas del tablero no frenan el saludo ni los accesos; en el celular, un bloque marca la carga. */}
+      <Suspense
+        fallback={<div aria-hidden className="h-40 rounded-2xl border bg-card motion-safe:animate-pulse md:hidden" />}
+      >
+        <HomeDashboard
+          gymId={gym.gym_id}
+          gymName={gym.gym_name}
+          role={gym.role}
+          slug={slug}
+          firstName={firstName}
+          steps={steps}
+        />
+      </Suspense>
     </div>
   );
 }
