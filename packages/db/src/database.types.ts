@@ -562,6 +562,9 @@ export type Database = {
         discount_until: string | null;
         over_limit_since: string | null;
         early_access: boolean;
+        courtesy_plan_code: string | null;
+        courtesy_from: string | null;
+        courtesy_until: string | null;
         };
         Insert: {
         gym_id?: string;
@@ -578,6 +581,9 @@ export type Database = {
         discount_until?: string | null;
         over_limit_since?: string | null;
         early_access?: boolean;
+        courtesy_plan_code?: string | null;
+        courtesy_from?: string | null;
+        courtesy_until?: string | null;
         };
         Update: {
         gym_id?: string;
@@ -594,6 +600,9 @@ export type Database = {
         discount_until?: string | null;
         over_limit_since?: string | null;
         early_access?: boolean;
+        courtesy_plan_code?: string | null;
+        courtesy_from?: string | null;
+        courtesy_until?: string | null;
         };
         Relationships: [];
       };
@@ -2232,6 +2241,13 @@ export type Database = {
           p_feature: string;
           p_beta: boolean;
           p_reason: string;
+        };
+        Returns: Json;
+      };
+      admin_set_gym_courtesy: {
+        Args: {
+          p_gym_id: string;
+          p_until: string;
         };
         Returns: Json;
       };
