@@ -31,7 +31,7 @@ export default async function GymPage({ params }: { params: Promise<{ slug: stri
       {/* Entrar por el link de un gimnasio lo deja como el activo. Al cambiar desde acá, se vuelve al inicio. */}
       {store.get(ACTIVE_GYM_COOKIE)?.value !== gym.gym_id && <RememberActiveGym gymId={gym.gym_id} />}
       <GymBar gyms={gyms} active={gym} next="/inicio" />
-      <main className="mx-auto flex w-full max-w-md flex-col gap-8 px-5 py-8">
+      <main className="mx-auto flex w-full max-w-md flex-col gap-8 px-5 py-8 md:max-w-2xl">
         <div className="grid gap-3">
           <Link className="flex min-h-11 w-fit items-center text-sm text-muted-foreground underline-offset-4 hover:underline" href="/inicio">
             ← Inicio

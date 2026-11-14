@@ -8,7 +8,10 @@ function GymLogo({ gym, className }: { gym: BarGym; className: string }) {
   return (
     <span
       aria-hidden
-      className={cn('grid shrink-0 place-items-center overflow-hidden rounded-lg bg-muted font-bold text-foreground', className)}
+      className={cn(
+        'grid shrink-0 place-items-center overflow-hidden rounded-lg bg-muted font-bold text-foreground',
+        className,
+      )}
     >
       {gym.logo_url ? (
         // eslint-disable-next-line @next/next/no-img-element -- logo público y chico
@@ -43,11 +46,18 @@ export function GymBar({
         prominent ? 'bg-brand text-brand-foreground' : 'bg-background/95 backdrop-blur',
       )}
     >
-      {/* Desde md el padding derecho deja lugar a la campanita flotante del layout (athlete); en el celular no hay campanita. */}
-      <div className={cn('flex items-center gap-2 py-2 pl-4 pr-4 sm:gap-3 md:pr-36', prominent ? 'min-h-16' : 'min-h-14')}>
+      {/* En escritorio, alineada con el menú de arriba y el contenido. */}
+      <div
+        className={cn(
+          'mx-auto flex max-w-6xl items-center gap-2 px-4 py-2 sm:gap-3 md:px-6',
+          prominent ? 'min-h-16' : 'min-h-14',
+        )}
+      >
         <GymLogo gym={active} className={prominent ? 'size-10 text-lg sm:size-12' : 'size-9'} />
         <p className="grid min-w-0 flex-1">
-          <span className={cn('text-xs', prominent ? 'font-semibold uppercase tracking-wider' : 'text-muted-foreground')}>
+          <span
+            className={cn('text-xs', prominent ? 'font-semibold uppercase tracking-wider' : 'text-muted-foreground')}
+          >
             {prominent ? 'Socio de' : 'Estás en'}
           </span>
           {/* Dos renglones antes de cortar: "Fuerza Centro" y "Fuerza Norte" tienen que distinguirse. */}

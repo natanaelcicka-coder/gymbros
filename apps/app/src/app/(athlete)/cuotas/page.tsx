@@ -52,9 +52,9 @@ export default async function InvoicesPage() {
   return (
     <>
       {active && <GymBar gyms={gyms} active={active} next="/cuotas" />}
-      <main className="mx-auto flex w-full max-w-md flex-col gap-6 px-5 py-6">
+      <main className="mx-auto flex w-full max-w-md flex-col gap-6 px-5 py-6 md:max-w-2xl lg:max-w-6xl lg:px-6 lg:py-8">
         <div className="grid gap-1">
-          <Link className="flex min-h-11 w-fit items-center text-sm underline" href="/inicio">
+          <Link className="flex min-h-11 w-fit items-center text-sm underline md:hidden" href="/inicio">
             ← Inicio
           </Link>
           <h1 className="text-2xl font-bold">Mis cuotas</h1>
@@ -97,11 +97,11 @@ export default async function InvoicesPage() {
                 {invoices.length === 0 ? (
                   <p className="text-sm text-muted-foreground">Todavía no tenés cuotas en este gimnasio.</p>
                 ) : (
-                  <>
+                  <div className="grid gap-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:items-start lg:gap-6">
                     {/* Resumen: lo que importa primero. La plata la suma la base; acá solo se cuentan cuotas. */}
                     <div
                       className={cn(
-                        'grid gap-3 rounded-3xl p-5',
+                        'grid gap-3 rounded-3xl p-5 lg:sticky lg:top-24',
                         overdue > 0 ? 'bg-[#0b0b0b] text-white' : 'bg-brand text-brand-foreground',
                       )}
                     >
@@ -158,58 +158,60 @@ export default async function InvoicesPage() {
                       )}
                     </div>
 
-                    <h3 className="pt-2 text-sm font-semibold text-muted-foreground">Historial</h3>
-                    <ul className="grid gap-2">
-                      {invoices.map((invoice, i) => {
-                        const state = STATE[states[i]!];
-                        // Misma regla que /g/[slug]: el saldo solo cuando no es ni cero ni el monto entero.
-                        const showBalance =
-                          Number(invoice.balance) > 0 && Number(invoice.balance) !== Number(invoice.amount);
-                        return (
-                          <li
-                            key={invoice.invoice_id}
-                            className="relative overflow-hidden rounded-2xl border bg-card p-4 pl-5"
-                          >
-                            <span aria-hidden className={cn('absolute inset-y-0 left-0 w-1.5', state.rail)} />
-                            <div className="flex items-start justify-between gap-3">
-                              <div className="grid min-w-0 gap-0.5">
-                                <p className="font-semibold first-letter:uppercase">
-                                  Cuota de {monthOf(invoice.period_start)}
-                                </p>
-                                <p className="text-sm text-muted-foreground">
-                                  {states[i] === 'overdue'
-                                    ? 'Venció el'
-                                    : invoice.status === 'paid'
-                                      ? 'Vencía el'
-                                      : 'Vence el'}{' '}
-                                  {formatDate(invoice.due_date)}
-                                </p>
+                    <div className="grid gap-3">
+                      <h3 className="pt-2 text-sm lg:pt-0 font-semibold text-muted-foreground">Historial</h3>
+                      <ul className="grid gap-2">
+                        {invoices.map((invoice, i) => {
+                          const state = STATE[states[i]!];
+                          // Misma regla que /g/[slug]: el saldo solo cuando no es ni cero ni el monto entero.
+                          const showBalance =
+                            Number(invoice.balance) > 0 && Number(invoice.balance) !== Number(invoice.amount);
+                          return (
+                            <li
+                              key={invoice.invoice_id}
+                              className="relative overflow-hidden rounded-2xl border bg-card p-4 pl-5"
+                            >
+                              <span aria-hidden className={cn('absolute inset-y-0 left-0 w-1.5', state.rail)} />
+                              <div className="flex items-start justify-between gap-3">
+                                <div className="grid min-w-0 gap-0.5">
+                                  <p className="font-semibold first-letter:uppercase">
+                                    Cuota de {monthOf(invoice.period_start)}
+                                  </p>
+                                  <p className="text-sm text-muted-foreground">
+                                    {states[i] === 'overdue'
+                                      ? 'Venció el'
+                                      : invoice.status === 'paid'
+                                        ? 'Vencía el'
+                                        : 'Vence el'}{' '}
+                                    {formatDate(invoice.due_date)}
+                                  </p>
+                                </div>
+                                <div className="grid shrink-0 justify-items-end gap-1">
+                                  <span className="font-bold whitespace-nowrap tabular-nums">
+                                    {formatMoney(invoice.amount)}
+                                  </span>
+                                  <span
+                                    className={cn(
+                                      'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap',
+                                      state.pill,
+                                    )}
+                                  >
+                                    <state.Icon aria-hidden className="size-3.5" />
+                                    {state.label}
+                                  </span>
+                                </div>
                               </div>
-                              <div className="grid shrink-0 justify-items-end gap-1">
-                                <span className="font-bold whitespace-nowrap tabular-nums">
-                                  {formatMoney(invoice.amount)}
-                                </span>
-                                <span
-                                  className={cn(
-                                    'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap',
-                                    state.pill,
-                                  )}
-                                >
-                                  <state.Icon aria-hidden className="size-3.5" />
-                                  {state.label}
-                                </span>
-                              </div>
-                            </div>
-                            {showBalance && (
-                              <p className="mt-2 rounded-xl bg-muted px-3 py-1.5 text-sm">
-                                Te falta pagar <span className="font-semibold">{formatMoney(invoice.balance)}</span>
-                              </p>
-                            )}
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  </>
+                              {showBalance && (
+                                <p className="mt-2 rounded-xl bg-muted px-3 py-1.5 text-sm">
+                                  Te falta pagar <span className="font-semibold">{formatMoney(invoice.balance)}</span>
+                                </p>
+                              )}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </div>
+                  </div>
                 )}
               </section>
             );

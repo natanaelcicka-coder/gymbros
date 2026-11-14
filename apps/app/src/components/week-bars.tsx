@@ -17,7 +17,7 @@ export function WeekBars({
   const max = Math.max(1, ...weeks.map((w) => w.count));
   return (
     <figure className="grid gap-2">
-      <ol aria-hidden className="flex h-24 items-end gap-1.5">
+      <ol aria-hidden className="flex h-24 items-end gap-1.5 lg:h-40 lg:gap-3">
         {weeks.map((w) => (
           <li key={w.week} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1">
             {w.count > 0 && <span className="text-[10px] font-bold leading-none tabular-nums">{w.count}</span>}
@@ -39,7 +39,7 @@ export function WeekBars({
           </li>
         ))}
       </ol>
-      <ol aria-hidden className="flex gap-1.5 text-[10px] leading-none opacity-70">
+      <ol aria-hidden className="flex gap-1.5 text-[10px] leading-none opacity-70 lg:gap-3 lg:text-xs">
         {weeks.map((w) => (
           <li key={w.week} className="min-w-0 flex-1 text-center">
             {w.current ? 'Hoy' : w.label}

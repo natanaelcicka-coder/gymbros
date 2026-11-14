@@ -53,9 +53,9 @@ export default async function ProfilePage({
   const avatarUrl = avatarPath ? ((await signAvatarUrls(supabase, [avatarPath])).get(avatarPath) ?? null) : null;
 
   return (
-    <main className="mx-auto flex w-full max-w-md flex-col gap-8 p-6">
-      <div className="grid gap-1">
-        <Link className="inline-flex min-h-11 w-fit items-center text-sm underline" href="/inicio">
+    <main className="mx-auto flex w-full max-w-md flex-col gap-8 p-6 md:max-w-2xl lg:grid lg:max-w-6xl lg:grid-cols-2 lg:gap-6 lg:py-8">
+      <div className="grid gap-1 lg:col-span-2">
+        <Link className="inline-flex min-h-11 w-fit items-center text-sm underline md:hidden" href="/inicio">
           ← Inicio
         </Link>
         <h1 className="text-2xl font-semibold">Tu perfil</h1>
@@ -82,7 +82,7 @@ export default async function ProfilePage({
       {(workspace?.staff.length ?? 0) > 0 && (
         <Link
           href="/panel"
-          className="flex min-h-11 items-center gap-3 rounded-2xl border bg-card px-4 py-2 font-semibold hover:bg-accent focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+          className="flex min-h-11 items-center gap-3 rounded-2xl border bg-card px-4 py-2 font-semibold hover:bg-accent lg:col-span-2 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
         >
           <span
             aria-hidden
@@ -95,17 +95,17 @@ export default async function ProfilePage({
         </Link>
       )}
 
-      <section className="grid gap-2">
+      <section className="grid content-start gap-2 lg:rounded-3xl lg:border lg:bg-card lg:p-6">
         <h2 className="text-lg font-medium">Tus datos</h2>
         <NameForm name={profile.data?.display_name ?? ''} />
       </section>
 
-      <section className="grid gap-2">
+      <section className="grid content-start gap-2 lg:rounded-3xl lg:border lg:bg-card lg:p-6">
         <h2 className="text-lg font-medium">Foto de perfil</h2>
         <AvatarForm name={profile.data?.display_name ?? ''} url={avatarUrl} />
       </section>
 
-      <section className="grid gap-2">
+      <section className="grid content-start gap-2 lg:rounded-3xl lg:border lg:bg-card lg:p-6">
         <h2 className="text-lg font-medium">Teléfono</h2>
         <PhoneForm phoneHint={contact.data?.value_hint ?? null} />
         <p className="text-sm text-muted-foreground">
@@ -115,7 +115,7 @@ export default async function ProfilePage({
         </p>
       </section>
 
-      <section className="grid gap-2">
+      <section className="grid content-start gap-2 lg:rounded-3xl lg:border lg:bg-card lg:p-6">
         <h2 className="text-lg font-medium">Avisos</h2>
         <PreferencesForm
           emailEnabled={preferences.data?.email_enabled ?? true}
@@ -125,12 +125,12 @@ export default async function ProfilePage({
         <PushButton />
       </section>
 
-      <section className="grid gap-2">
+      <section className="grid content-start gap-2 lg:rounded-3xl lg:border lg:bg-card lg:p-6">
         <h2 className="text-lg font-medium">Apariencia</h2>
         <ThemeSelect current={theme} />
       </section>
 
-      <section className="grid gap-2">
+      <section className="grid content-start gap-2 lg:rounded-3xl lg:border lg:bg-card lg:p-6">
         <h2 className="text-lg font-medium">Verificación en dos pasos</h2>
         {factor ? (
           <>
@@ -150,7 +150,7 @@ export default async function ProfilePage({
         )}
       </section>
 
-      <section id="llaves-de-acceso" className="grid gap-2">
+      <section id="llaves-de-acceso" className="grid content-start gap-2 lg:rounded-3xl lg:border lg:bg-card lg:p-6">
         <h2 className="text-lg font-medium">Llaves de acceso</h2>
         <p className="text-sm text-muted-foreground">
           Con una llave entrás con la huella, la cara o el PIN de tu dispositivo, sin escribir la contraseña. Si tenés
@@ -163,7 +163,7 @@ export default async function ProfilePage({
         )}
       </section>
 
-      <section className="grid gap-2">
+      <section className="grid content-start gap-2 lg:rounded-3xl lg:border lg:bg-card lg:p-6">
         <h2 className="text-lg font-medium">Sesiones</h2>
         <div className="flex flex-wrap gap-2">
           <form action={signOut}>
