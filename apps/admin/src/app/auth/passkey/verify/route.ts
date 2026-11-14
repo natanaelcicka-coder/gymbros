@@ -2,6 +2,7 @@ import type { NextRequest } from 'next/server';
 import { passkeyVerifySchema } from '@gymbros/core';
 import { toUserError } from '@/lib/errors';
 import { createClient } from '@/lib/supabase/server';
+import { userVerified } from '@/server/reauth';
 import { json, sameOrigin } from '../respond';
 
 // Una respuesta real pesa cerca de 1 KB.
@@ -28,8 +29,7 @@ export async function POST(request: NextRequest) {
   if (!parsed.success) return json(400, { error: FAILED });
 
   // El navegador pide PIN o huella, pero eso lo decide el cliente: acá se exige el bit UV que firmó el autenticador.
-  const flags = Buffer.from(parsed.data.credential.response.authenticatorData, 'base64url')[32] ?? 0;
-  if (!(flags & 0x04)) return json(401, { error: FAILED });
+  if (!userVerified(parsed.data.credential.response.authenticatorData)) return json(401, { error: FAILED });
 
   const supabase = await createClient();
   const { error } = await supabase.auth.passkey.verifyAuthentication(parsed.data);
