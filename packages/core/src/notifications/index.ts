@@ -258,6 +258,34 @@ const templates: Record<string, (p: Payload) => EmailMessage> = {
       html: layout('Te pasaste del límite de socios', lines, { label: 'Elegí tu plan', path: planPath(p) }),
     };
   },
+  // Cortesía (la da el equipo de GymBrOS desde la Admin). Sin montos: es "sin cargo", no un precio.
+  'courtesy_granted.v1': (p) => {
+    const lines = [
+      `${p.gym_name} tiene el plan ${p.plan_name} sin cargo hasta el ${fmtDate(p.courtesy_until)}.`,
+      `Después sigue en su plan ${p.base_plan_name}. No tenés que hacer nada.`,
+    ];
+    return {
+      subject: 'Tenés una cortesía de GymBrOS',
+      text: lines.join('\n'),
+      html: layout('Tenés una cortesía de GymBrOS', lines, { label: 'Ver mi plan', path: planPath(p) }),
+    };
+  },
+  'courtesy_ending.v1': (p) => {
+    const lines = [
+      `La cortesía del plan ${p.plan_name} en ${p.gym_name} termina el ${fmtDate(p.courtesy_until)}. Después sigue en su plan ${p.base_plan_name}.`,
+      // La tarea diaria manda estos dos datos solo si hoy tiene más socios que su plan propio.
+      ...(p.active_members != null && p.max_active_members != null
+        ? [
+            `Hoy tiene ${p.active_members} socios activos y ese plan permite ${p.max_active_members}: elegí un plan más grande para no quedar en solo lectura.`,
+          ]
+        : []),
+    ];
+    return {
+      subject: 'Tu cortesía de GymBrOS termina en 3 días',
+      text: lines.join('\n'),
+      html: layout('Tu cortesía termina pronto', lines, { label: 'Elegí tu plan', path: planPath(p) }),
+    };
+  },
 };
 
 /** Variación que ya calculó Postgres (texto, % entero): solo se le pone el signo. */

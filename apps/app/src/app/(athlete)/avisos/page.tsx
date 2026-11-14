@@ -30,6 +30,8 @@ const TITLES: Record<string, string> = {
   'trial_ending.v1': 'Tu prueba termina pronto',
   'trial_ended.v1': 'Terminó tu prueba',
   'plan_over_limit.v1': 'Te pasaste del límite de socios',
+  'courtesy_granted.v1': 'Tenés una cortesía de GymBrOS',
+  'courtesy_ending.v1': 'Tu cortesía termina pronto',
   'cash_alert.v1': 'Hay un patrón para revisar',
   'auto_inactive.v1': 'Te esperamos en el gimnasio',
   'auto_welcome.v1': 'Te damos la bienvenida',

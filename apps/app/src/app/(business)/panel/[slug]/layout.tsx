@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
-import { AlertTriangle, Clock, Lock, Menu, XCircle } from 'lucide-react';
+import { AlertTriangle, Clock, Gift, Lock, Menu, XCircle } from 'lucide-react';
 import { gymToday, mfaDaysLeft } from '@gymbros/core';
 import { NotificationBell } from '@/components/notification-bell';
 import { TabBar, type TabItem } from '@/components/tab-bar';
@@ -19,6 +19,7 @@ const BANNER = {
   read_only: { Icon: Lock, className: 'border-destructive/40 bg-destructive/10', iconClass: 'text-destructive' },
   over_limit: { Icon: AlertTriangle, className: 'border-warning/40 bg-warning/10', iconClass: 'text-warning' },
   trial: { Icon: Clock, className: 'border-border bg-secondary', iconClass: 'text-foreground' },
+  courtesy: { Icon: Gift, className: 'border-border bg-secondary', iconClass: 'text-foreground' },
 } as const;
 
 const DAY_MONTH = new Intl.DateTimeFormat('es-AR', {

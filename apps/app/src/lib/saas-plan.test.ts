@@ -17,6 +17,9 @@ const base: GymAccess = {
   discount_percent: null,
   discount_until: null,
   writable: true,
+  courtesy_until: null,
+  base_plan_name: 'Gratis',
+  base_max_active_members: 10,
 };
 const over = { ...base, active_members: 40, over_limit_since: '2026-12-01', read_only_on: '2026-12-08' };
 
@@ -69,6 +72,59 @@ describe('planBanner', () => {
     );
     expect(planBanner({ ...trial, trial_ends_on: '2026-12-13' }, TODAY, true, true)).toBeNull();
     expect(planBanner({ ...trial, trial_ends_on: '2026-12-12' }, TODAY, false, true)).toBeNull();
+  });
+
+  // En cortesía my_gym_access devuelve el plan regalado (Max, sin tope) y el propio en base_*.
+  const courtesy: GymAccess = {
+    ...base,
+    plan_code: 'max',
+    plan_name: 'Max',
+    max_active_members: null,
+    courtesy_until: '2027-01-31',
+    base_plan_name: 'Estándar',
+    base_max_active_members: 100,
+  };
+
+  it('cortesía: solo al dueño, todo el tiempo que dura y sin link si su plan le alcanza', () => {
+    expect(planBanner(courtesy, TODAY, true, true)).toEqual({
+      kind: 'courtesy',
+      choosePlan: false,
+      text: 'Tenés el plan Max de cortesía hasta el 31/01/2027, sin cargo. Después seguís en tu plan Estándar.',
+    });
+    expect(planBanner(courtesy, TODAY, false, true)).toBeNull();
+    // Vigente o no lo decide la base: sin fecha no hay cartel, aunque queden los datos del plan propio.
+    expect(planBanner({ ...courtesy, courtesy_until: null }, TODAY, true, true)).toBeNull();
+    // No cuenta días: con la fecha ya pasada para el reloj del cliente sigue mostrando lo que dijo la base.
+    expect(planBanner({ ...courtesy, courtesy_until: '2026-12-01' }, TODAY, true, true)?.kind).toBe('courtesy');
+  });
+
+  it('cortesía: si su plan propio ya es el mismo, lo dice sin "después seguís"', () => {
+    const same = { ...courtesy, base_plan_name: 'Max', base_max_active_members: null };
+    expect(planBanner(same, TODAY, true, true)).toEqual({
+      kind: 'courtesy',
+      choosePlan: false,
+      text: 'Tu plan Max es sin cargo hasta el 31/01/2027, de cortesía.',
+    });
+  });
+
+  it('cortesía: si hoy supera su plan propio, avisa y ofrece elegir plan', () => {
+    expect(planBanner({ ...courtesy, active_members: 130 }, TODAY, true, true)).toEqual({
+      kind: 'courtesy',
+      choosePlan: true,
+      text: 'Tenés el plan Max de cortesía hasta el 31/01/2027, sin cargo. Después seguís en tu plan Estándar. Hoy tenés 130 socios activos y tu plan Estándar permite 100: elegí un plan más grande antes de esa fecha para no quedar en solo lectura.',
+    });
+    // El límite justo le alcanza.
+    expect(planBanner({ ...courtesy, active_members: 100 }, TODAY, true, true)?.choosePlan).toBe(false);
+  });
+
+  it('cortesía: pierde contra suspendido, solo lectura, exceso y prueba', () => {
+    const kind = (extra: Partial<GymAccess>) => planBanner({ ...courtesy, ...extra }, TODAY, true, true)?.kind;
+    expect(kind({ write_block: 'suspended', writable: false })).toBe('suspended');
+    expect(kind({ write_block: 'over_limit', writable: false })).toBe('read_only');
+    expect(
+      kind({ active_members: 40, max_active_members: 10, over_limit_since: '2026-12-01', read_only_on: '2026-12-08' }),
+    ).toBe('over_limit');
+    expect(kind({ subscription_status: 'trialing', trial_ends_on: '2026-12-12' })).toBe('trial');
   });
 });
 
