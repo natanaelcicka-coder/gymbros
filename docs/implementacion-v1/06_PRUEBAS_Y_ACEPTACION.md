@@ -61,6 +61,7 @@ select private.job_due_reminders();
 | J   | Apto                                                       | Archivo cifrado en Storage; la recepción solo ve vigente sí/no                                                                      | E2E + manual           |
 | K   | Seguridad web                                              | CSP sin violaciones; encabezados; `next` sin redirección abierta; sin datos personales en logs                                      | E2E + revisión         |
 | L   | Accesibilidad                                              | axe sin violaciones serias ni críticas                                                                                              | E2E                    |
+| M   | Llaves de acceso (passkeys)                                | Entra sin contraseña y la sesión queda en `aal1`: staff con MFA y Admin igual piden el código; agregarla avisa; quitada, no entra   | E2E + pgTAP + vitest   |
 
 > Los escenarios 5 y 8 a 13 de la spec (restauración y 90 días) son de la **v1.3** y no entran acá.
 
