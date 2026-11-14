@@ -4,7 +4,7 @@ import { cn, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@gym
 import { ActionLink, EmptyState, Notice, PageHeader, SearchBar, TableCard } from '@/components/admin-ui';
 import { BuildingIcon, SearchIcon } from '@/components/status-icons';
 import { requirePlatformStaff } from '@/server/guard';
-import { GymBoard, GymRows, Members, type Row } from './gym-board';
+import { GymBoard, GymRows, Members, Owner, type Row } from './gym-board';
 import { GymCell, GymStatusPill, PlanChip, SubscriptionPill } from './gym-pills';
 
 export const metadata: Metadata = { title: 'Gimnasios' };
@@ -56,8 +56,8 @@ export default async function GymsPage({
           action="/gimnasios"
           name="q"
           defaultValue={q}
-          label="Buscar por nombre o dirección"
-          placeholder="Nombre o dirección"
+          label="Buscar por nombre o @usuario del gimnasio"
+          placeholder="Nombre o @usuario"
         >
           {board && <input type="hidden" name="vista" value="tablero" />}
         </SearchBar>
@@ -102,7 +102,7 @@ export default async function GymsPage({
               </ActionLink>
             }
           >
-            Probá con otra parte del nombre o de la dirección.
+            Probá con otra parte del nombre o del @usuario.
           </EmptyState>
         ) : page > 0 ? (
           <EmptyState
@@ -146,6 +146,7 @@ export default async function GymsPage({
             <TableHeader>
               <TableRow>
                 <TableHead>Gimnasio</TableHead>
+                <TableHead>Dueño</TableHead>
                 <TableHead>Estado</TableHead>
                 <TableHead>Plan</TableHead>
                 <TableHead className="text-right">Socios activos</TableHead>
@@ -156,6 +157,9 @@ export default async function GymsPage({
                 <TableRow key={row.gym_id}>
                   <TableCell>
                     <GymCell id={row.gym_id} name={row.name} slug={row.slug} />
+                  </TableCell>
+                  <TableCell className="max-w-64">
+                    <Owner row={row} />
                   </TableCell>
                   <TableCell>
                     <GymStatusPill status={row.status} />

@@ -51,10 +51,14 @@ test('superadmin busca un gimnasio y lo suspende', async ({ browser }) => {
   const target = await createOwnerWithGym('Suspendible');
   const { context, page } = await signInAdmin(browser, staff);
 
-  await page.goto(`${ADMIN}/gimnasios?q=${target.slug}`);
+  // El @usuario se busca tal como se muestra, y la fila trae el dueño.
+  await page.goto(`${ADMIN}/gimnasios?q=@${target.slug}`);
+  await expect(page.getByRole('table').getByText(target.email)).toBeVisible();
   await expectAccessible(page, 'admin: gimnasios');
   await page.getByRole('link', { name: 'Gym Suspendible' }).click();
   await page.waitForURL(/\/gimnasios\/[0-9a-f-]{36}$/);
+  await expect(page.getByRole('list', { name: 'Personas del equipo' })).toContainText(target.email);
+  await expect(page.getByRole('list', { name: 'Personas del equipo' })).toContainText('Dueño');
   await expectAccessible(page, 'admin: ficha del gimnasio');
 
   const form = page.locator('form').filter({ has: page.getByRole('button', { name: 'Cambiar estado' }) });

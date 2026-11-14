@@ -14,7 +14,25 @@ export type Row = {
   active_members: number;
   max_active_members: number | null;
   created_at: string;
+  owner_name: string | null;
+  owner_email: string | null;
+  owner_count: number;
 };
+
+/** Dueño de la fila: nombre y email (el más antiguo si hay varios). Lo usan la tabla, el tablero y las filas del celular. */
+export function Owner({ row }: { row: Row }) {
+  if (!row.owner_email && !row.owner_name)
+    return <span className="text-sm text-muted-foreground">Sin dueño activo</span>;
+  return (
+    <span className="grid min-w-0 text-sm">
+      <span className="break-words font-semibold">
+        {row.owner_name?.trim() || 'Sin nombre'}
+        {row.owner_count > 1 && <span className="font-normal text-muted-foreground"> y {row.owner_count - 1} más</span>}
+      </span>
+      {row.owner_email && <span className="text-muted-foreground [overflow-wrap:anywhere]">{row.owner_email}</span>}
+    </span>
+  );
+}
 
 /** Socios activos contra el límite: lo usan la tabla, el tablero y las filas del celular. */
 export function Members({ row, className, end = false }: { row: Row; className?: string; end?: boolean }) {
@@ -77,6 +95,7 @@ export function GymRows({
               </Link>
               {row.slug && <span className="truncate text-xs text-muted-foreground">@{row.slug}</span>}
             </div>
+            <Owner row={row} />
             <div className="flex flex-wrap items-center gap-1.5">
               <PlanChip>{planName.get(row.plan_code) ?? row.plan_code}</PlanChip>
               <SubscriptionPill status={row.saas_status} />
@@ -166,6 +185,7 @@ export function GymBoard({ rows, planName }: { rows: Row[]; planName: Map<string
                         </Link>
                         {row.slug && <span className="text-xs text-muted-foreground">@{row.slug}</span>}
                       </div>
+                      <Owner row={row} />
                       <div className="flex flex-wrap items-center gap-1.5">
                         <PlanChip>{planName.get(row.plan_code) ?? row.plan_code}</PlanChip>
                         <SubscriptionPill status={row.saas_status} />
