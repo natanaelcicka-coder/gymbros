@@ -1,9 +1,11 @@
 import type * as React from 'react';
+import { EnvBanner } from '@/components/env-banner';
 
 /** Marco oscuro de las pantallas de acceso de la Admin (login y segundo factor). */
 export function AuthFrame({ title, lead, children }: { title: string; lead: React.ReactNode; children: React.ReactNode }) {
   return (
     <main className="dark relative isolate flex min-h-svh flex-1 items-center justify-center overflow-hidden bg-[#0b0b0b] px-4 py-12 text-white">
+      <EnvBanner className="absolute inset-x-0 top-0" />
       {/* Brillo lima de fondo, como acento de marca. */}
       <div
         aria-hidden
