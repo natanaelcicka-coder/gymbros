@@ -4,6 +4,7 @@ import Papa from 'papaparse';
 import { z } from 'zod';
 import { protectEmail, protectPhone, rethrowConfigError } from '@gymbros/crypto';
 import { createClient } from '@/lib/supabase/server';
+import { field } from '@/lib/form';
 import { toUserError } from '@/lib/errors';
 
 export type ImportState = {
@@ -41,9 +42,6 @@ export type ColumnMapping = {
 
 const MAX_BYTES = 2 * 1024 * 1024;
 const MAX_ROWS = 2000;
-
-const field = (formData: FormData, key: string) =>
-  typeof formData.get(key) === 'string' ? String(formData.get(key)) : '';
 
 async function parseCsv(file: File): Promise<Record<string, string>[]> {
   if (file.size > MAX_BYTES) throw new Error('FILE_TOO_BIG');

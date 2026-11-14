@@ -11,13 +11,11 @@ import {
   updateGymSchema,
 } from '@gymbros/core';
 import { createClient } from '@/lib/supabase/server';
+import { field } from '@/lib/form';
 import { ERROR_MESSAGES, toUserError } from '@/lib/errors';
 
 /** `values`: lo que escribió en el alta, para volver a mostrarlo (React vacía el formulario al terminar). */
 export type GymFormState = { error?: string; ok?: boolean; values?: Record<string, string> };
-
-const field = (formData: FormData, key: string) =>
-  typeof formData.get(key) === 'string' ? String(formData.get(key)) : '';
 
 // Lo que responde check_promo_code cuando el código no sirve, con el mismo texto que el canje.
 const PROMO_REASON: Record<string, string> = {

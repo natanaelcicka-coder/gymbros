@@ -1,5 +1,6 @@
 -- Test obligatorio 6 de 03 §6 sobre Postgres real: idempotencia, FIFO, anulación, saldo a favor e inmutabilidad.
 begin;
+set timezone = 'America/Argentina/Buenos_Aires';
 select plan(10);
 
 insert into auth.users (id, email, email_confirmed_at, aud, role)

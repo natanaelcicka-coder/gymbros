@@ -1,5 +1,6 @@
 -- Sedes adicionales solo en el plan Max (20261121000003): crear y reactivar pasan por el mismo control.
 begin;
+set timezone = 'America/Argentina/Buenos_Aires';
 select plan(9);
 
 -- Lo que dejan la migración y el seed.

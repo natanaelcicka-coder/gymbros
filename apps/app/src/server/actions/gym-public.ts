@@ -6,12 +6,10 @@ import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { inspectJpeg, JpegRejected } from '@/lib/jpeg';
 import { createClient } from '@/lib/supabase/server';
+import { field } from '@/lib/form';
 import { toUserError } from '@/lib/errors';
 
 export type PublicState = { error?: string; ok?: string };
-
-const field = (formData: FormData, key: string) =>
-  typeof formData.get(key) === 'string' ? String(formData.get(key)) : '';
 
 /** T62: el dueño cambia el @usuario. La dirección del panel cambia con él: se redirige a la nueva. */
 export async function setHandleAction(_prev: PublicState, formData: FormData): Promise<PublicState> {

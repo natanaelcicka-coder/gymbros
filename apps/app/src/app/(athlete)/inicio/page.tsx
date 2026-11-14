@@ -98,7 +98,12 @@ export default async function InicioPage() {
               <span className="text-4xl font-black leading-tight tabular-nums">{formatDate(due)}</span>
             </p>
           ) : (
-            <p className="text-lg font-semibold">No tenés cuotas pendientes.</p>
+            <p className="text-lg font-semibold">
+              {/* Rojo sin cuota abierta es "sin plan" o "plan en pausa": "sin pendientes" al lado del rojo confunde. */}
+              {card?.access_status === 'red'
+                ? 'No tenés un plan activo. Consultá en la recepción.'
+                : 'No tenés cuotas pendientes.'}
+            </p>
           )}
 
           {(card || next) && (

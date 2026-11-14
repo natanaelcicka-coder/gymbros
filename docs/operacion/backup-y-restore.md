@@ -11,7 +11,7 @@ Supabase hace backups automáticos del proyecto (diarios en el plan pago; ver el
 | Variables de entorno y claves                      | Vercel                               | **No**: guardarlas en el gestor de secretos del equipo |
 | Claves de cifrado (`FIELD_ENC_KEYS`)               | Vercel                               | **No**: sin ellas el backup de la base es ilegible     |
 
-> La regla de oro: una copia de la base **sin** `FIELD_ENC_KEYS` no sirve para recuperar teléfonos, emails ni notas.
+> La regla de oro: una copia de la base **sin** `FIELD_ENC_KEYS` no sirve para recuperar teléfonos, emails, notas ni archivos de apto. Si hubo una rotación después del backup, hace falta también la clave **vieja** (ver `rotacion-claves.md`, paso 4).
 
 ## Simulacro (una vez por trimestre)
 
@@ -25,9 +25,9 @@ Supabase hace backups automáticos del proyecto (diarios en el plan pago; ver el
    NEXT_PUBLIC_SUPABASE_URL=… SUPABASE_SECRET_KEY=… pnpm rotate-keys -- --verify
    ```
 
-   Tiene que decir **Verificados: N** (mayor que 0) y terminar sin fallos: descifra todas las filas sin escribir nada. Si lista `tabla:id`, las claves no son las de ese backup. (`--dry-run` no sirve para esto: solo compara el id de la clave.)
+   Tiene que decir **Verificados: N** (mayor que 0) y **Archivos de apto verificados: N**, y terminar sin fallos: descifra todas las filas y baja y abre cada archivo de apto, sin escribir nada. Si lista `tabla:id`, las claves no son las de ese backup; si lista `medical_clearances:<id>`, puede ser la clave o que Storage no se restauró (ver "Qué no está cubierto"). **Pendientes de recifrar** mayor que 0 no es una falla del restore: avisa que quedó una rotación a medias y que la clave vieja no se puede retirar. (`--dry-run` no sirve para esto: solo compara el id de la clave.) Un `medical_clearances:<id> (no se pudo bajar)` significa que Storage no se restauró (los backups de la base no traen los archivos): no depende de la clave.
 
-5. Abrir la app contra ese proyecto y probar lo que el script no cubre: ficha de un socio → **"Ver completo"** el teléfono, buscar un socio por teléfono (prueba `BLIND_INDEX_KEY`), descargar el apto de un socio (bucket `medical`), y mirar una cuota y un pago.
+5. Abrir la app contra ese proyecto y probar lo que el script no cubre: ficha de un socio → **"Ver completo"** el teléfono, buscar un socio por teléfono (prueba `BLIND_INDEX_KEY`), abrir el apto de un socio desde su ficha (el script ya probó que descifra; esto prueba la pantalla), y mirar una cuota y un pago.
 6. Anotar fecha, duración y quién lo hizo. Borrar el proyecto de prueba.
 
 ## Restauración real

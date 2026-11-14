@@ -6,6 +6,7 @@ import { encryptFile } from '@gymbros/crypto';
 import { z } from 'zod';
 import { sniffFileKind } from '@/lib/file-type';
 import { createClient } from '@/lib/supabase/server';
+import { field } from '@/lib/form';
 import { toUserError } from '@/lib/errors';
 import { canUse } from '@/lib/gym-plan';
 import { getGymPlan } from '@/server/gym-plan';
@@ -15,9 +16,6 @@ export type MedicalState = { error?: string; ok?: boolean };
 
 // Vercel corta en 4,5 MB el cuerpo del pedido antes de llegar a la acción: 4 MB deja lugar al resto del formulario.
 const MAX_FILE_BYTES = 4 * 1024 * 1024;
-
-const field = (formData: FormData, key: string) =>
-  typeof formData.get(key) === 'string' ? String(formData.get(key)) : '';
 
 export async function recordMedicalAction(_prev: MedicalState, formData: FormData): Promise<MedicalState> {
   const parsed = z

@@ -6,6 +6,7 @@ import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { normalizeEmail } from '@gymbros/crypto';
 import { createClient } from '@/lib/supabase/server';
+import { field } from '@/lib/form';
 import { toUserError } from '@/lib/errors';
 import { sendTemplateEmail } from '@/server/email';
 
@@ -18,8 +19,8 @@ const inviteSchema = z.object({
   role: z.enum(['owner', 'reception', 'trainer']),
 });
 
-const field = (formData: FormData, key: string) =>
-  typeof formData.get(key) === 'string' ? String(formData.get(key)) : '';
+// invite_staff arma el token con dos UUID sin guiones: 64 caracteres hex.
+const tokenSchema = z.string().regex(/^[0-9a-f]{64}$/);
 const sha256 = (value: string) => createHash('sha256').update(value, 'utf8').digest('hex');
 
 export async function inviteStaffAction(_prev: StaffState, formData: FormData): Promise<StaffState> {
@@ -61,11 +62,11 @@ export async function inviteStaffAction(_prev: StaffState, formData: FormData): 
 }
 
 export async function acceptInviteAction(_prev: StaffState, formData: FormData): Promise<StaffState> {
-  const token = field(formData, 'token');
-  if (!token) return { error: 'El link no es válido.' };
+  const token = tokenSchema.safeParse(field(formData, 'token'));
+  if (!token.success) return { error: 'El link no es válido.' };
 
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc('accept_staff_invite', { p_token: token });
+  const { data, error } = await supabase.rpc('accept_staff_invite', { p_token: token.data });
   if (error) return { error: toUserError(error).message };
 
   const slug = (data as { slug?: string } | null)?.slug;

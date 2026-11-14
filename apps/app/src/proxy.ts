@@ -42,7 +42,8 @@ export function siteRedirect(
   if (url.host === site.host) {
     // /monitoring: túnel de Sentry de la portada (un POST no puede seguir un redirect a otro dominio).
     if (path === '/' || path.startsWith('/legal/') || path === '/monitoring') return null;
-    return new URL(path + url.search, app);
+    // Concatenar el origen: con new URL(path, app) un path //otro-sitio.com se toma como dominio (redirect abierto).
+    return new URL(app.origin + path + url.search);
   }
   // En la app, la raíz es el login (que manda a su inicio a quien ya entró).
   if (url.host === app.host && path === '/') return new URL('/login', app);

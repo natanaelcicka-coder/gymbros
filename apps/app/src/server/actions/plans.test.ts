@@ -1,12 +1,18 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const rpc = vi.fn();
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
-vi.mock('@gymbros/core', () => ({ gymToday: () => '2026-11-11', toAmountString: (v: string) => v }));
+// gymToday es el real: el test de alta de plan mira la fecha en la zona horaria del gimnasio.
+vi.mock('@gymbros/core', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  toAmountString: (v: string) => v,
+}));
 vi.mock('@/lib/errors', () => import('../../lib/errors'));
+vi.mock('@/lib/form', () => import('../../lib/form'));
 vi.mock('@/lib/supabase/server', () => ({ createClient: async () => ({ rpc }) }));
 
-const { movePlanMembersAction, planRowAction, previewIncreaseAction, scheduleIncreaseAction } = await import('./plans');
+const { createPlanAction, movePlanMembersAction, planRowAction, previewIncreaseAction, scheduleIncreaseAction } =
+  await import('./plans');
 
 const GYM = '11111111-1111-4111-8111-111111111111';
 const PLAN = '22222222-2222-4222-8222-222222222222';
@@ -19,6 +25,29 @@ function form(fields: Record<string, string>) {
   for (const [key, value] of Object.entries(fields)) data.set(key, value);
   return data;
 }
+
+describe('crear un plan', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    rpc.mockResolvedValue({ data: PLAN, error: null });
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('el primer precio rige desde 31 días atrás, en la fecha del gimnasio', async () => {
+    // 14/11 01:00 UTC todavía es 13/11 en Buenos Aires: 31 días antes es el 13/10.
+    vi.useFakeTimers({ now: new Date('2026-11-14T01:00:00Z'), toFake: ['Date'] });
+    const data = form({
+      name: 'Mensual',
+      periodUnit: 'month',
+      periodCount: '1',
+      anchor: 'start_date',
+      amount: '20000',
+    });
+
+    expect(await createPlanAction({}, data)).toEqual({ ok: true });
+    expect(rpc).toHaveBeenLastCalledWith('create_gym_plan', expect.objectContaining({ p_valid_from: '2026-10-13' }));
+  });
+});
 
 describe('aumento de precios', () => {
   beforeEach(() => {

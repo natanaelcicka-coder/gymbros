@@ -254,6 +254,7 @@ Resumen:
 - **Hacer:** el worker `api/internal/deliveries` (ya escrito) conectado; la campanita con contador en el layout (deportista y panel); las plantillas de `packages/core`, con test de que cada template usado en SQL existe en `TEMPLATE_NAMES`.
   - En local, sin cron: `curl -X POST localhost:3000/api/internal/deliveries -H "Authorization: Bearer $CRON_SECRET"`.
   - Sin `RESEND_API_KEY` en local: el worker marca `skipped` y loguea solo el `delivery.id`.
+  - En producción (`VERCEL_ENV=production`), si falta `RESEND_API_KEY`, `EMAIL_FROM` o alguna VAPID, el worker responde 500 `misconfigured` sin reclamar el lote y avisa a Sentry con los nombres de las variables: los avisos quedan pendientes y salen al corregir. Una lectura que falla (preferencias, cuenta, ficha, suscripciones) deja el aviso `failed` para reintento, no `skipped`.
 - **Terminado cuando:**
   - una cuota que vence en 3 días genera exactamente un email, un push y un aviso en la app, aunque el job corra dos veces;
   - un push con suscripción vencida (410) borra la suscripción;

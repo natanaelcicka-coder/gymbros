@@ -1,5 +1,6 @@
 -- Pastillas de Socios (20261124000001): filtrar por el semáforo de acceso en la base, no sobre una página.
 begin;
+set timezone = 'America/Argentina/Buenos_Aires';
 select plan(4);
 
 insert into auth.users (id, email, email_confirmed_at, aud, role)

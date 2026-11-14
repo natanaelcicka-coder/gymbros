@@ -121,7 +121,7 @@ Tablet en la recepción con `/panel/[slug]/checkin` → el socio escanea el QR c
 
 - **Verde** "¡Bienvenido, Juan!" (ícono ✓, "Al día");
 - **Amarillo** "Tu cuota vence el 10/12" (ícono !, "Vence pronto");
-- **Rojo** "Tenés una cuota vencida. Pasá por la recepción" (ícono ✕).
+- **Rojo** "Pasá por la recepción. Tu cuota está vencida o no tenés un plan activo." (ícono ✕): el rojo también es sin plan o plan en pausa.
 
 La tablet muestra lo mismo en grande durante 6 segundos. Si el socio no tiene app, la recepción busca su nombre y toca **Check-in manual**.
 

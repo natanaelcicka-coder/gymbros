@@ -606,7 +606,7 @@ const nInv = (
     [ms],
   )
 ).rows[0].n;
-ok(nInv === 2, "emisión idempotente con lead 31 días: " + nInv);
+ok(nInv === 1, "emisión idempotente con lead 31 días: " + nInv);
 // Simular cuota vencida: membresía que arrancó hace 20 días
 const m2 = (
   await as(
@@ -629,6 +629,10 @@ const ms2 = (
     [gA, m2.gym_member_id, plan],
   )
 ).rows[0].id;
+// La gracia del recargo corre desde que se creó la cuota: se da por emitida hace un mes.
+await db.query(`alter table public.invoices disable trigger invoices_guard`);
+await db.query(`update public.invoices set created_at = now() - interval '30 days' where membership_id=$1`, [ms2]);
+await db.query(`alter table public.invoices enable trigger invoices_guard`);
 await db.query(`select private.job_apply_late_fees()`);
 await db.query(`select private.job_apply_late_fees()`);
 const lf = (
@@ -855,6 +859,9 @@ ok((await as(U.ownerB, 'aal2', `select public.search_gym_members($1,null,$2) r`,
 ok((await err(() => as(U.ownerB, 'aal2', `select public.search_gym_members($1,'Juan',null)`, [gA])))?.includes('FORBIDDEN'), 'B no busca en A');
 const forTrainer = (await as(invited, 'aal2', `select public.search_gym_members($1,'Juan',null) r`, [gA])).rows[0].r;
 ok(forTrainer.length === 1 && forTrainer[0].balance_due === null, 'el entrenador ve la lista sin plata');
+ok(forTrainer[0].phone_hint === null && forTrainer[0].email_hint === null, 'el entrenador no recibe pistas de contacto en la lista');
+ok((await err(() => as(invited, 'aal2', `select public.search_gym_members($1,null,$2)`, [gA, H('a')])))?.includes('FORBIDDEN'), 'el entrenador no busca por teléfono');
+ok((await err(() => as(invited, 'aal2', `select phone_encrypted, phone_hmac from public.gym_members where gym_id=$1`, [gA])))?.includes('permission denied'), 'el entrenador no lee el teléfono cifrado ni su índice por select directo');
 
 const memberOwner = (await as(U.ownerA, 'aal2', `select public.get_gym_member($1,$2) r`, [gA, m1id])).rows[0].r;
 ok(memberOwner.payments.length >= 1 && memberOwner.invoices.length >= 1, 'la ficha trae cuotas y pagos');
@@ -1077,14 +1084,14 @@ const freeInv = (await db.query(`select i.id from public.invoices i where i.gym_
 if (freeInv) {
   await as(U.ownerA, 'aal2', `select public.void_invoice($1,$2,'cargada por error')`, [gA, freeInv.id]);
   ok((await db.query(`select voided_at from public.invoices where id=$1`, [freeInv.id])).rows[0].voided_at !== null, 'anula una cuota sin pagos');
-} else { ok(true, 'sin cuota libre para anular'); }
+} else { ok(false, 'falta una cuota sin pagos para probar void_invoice'); }
 
 const paidInv = (await db.query(`select pa.invoice_id as id from public.payment_allocations pa
   where pa.gym_id=$1 and not exists (select 1 from public.payment_voids v where v.payment_id = pa.payment_id)
     and not exists (select 1 from public.invoices i where i.id = pa.invoice_id and i.voided_at is not null) limit 1`, [gA])).rows[0];
 if (paidInv) {
   ok((await err(() => as(U.ownerA, 'aal2', `select public.void_invoice($1,$2,'motivo de prueba')`, [gA, paidInv.id])))?.includes('INVOICE_HAS_PAYMENTS'), 'no se anula una cuota con pagos');
-} else { ok(true, 'sin cuota con pagos vivos'); }
+} else { ok(false, 'falta una cuota con pagos vivos para probar INVOICE_HAS_PAYMENTS'); }
 
 // T34 · Avisos: marcar como leídos
 ok((await as(U.athlete, 'aal1', `select public.mark_notifications_read(null) r`)).rows[0].r >= 1, 'marca sus avisos como leídos');

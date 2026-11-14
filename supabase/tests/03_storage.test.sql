@@ -2,6 +2,7 @@
 -- Las filas de storage.objects se siembran como postgres; lo que se prueba son las políticas RLS,
 -- que es lo que consulta la API de Storage con el JWT del usuario. No se sube ningún archivo.
 begin;
+set timezone = 'America/Argentina/Buenos_Aires';
 select plan(27);
 
 create schema tap;

@@ -1,6 +1,6 @@
 # Rotar las claves de cifrado
 
-Se rotan los teléfonos (fichas, contactos y pedidos de ingreso), los emails de las fichas y las notas de soporte. Los **archivos del apto físico no se rotan** con este script: están cifrados en Storage y hay que volver a subirlos (ver al final).
+Se rotan los teléfonos (fichas, contactos y pedidos de ingreso), los emails de las fichas, las notas de soporte y los **archivos del apto físico** (bucket `medical` de Storage). Todo con el mismo script.
 
 ## 1. Preparar la clave nueva
 
@@ -20,7 +20,7 @@ Dejar `FIELD_ENC_ACTIVE_KEY` en la vieja hasta terminar el paso 3: mientras tant
 
 ## 2. Recifrar (reanudable)
 
-Primero en seco, para saber cuántas filas hay:
+Primero en seco, para saber cuántas filas y cuántos archivos hay:
 
 ```bash
 FIELD_ENC_KEYS='{"k2026a":"…","k2026b":"…"}' \
@@ -31,11 +31,11 @@ SUPABASE_SECRET_KEY='sb_secret_…' \
 pnpm rotate-keys -- --dry-run
 ```
 
-Sin `--dry-run` recifra de verdad. Se puede cortar y volver a correr: solo toca las filas que todavía están con una clave vieja (`needsRotation`). Los logs muestran la cantidad y, si algo falla, `tabla:id` (nunca el valor).
+Sin `--dry-run` recifra de verdad. Se puede cortar y volver a correr: solo toca las filas y los archivos que todavía están con una clave vieja. Los logs muestran las cantidades (**Recifrados: N** y **Archivos de apto recifrados: N**) y, si algo falla, `tabla:id` (nunca el valor). Una falla no corta el resto: el script sigue, lista lo que falló y termina con error.
 
-Tablas que toca: `gym_members.phone_encrypted`, `gym_members.email_encrypted`, `user_contacts.value_encrypted`, `gym_join_requests.phone_encrypted`, `support_notes.body_encrypted`.
+Qué toca: `gym_members.phone_encrypted`, `gym_members.email_encrypted`, `user_contacts.value_encrypted`, `gym_join_requests.phone_encrypted`, `support_notes.body_encrypted` y cada archivo de `medical_clearances.file_path` (lo baja, lo descifra, lo cifra con la clave activa y lo vuelve a subir en la misma ruta).
 
-Si una fila falla con `clave desconocida`, falta esa clave en `FIELD_ENC_KEYS`: no la borres hasta que el script termine sin errores.
+Si algo falla, casi siempre falta esa clave en `FIELD_ENC_KEYS`: no la borres hasta que el script termine sin errores. Un `medical_clearances:<id>` que sigue fallando con todas las claves puestas es un archivo que no se pudo bajar o que está dañado: revisalo antes de seguir. Si dice `(no se pudo bajar)`, el problema no es la clave: el archivo no está en Storage.
 
 ## 3. Apuntar la activa a la nueva
 
@@ -43,13 +43,20 @@ Si una fila falla con `clave desconocida`, falta esa clave en `FIELD_ENC_KEYS`: 
 
 ## 4. Sacar la vieja
 
-Cuando `pnpm rotate-keys -- --dry-run` diga **Recifrados: 0**, quitar la clave vieja de `FIELD_ENC_KEYS` y redesplegar.
+Entre el paso 2 y el 3 la app siguió cifrando con la vieja. Con las mismas variables del paso 2:
 
-> Si se saca antes de tiempo, los valores que quedaron con la vieja quedan **ilegibles para siempre**. No hay forma de recuperarlos sin la clave.
+1. Correr `pnpm rotate-keys` otra vez (sin `--dry-run`), para recifrar eso que quedó.
+2. Correr `pnpm rotate-keys -- --verify`. Abre cada fila y cada archivo de apto sin escribir nada.
+
+La clave vieja se saca de `FIELD_ENC_KEYS` (y se redespliega) **recién cuando `--verify` dice `Pendientes de recifrar: 0` y no lista ninguna falla**. Si dice otro número o lista algún `tabla:id`, la vieja se queda: repetir desde el punto 1.
+
+> Si se saca antes de tiempo, los valores y los archivos de apto que quedaron con la vieja quedan **ilegibles para siempre**. No hay forma de recuperarlos sin la clave.
+
+> Sacarla de `FIELD_ENC_KEYS` no es tirarla: los backups anteriores a la rotación siguen cifrados con ella. Guardala en el gestor de secretos mientras exista alguno de esos backups.
 
 ## Archivos del apto físico
 
-Los `.bin` del bucket `medical` llevan el id de la clave adentro del propio archivo (`GBF1`). Para rotarlos hay que descargarlos con la clave vieja, descifrarlos y volver a subirlos: no hay script todavía (deuda anotada; hasta entonces, la clave vieja del apto no se puede retirar).
+Los `.bin` del bucket `medical` llevan el id de la clave adentro del propio archivo (`GBF1`), no en la base. Por eso el script tiene que bajar cada uno para saber con qué clave está: con muchos aptos, esa pasada tarda más que la de las tablas. Los que ya están con la clave activa no se vuelven a subir.
 
 ## Al terminar
 

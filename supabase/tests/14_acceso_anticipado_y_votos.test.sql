@@ -1,7 +1,12 @@
 -- P2 · Acceso anticipado y votos (20261123000003): funciones en beta, grupo beta, votos por trimestre
 -- y las RPC de la Admin (solo conteos).
 begin;
+set timezone = 'America/Argentina/Buenos_Aires';
 select plan(42);
+
+-- El test supone el roadmap vacío: una base usada (por ejemplo después de los e2e) trae opciones y votos.
+delete from public.roadmap_votes;
+delete from public.roadmap_options;
 
 insert into auth.users (id, email, email_confirmed_at, aud, role) values
   ('d0000000-0000-4000-8000-000000000151', 'aav-dueno-a@tap.test', now(), 'authenticated', 'authenticated'),

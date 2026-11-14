@@ -1,5 +1,6 @@
 -- Borrar un plan del gimnasio (20261122000003): solo si nunca lo usó un socio; si no, se desactiva.
 begin;
+set timezone = 'America/Argentina/Buenos_Aires';
 select plan(7);
 
 insert into auth.users (id, email, email_confirmed_at, aud, role)

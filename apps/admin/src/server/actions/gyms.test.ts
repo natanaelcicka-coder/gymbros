@@ -8,6 +8,8 @@ vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('@/lib/supabase/server', () => ({ createClient: async () => client }));
 // Sin config de vitest el alias @/ no resuelve: se apunta al módulo real.
 vi.mock('@/lib/errors', () => import('../../lib/errors'));
+vi.mock('server-only', () => ({}));
+vi.mock('@/server/reauth', () => import('../reauth'));
 
 const { gymAction } = await import('./gyms');
 

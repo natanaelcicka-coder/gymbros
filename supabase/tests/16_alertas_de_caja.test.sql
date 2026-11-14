@@ -1,6 +1,7 @@
 -- P4 · Alertas de caja (20261123000006): umbral exacto, sin repetir, descuento acumulado por cuota,
 -- demora en días del gimnasio, umbrales del dueño, solo Max, aislamiento y aviso sin email.
 begin;
+set timezone = 'America/Argentina/Buenos_Aires';
 select plan(45);
 
 insert into auth.users (id, email, email_confirmed_at, aud, role) values

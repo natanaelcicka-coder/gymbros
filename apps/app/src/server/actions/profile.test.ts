@@ -1,15 +1,23 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const rpc = vi.fn();
+const sessionAuth = { getClaims: vi.fn(), signInWithPassword: vi.fn() };
+const verifierSignIn = vi.fn();
+const createServerClient = vi.fn((..._args: unknown[]) => ({ auth: { signInWithPassword: verifierSignIn } }));
+vi.mock('@supabase/ssr', () => ({ createServerClient }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('next/navigation', () => ({ redirect: vi.fn() }));
 vi.mock('@/lib/errors', () => import('../../lib/errors'));
+vi.mock('@/lib/form', () => import('../../lib/form'));
 vi.mock('@/lib/legal', () => import('../../lib/legal'));
-vi.mock('@/lib/supabase/server', () => ({ createClient: async () => ({ rpc }), getClaims: vi.fn() }));
+vi.mock('@/lib/supabase/server', () => ({ createClient: async () => ({ rpc, auth: sessionAuth }), getClaims: vi.fn() }));
 vi.mock('@/server/workspaces', () => ({ getWorkspaces: vi.fn() }));
-vi.mock('@gymbros/crypto', () => ({ protectPhone: vi.fn(), rethrowConfigError: vi.fn() }));
+vi.mock('@gymbros/crypto', () => ({
+  protectPhone: vi.fn(() => ({ encrypted: 'e', hmac: 'h', hint: '6666' })),
+  rethrowConfigError: vi.fn(),
+}));
 
-const { savePreferencesAction } = await import('./profile');
+const { changePhoneAction, savePreferencesAction } = await import('./profile');
 
 function form(fields: Record<string, string>) {
   const data = new FormData();
@@ -42,5 +50,27 @@ describe('preferencias de avisos', () => {
   it('traduce el error de la base', async () => {
     rpc.mockResolvedValue({ data: null, error: { code: 'P0001', message: 'UNAUTHENTICATED' } });
     expect((await savePreferencesAction({}, form({}))).error).toBeTruthy();
+  });
+});
+
+describe('cambiar el teléfono', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    rpc.mockResolvedValue({ data: null, error: null });
+    sessionAuth.getClaims.mockResolvedValue({ data: { claims: { sub: 'u-1', email: 'ana@gym.ar' } } });
+  });
+
+  it('verifica la contraseña con un cliente sin cookies: la sesión con 2FA no se toca', async () => {
+    verifierSignIn.mockResolvedValue({ error: { message: 'Invalid login credentials' } });
+    expect(await changePhoneAction({}, form({ phone: '1155556666', password: 'mala' }))).toEqual({ error: 'La contraseña no es correcta.' });
+    expect(rpc).not.toHaveBeenCalled();
+
+    verifierSignIn.mockResolvedValue({ error: null });
+    expect(await changePhoneAction({}, form({ phone: '1155556666', password: 'buena' }))).toEqual({ ok: true });
+    expect(rpc).toHaveBeenCalledWith('set_my_phone', { p_encrypted: 'e', p_hmac: 'h', p_hint: '6666' });
+
+    expect(sessionAuth.signInWithPassword).not.toHaveBeenCalled();
+    const options = createServerClient.mock.calls[0]![2] as { cookies: { getAll: () => unknown[] } };
+    expect(options.cookies.getAll()).toEqual([]);
   });
 });

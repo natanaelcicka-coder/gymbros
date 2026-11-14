@@ -59,7 +59,7 @@ export default async function KioskPage({
           ))}
         </nav>
       )}
-      <CheckinKiosk gymId={gym.gym_id} branchId={branch} />
+      <CheckinKiosk branchId={branch} />
     </div>
   );
 }

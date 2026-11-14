@@ -1,6 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const auth = { getClaims: vi.fn(), updateUser: vi.fn(), signInWithPassword: vi.fn(), signUp: vi.fn() };
+const auth = {
+  getClaims: vi.fn(),
+  updateUser: vi.fn(),
+  signInWithPassword: vi.fn(),
+  signUp: vi.fn(),
+  resetPasswordForEmail: vi.fn(),
+};
 const redirect = vi.fn((to: string) => {
   throw new Error(`redirect:${to}`);
 });
@@ -10,11 +16,12 @@ vi.mock('@gymbros/core', async (importOriginal) => ({
   homeFor: () => '/inicio',
 }));
 vi.mock('@/lib/errors', () => import('../../lib/errors'));
+vi.mock('@/lib/form', () => import('../../lib/form'));
 vi.mock('@/lib/legal', () => import('../../lib/legal'));
 vi.mock('@/lib/supabase/server', () => ({ createClient: async () => ({ auth }) }));
 vi.mock('@/server/workspaces', () => ({ getWorkspaces: async () => [] }));
 
-const { resetPassword, signIn, signUp } = await import('./auth');
+const { forgotPassword, resetPassword, signIn, signUp } = await import('./auth');
 
 const now = () => Math.floor(Date.now() / 1000);
 const form = (fields: Record<string, string>) => {
@@ -68,6 +75,42 @@ describe('resetPassword', () => {
     expect(await reset()).toEqual(RECOVERY_REQUIRED);
     expect(auth.updateUser).not.toHaveBeenCalled();
   });
+
+  it('si repite la contraseña que ya tenía no dice que el link venció', async () => {
+    withAmr([{ method: 'otp', timestamp: now() - 60 }]);
+    auth.updateUser.mockResolvedValue({ error: { code: 'same_password', status: 422 } });
+    await expect(reset()).rejects.toThrow('redirect:/inicio');
+  });
+
+  it('una contraseña que Auth rechaza por débil lo dice; cualquier otro error sigue siendo link vencido', async () => {
+    withAmr([{ method: 'otp', timestamp: now() - 60 }]);
+    auth.updateUser.mockResolvedValue({ error: { code: 'weak_password', status: 422 } });
+    expect(await reset()).toEqual({
+      error: 'Esa contraseña es muy fácil de adivinar. Elegí otra de al menos 10 caracteres.',
+    });
+    auth.updateUser.mockResolvedValue({ error: { code: 'session_not_found', status: 403 } });
+    expect(await reset()).toEqual({ error: 'El link venció. Pedí uno nuevo desde "Olvidé mi contraseña".' });
+  });
+
+  it('después de guardar vuelve a next solo si es una ruta interna', async () => {
+    withAmr([{ method: 'otp', timestamp: now() - 60 }]);
+    const withNext = (next: string) => resetPassword({}, form({ password: 'una-clave-larga-123', next }));
+    await expect(withNext('/g/mi-gym')).rejects.toThrow('redirect:/g/mi-gym');
+    await expect(withNext('//otro.com')).rejects.toThrow('redirect:/inicio');
+  });
+});
+
+describe('forgotPassword', () => {
+  const redirectTo = () => auth.resetPasswordForEmail.mock.calls.at(-1)![1].redirectTo;
+
+  it('el link vuelve a /auth/confirm con next interno, o con /auth/reset si no hay', async () => {
+    await forgotPassword({}, form({ email: 'ana@gym.com' }));
+    expect(redirectTo()).toMatch(/\/auth\/confirm\?next=%2Fauth%2Freset$/);
+    await forgotPassword({}, form({ email: 'ana@gym.com', next: '/g/mi-gym' }));
+    expect(redirectTo()).toMatch(/\/auth\/confirm\?next=%2Fg%2Fmi-gym$/);
+    await forgotPassword({}, form({ email: 'ana@gym.com', next: 'https://otro.com' }));
+    expect(redirectTo()).toMatch(/\/auth\/confirm\?next=%2Fauth%2Freset$/);
+  });
 });
 
 describe('signIn', () => {
@@ -106,5 +149,29 @@ describe('signUp', () => {
       terms_version: expect.any(String),
       privacy_version: expect.any(String),
     });
+  });
+
+  const create = () => signUp({}, form({ ...fields, acceptTerms: 'on' }));
+
+  it('con 429 avisa que espere: no dice que mandó un link', async () => {
+    auth.signUp.mockResolvedValue({ error: { status: 429, code: 'over_email_send_rate_limit' } });
+    expect(await create()).toEqual({ error: 'Demasiados intentos. Esperá un momento y probá de nuevo.' });
+  });
+
+  it('si Auth falla dice que no se pudo, sin revelar si el email existe', async () => {
+    auth.signUp.mockResolvedValue({ error: { status: 500 } });
+    expect(await create()).toEqual({ error: 'No pudimos crear la cuenta. Probá de nuevo en unos minutos.' });
+  });
+
+  it('una contraseña que Auth rechaza por débil lo dice', async () => {
+    auth.signUp.mockResolvedValue({ error: { status: 422, code: 'weak_password' } });
+    expect(await create()).toEqual({
+      error: 'Esa contraseña es muy fácil de adivinar. Elegí otra de al menos 10 caracteres.',
+    });
+  });
+
+  it('si el email ya tiene cuenta (422) muestra el mismo aviso que un alta nueva', async () => {
+    auth.signUp.mockResolvedValue({ error: { status: 422, code: 'user_already_exists' } });
+    expect(await create()).toEqual({ notice: 'Si el email es nuevo, te mandamos un link para confirmar la cuenta.' });
   });
 });

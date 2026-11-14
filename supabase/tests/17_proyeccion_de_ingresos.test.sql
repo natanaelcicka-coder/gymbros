@@ -1,6 +1,7 @@
 -- P5 · Proyección de ingresos (20261123000008): el ejemplo del doc, poca historia, igualdad con Reportes,
 -- cobros anulados, importación reciente, solo Max, aislamiento y la línea del informe semanal.
 begin;
+set timezone = 'America/Argentina/Buenos_Aires';
 select plan(25);
 
 insert into auth.users (id, email, email_confirmed_at, aud, role) values
@@ -33,16 +34,15 @@ insert into public.gym_staff (gym_id, user_id, role) values (:'gym_a', 'd0000000
 update public.gym_saas_subscriptions set plan_code = 'max' where gym_id in (:'gym_a', :'gym_b');
 update public.gym_saas_subscriptions set plan_code = 'estandar' where gym_id = :'gym_c';
 
--- A: un socio con una membresía (la cuota que crea es de hoy, fuera de feb-may 2027).
+-- A: un socio con una membresía cargada directo, sin la RPC: create_membership emite la cuota de hoy,
+-- que entre febrero y mayo de 2027 caería en los meses medidos y cambiaría el emitido y las tasas.
 insert into public.gym_plans (gym_id, name, period_unit, period_count) values (:'gym_a', 'Mensual', 'month', 1);
 select id as plan_a from public.gym_plans where gym_id = :'gym_a' \gset
 insert into public.gym_plan_prices (gym_id, plan_id, amount, valid_from) values (:'gym_a', :'plan_a', 20000, current_date - 30);
 insert into public.gym_members (gym_id, display_name, source, status) values (:'gym_a', 'Socio A', 'manual', 'active');
 select id as soc_a from public.gym_members where gym_id = :'gym_a' \gset
-set local role authenticated;
-select set_config('request.jwt.claims', :'duenoA', true);
-select public.create_membership(:'gym_a', :'soc_a', :'plan_a', current_date);
-reset role;
+insert into public.memberships (gym_id, gym_member_id, plan_id, start_date, anchor_date)
+values (:'gym_a', :'soc_a', :'plan_a', '2027-01-01', '2027-01-01');
 select id as ms_a from public.memberships where gym_id = :'gym_a' \gset
 select id as price_a from public.gym_plan_prices where gym_id = :'gym_a' \gset
 

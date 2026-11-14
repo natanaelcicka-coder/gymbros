@@ -21,6 +21,7 @@
     "db:carga": "node tools/db/seed-carga.mjs",
     "db:concurrencia": "node tools/db/concurrencia.mjs",
     "rotate-keys": "node --conditions=react-server tools/keys/rotate.mts",
+    "test:tools": "node --conditions=react-server --test tools/keys/rotate.test.mts",
     "e2e": "playwright test"
   },
   "devDependencies": {

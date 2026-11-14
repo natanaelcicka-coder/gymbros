@@ -47,6 +47,10 @@ export const ERROR_MESSAGES: Record<string, string> = {
   // Lo ven también la recepción y el entrenador.
   FEATURE_NOT_IN_PLAN: 'Esta función no está en el plan del gimnasio. El dueño puede cambiarlo en Plan GymBrOS.',
   EMAIL_MISMATCH: 'Esta invitación es para otro email. Ingresá con la cuenta a la que te invitaron.',
+  CONTACT_MISMATCH:
+    'El teléfono de esta solicitud no coincide con el de la ficha. Abrí la ficha y tocá «Invitar a la app» para mandarle su link personal, o creá una ficha nueva.',
+  IDEMPOTENCY_MISMATCH:
+    'Ese cobro ya se registró con otros datos. Revisá la ficha del socio y anulalo si estaba mal.',
   // Lo ven el dueño y la recepción: no le habla solo al dueño.
   GYM_OVER_LIMIT:
     'El panel está en solo lectura porque el gimnasio tiene más socios activos de los que permite su plan. El dueño puede elegir un plan en Plan GymBrOS.',

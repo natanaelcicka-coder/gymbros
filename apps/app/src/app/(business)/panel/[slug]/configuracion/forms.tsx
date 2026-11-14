@@ -186,6 +186,10 @@ export function SettingsForm({
             />
           </div>
         </div>
+        <p className="text-xs text-muted-foreground">
+          Se suma una sola vez por cuota. Al activarlo también alcanza a las cuotas que ya están vencidas hace más de
+          esos días.
+        </p>
       </fieldset>
 
       <Feedback state={state} />
