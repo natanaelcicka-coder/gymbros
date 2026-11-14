@@ -3,6 +3,8 @@ import Link from 'next/link';
 import { formatMoney } from '@gymbros/core';
 import { ActionLink, Notice, PageHeader, Panel, StatTile } from '@/components/admin-ui';
 import { AlertIcon, OkIcon } from '@/components/status-icons';
+import { TrendChart } from '@/components/trend-chart';
+import { type Growth, lastAndBefore, monthCounts, monthMoney, moneyTick, signed, weekCounts } from '@/lib/growth';
 import { requirePlatformStaff } from '@/server/guard';
 
 export const metadata: Metadata = { title: 'Inicio' };
@@ -30,11 +32,13 @@ const STATUS: { key: string; label: string; one: string }[] = [
 
 export default async function AdminHome() {
   const { supabase } = await requirePlatformStaff();
-  const [{ data, error }, planRows] = await Promise.all([
+  const [{ data, error }, planRows, growthResult] = await Promise.all([
     supabase.rpc('admin_overview'),
     // El resumen agrupa por código ("estandar"); el nombre con tilde sale del catálogo.
     supabase.from('saas_plans').select('code, name'),
+    supabase.rpc('admin_growth'),
   ]);
+  const growth = growthResult.error ? null : (growthResult.data as unknown as Growth | null);
   const planName = new Map((planRows.data ?? []).map((plan) => [plan.code, plan.name]));
   const overview = data as unknown as Overview | null;
 
@@ -187,6 +191,113 @@ export default async function AdminHome() {
           })}
         </ul>
       </section>
+
+      <GrowthSection growth={growth} />
     </div>
+  );
+}
+
+/** Tarjeta de un gráfico: el número de hoy arriba, grande, y la tendencia abajo. */
+function ChartCard({
+  title,
+  value,
+  hint,
+  children,
+}: {
+  title: string;
+  value: React.ReactNode;
+  hint: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <Panel title={title}>
+      <div className="grid gap-1">
+        <p className="text-4xl font-black tracking-tight tabular-nums">{value}</p>
+        <p className="text-sm text-muted-foreground">{hint}</p>
+      </div>
+      {children}
+    </Panel>
+  );
+}
+
+function GrowthSection({ growth }: { growth: Growth | null }) {
+  const thisMonth = growth?.months.at(-1);
+  const members = lastAndBefore(growth?.weeks.map((w) => w.active_members) ?? []);
+  const weeks = growth?.weeks ?? [];
+  return (
+    <section aria-labelledby="crecimiento" className="grid gap-3">
+      <div className="grid gap-0.5">
+        <h2 id="crecimiento" className="text-xl font-black uppercase tracking-tight">
+          Crecimiento
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          Los últimos 12 meses y 12 semanas, en hora argentina. El período en curso va más claro.
+        </p>
+      </div>
+      {!growth || !thisMonth ? (
+        <Notice tone="danger">
+          No pudimos traer las métricas de crecimiento.{' '}
+          <Link href="/" className="font-semibold underline underline-offset-4">
+            Probá de nuevo
+          </Link>
+          .
+        </Notice>
+      ) : (
+        <div className="grid gap-4 lg:grid-cols-2">
+          <ChartCard
+            title="Gimnasios dados de alta"
+            value={thisMonth.total_gyms}
+            hint={`${signed(thisMonth.new_gyms)} este mes. Las barras son las altas de cada mes.`}
+          >
+            <TrendChart
+              caption="Gimnasios nuevos por mes"
+              points={monthCounts(growth.months, (m) => m.new_gyms)}
+              empty="Todavía no hay altas en los últimos 12 meses."
+            />
+          </ChartCard>
+          <ChartCard
+            title="Facturado por GymBrOS"
+            value={formatMoney(thisMonth.billed)}
+            hint={`Este mes. Cobrado este mes: ${formatMoney(thisMonth.collected)}.`}
+          >
+            <TrendChart
+              caption="Facturado por mes"
+              points={monthMoney(growth.months, (m) => m.billed)}
+              formatTick={moneyTick}
+              empty="Todavía no hay facturas emitidas. Aparecen acá cuando se emite la primera."
+            />
+          </ChartCard>
+          <ChartCard
+            title="Socios activos en la plataforma"
+            value={members.last ?? '—'}
+            hint={
+              members.last === null
+                ? 'Se calcula una vez por día, a las 4 de la mañana.'
+                : members.before === null
+                  ? 'Todavía no hay cuatro semanas para comparar.'
+                  : `${signed(members.last - members.before)} en las últimas 4 semanas.`
+            }
+          >
+            <TrendChart
+              kind="area"
+              caption="Socios activos por semana"
+              points={weekCounts(weeks, (w) => w.active_members)}
+              empty="Todavía no hay datos: el primer conteo se hace a las 4 de la mañana."
+            />
+          </ChartCard>
+          <ChartCard
+            title="Check-ins por semana"
+            value={weeks.at(-2)?.checkins ?? 0}
+            hint={`La semana pasada. Esta semana van ${weeks.at(-1)?.checkins ?? 0}.`}
+          >
+            <TrendChart
+              caption="Check-ins por semana"
+              points={weekCounts(weeks, (w) => w.checkins)}
+              empty="Todavía no hay check-ins en las últimas 12 semanas."
+            />
+          </ChartCard>
+        </div>
+      )}
+    </section>
   );
 }
