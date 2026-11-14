@@ -47,7 +47,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
             href="/"
             aria-label="GymBrOS Admin, inicio"
             // El logo es blanco y lima: en el celular va sobre una pastilla negra para leerse también en el tema claro.
-            className="w-fit rounded-full bg-[#0b0b0b] px-3 py-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:rounded-md md:bg-transparent md:p-0 md:focus-visible:ring-brand"
+            className="w-fit rounded-full bg-[#0b0b0b] px-4 py-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:rounded-md md:bg-transparent md:p-0 md:focus-visible:ring-brand"
           >
             {/* eslint-disable-next-line @next/next/no-img-element -- SVG de marca, sin optimizar */}
             <img src="/brand/asset-2.svg" alt="GymBrOS" width={130} height={25} className="h-5 w-auto md:h-6" />
