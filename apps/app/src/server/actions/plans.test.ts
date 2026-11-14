@@ -123,7 +123,7 @@ describe('pasar socios a otro plan', () => {
   it('llama a move_plan_members y cuenta los que quedaron como estaban', async () => {
     rpc.mockResolvedValue(result(12, 1, 1));
     expect(await movePlanMembersAction({}, form({ planId: PLAN, toPlanId: TO }))).toEqual({
-      message: 'Listo: pasaste 12 socios. 2 quedaron como estaban (1 en pausa, 1 con baja programada).',
+      message: 'Listo: pasaste 12 socios. 2 quedaron como estaban (1 en pausa o con pase libre, 1 con baja programada).',
       allMoved: false,
     });
     expect(rpc).toHaveBeenLastCalledWith('move_plan_members', {

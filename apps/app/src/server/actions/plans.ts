@@ -211,7 +211,7 @@ export async function movePlanMembersAction(_prev: MoveState, formData: FormData
   const r = data as unknown as MoveResult;
   const skipped = r.skipped_paused + r.skipped_cancelling + r.skipped_duplicate;
   const reasons = [
-    r.skipped_paused && `${r.skipped_paused} en pausa`,
+    r.skipped_paused && `${r.skipped_paused} en pausa o con pase libre`,
     r.skipped_cancelling && `${r.skipped_cancelling} con baja programada`,
     r.skipped_duplicate &&
       `${r.skipped_duplicate} que ya ${r.skipped_duplicate === 1 ? 'estaba' : 'estaban'} en ese plan`,

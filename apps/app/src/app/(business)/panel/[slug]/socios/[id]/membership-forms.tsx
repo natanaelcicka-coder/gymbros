@@ -1,11 +1,15 @@
 'use client';
 
-import { useActionState } from 'react';
+import { useActionState, type ComponentType, type ReactNode } from 'react';
+import { ChevronDown, CirclePause, CirclePlay, Gift, UserX } from 'lucide-react';
+import { Button, Input, Label } from '@gymbros/ui';
 import {
   adjustInvoiceAction,
   assignPlanAction,
   cancelMembershipAction,
   clearPauseAction,
+  endFreePassAction,
+  grantFreePassAction,
   pauseMembershipAction,
   voidInvoiceAction,
   type ActionState,
@@ -32,7 +36,95 @@ function Feedback({ state }: { state: ActionState }) {
   return null;
 }
 
-const small = 'h-8 rounded-md border border-input px-2 text-sm';
+// Mismo aspecto que <Input>: no hay un Select en @gymbros/ui.
+const SELECT =
+  'flex h-9 max-md:h-11 w-full min-w-0 rounded-md border border-input bg-transparent px-3 text-base shadow-xs outline-none md:text-sm focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring';
+// Botón de envío: pastilla ancha en el celular (dirección visual mobile), compacto en escritorio.
+const SUBMIT = 'w-full max-md:rounded-full md:w-fit';
+const MONTHS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 18, 24];
+
+function Hidden({ fields }: { fields: Record<string, string> }) {
+  return Object.entries(fields).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />);
+}
+
+/** Fila con ícono que se despliega en su formulario: la ficha no muestra tres formularios abiertos a la vez. */
+function ActionRow({
+  icon: Icon,
+  title,
+  hint,
+  danger = false,
+  children,
+}: {
+  icon: ComponentType<{ className?: string; 'aria-hidden'?: boolean }>;
+  title: string;
+  hint: string;
+  danger?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <details className="group rounded-xl border bg-card">
+      <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 rounded-xl px-3 py-2 hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+        <span
+          aria-hidden
+          className={`grid size-9 shrink-0 place-items-center rounded-lg ${danger ? 'bg-destructive/10 text-destructive' : 'bg-accent text-accent-foreground'}`}
+        >
+          <Icon className="size-4" />
+        </span>
+        <span className="grid min-w-0 flex-1">
+          <span className="font-medium">{title}</span>
+          <span className="text-xs text-muted-foreground">{hint}</span>
+        </span>
+        <ChevronDown
+          aria-hidden
+          className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180 motion-reduce:transition-none"
+        />
+      </summary>
+      <div className="border-t p-3">{children}</div>
+    </details>
+  );
+}
+
+/** Acción de un toque (reanudar, quitar el pase): fila fija con su botón. */
+function QuickRow({
+  icon: Icon,
+  title,
+  hint,
+  action,
+  hidden,
+  label,
+  pendingLabel,
+  pending,
+  state,
+}: {
+  icon: ComponentType<{ className?: string; 'aria-hidden'?: boolean }>;
+  title: string;
+  hint: string;
+  action: (formData: FormData) => void;
+  hidden: Record<string, string>;
+  label: string;
+  pendingLabel: string;
+  pending: boolean;
+  state: ActionState;
+}) {
+  return (
+    <form action={action} className="grid gap-2 rounded-xl border bg-card px-3 py-2">
+      <Hidden fields={hidden} />
+      <div className="flex min-h-10 flex-wrap items-center gap-3">
+        <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-lg bg-accent text-accent-foreground">
+          <Icon className="size-4" />
+        </span>
+        <span className="grid min-w-0 flex-1">
+          <span className="font-medium">{title}</span>
+          <span className="text-xs text-muted-foreground">{hint}</span>
+        </span>
+        <Button type="submit" variant="outline" size="sm" className="max-md:w-full max-md:rounded-full" disabled={pending}>
+          {pending ? pendingLabel : label}
+        </Button>
+      </div>
+      <Feedback state={state} />
+    </form>
+  );
+}
 
 export function AssignPlanForm({
   gymId,
@@ -49,27 +141,27 @@ export function AssignPlanForm({
 }) {
   const [state, action, pending] = useActionState(assignPlanAction, initial);
   return (
-    <form action={action} className="flex flex-wrap items-end gap-2">
-      <input type="hidden" name="gymId" value={gymId} />
-      <input type="hidden" name="slug" value={slug} />
-      <input type="hidden" name="memberId" value={memberId} />
-      <label className="grid gap-1 text-sm">
-        Plan
-        <select name="planId" required className={small}>
-          {plans.map((plan) => (
-            <option key={plan.id} value={plan.id}>
-              {plan.name}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="grid gap-1 text-sm">
-        Desde
-        <input type="date" name="startDate" defaultValue={today} required className={small} />
-      </label>
-      <button type="submit" disabled={pending || plans.length === 0} className="h-8 rounded-md border px-3 text-sm">
+    <form action={action} className="grid gap-3">
+      <Hidden fields={{ gymId, slug, memberId }} />
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-1.5">
+          <Label htmlFor="assign-plan">Plan</Label>
+          <select id="assign-plan" name="planId" required className={SELECT}>
+            {plans.map((plan) => (
+              <option key={plan.id} value={plan.id}>
+                {plan.name}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="grid gap-1.5">
+          <Label htmlFor="assign-start">Desde</Label>
+          <Input id="assign-start" type="date" name="startDate" defaultValue={today} required />
+        </div>
+      </div>
+      <Button type="submit" variant="brand" className={SUBMIT} disabled={pending || plans.length === 0}>
         {pending ? 'Asignando…' : 'Asignar plan'}
-      </button>
+      </Button>
       <Feedback state={state} />
     </form>
   );
@@ -81,6 +173,7 @@ export function MembershipActions({
   memberId,
   membershipId,
   paused,
+  freePass,
   today,
 }: {
   gymId: string;
@@ -88,65 +181,126 @@ export function MembershipActions({
   memberId: string;
   membershipId: string;
   paused: boolean;
+  freePass: boolean;
   today: string;
 }) {
   const [pauseState, pauseAction, pausing] = useActionState(pauseMembershipAction, initial);
   const [clearState, clearAction, clearing] = useActionState(clearPauseAction, initial);
+  const [grantState, grantAction, granting] = useActionState(grantFreePassAction, initial);
+  const [endState, endAction, ending] = useActionState(endFreePassAction, initial);
   const [cancelState, cancelAction, cancelling] = useActionState(cancelMembershipAction, initial);
 
-  const hidden = (
-    <>
-      <input type="hidden" name="gymId" value={gymId} />
-      <input type="hidden" name="slug" value={slug} />
-      <input type="hidden" name="memberId" value={memberId} />
-      <input type="hidden" name="membershipId" value={membershipId} />
-    </>
-  );
+  const hidden = { gymId, slug, memberId, membershipId };
+  // Ids únicos por membresía: un socio puede tener más de un plan en la ficha.
+  const id = (name: string) => `${name}-${membershipId}`;
 
   return (
-    <div className="grid gap-3 border-t pt-3">
+    <div className="grid gap-2">
       {paused ? (
-        <form action={clearAction} className="flex items-center gap-2">
-          {hidden}
-          <button type="submit" disabled={clearing} className="h-8 rounded-md border px-3 text-sm">
-            {clearing ? 'Reanudando…' : 'Reanudar (quitar la pausa)'}
-          </button>
-          <Feedback state={clearState} />
-        </form>
+        <QuickRow
+          icon={CirclePlay}
+          title="Plan en pausa"
+          hint="Al reanudar vuelve a entrar y a cobrarse."
+          action={clearAction}
+          hidden={hidden}
+          label="Reanudar"
+          pendingLabel="Reanudando…"
+          pending={clearing}
+          state={clearState}
+        />
       ) : (
-        <form action={pauseAction} className="flex flex-wrap items-end gap-2">
-          {hidden}
-          <label className="grid gap-1 text-sm">
-            Pausar desde
-            <input type="date" name="from" defaultValue={today} required className={small} />
-          </label>
-          <label className="grid gap-1 text-sm">
-            Hasta
-            <input type="date" name="until" required className={small} />
-          </label>
-          <button type="submit" disabled={pausing} className="h-8 rounded-md border px-3 text-sm">
-            {pausing ? 'Pausando…' : 'Pausar'}
-          </button>
-          <Feedback state={pauseState} />
-        </form>
+        <ActionRow icon={CirclePause} title="Pausar el plan" hint="No entra y no se le cobra durante esas fechas.">
+          <form action={pauseAction} className="grid gap-3">
+            <Hidden fields={hidden} />
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-1.5">
+                <Label htmlFor={id('pause-from')}>Desde</Label>
+                <Input id={id('pause-from')} type="date" name="from" defaultValue={today} min={today} required />
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor={id('pause-until')}>Hasta</Label>
+                <Input id={id('pause-until')} type="date" name="until" min={today} required />
+              </div>
+            </div>
+            <Button type="submit" variant="outline" className={SUBMIT} disabled={pausing}>
+              {pausing ? 'Pausando…' : 'Pausar'}
+            </Button>
+            <Feedback state={pauseState} />
+          </form>
+        </ActionRow>
       )}
 
-      <form action={cancelAction} className="flex flex-wrap items-end gap-2">
-        {hidden}
-        <label className="grid gap-1 text-sm">
-          Dar de baja desde
-          <input type="date" name="effectiveDate" defaultValue={today} required className={small} />
-        </label>
-        <label className="grid flex-1 gap-1 text-sm">
-          Motivo
-          <input name="reason" required minLength={3} maxLength={300} className={small} />
-        </label>
-        <button type="submit" disabled={cancelling} className="h-8 rounded-md border px-3 text-sm">
-          {cancelling ? 'Dando de baja…' : 'Dar de baja'}
-        </button>
-        <Feedback state={cancelState} />
-      </form>
-      <p className="text-xs text-muted-foreground">La cuota del período en curso queda; las siguientes que ya salieron y no tienen pagos se anulan.</p>
+      {freePass ? (
+        <QuickRow
+          icon={Gift}
+          title="Tiene un pase libre"
+          hint="Al quitarlo se le vuelve a cobrar."
+          action={endAction}
+          hidden={hidden}
+          label="Quitar el pase"
+          pendingLabel="Quitando…"
+          pending={ending}
+          state={endState}
+        />
+      ) : (
+        <ActionRow icon={Gift} title="Dar pase libre" hint="Para un sorteo o un canje: entra sin pagar.">
+          <form action={grantAction} className="grid gap-3">
+            <Hidden fields={hidden} />
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-1.5">
+                <Label htmlFor={id('free-from')}>Desde</Label>
+                <Input id={id('free-from')} type="date" name="from" defaultValue={today} min={today} required />
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor={id('free-months')}>Duración</Label>
+                <select id={id('free-months')} name="months" defaultValue="1" className={SELECT}>
+                  {MONTHS.map((n) => (
+                    <option key={n} value={n}>
+                      {n} {n === 1 ? 'mes' : 'meses'}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Las cuotas sin pagar de esas fechas se anulan. Al terminar, se le vuelve a cobrar solo.
+            </p>
+            <Button type="submit" variant="brand" className={SUBMIT} disabled={granting}>
+              {granting ? 'Otorgando…' : 'Dar pase libre'}
+            </Button>
+            <Feedback state={grantState} />
+          </form>
+        </ActionRow>
+      )}
+
+      <ActionRow icon={UserX} title="Dar de baja" hint="Deja de cobrarse desde la fecha que elijas." danger>
+        <form
+          action={cancelAction}
+        onSubmit={(event) => {
+          if (!window.confirm('¿Dar de baja este plan? No se puede deshacer.')) event.preventDefault();
+        }}
+          className="grid gap-3"
+        >
+          <Hidden fields={hidden} />
+          <div className="grid gap-3 sm:grid-cols-[auto_1fr]">
+            <div className="grid gap-1.5">
+              <Label htmlFor={id('cancel-date')}>Desde</Label>
+              <Input id={id('cancel-date')} type="date" name="effectiveDate" defaultValue={today} min={today} required />
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor={id('cancel-reason')}>Motivo</Label>
+              <Input id={id('cancel-reason')} name="reason" required minLength={3} maxLength={300} />
+            </div>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            La cuota del período en curso queda; las siguientes que ya salieron y no tienen pagos se anulan.
+          </p>
+          <Button type="submit" variant="destructive" className={SUBMIT} disabled={cancelling}>
+            {cancelling ? 'Dando de baja…' : 'Dar de baja'}
+          </Button>
+          <Feedback state={cancelState} />
+        </form>
+      </ActionRow>
     </div>
   );
 }
@@ -165,52 +319,63 @@ export function InvoiceActions({
   const [adjustState, adjustAction, adjusting] = useActionState(adjustInvoiceAction, initial);
   const [voidState, voidAction, voiding] = useActionState(voidInvoiceAction, initial);
 
-  const hidden = (
-    <>
-      <input type="hidden" name="gymId" value={gymId} />
-      <input type="hidden" name="slug" value={slug} />
-      <input type="hidden" name="memberId" value={memberId} />
-      <input type="hidden" name="invoiceId" value={invoiceId} />
-    </>
-  );
+  const hidden = { gymId, slug, memberId, invoiceId };
+  const id = (name: string) => `${name}-${invoiceId}`;
 
   return (
-    <div className="grid gap-2 text-sm">
-      <form action={adjustAction} className="flex flex-wrap items-end gap-2">
-        {hidden}
-        <label className="grid gap-1">
-          Ajuste
-          <select name="kind" className={small}>
-            <option value="discount">Descuento</option>
-            <option value="correction">Corrección</option>
-          </select>
-        </label>
-        <label className="grid gap-1">
-          Monto
-          <input name="amount" required inputMode="decimal" placeholder="1.000" className={small} />
-        </label>
-        <label className="grid flex-1 gap-1">
-          Motivo
-          <input name="reason" required minLength={3} maxLength={300} className={small} />
-        </label>
-        <button type="submit" disabled={adjusting} className="h-8 rounded-md border px-3">
-          {adjusting ? 'Ajustando…' : 'Aplicar'}
-        </button>
-        <Feedback state={adjustState} />
-      </form>
+    <details className="group">
+      <summary className="inline-flex h-8 cursor-pointer list-none items-center gap-1 rounded-md border px-3 text-sm font-medium hover:bg-accent focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring max-md:h-10 [&::-webkit-details-marker]:hidden">
+        Ajustar
+        <ChevronDown
+          aria-hidden
+          className="size-4 transition-transform group-open:rotate-180 motion-reduce:transition-none"
+        />
+      </summary>
+      <div className="mt-2 grid w-72 max-w-full gap-4 whitespace-normal">
+        <form action={adjustAction} className="grid gap-2">
+          <Hidden fields={hidden} />
+          <div className="grid grid-cols-2 gap-2">
+            <div className="grid gap-1.5">
+              <Label htmlFor={id('kind')}>Ajuste</Label>
+              <select id={id('kind')} name="kind" className={SELECT}>
+                <option value="discount">Descuento</option>
+                <option value="correction">Corrección</option>
+              </select>
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor={id('amount')}>Monto</Label>
+              <Input id={id('amount')} name="amount" required inputMode="decimal" placeholder="1.000" />
+            </div>
+          </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor={id('reason')}>Motivo</Label>
+            <Input id={id('reason')} name="reason" required minLength={3} maxLength={300} />
+          </div>
+          <Button type="submit" variant="outline" size="sm" className="w-fit" disabled={adjusting}>
+            {adjusting ? 'Aplicando…' : 'Aplicar ajuste'}
+          </Button>
+          <Feedback state={adjustState} />
+        </form>
 
-      <form action={voidAction} className="flex flex-wrap items-end gap-2">
-        {hidden}
-        <label className="grid flex-1 gap-1">
-          Motivo para anular la cuota
-          <input name="reason" required minLength={3} maxLength={300} className={small} />
-        </label>
-        <button type="submit" disabled={voiding} className="h-8 rounded-md border px-3">
-          {voiding ? 'Anulando…' : 'Anular cuota'}
-        </button>
-        <Feedback state={voidState} />
-      </form>
-    </div>
+        <form
+          action={voidAction}
+        onSubmit={(event) => {
+          if (!window.confirm('¿Anular esta cuota? No se puede deshacer.')) event.preventDefault();
+        }}
+          className="grid gap-2 border-t pt-3"
+        >
+          <Hidden fields={hidden} />
+          <div className="grid gap-1.5">
+            <Label htmlFor={id('void-reason')}>Motivo para anular la cuota</Label>
+            <Input id={id('void-reason')} name="reason" required minLength={3} maxLength={300} />
+          </div>
+          <Button type="submit" variant="destructive" size="sm" className="w-fit" disabled={voiding}>
+            {voiding ? 'Anulando…' : 'Anular cuota'}
+          </Button>
+          <Feedback state={voidState} />
+        </form>
+      </div>
+    </details>
   );
 }
 
@@ -237,19 +402,16 @@ export function PaymentVoidForm({
             event.preventDefault();
           }
         }}
-        className="mt-2 flex flex-wrap items-end gap-2"
+        className="mt-2 grid gap-2 sm:max-w-sm"
       >
-        <input type="hidden" name="gymId" value={gymId} />
-        <input type="hidden" name="slug" value={slug} />
-        <input type="hidden" name="memberId" value={memberId} />
-        <input type="hidden" name="paymentId" value={paymentId} />
-        <label className="grid flex-1 gap-1">
-          Motivo para anular el pago
-          <input name="reason" required minLength={5} maxLength={300} className={small} />
-        </label>
-        <button type="submit" disabled={pending} className="h-8 rounded-md border px-3">
+        <Hidden fields={{ gymId, slug, memberId, paymentId }} />
+        <div className="grid gap-1.5">
+          <Label htmlFor={`void-pay-${paymentId}`}>Motivo para anular el pago</Label>
+          <Input id={`void-pay-${paymentId}`} name="reason" required minLength={5} maxLength={300} />
+        </div>
+        <Button type="submit" variant="destructive" size="sm" className="w-fit" disabled={pending}>
           {pending ? 'Anulando…' : 'Anular pago'}
-        </button>
+        </Button>
         <Feedback state={state} />
       </form>
     </details>
