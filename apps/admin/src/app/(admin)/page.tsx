@@ -18,6 +18,7 @@ type Overview = {
   jobs_with_error_24h: number;
   failed_deliveries: number;
   gyms_trialing: number;
+  gyms_in_courtesy: number;
   gyms_read_only_over_limit: number;
 };
 
@@ -87,7 +88,7 @@ export default async function AdminHome() {
           tone="hero"
           label="Ingreso mensual (MRR)"
           value={formatMoney(overview.mrr)}
-          hint="Lo que GymBrOS cobra por mes en planes activos."
+          hint="Lo que GymBrOS cobra por mes en planes activos. Los gimnasios en cortesía no suman."
         >
           <ActionLink href="/facturacion" variant="dark">
             Ver facturación
@@ -110,6 +111,9 @@ export default async function AdminHome() {
               ))}
               <li className="rounded-full bg-secondary px-3 py-1 text-sm">
                 <span className="font-bold">{overview.gyms_trialing}</span> en prueba
+              </li>
+              <li className="rounded-full bg-secondary px-3 py-1 text-sm">
+                <span className="font-bold">{overview.gyms_in_courtesy ?? 0}</span> en cortesía
               </li>
             </ul>
           )}

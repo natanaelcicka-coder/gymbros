@@ -7,6 +7,15 @@ describe('toUserError', () => {
     expect(toUserError({ code: 'P0001', message: 'NOT_FOUND' }, 'x', { NOT_FOUND: 'No está.' })).toBe('No está.');
   });
 
+  it('traduce los dos códigos de la cortesía', () => {
+    expect(toUserError({ code: 'P0001', message: 'GYM_IN_TRIAL' }, 'x')).toBe(
+      'Ese gimnasio está en prueba. La cortesía es para cuando ya eligió su plan.',
+    );
+    expect(toUserError({ code: 'P0001', message: 'GYM_IN_COURTESY' }, 'x')).toBe(
+      'Ese período toca una cortesía y no se cobra. Si igual querés emitir la factura, escribí el monto a mano (puede ser 0).',
+    );
+  });
+
   it('nunca devuelve el código crudo ni traduce errores que no son de private.fail', () => {
     expect(toUserError({ code: 'P0001', message: 'RARO' }, 'Genérico')).toBe('Genérico');
     expect(toUserError({ code: 'P0001', message: 'toString' }, 'Genérico')).toBe('Genérico');

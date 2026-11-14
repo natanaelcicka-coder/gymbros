@@ -1,7 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { toAmountString } from '@gymbros/core';
+import { formatDate, toAmountString } from '@gymbros/core';
 import { z } from 'zod';
 import { toUserError } from '@/lib/errors';
 import { createClient } from '@/lib/supabase/server';
@@ -12,9 +12,9 @@ export type GymActionState = { error?: string; ok?: string };
 export async function gymAction(_prev: GymActionState, formData: FormData): Promise<GymActionState> {
   const parsed = z
     .object({
-      tipo: z.enum(['plan', 'prueba', 'precio', 'estado', 'beta']),
+      tipo: z.enum(['plan', 'prueba', 'precio', 'estado', 'beta', 'cortesia']),
       gymId: z.uuid(),
-      motivo: z.string().trim().min(5, 'El motivo necesita al menos 5 caracteres.').max(500),
+      motivo: z.string().trim().max(500).optional(),
       codigo: totpCode,
       plan: z.string().optional(),
       fecha: z.string().optional(),
@@ -24,7 +24,12 @@ export async function gymAction(_prev: GymActionState, formData: FormData): Prom
     })
     .safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? 'Revisá los datos.' };
-  const { tipo, gymId, motivo, codigo, plan, fecha, precio, estado, beta } = parsed.data;
+  const { tipo, gymId, motivo = '', codigo, plan, fecha, precio, estado, beta } = parsed.data;
+  // La cortesía es la única que no pide motivo (decisión del dueño, 14/11/2026).
+  if (tipo !== 'cortesia' && motivo.length < 5) return { error: 'El motivo necesita al menos 5 caracteres.' };
+  // Vacío quita la cortesía. Se revisa antes de gastar el código; el rango lo valida la base con el "hoy" del gimnasio.
+  const until = fecha?.trim() || null;
+  if (tipo === 'cortesia' && until && !z.iso.date().safeParse(until).success) return { error: 'Revisá la fecha.' };
 
   const supabase = await createClient();
   const codeError = await reauthenticate(supabase, codigo);
@@ -69,6 +74,20 @@ export async function gymAction(_prev: GymActionState, formData: FormData): Prom
       p_reason: motivo,
     }));
     if (!error) message = beta === 'on' ? 'El gimnasio está en el grupo beta.' : 'El gimnasio salió del grupo beta.';
+  } else if (tipo === 'cortesia') {
+    const { data, error: rpcError } = await supabase.rpc('admin_set_gym_courtesy', {
+      p_gym_id: gymId,
+      p_until: until as unknown as string,
+    });
+    error = rpcError;
+    const result = data as { plan_name?: string; open_invoices?: number } | null;
+    const open = result?.open_invoices ?? 0;
+    if (!error)
+      message = until
+        ? `Cortesía guardada: tiene el plan ${result?.plan_name ?? 'más completo'} hasta el ${formatDate(until)}. No se le cobra mientras dure.${
+            open > 0 ? ` Ojo: ya tiene ${open} factura(s) emitida(s) que tocan esas fechas; no se anulan solas.` : ''
+          }`
+        : 'Se quitó la cortesía. Ya está de nuevo en su plan.';
   } else {
     if (!estado) return { error: 'Elegí el estado.' };
     ({ error } = await supabase.rpc('admin_set_gym_status', {
@@ -79,7 +98,15 @@ export async function gymAction(_prev: GymActionState, formData: FormData): Prom
   }
 
   if (error)
-    return { error: toUserError(error, 'No pudimos guardar el cambio.', { NOT_FOUND: 'No encontramos ese gimnasio o plan.' }) };
+    return {
+      error: toUserError(error, 'No pudimos guardar el cambio.', {
+        NOT_FOUND: 'No encontramos ese gimnasio o plan.',
+        ...(tipo === 'cortesia' && {
+          INVALID_INPUT: 'Elegí una fecha entre hoy y dentro de un año.',
+          GYM_NOT_WRITABLE: 'Ese gimnasio está suspendido o cerrado.',
+        }),
+      }),
+    };
 
   revalidatePath(`/gimnasios/${gymId}`);
   revalidatePath('/gimnasios');

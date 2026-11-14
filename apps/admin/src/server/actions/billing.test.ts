@@ -7,7 +7,7 @@ vi.mock('@/lib/supabase/server', () => ({ createClient: async () => client }));
 vi.mock('@/lib/errors', () => import('../../lib/errors'));
 vi.mock('@/lib/payment-result', () => import('../../lib/payment-result'));
 
-const { invoiceAction } = await import('./billing');
+const { invoiceAction, issueInvoiceAction } = await import('./billing');
 
 const pay = (fecha: string) => {
   const data = new FormData();
@@ -51,5 +51,21 @@ describe('invoiceAction: fecha del pago', () => {
   it('una fecha inválida no llega a la RPC', async () => {
     expect((await invoiceAction({}, pay('13/11/2026'))).error).toBe('Revisá los datos.');
     expect(client.rpc).not.toHaveBeenCalled();
+  });
+});
+
+describe('issueInvoiceAction: período que toca una cortesía', () => {
+  it('sin monto no emite y explica cómo emitirla igual', async () => {
+    const data = new FormData();
+    data.set('gymId', '11111111-1111-4111-8111-111111111111');
+    data.set('periodStart', '2026-12-01');
+    data.set('periodEnd', '2026-12-31');
+    data.set('dueDate', '2026-12-10');
+    data.set('amount', '');
+    client.rpc.mockResolvedValue({ data: null, error: { code: 'P0001', message: 'GYM_IN_COURTESY' } });
+    expect((await issueInvoiceAction({}, data)).error).toBe(
+      'Ese período toca una cortesía y no se cobra. Si igual querés emitir la factura, escribí el monto a mano (puede ser 0).',
+    );
+    expect(client.rpc).toHaveBeenCalledWith('admin_issue_saas_invoice', expect.objectContaining({ p_amount: null }));
   });
 });
