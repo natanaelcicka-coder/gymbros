@@ -6,6 +6,7 @@ import {
   ClipboardIcon,
   GlobeIcon,
   HomeIcon,
+  KeyIcon,
   LayersIcon,
   ReceiptIcon,
   ShieldIcon,
@@ -39,6 +40,16 @@ export const ALL: PlatformRole[] = [
 ];
 const OPS: PlatformRole[] = ['superadmin', 'support'];
 
+/** Nombre de cada rol de plataforma en la interfaz. */
+export const ROLE_LABEL: Record<string, string> = {
+  superadmin: 'Superadmin',
+  finance: 'Finanzas',
+  support: 'Soporte',
+  content_editor: 'Contenido',
+  content_reviewer: 'Revisión',
+  readonly: 'Solo lectura',
+};
+
 export const GROUPS: { title: string; items: AdminNavItem[] }[] = [
   {
     title: 'Negocio',
@@ -71,6 +82,7 @@ export const GROUPS: { title: string; items: AdminNavItem[] }[] = [
     items: [
       { href: '/estado', label: 'Estado', icon: ActivityIcon, tab: OPS, roles: OPS },
       { href: '/operacion', label: 'Operación', icon: WrenchIcon, roles: OPS },
+      { href: '/configuracion', label: 'Configuración', icon: KeyIcon },
       { href: '/emergencia', label: 'Emergencia', icon: ShieldIcon, roles: ['superadmin'] },
     ],
   },

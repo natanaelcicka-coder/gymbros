@@ -84,7 +84,7 @@ export function PasskeyButton() {
         </p>
       )}
       <p className="text-xs leading-relaxed text-white/60">
-        Después igual te pedimos el código del segundo factor. La llave se agrega en la app, en tu Perfil.
+        Después igual te pedimos el código del segundo factor. La llave se agrega acá adentro, en Configuración.
       </p>
     </div>
   );

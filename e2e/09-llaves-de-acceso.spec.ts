@@ -9,6 +9,7 @@ import {
   createOwnerWithGym,
   createSuperadmin,
   expectAccessible,
+  service,
   signInApp,
   totpCode,
   virtualAuthenticator,
@@ -100,26 +101,68 @@ test('con verificación en dos pasos la llave no alcanza: el panel pide el códi
   await expect(page.getByRole('link', { name: 'Ingresar el código' })).toBeVisible();
 });
 
-test('Admin: el superadmin entra con la llave que agregó en la App y recién pasa con el código', async ({ page }) => {
-  const staff = await createSuperadmin();
+test('Admin: un superadmin sin perfil en la App agrega la llave en Configuración con su código, entra con ella y recién pasa con el código', async ({
+  page,
+}) => {
+  // Usa tres códigos seguidos (entrar, agregar la llave, volver a entrar) y cada uno nuevo puede tardar 30 s.
+  test.setTimeout(240_000);
+  // El caso real del dueño: entra solo por la Admin y su cuenta no tiene perfil en la App.
+  const staff = await createSuperadmin({ profile: false });
+  const enterCode = async () => {
+    await page.waitForURL(`${ADMIN}/mfa`);
+    await page.locator('input[name=code]').fill(await totpCode(staff.secret!));
+    await page.locator('input[name=code]').press('Enter');
+    await page.waitForURL((url) => url.pathname !== '/mfa' && url.pathname !== '/login');
+  };
   await virtualAuthenticator(page);
-  // No es staff de un gimnasio: la App no le pide el código sola, y sin aal2 Auth no lo deja agregar la llave.
-  await signInApp(page, staff, '/seguridad/mfa?next=/perfil');
-  await addPasskey(page);
-
-  // App y Admin comparten "localhost" y por eso las cookies: se borran para llegar a la Admin sin sesión.
-  await page.context().clearCookies();
   await page.context().setExtraHTTPHeaders({ 'cf-access-jwt-assertion': await accessToken() });
   await page.goto(`${ADMIN}/login`);
+  await page.locator('input[name=email]').fill(staff.email);
+  await page.locator('input[name=password]').fill(staff.password);
+  await page.locator('input[name=password]').press('Enter');
+  await enterCode();
+
+  await page.goto(`${ADMIN}/configuracion`);
+  await expect(page.getByText('Todavía no tenés llaves de acceso.')).toBeVisible();
+  await expectAccessible(page, 'admin: configuración sin llaves');
+  // Agregar una llave pide un código nuevo aunque la sesión ya sea aal2. El formulario de la contraseña tiene su propio código.
+  const addForm = page.locator('form').filter({ has: page.getByRole('button', { name: 'Agregar llave de acceso' }) });
+  await addForm.locator('input[name=codigo]').fill(await totpCode(staff.secret!));
+  await addForm.getByRole('button', { name: 'Agregar llave de acceso' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Llave de acceso agregada.' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Quitar llave Llave de acceso' })).toBeVisible();
+  await expectAccessible(page, 'admin: configuración con una llave');
+
+  // El aviso lo encola la base (trigger sobre auth.webauthn_credentials) también para una cuenta sin perfil.
+  // Sin perfil no puede abrir /avisos de la App: lo que le llega es el email.
+  const notices = await service()
+    .from('notifications')
+    .select('id')
+    .eq('user_id', staff.userId)
+    .eq('template', 'passkey_added.v1');
+  expect(notices.data, notices.error?.message).toHaveLength(1);
+  const deliveries = await service()
+    .from('notification_deliveries')
+    .select('channel')
+    .eq('user_id', staff.userId)
+    .eq('template', 'passkey_added.v1');
+  expect(deliveries.data?.map((row) => row.channel).sort(), deliveries.error?.message).toEqual(['email', 'push']);
+
+  await page.getByRole('button', { name: 'Salir' }).click();
+  await page.waitForURL(`${ADMIN}/login`);
   await expect(passkeyButton(page)).toBeVisible();
   await expectAccessible(page, 'admin: login con llave de acceso');
   await passkeyButton(page).click();
 
   // La llave deja la sesión en aal1: el proxy manda de /gimnasios al pedido del código.
-  await page.waitForURL(`${ADMIN}/mfa`);
-  await page.locator('input[name=code]').fill(await totpCode(staff.secret!));
-  await page.locator('input[name=code]').press('Enter');
-  await page.waitForURL((url) => url.pathname !== '/mfa' && url.pathname !== '/login');
+  await enterCode();
   await page.goto(`${ADMIN}/gimnasios`);
   await expect(page.getByRole('navigation', { name: 'Secciones' })).not.toHaveCount(0);
+
+  // Quitarla no pide código; confirma con un diálogo del navegador.
+  await page.goto(`${ADMIN}/configuracion`);
+  page.once('dialog', (dialog) => dialog.accept());
+  await page.getByRole('button', { name: 'Quitar llave Llave de acceso' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Llave de acceso quitada.' })).toBeVisible();
+  await expect(page.getByText('Todavía no tenés llaves de acceso.')).toBeVisible();
 });
