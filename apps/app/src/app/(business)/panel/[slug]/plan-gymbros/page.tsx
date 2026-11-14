@@ -114,7 +114,11 @@ export default async function GymPlanPage({
   const sub = subscription.data;
   const activePlans = (plans.data as Plan[] | null) ?? [];
   const plan = activePlans.find((item) => item.code === sub?.plan_code) ?? null;
-  const limit = plan?.max_active_members ?? null;
+  // Los límites son los del plan efectivo (my_gym_plan): en cortesía es el plan regalado, no el propio.
+  const limit = gymPlan ? gymPlan.limits.members.max : (plan?.max_active_members ?? null);
+  const limitPlan = gymPlan?.plan_name ?? plan?.name;
+  // La base ya resolvió si la cortesía está vigente: acá no se comparan fechas.
+  const courtesyUntil = access?.courtesy_until ? formatDate(access.courtesy_until) : null;
   const members = access?.active_members ?? 0;
   const trialing = sub?.status === 'trialing';
   const usage = { members, branches: branches.count ?? 0, staff: staff.count ?? 0 };
@@ -157,9 +161,19 @@ export default async function GymPlanPage({
             <span className="font-medium">{plan?.name ?? 'Sin plan asignado'}</span>
             <span className="text-muted-foreground">
               {STATUS[sub?.status ?? ''] ?? sub?.status ?? '—'} ·{' '}
-              {plan ? `${formatMoney(sub?.price_override ?? plan.monthly_price)} por mes` : ''}
+              {courtesyUntil
+                ? `sin cargo hasta el ${courtesyUntil}`
+                : plan
+                  ? `${formatMoney(sub?.price_override ?? plan.monthly_price)} por mes`
+                  : ''}
             </span>
           </div>
+          {courtesyUntil && (
+            <span className="text-muted-foreground">
+              Cortesía: tenés el plan {access?.plan_name} hasta el {courtesyUntil}, sin cargo. Después seguís en tu plan{' '}
+              {plan?.name ?? access?.base_plan_name}.
+            </span>
+          )}
           {trialing && sub?.trial_ends_on && (
             <span className="text-muted-foreground">
               Prueba hasta el {formatDate(sub.trial_ends_on)}. Si no elegís un plan, pasás al plan Gratis.
@@ -190,8 +204,8 @@ export default async function GymPlanPage({
             used={members}
             max={limit}
             label="Socios activos contra el límite del plan"
-            nearText={`Estás cerca del límite de ${limit} socios activos del plan ${plan?.name}. Pasate al plan siguiente para sumar más.`}
-            overText={`Tenés más socios activos de los que permite el plan ${plan?.name}. Elegí un plan más grande.`}
+            nearText={`Estás cerca del límite de ${limit} socios activos del plan ${limitPlan}. Pasate al plan siguiente para sumar más.`}
+            overText={`Tenés más socios activos de los que permite el plan ${limitPlan}. Elegí un plan más grande.`}
           />
         </CardContent>
       </Card>
@@ -211,7 +225,7 @@ export default async function GymPlanPage({
               used={seats.used}
               max={seats.max}
               label="Personas del equipo contra el límite del plan"
-              nearText={`Estás cerca del límite de ${seats.max} personas del plan ${plan?.name}.`}
+              nearText={`Estás cerca del límite de ${seats.max} personas del plan ${limitPlan}.`}
             />
           </CardContent>
         </Card>
@@ -230,7 +244,7 @@ export default async function GymPlanPage({
               used={exports.used}
               max={exports.max}
               label="Exportaciones de hoy contra el límite del plan"
-              nearText={`Estás cerca del límite de ${exports.max} exportaciones por día del plan ${plan?.name}.`}
+              nearText={`Estás cerca del límite de ${exports.max} exportaciones por día del plan ${limitPlan}.`}
             />
           </CardContent>
         </Card>

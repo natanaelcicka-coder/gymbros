@@ -8,6 +8,9 @@ const MESSAGES: Record<string, string> = {
   ALREADY_VOIDED: 'Esa factura ya estaba anulada.',
   PAYMENT_EXCEEDS_BALANCE: 'El pago supera el saldo de la factura.',
   NOT_IN_TRIAL: 'Ese gimnasio no está en prueba.',
+  GYM_IN_TRIAL: 'Ese gimnasio está en prueba. La cortesía es para cuando ya eligió su plan.',
+  GYM_IN_COURTESY:
+    'Ese período toca una cortesía y no se cobra. Si igual querés emitir la factura, escribí el monto a mano (puede ser 0).',
   ROADMAP_FULL: 'Ya hay 8 opciones activas. Desactivá una antes de sumar otra.',
 };
 

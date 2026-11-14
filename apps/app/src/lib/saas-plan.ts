@@ -17,10 +17,14 @@ export type GymAccess = {
   discount_percent: number | null;
   discount_until: string | null;
   writable: boolean;
+  // Cortesía: plan_code, plan_name y max_active_members son los del plan regalado; base_* son los del plan propio.
+  courtesy_until: string | null; // null si no está vigente: lo resuelve la base, acá no se comparan fechas
+  base_plan_name: string | null;
+  base_max_active_members: number | null;
 };
 
 export type PlanBanner = {
-  kind: 'suspended' | 'read_only' | 'over_limit' | 'trial';
+  kind: 'suspended' | 'read_only' | 'over_limit' | 'trial' | 'courtesy';
   text: string;
   choosePlan: boolean;
 };
@@ -29,7 +33,7 @@ const DAY_MS = 86_400_000;
 const TRIAL_WARNING_DAYS = 7;
 
 /**
- * El aviso de arriba del panel: suspendido, solo lectura, aviso por exceso o prueba por vencer (en ese orden).
+ * El aviso de arriba del panel: suspendido, solo lectura, aviso por exceso, prueba por vencer o cortesía (en ese orden).
  * canExport: si el plan deja exportar (Free no); sin eso el aviso no promete "exportar".
  */
 export function planBanner(
@@ -88,6 +92,24 @@ export function planBanner(
       kind: 'trial',
       text: `Tu prueba del plan ${plan} termina el ${formatDate(access.trial_ends_on)}. Elegí tu plan para no pasar al plan Gratis.`,
       choosePlan: true,
+    };
+  }
+  if (isOwner && access.courtesy_until) {
+    const until = formatDate(access.courtesy_until);
+    const own = access.base_plan_name ?? '';
+    const ownMax = access.base_max_active_members;
+    const text =
+      own === plan
+        ? `Tu plan ${plan} es sin cargo hasta el ${until}, de cortesía.`
+        : `Tenés el plan ${plan} de cortesía hasta el ${until}, sin cargo. Después seguís en tu plan ${own}.`;
+    // Al terminar vuelve a su plan: si hoy no entra, se lo decimos antes de que quede en solo lectura.
+    const over = ownMax !== null && members > ownMax;
+    return {
+      kind: 'courtesy',
+      text: over
+        ? `${text} Hoy tenés ${members} socios activos y tu plan ${own} permite ${ownMax}: elegí un plan más grande antes de esa fecha para no quedar en solo lectura.`
+        : text,
+      choosePlan: over,
     };
   }
   return null;

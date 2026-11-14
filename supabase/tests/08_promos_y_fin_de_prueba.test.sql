@@ -214,7 +214,7 @@ returning id as archivar \gset
 set local role authenticated;
 select set_config('request.jwt.claims', :'owner', true);
 select is(public.my_gym_access(:'gym') - 'status' - 'subscription_status' - 'plan_code' - 'period_end' - 'trial_ends_on'
-          - 'discount_percent' - 'discount_until',
+          - 'discount_percent' - 'discount_until' - 'courtesy_until' - 'base_plan_name' - 'base_max_active_members',
           jsonb_build_object('plan_name', 'Free', 'active_members', 11, 'max_active_members', 10,
                              'over_limit_since', :'today'::date - 7, 'read_only_on', :'today'::date,
                              'write_block', 'over_limit', 'writable', false),

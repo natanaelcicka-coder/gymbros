@@ -11,13 +11,14 @@ const field =
   'h-10 w-full rounded-xl border bg-background px-3 text-sm outline-none transition-shadow focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring';
 const labelText = 'text-sm font-semibold';
 
-type Tipo = 'plan' | 'prueba' | 'precio' | 'estado' | 'beta';
+type Tipo = 'plan' | 'prueba' | 'precio' | 'estado' | 'beta' | 'cortesia';
 
 // Los mismos roles que exige cada RPC admin_*: nadie completa (y gasta un código en) algo que la base rechaza.
 const ROLES: Record<Tipo, string[]> = {
   plan: ['superadmin', 'finance'],
   prueba: ['superadmin', 'finance', 'support'],
   precio: ['superadmin', 'finance'],
+  cortesia: ['superadmin'],
   beta: ['superadmin', 'support'],
   estado: ['superadmin', 'support'],
 };
@@ -29,6 +30,7 @@ function Form({
   title,
   hint,
   danger = false,
+  noReason = false,
   children,
 }: {
   tipo: Tipo;
@@ -37,6 +39,7 @@ function Form({
   title: string;
   hint: string;
   danger?: boolean;
+  noReason?: boolean;
   children: React.ReactNode;
 }) {
   const [state, action, pending] = useActionState(gymAction, initial);
@@ -58,10 +61,19 @@ function Form({
         <p className="text-sm text-muted-foreground">{hint}</p>
       </div>
       {children}
-      <label className="grid gap-1.5">
-        <span className={labelText}>Motivo</span>
-        <textarea name="motivo" required minLength={5} maxLength={500} rows={2} className={cn(field, 'h-auto py-2')} />
-      </label>
+      {!noReason && (
+        <label className="grid gap-1.5">
+          <span className={labelText}>Motivo</span>
+          <textarea
+            name="motivo"
+            required
+            minLength={5}
+            maxLength={500}
+            rows={2}
+            className={cn(field, 'h-auto py-2')}
+          />
+        </label>
+      )}
       <div className="flex flex-wrap items-end gap-3">
         <label className="grid gap-1.5">
           <span className={labelText}>Código de tu app</span>
@@ -99,7 +111,7 @@ function Form({
   );
 }
 
-/** Acciones de T41. Cada una pide motivo y un código TOTP nuevo; cada rol ve solo las que puede usar. */
+/** Acciones de T41. Cada una pide motivo (la cortesía no) y un código TOTP nuevo; cada rol ve solo las que puede usar. */
 export function GymActions({
   gymId,
   role,
@@ -108,6 +120,8 @@ export function GymActions({
   status,
   trialing,
   earlyAccess,
+  courtesyUntil,
+  today,
 }: {
   gymId: string;
   role: string;
@@ -116,6 +130,10 @@ export function GymActions({
   status: string;
   trialing: boolean;
   earlyAccess: boolean;
+  /** Fecha de fin solo si la cortesía está vigente. */
+  courtesyUntil: string | null;
+  /** "Hoy" del gimnasio (aaaa-mm-dd): mínimo del campo de fecha. */
+  today: string;
 }) {
   const can = (tipo: Tipo) => ROLES[tipo].includes(role);
   return (
@@ -168,6 +186,24 @@ export function GymActions({
           <label className="grid gap-1.5">
             <span className={labelText}>Precio por mes (vacío = quitarlo)</span>
             <input name="precio" inputMode="decimal" className={field} />
+          </label>
+        </Form>
+      )}
+
+      {/* La base no la da en prueba ni suspendido (GYM_IN_TRIAL, GYM_NOT_WRITABLE); con una vigente se muestra igual para poder quitarla. */}
+      {/* atajo: al quitarla en un gimnasio suspendido el formulario se va con su mensaje; el resultado se ve en la fila "Cortesía". */}
+      {can('cortesia') && ((status === 'active' && !trialing) || courtesyUntil) && (
+        <Form
+          tipo="cortesia"
+          gymId={gymId}
+          label="Guardar cortesía"
+          title="Cortesía"
+          hint="Le regala el plan más completo hasta el final del día que elijas. Mientras dura no se le cobra nada; después sigue solo en su plan."
+          noReason
+        >
+          <label className="grid gap-1.5">
+            <span className={labelText}>Hasta (vacío = quitar la cortesía)</span>
+            <input type="date" name="fecha" min={today} defaultValue={courtesyUntil ?? ''} className={field} />
           </label>
         </Form>
       )}

@@ -51,6 +51,12 @@ type Detail = {
   discount_until: string | null;
   over_limit_since: string | null;
   early_access: boolean;
+  // Última cortesía (puede estar vencida); courtesy_active dice si sigue vigente hoy.
+  courtesy_from: string | null;
+  courtesy_until: string | null;
+  courtesy_active: boolean;
+  effective_plan_name: string;
+  effective_max_active_members: number | null;
   write_block: 'suspended' | 'over_limit' | null;
   promos: { code: string; kind: string; redeemed_at: string }[];
   invoices: { id: string; period_start: string; amount: string; status: string; due_date: string }[];
@@ -100,17 +106,30 @@ export default async function GymDetailPage({ params }: { params: Promise<{ id: 
     name: string;
   }[];
 
-  const limit = gym.max_active_members;
+  // Con cortesía vigente, el límite y el nombre que valen son los del plan regalado; la plata sigue siendo del plan propio.
+  const courtesy = gym.courtesy_active === true;
+  const courtesyUntil = gym.courtesy_until ? formatDate(gym.courtesy_until) : '';
+  const limit = courtesy ? gym.effective_max_active_members : gym.max_active_members;
+  const planName = courtesy ? gym.effective_plan_name : gym.plan_name;
   const overLimit = limit !== null && gym.active_members > limit;
   const readOnlyOn = gym.over_limit_since ? formatDate(addDays(gym.over_limit_since, 7)) : '';
   const notice =
     gym.write_block === 'suspended'
       ? 'Sin escritura: el gimnasio está suspendido o su suscripción no está vigente.'
       : gym.write_block === 'over_limit'
-        ? `Solo lectura por límite desde el ${readOnlyOn}: tiene ${gym.active_members} socios activos y el plan ${gym.plan_name} permite ${limit}.`
+        ? `Solo lectura por límite desde el ${readOnlyOn}: tiene ${gym.active_members} socios activos y el plan ${planName} permite ${limit}.`
         : gym.over_limit_since && overLimit
-          ? `Pasado del límite: tiene ${gym.active_members} socios activos y el plan ${gym.plan_name} permite ${limit}. Si no baja o cambia de plan, queda en solo lectura el ${readOnlyOn}.`
+          ? `Pasado del límite: tiene ${gym.active_members} socios activos y el plan ${planName} permite ${limit}. Si no baja o cambia de plan, queda en solo lectura el ${readOnlyOn}.`
           : null;
+  const afterCourtesy =
+    courtesy && gym.max_active_members !== null && gym.active_members > gym.max_active_members
+      ? `Cuando termine la cortesía queda pasado del límite: tiene ${gym.active_members} socios activos y su plan ${gym.plan_name} permite ${gym.max_active_members}.`
+      : null;
+  const courtesyRow = courtesy
+    ? `Plan ${planName} hasta el ${courtesyUntil} (desde el ${formatDate(gym.courtesy_from ?? '')})`
+    : courtesyUntil
+      ? `Terminó el ${courtesyUntil}`
+      : '—';
   const today = gymToday();
   const discount =
     gym.discount_percent && gym.discount_until
@@ -140,6 +159,11 @@ export default async function GymDetailPage({ params }: { params: Promise<{ id: 
           <Notice tone="warning">{notice}</Notice>
         </div>
       )}
+      {afterCourtesy && (
+        <div role="status">
+          <Notice tone="warning">{afterCourtesy}</Notice>
+        </div>
+      )}
 
       {/* Solo conteos y datos del gimnasio: nunca montos ni datos personales de los socios. */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -147,14 +171,20 @@ export default async function GymDetailPage({ params }: { params: Promise<{ id: 
           tone="hero"
           label="Socios activos"
           value={gym.active_members}
-          hint={limit ? `de ${limit} que permite el plan ${gym.plan_name}` : 'Su plan no tiene límite de socios'}
+          hint={limit ? `de ${limit} que permite el plan ${planName}` : 'Su plan no tiene límite de socios'}
         >
           <MembersMeter active={gym.active_members} limit={limit} dark />
         </StatTile>
         <StatTile
           label="Precio mensual"
           value={price}
-          hint={specialPrice ? 'Precio especial para este gimnasio' : `Precio del plan ${gym.plan_name}`}
+          hint={
+            courtesy
+              ? `Sin cargo hasta el ${courtesyUntil} por la cortesía`
+              : specialPrice
+                ? 'Precio especial para este gimnasio'
+                : `Precio del plan ${gym.plan_name}`
+          }
         />
         <StatTile
           label="Check-ins en 7 días"
@@ -169,8 +199,12 @@ export default async function GymDetailPage({ params }: { params: Promise<{ id: 
           title="Suscripción a GymBrOS"
           rows={[
             ['Plan', `${gym.plan_name} (${SUBSCRIPTION_LABEL[gym.subscription_status] ?? gym.subscription_status})`],
-            ['Precio mensual', `${price}${specialPrice ? ' (precio especial)' : ''}`],
+            [
+              'Precio mensual',
+              `${price}${courtesy ? ` (sin cargo hasta el ${courtesyUntil})` : specialPrice ? ' (precio especial)' : ''}`,
+            ],
             ['Descuento', discount],
+            ['Cortesía', courtesyRow],
             ['Prueba hasta', gym.trial_ends_on ? formatDate(gym.trial_ends_on) : '—'],
             ['Período hasta', gym.current_period_end ? formatDate(gym.current_period_end) : '—'],
             ['Alta en GymBrOS', formatDateTime(gym.created_at)],
@@ -179,10 +213,7 @@ export default async function GymDetailPage({ params }: { params: Promise<{ id: 
         <InfoCard
           title="Socios"
           rows={[
-            [
-              'Activos con plan',
-              `${gym.active_members}${gym.max_active_members ? ` de ${gym.max_active_members}` : ' (sin límite)'}`,
-            ],
+            ['Activos con plan', `${gym.active_members}${limit ? ` de ${limit}` : ' (sin límite)'}`],
             ['Fichas activas', gym.member_records_active],
             ['Fichas archivadas', gym.member_records_archived],
             ['Con la app vinculada', gym.members_linked],
@@ -258,7 +289,7 @@ export default async function GymDetailPage({ params }: { params: Promise<{ id: 
       {platformRole !== 'readonly' && (
         <Panel
           title="Acciones"
-          description="Cada acción queda auditada y pide el código de tu app: son cambios sobre el servicio que le cobramos al gimnasio."
+          description="Cada acción queda auditada y pide el código de tu app: son cambios sobre el servicio que le cobramos al gimnasio. La cortesía no pide motivo."
         >
           <GymActions
             gymId={id}
@@ -268,6 +299,8 @@ export default async function GymDetailPage({ params }: { params: Promise<{ id: 
             status={gym.status}
             trialing={gym.subscription_status === 'trialing'}
             earlyAccess={gym.early_access}
+            courtesyUntil={courtesy ? gym.courtesy_until : null}
+            today={today}
           />
         </Panel>
       )}
