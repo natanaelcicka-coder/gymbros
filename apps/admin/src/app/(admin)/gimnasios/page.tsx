@@ -18,9 +18,27 @@ type Row = {
   active_members: number;
   max_active_members: number | null;
   created_at: string;
+  owner_name: string | null;
+  owner_email: string | null;
+  owner_count: number;
 };
 
 const PAGE = 50;
+
+/** Dueño de la fila: nombre y email (el más antiguo si hay varios). */
+function Owner({ row }: { row: Row }) {
+  if (!row.owner_email && !row.owner_name)
+    return <span className="text-sm text-muted-foreground">Sin dueño activo</span>;
+  return (
+    <span className="grid min-w-0 text-sm">
+      <span className="break-words font-semibold">
+        {row.owner_name?.trim() || 'Sin nombre'}
+        {row.owner_count > 1 && <span className="font-normal text-muted-foreground"> y {row.owner_count - 1} más</span>}
+      </span>
+      {row.owner_email && <span className="text-muted-foreground [overflow-wrap:anywhere]">{row.owner_email}</span>}
+    </span>
+  );
+}
 
 /** Socios activos contra el límite: lo usan la tabla (escritorio) y las tarjetas (celular). */
 function Members({ row, className, end = false }: { row: Row; className?: string; end?: boolean }) {
@@ -77,8 +95,8 @@ export default async function GymsPage({ searchParams }: { searchParams: Promise
         action="/gimnasios"
         name="q"
         defaultValue={q}
-        label="Buscar por nombre o dirección"
-        placeholder="Nombre o dirección"
+        label="Buscar por nombre o @usuario del gimnasio"
+        placeholder="Nombre o @usuario"
       />
 
       {error && <Notice tone="danger">No pudimos traer la lista. Probá de nuevo en un rato.</Notice>}
@@ -95,7 +113,7 @@ export default async function GymsPage({ searchParams }: { searchParams: Promise
               </ActionLink>
             }
           >
-            Probá con otra parte del nombre o de la dirección.
+            Probá con otra parte del nombre o del @usuario.
           </EmptyState>
         ) : page > 0 ? (
           <EmptyState
@@ -134,6 +152,7 @@ export default async function GymsPage({ searchParams }: { searchParams: Promise
                   </div>
                   <GymStatusPill status={row.status} />
                 </div>
+                <Owner row={row} />
                 <div className="flex flex-wrap items-center gap-1.5">
                   <PlanChip>{planName.get(row.plan_code) ?? row.plan_code}</PlanChip>
                   <SubscriptionPill status={row.saas_status} />
@@ -153,6 +172,7 @@ export default async function GymsPage({ searchParams }: { searchParams: Promise
             <TableHeader>
               <TableRow>
                 <TableHead>Gimnasio</TableHead>
+                <TableHead>Dueño</TableHead>
                 <TableHead>Estado</TableHead>
                 <TableHead>Plan</TableHead>
                 <TableHead className="text-right">Socios activos</TableHead>
@@ -163,6 +183,9 @@ export default async function GymsPage({ searchParams }: { searchParams: Promise
                 <TableRow key={row.gym_id}>
                   <TableCell>
                     <GymCell id={row.gym_id} name={row.name} slug={row.slug} />
+                  </TableCell>
+                  <TableCell className="max-w-64">
+                    <Owner row={row} />
                   </TableCell>
                   <TableCell>
                     <GymStatusPill status={row.status} />
