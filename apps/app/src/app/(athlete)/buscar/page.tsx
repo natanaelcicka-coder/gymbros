@@ -27,7 +27,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   const mine = new Set((await getMyGyms()).map((gym) => gym.slug));
 
   return (
-    <main className="mx-auto flex w-full max-w-md flex-col gap-6 px-5 py-8">
+    <main className="mx-auto flex w-full max-w-md flex-col gap-6 px-5 py-8 md:max-w-2xl">
       <h1 className="text-2xl font-semibold">Buscar gimnasio</h1>
       <form method="get" className="grid gap-2" role="search">
         <Label htmlFor="q">Nombre o @usuario</Label>

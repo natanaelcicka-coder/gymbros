@@ -38,9 +38,9 @@ export default async function NotificationsPage() {
   const slugOf = (gymId: string | null) => (gymId ? (slugs.get(gymId) ?? null) : null);
 
   return (
-    <main className="mx-auto flex w-full max-w-md flex-col gap-5 px-5 py-6">
+    <main className="mx-auto flex w-full max-w-md flex-col gap-5 px-5 py-6 md:max-w-2xl md:py-8">
       <div className="grid gap-1">
-        <Link className="inline-flex min-h-11 w-fit items-center text-sm underline" href="/inicio">
+        <Link className="inline-flex min-h-11 w-fit items-center text-sm underline md:hidden" href="/inicio">
           ← Inicio
         </Link>
         <div className="flex flex-wrap items-end justify-between gap-3">
