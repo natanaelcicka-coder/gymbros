@@ -15,12 +15,20 @@ export const metadata: Metadata = { title: 'Más' };
 const ROW =
   'flex min-h-14 items-center gap-3 px-4 py-2 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring';
 const LIST = 'divide-y overflow-hidden rounded-2xl border bg-card';
+const GROUP_TITLE = 'px-1 text-[11px] font-medium uppercase tracking-wider text-muted-foreground';
 
 function RowIcon({ icon: Icon }: { icon: LucideIcon }) {
+  return <Icon aria-hidden className="size-5 shrink-0 text-muted-foreground" />;
+}
+
+function Group({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
   return (
-    <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-foreground">
-      <Icon aria-hidden className="size-5" />
-    </span>
+    <section aria-labelledby={id} className="grid gap-2">
+      <h2 id={id} className={GROUP_TITLE}>
+        {title}
+      </h2>
+      <ul className={LIST}>{children}</ul>
+    </section>
   );
 }
 
@@ -62,97 +70,99 @@ export default async function MorePage({ params }: { params: Promise<{ slug: str
       ).count ?? 0)
     : 0;
 
+  // Mismos grupos que la barra lateral del escritorio, en el orden de NAV; sin grupo va en "Más herramientas".
+  const groups = new Map<string, typeof rest>();
+  for (const item of rest) {
+    const group = item.group ?? 'Más herramientas';
+    groups.set(group, [...(groups.get(group) ?? []), item]);
+  }
+  // Iniciales para el cuadrito lima; Array.from para no partir un emoji en dos.
+  const initials = gym.gym_name
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((word) => Array.from(word)[0] ?? '')
+    .join('')
+    .toUpperCase();
+
   return (
     <div className="mx-auto grid w-full max-w-xl gap-6">
-      <h1 className="sr-only">Más</h1>
+      <h1 className="text-2xl font-black tracking-tight">Más</h1>
 
-      <div className="grid gap-2 rounded-3xl bg-brand p-5 text-brand-foreground">
-        <p className="break-words text-xl font-bold">{gym.gym_name}</p>
-        <p className="flex flex-wrap items-center gap-2 text-sm">
-          <span className="opacity-80">@{gym.slug}</span>
-          <span className="rounded-full bg-brand-foreground px-2.5 py-0.5 text-xs font-bold text-brand">
-            {ROLE_LABEL[gym.role] ?? gym.role}
+      <div className="flex items-center gap-3 rounded-2xl border bg-card p-4 text-card-foreground">
+        <span
+          aria-hidden
+          className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-brand font-black text-brand-foreground"
+        >
+          {initials}
+        </span>
+        <span className="grid min-w-0 flex-1">
+          <span className="break-words font-bold">{gym.gym_name}</span>
+          <span className="text-xs text-muted-foreground">
+            {ROLE_LABEL[gym.role] ?? gym.role} · @{gym.slug}
           </span>
-        </p>
+        </span>
       </div>
 
-      {rest.length > 0 && (
-        <section aria-labelledby="mas-gimnasio" className="grid gap-2">
-          <h2 id="mas-gimnasio" className="px-1 text-sm font-semibold text-muted-foreground">
-            Gimnasio
-          </h2>
-          <ul className={LIST}>
-            {rest.map((item) => (
-              <Row
-                key={item.href}
-                href={base + item.href}
-                icon={item.icon}
-                label={item.label}
-                extra={
-                  item.href === '/solicitudes' && pending > 0 ? (
-                    <span className="shrink-0 rounded-full bg-brand px-2 py-0.5 text-xs font-bold text-brand-foreground">
-                      {pending} {pending === 1 ? 'pendiente' : 'pendientes'}
-                    </span>
-                  ) : undefined
-                }
-              />
-            ))}
-          </ul>
-        </section>
-      )}
-
       {gyms.length > 1 && (
-        <section aria-labelledby="mas-gimnasios" className="grid gap-2">
-          <h2 id="mas-gimnasios" className="px-1 text-sm font-semibold text-muted-foreground">
-            Tus gimnasios
-          </h2>
-          <ul className={LIST}>
-            {gyms.map((item) => {
-              const active = item.slug === slug;
-              return (
-                <li key={item.gym_id}>
-                  <Link href={`/panel/${item.slug}`} aria-current={active ? 'page' : undefined} className={ROW}>
-                    <RowIcon icon={Building2} />
-                    <span className="min-w-0 flex-1 break-words font-medium">{item.gym_name}</span>
-                    {active ? (
-                      <span className="inline-flex shrink-0 items-center gap-1 text-sm font-semibold">
-                        <Check aria-hidden className="size-4" />
-                        Activo
-                      </span>
-                    ) : (
-                      <ChevronRight aria-hidden className="size-5 shrink-0 text-muted-foreground" />
-                    )}
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
+        <Group id="mas-gimnasios" title="Tus gimnasios">
+          {gyms.map((item) => {
+            const active = item.slug === slug;
+            return (
+              <li key={item.gym_id}>
+                <Link href={`/panel/${item.slug}`} aria-current={active ? 'page' : undefined} className={ROW}>
+                  <RowIcon icon={Building2} />
+                  <span className="min-w-0 flex-1 break-words font-medium">{item.gym_name}</span>
+                  {active ? (
+                    <span className="inline-flex shrink-0 items-center gap-1 text-sm font-semibold">
+                      <Check aria-hidden className="size-4" />
+                      Activo
+                    </span>
+                  ) : (
+                    <ChevronRight aria-hidden className="size-5 shrink-0 text-muted-foreground" />
+                  )}
+                </Link>
+              </li>
+            );
+          })}
+        </Group>
       )}
 
-      <section aria-labelledby="mas-cuenta" className="grid gap-2">
-        <h2 id="mas-cuenta" className="px-1 text-sm font-semibold text-muted-foreground">
-          Tu cuenta
-        </h2>
-        <ul className={LIST}>
-          <Row href="/perfil" icon={UserRound} label="Mi perfil" />
-          <Row href="/avisos" icon={Bell} label="Avisos" />
-          {(workspace?.memberships.length ?? 0) > 0 && <Row href="/inicio" icon={Eye} label="Ver como socio" />}
-          <li className="px-4 py-3">
-            <ThemeSelect current={theme} />
-          </li>
-          <li>
-            <form action={signOut}>
-              <button type="submit" className={`${ROW} w-full text-left text-destructive`}>
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-destructive/10">
-                  <LogOut aria-hidden className="size-5" />
-                </span>
-                <span className="flex-1 font-medium">Cerrar sesión</span>
-              </button>
-            </form>
-          </li>
-        </ul>
-      </section>
+      {[...groups].map(([group, list], index) => (
+        <Group key={group} id={`mas-grupo-${index}`} title={group}>
+          {list.map((item) => (
+            <Row
+              key={item.href}
+              href={base + item.href}
+              icon={item.icon}
+              label={item.label}
+              extra={
+                item.href === '/solicitudes' && pending > 0 ? (
+                  <span className="shrink-0 rounded-full bg-brand px-2 py-0.5 text-xs font-bold text-brand-foreground">
+                    {pending} {pending === 1 ? 'pendiente' : 'pendientes'}
+                  </span>
+                ) : undefined
+              }
+            />
+          ))}
+        </Group>
+      ))}
+
+      <Group id="mas-cuenta" title="Tu cuenta">
+        <Row href="/perfil" icon={UserRound} label="Mi perfil" />
+        <Row href="/avisos" icon={Bell} label="Avisos" />
+        {(workspace?.memberships.length ?? 0) > 0 && <Row href="/inicio" icon={Eye} label="Ver como socio" />}
+        <li className="px-4 py-3">
+          <ThemeSelect current={theme} />
+        </li>
+        <li>
+          <form action={signOut}>
+            <button type="submit" className={`${ROW} w-full text-left text-destructive`}>
+              <LogOut aria-hidden className="size-5 shrink-0" />
+              <span className="flex-1 font-medium">Cerrar sesión</span>
+            </button>
+          </form>
+        </li>
+      </Group>
     </div>
   );
 }
