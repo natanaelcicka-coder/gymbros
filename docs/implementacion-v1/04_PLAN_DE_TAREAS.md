@@ -262,13 +262,13 @@ Resumen:
 
 ### T40 · Plan GymBrOS del gimnasio
 
-- **Hacer:** `/panel/[slug]/plan-gymbros` (solo el dueño): plan actual, socios activos contra el límite (barra, aviso desde el 90%), tabla de planes con precios (`saas_plans`), facturas SaaS y pagos registrados, y el texto "Para cambiar de plan escribinos a …" (en el piloto, el cambio lo hace el equipo desde la Admin). Banner en todo el panel cuando el gimnasio está suspendido o con la suscripción vencida.
+- **Hacer:** `/panel/[slug]/plan-gymbros` (solo el dueño): plan actual, socios activos contra el límite (barra, aviso desde el 90%), tabla de planes con precios (`saas_plans`), facturas SaaS y pagos registrados, y el texto "Para cambiar de plan escribinos a …" (en el piloto, el cambio lo hace el equipo desde la Admin). Banner en todo el panel cuando el gimnasio está suspendido o con la suscripción vencida. Con una cortesía vigente (T41): cartel al dueño todo el tiempo que dura, "sin cargo hasta el …" en lugar del precio y los límites del plan regalado (textos en `05` §2.7).
 - **Terminado cuando:** con 9 de 10 socios en Free aparece el aviso; con el gimnasio suspendido, el panel muestra el banner y los botones de alta y cobro quedan deshabilitados con explicación.
 
 ### T41–T45 · Admin, parte 2
 
-- **T41:** acciones en `/gimnasios/[id]`: cambiar plan, extender prueba, precio especial y suspender, reactivar o cerrar (cada una con motivo y reautenticación: pedir la contraseña o el código TOTP de nuevo).
-- **T42:** `/facturacion`: emitir factura SaaS, registrar pago (idempotente), anular y cargar el CAE; filtros por estado y vencimiento; exportar CSV para el contador.
+- **T41:** acciones en `/gimnasios/[id]`: cambiar plan, extender prueba, precio especial y suspender, reactivar o cerrar (cada una con motivo y reautenticación: pedir la contraseña o el código TOTP de nuevo). **Cortesía** (`admin_set_gym_courtesy`, solo superadmin): le regala a un gimnasio que ya eligió plan el plan más completo hasta una fecha (vacía = quitarla); pide el código TOTP y **no pide motivo**; mientras dura no se le cobra nada y el gimnasio no suma al ingreso mensual; al terminar vuelve solo a su plan. Avisa a los dueños al darla y 3 días antes del fin.
+- **T42:** `/facturacion`: emitir factura SaaS, registrar pago (idempotente), anular y cargar el CAE; filtros por estado y vencimiento; exportar CSV para el contador. Una factura sin monto cuyo período toca una cortesía no se emite (`GYM_IN_COURTESY`); con el monto escrito a mano (puede ser 0), sí.
 - **T43:** `/planes`: editar límites y funciones de cada plan SaaS (`admin_update_saas_plan`, `admin_set_plan_feature`). Acá el dueño de producto carga **sus** funciones por plan.
 - **T44:** `/usuarios`: búsqueda exacta por email o teléfono (el servidor calcula el HMAC) y notas de soporte cifradas.
 - **T45:** `/` (dashboard con `admin_overview`) y `/operacion` (`admin_job_runs`, `admin_delivery_stats`).

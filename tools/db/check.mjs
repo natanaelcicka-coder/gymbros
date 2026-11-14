@@ -1709,7 +1709,8 @@ const detailOldKeys = ['gym_id', 'name', 'slug', 'status', 'timezone', 'created_
 const detailNewKeys = ['city', 'currency', 'listed', 'join_from_search', 'has_logo', 'member_records_active', 'member_records_archived',
   'members_linked', 'members_new_30d', 'checkins_7d', 'checkins_30d', 'last_checkin_at', 'join_requests_pending', 'active_plans',
   'staff_by_role', 'last_activity_at',
-  'discount_percent', 'discount_until', 'over_limit_since', 'write_block', 'promos', 'early_access'];
+  'discount_percent', 'discount_until', 'over_limit_since', 'write_block', 'promos', 'early_access',
+  'courtesy_from', 'courtesy_until', 'courtesy_active', 'effective_plan_name', 'effective_max_active_members'];
 // Lista cerrada: una clave nueva (un monto o un dato de socios) hace fallar este escenario.
 ok(JSON.stringify(Object.keys(fullDetail).sort()) === JSON.stringify([...detailOldKeys, ...detailNewKeys].sort()),
   'la ficha del gimnasio trae las claves de siempre más las nuevas, y ninguna otra: ' + Object.keys(fullDetail).join(','));
@@ -1983,6 +1984,38 @@ await db.exec(`alter table public.notifications add constraint pk_tmp check (tem
 await db.query(`insert into auth.webauthn_credentials(user_id,credential_id,public_key) values ($1,'\\x03','\\x04')`, [pkOther]);
 await db.exec(`alter table public.notifications drop constraint pk_tmp`);
 ok((await db.query(`select count(*)::int n from auth.webauthn_credentials where user_id=$1`, [pkOther])).rows[0].n === 1 && (await pkCount('notification_deliveries', pkOther)) === 0, 'un aviso que falla no impide registrar la llave');
+
+// Cortesía (20261130000001): el superadmin regala el plan más completo hasta una fecha, sin motivo.
+// Va al final: saca a un gimnasio del ingreso mensual y los escenarios de arriba lo comparan contra la suma simple.
+const ctSql = `select public.admin_set_gym_courtesy($1, current_date + 30) r`;
+ok((await err(() => as(finUser, 'aal2', ctSql, [pfGym])))?.includes('FORBIDDEN'), 'finanzas no da cortesías');
+ok((await err(() => as(U.admin, 'aal1', ctSql, [pfGym])))?.includes('MFA_REQUIRED'), 'la cortesía pide el segundo factor');
+await db.query(`update public.gym_saas_subscriptions set status='trialing', trial_ends_on=current_date + 5 where gym_id=$1`, [pfGym2]);
+ok((await err(() => as(U.admin, 'aal2', ctSql, [pfGym2])))?.includes('GYM_IN_TRIAL'), 'a un gimnasio en prueba no se le da cortesía');
+const ctBefore = (await as(U.admin, 'aal2', `select public.admin_overview() o`)).rows[0].o;
+const ctGrant = (await as(U.admin, 'aal2', ctSql, [pfGym])).rows[0].r;
+ok(ctGrant.plan_name === 'Max' && !!ctGrant.courtesy_until && ctGrant.open_invoices >= 1, 'el superadmin da la cortesía y se entera de las facturas que la pisan: ' + JSON.stringify(ctGrant));
+const ctAudit = (await db.query(`select reason, actor_kind, metadata from public.audit_logs where action='admin.gym_courtesy' and gym_id=$1`, [pfGym])).rows;
+ok(ctAudit.length === 1 && ctAudit[0].reason === null && ctAudit[0].actor_kind === 'platform' && ctAudit[0].metadata.plan === 'max'
+  && ctAudit[0].metadata.base_plan === 'estandar', 'la cortesía queda auditada sin motivo');
+ok((await db.query(`select count(*)::int n from public.notifications where gym_id=$1 and template='courtesy_granted.v1'`, [pfGym])).rows[0].n === 1, 'la cortesía le avisa al dueño');
+const ctPlan = (await as(pfOwner, 'aal2', `select public.my_gym_plan($1) p`, [pfGym])).rows[0].p;
+ok(ctPlan.plan_code === 'max' && ctPlan.limits.members.max === null && ctPlan.features.multi_branch.enabled === true, 'en cortesía my_gym_plan devuelve el plan efectivo');
+const ctAccess = (await as(pfOwner, 'aal2', `select public.my_gym_access($1) a`, [pfGym])).rows[0].a;
+ok(ctAccess.plan_name === 'Max' && ctAccess.max_active_members === null && !!ctAccess.courtesy_until && ctAccess.base_max_active_members === 100,
+  'my_gym_access suma la cortesía y el plan propio');
+const ctAfter = (await as(U.admin, 'aal2', `select public.admin_overview() o`)).rows[0].o;
+const ctDrop = (await db.query(`select ($1::numeric - $2::numeric) = (select case when s.discount_percent is not null and s.discount_until >= current_date
+      then round(coalesce(s.price_override, p.monthly_price) * (100 - s.discount_percent) / 100.0, 2) else coalesce(s.price_override, p.monthly_price) end
+    from public.gym_saas_subscriptions s join public.saas_plans p on p.code = s.plan_code where s.gym_id = $3) same`, [ctBefore.mrr, ctAfter.mrr, pfGym])).rows[0].same;
+ok(ctDrop === true && ctAfter.gyms_in_courtesy === 1 && JSON.stringify(ctAfter.gyms_by_plan) === JSON.stringify(ctBefore.gyms_by_plan),
+  'en cortesía no suma al ingreso mensual, el tablero la cuenta y gimnasios por plan no cambia');
+const ctInvSql = `select public.admin_issue_saas_invoice($1, current_date + 1, current_date + 20, current_date + 10`;
+ok((await err(() => as(finUser, 'aal2', ctInvSql + `)`, [pfGym])))?.includes('GYM_IN_COURTESY'), 'una factura que toca la cortesía no se emite sin monto');
+ok(!!(await as(finUser, 'aal2', ctInvSql + `, 0) r`, [pfGym])).rows[0].r.invoice_id, 'con el monto escrito a mano sí se emite');
+ok((await as(pfOwner, 'aal2', `select public.redeem_promo_code($1,'PF-20OFF') r`, [pfGym])).rows[0].r.error === 'PROMO_ALREADY_ACTIVE', 'en cortesía no se canjean códigos');
+ok((await as(U.admin, 'aal2', `select public.admin_set_gym_courtesy($1, null) r`, [pfGym])).rows[0].r.courtesy_until === null
+  && (await as(pfOwner, 'aal2', `select public.my_gym_plan($1) p`, [pfGym])).rows[0].p.plan_code === 'estandar', 'al quitarla vuelve en el acto a su plan');
 
 console.log(`\n${pass} OK, ${fail} fallas`);
 process.exit(fail ? 1 : 0);

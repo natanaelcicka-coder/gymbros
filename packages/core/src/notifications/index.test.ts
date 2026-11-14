@@ -107,6 +107,48 @@ describe('plantillas de avisos', () => {
     expect(msg.text + msg.html).not.toContain('Ana');
   });
 
+  it('courtesy_granted.v1: plan, fecha y plan propio, sin montos', () => {
+    const msg = renderEmail('courtesy_granted.v1', {
+      gym_name: 'Gimnasio Norte',
+      slug: 'gimnasio-norte',
+      plan_name: 'Max',
+      base_plan_name: 'Estándar',
+      courtesy_until: '2027-01-31',
+    });
+    expect(msg.subject).toBe('Tenés una cortesía de GymBrOS');
+    expect(msg.text).toBe(
+      'Gimnasio Norte tiene el plan Max sin cargo hasta el 31/01/2027.\nDespués sigue en su plan Estándar. No tenés que hacer nada.',
+    );
+    expect(msg.html).toContain('Ver mi plan');
+    expect(msg.html).toContain('/panel/gimnasio-norte/plan-gymbros');
+    expect(msg.subject + msg.text).not.toContain('$');
+  });
+
+  it('courtesy_ending.v1: la línea de exceso sale solo si vino el dato', () => {
+    const payload = {
+      gym_name: 'Gimnasio Norte',
+      slug: 'gimnasio-norte',
+      plan_name: 'Max',
+      base_plan_name: 'Estándar',
+      courtesy_until: '2027-01-31',
+    };
+    const msg = renderEmail('courtesy_ending.v1', payload);
+    expect(msg.subject).toBe('Tu cortesía de GymBrOS termina en 3 días');
+    expect(msg.text).toBe(
+      'La cortesía del plan Max en Gimnasio Norte termina el 31/01/2027. Después sigue en su plan Estándar.',
+    );
+    expect(msg.html).toContain('Tu cortesía termina pronto');
+    expect(msg.html).toContain('Elegí tu plan');
+    expect(msg.html).toContain('/panel/gimnasio-norte/plan-gymbros');
+
+    const over = renderEmail('courtesy_ending.v1', { ...payload, active_members: 130, max_active_members: 100 });
+    expect(over.text).toBe(
+      `${msg.text}\nHoy tiene 130 socios activos y ese plan permite 100: elegí un plan más grande para no quedar en solo lectura.`,
+    );
+    expect(over.subject).toBe(msg.subject);
+    expect(over.subject + over.text).not.toContain('$');
+  });
+
   it('falla con una plantilla desconocida', () => {
     expect(() => renderEmail('no_existe.v9', {})).toThrow();
   });
