@@ -152,6 +152,8 @@ export default async function GymDetailPage({ params }: { params: Promise<{ id: 
   const { id } = await params;
   const { supabase, platformRole } = await requirePlatformStaff();
   const canBill = platformRole === 'superadmin' || platformRole === 'finance';
+  // Solo lectura no tiene acciones ni emergencia: sin costado, la ficha usa todo el ancho.
+  const hasSide = platformRole !== 'readonly';
   const [{ data, error }, planRows, growthResult] = await Promise.all([
     supabase.rpc('admin_gym_detail', { p_gym_id: id }),
     supabase.from('saas_plans').select('code, name').order('sort_order'),
@@ -280,7 +282,7 @@ export default async function GymDetailPage({ params }: { params: Promise<{ id: 
       </div>
 
       {/* El costado recién desde 2xl: antes, la columna principal queda tan angosta que los gráficos no se leen. */}
-      <div className="grid items-start gap-6 2xl:grid-cols-[minmax(0,1fr)_24rem]">
+      <div className={cn('grid items-start gap-6', hasSide && '2xl:grid-cols-[minmax(0,1fr)_24rem]')}>
         <div className="grid min-w-0 gap-6">
           <Panel
             title="Uso en las últimas 12 semanas"
@@ -465,9 +467,9 @@ export default async function GymDetailPage({ params }: { params: Promise<{ id: 
         </div>
 
         {/* Costado en pantallas anchas: lo que se hace sobre el gimnasio, separado de lo que se mira. */}
-        <aside aria-label="Acciones sobre el gimnasio" className="grid min-w-0 gap-6">
-          {/* Solo lectura no puede ninguna acción; los demás roles ven las suyas (GymActions). */}
-          {platformRole !== 'readonly' && (
+        {hasSide && (
+          <aside aria-label="Acciones sobre el gimnasio" className="grid min-w-0 gap-6">
+            {/* Cada rol ve solo sus acciones (GymActions). */}
             <Panel
               title="Acciones"
               description="Cada una queda auditada y pide el código de tu app. La cortesía no pide motivo."
@@ -484,32 +486,32 @@ export default async function GymDetailPage({ params }: { params: Promise<{ id: 
                 today={today}
               />
             </Panel>
-          )}
 
-          {platformRole === 'superadmin' && (
-            <Panel
-              className={`border-destructive/50 bg-destructive/5 ${bareForm}`}
-              title={
-                <span className="flex items-center gap-2">
-                  <ShieldIcon className="size-4 text-destructive" />
-                  Acceso de emergencia
-                </span>
-              }
-              description={
-                <>
-                  Abre datos de contacto por tiempo limitado (máximo 60 minutos). Queda auditado y el gimnasio recibe un
-                  aviso. Los accesos vigentes están en{' '}
-                  <Link className="font-semibold text-foreground underline underline-offset-4" href="/emergencia">
-                    Emergencia
-                  </Link>
-                  .
-                </>
-              }
-            >
-              <OpenGrant gymId={id} />
-            </Panel>
-          )}
-        </aside>
+            {platformRole === 'superadmin' && (
+              <Panel
+                className={`border-destructive/50 bg-destructive/5 ${bareForm}`}
+                title={
+                  <span className="flex items-center gap-2">
+                    <ShieldIcon className="size-4 text-destructive" />
+                    Acceso de emergencia
+                  </span>
+                }
+                description={
+                  <>
+                    Abre datos de contacto por tiempo limitado (máximo 60 minutos). Queda auditado y el gimnasio recibe
+                    un aviso. Los accesos vigentes están en{' '}
+                    <Link className="font-semibold text-foreground underline underline-offset-4" href="/emergencia">
+                      Emergencia
+                    </Link>
+                    .
+                  </>
+                }
+              >
+                <OpenGrant gymId={id} />
+              </Panel>
+            )}
+          </aside>
+        )}
       </div>
     </div>
   );

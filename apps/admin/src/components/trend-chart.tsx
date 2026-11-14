@@ -28,7 +28,8 @@ export function TrendChart({
   points,
   kind = 'bar',
   caption,
-  formatTick = (n) => n.toLocaleString('es-AR'),
+  // Conteos: la marca del medio puede caer en 0,5 o 2,5; medio gimnasio no existe, se deja en blanco.
+  formatTick = (n) => (Number.isInteger(n) ? n.toLocaleString('es-AR') : ''),
   empty,
 }: {
   points: TrendPoint[];
@@ -40,7 +41,8 @@ export function TrendChart({
   empty: React.ReactNode;
 }) {
   const values = points.map((p) => p.value).filter((v): v is number => v !== null);
-  if (values.every((v) => v === 0)) {
+  // En la línea, null es "sin dato" y un 0 es un dato (gimnasio sin socios). En las barras, todo en cero es "todavía nada".
+  if (kind === 'area' ? values.length === 0 : values.every((v) => v === 0)) {
     return (
       <p className="grid min-h-40 place-items-center rounded-2xl bg-muted px-4 text-center text-sm text-muted-foreground">
         {empty}
@@ -64,15 +66,16 @@ export function TrendChart({
   return (
     <div className="@container grid gap-3">
       <div aria-hidden className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-2">
-        {/* Eje: tres marcas, recesivas. */}
-        <div className="relative h-40 text-right text-[10px] leading-none text-muted-foreground tabular-nums">
+        {/* Eje: tres marcas, recesivas. En el flujo (no absolutas) para que la columna tome el ancho de la más larga. */}
+        <div className="flex h-40 flex-col justify-between text-right text-[10px] leading-none text-muted-foreground tabular-nums">
           {[1, 0.5, 0].map((f) => (
             <span
               key={f}
-              className="block -translate-y-1/2 whitespace-nowrap"
-              style={{ position: 'absolute', right: 0, top: `${(1 - f) * 100}%` }}
+              // La de arriba y la de abajo se corren media línea para quedar centradas en su guía.
+              className={cn('whitespace-nowrap', f === 1 && '-translate-y-1/2', f === 0 && 'translate-y-1/2')}
             >
-              {formatTick(top * f)}
+              {/* Espacio duro: una marca en blanco igual ocupa su renglón. */}
+              {formatTick(top * f) || ' '}
             </span>
           ))}
         </div>
