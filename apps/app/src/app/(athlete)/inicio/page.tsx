@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { ChevronRight, IdCard, LayoutDashboard, Receipt, Search, Wallet } from 'lucide-react';
+import { ChevronRight, Gift, IdCard, LayoutDashboard, Receipt, Search, Wallet } from 'lucide-react';
 import { formatDate, formatMoney } from '@gymbros/core';
 import { AccessBadge } from '@/components/access-badge';
 import { GymBar } from '@/components/gym-bar';
@@ -57,6 +57,7 @@ export default async function InicioPage() {
   // El nombre sale del carnet, que ya se pide para el estado: sin consulta extra.
   const firstName = card?.display_name.trim().split(/\s+/)[0];
   const panelGym = staff.length === 1 ? staff[0] : undefined;
+  const freePass = card?.free_pass ?? null;
 
   return (
     <>
@@ -123,6 +124,18 @@ export default async function InicioPage() {
             </dl>
           )}
           {pending > 1 && <p className="text-sm">Tenés {pending} cuotas pendientes.</p>}
+          {card && freePass && (
+            <p className="flex items-start gap-2 rounded-2xl bg-background p-3 text-sm text-foreground">
+              <Gift aria-hidden className="mt-0.5 size-4 shrink-0" />
+              <span>
+                <span className="font-semibold">
+                  Tenés un pase libre{freePass.months > 0 && ` de ${freePass.months} ${freePass.months === 1 ? 'mes' : 'meses'}`}
+                  {freePass.from > card.today && ` desde el ${formatDate(freePass.from)}`}.
+                </span>{' '}
+                Volvés a pagar desde el {formatDate(freePass.until)}.
+              </span>
+            </p>
+          )}
 
           <Link
             href="/carnet"

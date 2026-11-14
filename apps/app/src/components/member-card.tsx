@@ -15,6 +15,8 @@ export type MemberCardData = {
   plan_name: string | null;
   next_due_date: string | null;
   gymbros_mark: boolean; // true sin custom_branding (Free)
+  // Vigente o programado; until es el primer día que se vuelve a cobrar.
+  free_pass?: { from: string; until: string; months: number } | null;
 };
 
 /**

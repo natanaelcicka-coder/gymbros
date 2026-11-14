@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { CirclePause, Gift } from 'lucide-react';
 import { formatDate, formatDateTime, formatMoney, gymToday, invoiceStatusLabel, memberTenure } from '@gymbros/core';
 import {
   Button,
@@ -54,6 +55,8 @@ type Member = {
     cancel_effective_date?: string | null;
     paused_from?: string | null;
     paused_until?: string | null;
+    free_from?: string | null;
+    free_until?: string | null;
   }[];
   invoices?: {
     invoice_id: string;
@@ -70,6 +73,9 @@ type Member = {
 // La pausa rige hasta el día anterior a paused_until; una programada a futuro también se puede quitar.
 const isPaused = (ms: { paused_from?: string | null; paused_until?: string | null }, today: string) =>
   !!ms.paused_from && !!ms.paused_until && ms.paused_until > today;
+
+// Vigente o programado: free_until es el primer día que se vuelve a cobrar.
+const hasFreePass = (ms: { free_until?: string | null }, today: string) => !!ms.free_until && ms.free_until > today;
 
 const METHOD: Record<string, string> = {
   cash: 'Efectivo',
@@ -275,21 +281,33 @@ export default async function MemberPage({ params }: { params: Promise<{ slug: s
           <CardHeader>
             <CardTitle>Planes</CardTitle>
           </CardHeader>
-          <CardContent className="grid gap-2 text-sm">
+          <CardContent className="grid gap-6 text-sm">
             {member.memberships.map((ms) => (
-              <div key={ms.membership_id} className="grid gap-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-medium">{ms.plan_name}</span>
-                  <span className="text-muted-foreground">
-                    {ms.status === 'active' ? 'activo' : 'dado de baja'} · desde {formatDate(ms.start_date)}
+              <div key={ms.membership_id} className="grid gap-3">
+                <div className="grid gap-1.5">
+                  <p className="text-base font-semibold">{ms.plan_name}</p>
+                  <p className="text-muted-foreground">
+                    {ms.status === 'active' ? 'Activo' : 'Dado de baja'} · desde {formatDate(ms.start_date)}
                     {ms.status === 'active' &&
                       ms.cancel_effective_date &&
                       ` · hasta ${formatDate(ms.cancel_effective_date)}`}
-                  </span>
-                  {ms.status === 'active' && isPaused(ms, today) && (
-                    <span className="font-medium">
-                      Pausado del {formatDate(ms.paused_from!)} al {formatDate(ms.paused_until!)}
-                    </span>
+                  </p>
+                  {ms.status === 'active' && (isPaused(ms, today) || hasFreePass(ms, today)) && (
+                    <div className="flex flex-wrap gap-2">
+                      {/* Nunca solo color: ícono + texto (AGENTS.md §3). */}
+                      {isPaused(ms, today) && (
+                        <span className="inline-flex items-center gap-1.5 rounded-full bg-accent px-2.5 py-1 text-xs font-semibold text-accent-foreground">
+                          <CirclePause aria-hidden className="size-3.5" />
+                          Pausado del {formatDate(ms.paused_from!)} al {formatDate(ms.paused_until!)}
+                        </span>
+                      )}
+                      {hasFreePass(ms, today) && (
+                        <span className="inline-flex items-center gap-1.5 rounded-full bg-brand px-2.5 py-1 text-xs font-semibold text-brand-foreground">
+                          <Gift aria-hidden className="size-3.5" />
+                          Pase libre del {formatDate(ms.free_from!)} al {formatDate(ms.free_until!)}
+                        </span>
+                      )}
+                    </div>
                   )}
                 </div>
                 {/* Con la baja ya programada (o pasándose de plan) no se pausa ni se mueve la fecha: la base
@@ -301,6 +319,7 @@ export default async function MemberPage({ params }: { params: Promise<{ slug: s
                     memberId={member.gym_member_id}
                     membershipId={ms.membership_id}
                     paused={isPaused(ms, today)}
+                    freePass={hasFreePass(ms, today)}
                     today={today}
                   />
                 )}

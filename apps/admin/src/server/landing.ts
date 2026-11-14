@@ -54,7 +54,17 @@ export async function publishLanding(supabase: Supabase, content: LandingContent
     ...p,
     comingSoon: (content.pricing.comingSoon[p.code] ?? []).filter((item) => !p.includes.includes(item)),
   }));
-  const full = landingSchema.parse({ ...content, pricing: { ...content.pricing, plans } });
+  const parsed = landingSchema.safeParse({ ...content, pricing: { ...content.pricing, plans } });
+  if (!parsed.success) {
+    // El contenido ya llega validado: lo único nuevo son los planes armados desde la base.
+    const path = parsed.error.issues[0]?.path ?? [];
+    throw new Error(
+      path.length === 4 && path[1] === 'plans' && path[3] === 'includes'
+        ? 'Un plan tiene demasiados renglones para la landing.'
+        : 'No pudimos armar la landing con los planes actuales. Revisá los planes y probá de nuevo.',
+    );
+  }
+  const full = parsed.data;
   const { error } = await supabase.storage.from(BUCKET).upload('content.json', JSON.stringify(full), {
     contentType: 'application/json',
     cacheControl: '60',

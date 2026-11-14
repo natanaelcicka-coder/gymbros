@@ -1027,6 +1027,8 @@ export type Database = {
         created_by: string | null;
         created_at: string;
         updated_at: string;
+        free_from: string | null;
+        free_until: string | null;
         };
         Insert: {
         id?: string;
@@ -1046,6 +1048,8 @@ export type Database = {
         created_by?: string | null;
         created_at?: string;
         updated_at?: string;
+        free_from?: string | null;
+        free_until?: string | null;
         };
         Update: {
         id?: string;
@@ -1065,6 +1069,8 @@ export type Database = {
         created_by?: string | null;
         created_at?: string;
         updated_at?: string;
+        free_from?: string | null;
+        free_until?: string | null;
         };
         Relationships: [];
       };
@@ -2452,6 +2458,13 @@ export type Database = {
         };
         Returns: Json;
       };
+      end_free_pass: {
+        Args: {
+          p_gym_id: string;
+          p_membership_id: string;
+        };
+        Returns: Json;
+      };
       export_members: {
         Args: {
           p_gym_id: string;
@@ -2491,6 +2504,15 @@ export type Database = {
           p_gym_id: string;
         };
         Returns: Json;
+      };
+      grant_free_pass: {
+        Args: {
+          p_gym_id: string;
+          p_membership_id: string;
+          p_from: string;
+          p_months: number;
+        };
+        Returns: string;
       };
       gym_member_avatars: {
         Args: {

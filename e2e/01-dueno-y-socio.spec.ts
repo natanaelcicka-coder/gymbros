@@ -97,7 +97,7 @@ test('dueño de punta a punta y socio con check-in por QR', async ({ browser }: 
 
   // Membresía (emite la cuota) y cobro con el monto sugerido.
   await tablet.getByRole('button', { name: 'Asignar plan' }).click();
-  await expect(tablet.getByText(/activo · desde/)).toBeVisible();
+  await expect(tablet.getByText(/activo · desde/i)).toBeVisible();
   await expect(tablet.getByRole('cell', { name: 'abierta' })).toBeVisible();
   await tablet.goto(`${APP}/panel/${slug}/cobros/registrar?socio=${memberId}`);
   await expect(tablet.getByText(/Deuda total: \$\s?30\.000/)).toBeVisible();
@@ -194,7 +194,7 @@ test('el dueño pausa y reanuda el plan y anula un pago desde la ficha', async (
   await signInApp(page, owner, `/panel/${owner.slug}`);
   await page.goto(memberUrl);
   await page.getByRole('button', { name: 'Asignar plan' }).click();
-  await expect(page.getByText(/activo · desde/)).toBeVisible();
+  await expect(page.getByText(/activo · desde/i)).toBeVisible();
   await page.goto(`${APP}/panel/${owner.slug}/cobros/registrar?socio=${member.gym_member_id}`);
   await page.getByRole('button', { name: 'Confirmar cobro' }).click();
   await expect(page.getByText(/Comprobante interno de Lucas Pereyra/)).toBeVisible();
@@ -202,17 +202,20 @@ test('el dueño pausa y reanuda el plan y anula un pago desde la ficha', async (
   await expect(page.getByRole('cell', { name: 'pagada' })).toBeVisible();
 
   // Con la cuota del período ya paga, pausar desde hoy se frena: el socio pagaría un mes que no usa.
+  // Las acciones del plan están plegadas: se abre la fila y se completa dentro de ella.
+  const pause = page.locator('details', { hasText: 'Pausar el plan' });
+  await pause.locator('summary').click();
   const until = new Date(Date.now() + 10 * 864e5).toISOString().slice(0, 10);
-  await page.getByLabel('Hasta', { exact: true }).fill(until);
-  await page.getByRole('button', { name: 'Pausar', exact: true }).click();
+  await pause.getByLabel('Hasta', { exact: true }).fill(until);
+  await pause.getByRole('button', { name: 'Pausar', exact: true }).click();
   await expect(page.getByText('La cuota tiene pagos. Anulá los pagos primero.')).toBeVisible();
   // Una pausa que empieza mañana no toca esa cuota: queda programada y se quita con "Reanudar".
-  await page.getByLabel('Pausar desde').fill(new Date(Date.now() + 864e5).toISOString().slice(0, 10));
-  await page.getByLabel('Hasta', { exact: true }).fill(until);
-  await page.getByRole('button', { name: 'Pausar', exact: true }).click();
+  await pause.getByLabel('Desde', { exact: true }).fill(new Date(Date.now() + 864e5).toISOString().slice(0, 10));
+  await pause.getByLabel('Hasta', { exact: true }).fill(until);
+  await pause.getByRole('button', { name: 'Pausar', exact: true }).click();
   await expect(page.getByText(/Pausado del \d{2}\/\d{2}\/\d{4} al \d{2}\/\d{2}\/\d{4}/)).toBeVisible();
-  await page.getByRole('button', { name: /Reanudar/ }).click();
-  await expect(page.getByRole('button', { name: 'Pausar', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Reanudar' }).click();
+  await expect(page.getByText('Pausar el plan')).toBeVisible();
   await expect(page.getByText(/Pausado del/)).toHaveCount(0);
 
   // Anular el pago: pide confirmación y motivo; la cuota vuelve a quedar abierta.

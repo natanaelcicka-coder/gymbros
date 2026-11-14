@@ -46,7 +46,7 @@ export async function saveLandingAction(_prev: LandingState, formData: FormData)
     return { error: e instanceof Error ? e.message : 'No pudimos publicar.' };
   }
   revalidatePath('/landing');
-  return { ok: 'Publicado. La landing se actualiza en menos de un minuto.' };
+  return { ok: 'Publicado. La landing lo muestra en hasta un minuto.' };
 }
 
 // 4 MB: Vercel corta los pedidos de más de 4,5 MB antes de que llegue la acción.

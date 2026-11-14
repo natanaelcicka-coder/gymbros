@@ -23,7 +23,7 @@ export default async function LandingPage() {
         title="Landing"
         description={
           <>
-            Textos y fotos de la página pública. Al publicar, se ve en menos de un minuto. Los precios salen de{' '}
+            Textos y fotos de la página pública. Al publicar, se ve en hasta un minuto. Los precios salen de{' '}
             <Link
               className="font-semibold text-foreground underline underline-offset-2 hover:text-highlight"
               href="/planes"
