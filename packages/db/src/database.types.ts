@@ -2108,6 +2108,12 @@ export type Database = {
         };
         Returns: Json;
       };
+      admin_gym_staff: {
+        Args: {
+          p_gym_id: string;
+        };
+        Returns: Json;
+      };
       admin_issue_saas_invoice: {
         Args: {
           p_gym_id: string;

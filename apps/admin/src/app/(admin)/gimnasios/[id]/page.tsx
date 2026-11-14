@@ -11,6 +11,7 @@ import {
   PauseIcon,
   ReceiptIcon,
   ShieldIcon,
+  UserIcon,
   UsersIcon,
 } from '@/components/status-icons';
 import { TrendChart } from '@/components/trend-chart';
@@ -129,6 +130,76 @@ function QuickFact({ icon, label, value }: { icon: React.ReactNode; label: strin
   );
 }
 
+type StaffPerson = {
+  user_id: string;
+  role: 'owner' | 'reception' | 'trainer';
+  display_name: string | null;
+  email: string | null;
+  email_confirmed: boolean;
+  joined_at: string;
+  last_sign_in_at: string | null;
+  has_mfa: boolean;
+  phone_hint: string | null;
+  phone_verified: boolean;
+};
+
+const ROLE: Record<StaffPerson['role'], { label: string; tone: Tone }> = {
+  owner: { label: 'Dueño', tone: 'success' },
+  reception: { label: 'Recepción', tone: 'neutral' },
+  trainer: { label: 'Entrenador', tone: 'neutral' },
+};
+
+/** Una persona del equipo: quién es y cómo contactarla. Solo datos de su cuenta, nunca de los socios. */
+function PersonCard({ person }: { person: StaffPerson }) {
+  const name = person.display_name?.trim() || 'Sin nombre';
+  const role = ROLE[person.role];
+  return (
+    <li className="grid gap-3 rounded-2xl border p-4">
+      <div className="flex min-w-0 items-start gap-3">
+        <span
+          aria-hidden
+          className={cn(
+            'grid size-11 shrink-0 place-items-center rounded-full text-sm font-black',
+            person.role === 'owner' ? 'bg-brand text-brand-foreground' : 'bg-muted',
+          )}
+        >
+          {initials(name) || '?'}
+        </span>
+        <div className="grid min-w-0 flex-1 gap-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="break-words font-bold">{name}</p>
+            <StatusPill tone={role.tone}>{role.label}</StatusPill>
+          </div>
+          {person.email ? (
+            <a
+              href={`mailto:${person.email}`}
+              className="w-fit text-sm font-semibold underline-offset-4 [overflow-wrap:anywhere] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {person.email}
+            </a>
+          ) : (
+            <p className="text-sm text-muted-foreground">Sin email</p>
+          )}
+        </div>
+      </div>
+      <Facts
+        rows={[
+          ['Email confirmado', person.email_confirmed ? 'Sí' : 'No'],
+          [
+            'Teléfono',
+            person.phone_hint
+              ? `•••• ${person.phone_hint} · ${person.phone_verified ? 'verificado' : 'sin verificar'}`
+              : 'Sin cargar',
+          ],
+          ['Segundo factor', person.has_mfa ? 'Activo' : 'Sin activar'],
+          ['Último ingreso', when(person.last_sign_in_at)],
+          ['En el equipo desde', formatDate(gymToday(new Date(person.joined_at)))],
+        ]}
+      />
+    </li>
+  );
+}
+
 const INVOICE_STATUS: Record<string, { label: string; tone: Tone }> = {
   open: { label: 'Abierta', tone: 'neutral' },
   partial: { label: 'Parcial', tone: 'warning' },
@@ -154,13 +225,23 @@ export default async function GymDetailPage({ params }: { params: Promise<{ id: 
   const canBill = platformRole === 'superadmin' || platformRole === 'finance';
   // Solo lectura no tiene acciones ni emergencia: sin costado, la ficha usa todo el ancho.
   const hasSide = platformRole !== 'readonly';
-  const [{ data, error }, planRows, growthResult] = await Promise.all([
+  const [{ data, error }, planRows, growthResult, staffResult] = await Promise.all([
     supabase.rpc('admin_gym_detail', { p_gym_id: id }),
     supabase.from('saas_plans').select('code, name').order('sort_order'),
     supabase.rpc('admin_growth', { p_gym_id: id }),
+    supabase.rpc('admin_gym_staff', { p_gym_id: id }),
   ]);
   if (error || !data) notFound();
   const gym = data as unknown as Detail;
+  // Si el equipo no se puede traer, la ficha igual se muestra y lo avisa.
+  const staff = staffResult.error ? null : ((staffResult.data as unknown as StaffPerson[] | null) ?? []);
+  const owners = (staff ?? []).filter((person) => person.role === 'owner');
+  const ownerFact =
+    staff === null
+      ? 'No se pudo cargar'
+      : owners.length === 0
+        ? 'Sin dueño activo'
+        : owners.map((o) => o.display_name?.trim() || o.email || 'Sin nombre').join(', ');
   const plans = (planRows.data ?? []) as { code: string; name: string }[];
   // Si las métricas fallan, la ficha igual se muestra: el gráfico avisa.
   const growth = growthResult.error ? null : (growthResult.data as unknown as Growth | null);
@@ -234,7 +315,8 @@ export default async function GymDetailPage({ params }: { params: Promise<{ id: 
             </div>
           </div>
         </div>
-        <div className="grid gap-4 border-t border-dashed pt-4 sm:grid-cols-3">
+        <div className="grid gap-4 border-t border-dashed pt-4 sm:grid-cols-2 xl:grid-cols-4">
+          <QuickFact icon={<UserIcon />} label={owners.length > 1 ? 'Dueños' : 'Dueño'} value={ownerFact} />
           <QuickFact icon={<ClockIcon />} label="Alta en GymBrOS" value={formatDateTime(gym.created_at)} />
           <QuickFact icon={<ActivityIcon />} label="Último check-in" value={when(gym.last_checkin_at)} />
           <QuickFact icon={<UsersIcon />} label="Última acción del equipo" value={when(gym.last_activity_at)} />
@@ -284,6 +366,23 @@ export default async function GymDetailPage({ params }: { params: Promise<{ id: 
       {/* El costado recién desde 2xl: antes, la columna principal queda tan angosta que los gráficos no se leen. */}
       <div className={cn('grid items-start gap-6', hasSide && '2xl:grid-cols-[minmax(0,1fr)_24rem]')}>
         <div className="grid min-w-0 gap-6">
+          <Panel
+            title="Dueños y equipo"
+            description="Quiénes manejan el gimnasio y cómo contactarlos. Cada vez que se abre esta ficha queda registrado."
+          >
+            {staff === null ? (
+              <Notice tone="danger">No pudimos traer el equipo. Probá de nuevo en un rato.</Notice>
+            ) : staff.length === 0 ? (
+              <p className="text-sm text-muted-foreground">Este gimnasio no tiene a nadie activo en el equipo.</p>
+            ) : (
+              <ul aria-label="Personas del equipo" className="grid gap-3 lg:grid-cols-2">
+                {staff.map((person) => (
+                  <PersonCard key={person.user_id} person={person} />
+                ))}
+              </ul>
+            )}
+          </Panel>
+
           <Panel
             title="Uso en las últimas 12 semanas"
             description="Una foto por semana. La semana en curso va más clara."
