@@ -39,10 +39,10 @@ const TABLES: Record<string, unknown[]> = {
   ],
 };
 
-function fakeSupabase() {
+function fakeSupabase(tables = TABLES) {
   // Cada consulta es "thenable" y también acepta .order(): así sirve con y sin orden.
   const query = (table: string) => {
-    const result = { data: TABLES[table] ?? [], error: null };
+    const result = { data: tables[table] ?? [], error: null };
     return { order: async () => result, then: (resolve: (r: typeof result) => unknown) => resolve(result) };
   };
   const bucket = {
@@ -92,5 +92,29 @@ describe('publishLanding', () => {
     expect(max!.includes).toContain('Sedes adicionales');
     // Ya está en includes: sale sola de "Próximamente".
     expect(max!.comingSoon).toEqual(['Alertas de caja']);
+  });
+
+  it('si un plan no entra en la landing, avisa en español y no publica', async () => {
+    // 5 de base + equipo + 25 funciones = 31 renglones: uno más que el tope del esquema.
+    const many = Array.from({ length: 25 }, (_, i) => ({ code: `extra_${i}`, label: `Función ${i}` }));
+    const { supabase, bucket } = fakeSupabase({
+      ...TABLES,
+      saas_features: many,
+      saas_plan_features: many.map((f) => ({ plan_code: 'plus', feature: f.code, enabled: true })),
+    });
+
+    await expect(publishLanding(supabase as never, LANDING_DEFAULT)).rejects.toThrow(
+      'Un plan tiene demasiados renglones para la landing.',
+    );
+    expect(bucket.upload).not.toHaveBeenCalled();
+
+    // Otro dato de un plan que no valida (un nombre larguísimo): mensaje claro, nunca el de Zod.
+    const longName = fakeSupabase({
+      ...TABLES,
+      saas_plans: [{ ...(TABLES.saas_plans![0] as object), name: 'x'.repeat(41) }],
+    });
+    await expect(publishLanding(longName.supabase as never, LANDING_DEFAULT)).rejects.toThrow(
+      /^No pudimos armar la landing con los planes actuales\./,
+    );
   });
 });

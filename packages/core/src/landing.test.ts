@@ -115,6 +115,62 @@ describe('landing', () => {
     expect(landingPlan(out, PLANS[2]!).includes).toContain('Alertas de caja');
   });
 
+  const withFeature = (p: (typeof PLANS)[number], code: string, enabled: boolean) => ({
+    ...p,
+    features: p.features.map((f) => (f.code === code ? { ...f, enabled } : f)),
+  });
+
+  it('si Plus pierde algo que Estándar tiene, la tarjeta de Plus lista todo y no dice Todo lo de Estándar', () => {
+    const plus = landingPlan(withFeature(PLANS[2]!, 'medical_clearance', false), PLANS[1]!);
+    expect(plus.includes).toEqual([
+      ...BASE_INCLUDES,
+      'Hasta 15 usuarios del equipo',
+      '30 exportaciones CSV por día',
+      'Importar socios desde una planilla',
+      'Aumentos de precios programados',
+      'Carnet sin la marca GymBrOS',
+    ]);
+    // Perder las exportaciones también cuenta: su renglón es el del límite, no el de la función.
+    const noCsv = landingPlan(withFeature(PLANS[2]!, 'csv_export', false), PLANS[1]!).includes;
+    expect(noCsv).not.toContain('Todo lo de Estándar');
+    expect(noCsv.join()).not.toContain('exportaciones');
+    expect(noCsv).toContain('Apto físico');
+  });
+
+  it('si no pierde nada, queda igual que antes', () => {
+    expect(built[2]!.includes).toEqual([
+      'Todo lo de Estándar',
+      'Hasta 15 usuarios del equipo',
+      '30 exportaciones CSV por día',
+    ]);
+    // Que el anterior tenga menos no cambia nada: el plan sigue teniendo todo lo de él.
+    const lessBefore = withFeature(PLANS[1]!, 'medical_clearance', false);
+    expect(landingPlan(PLANS[2]!, lessBefore).includes).toEqual([
+      'Todo lo de Estándar',
+      'Hasta 15 usuarios del equipo',
+      '30 exportaciones CSV por día',
+      'Apto físico',
+    ]);
+  });
+
+  it('agregar una función a un plan aparece en su tarjeta', () => {
+    const plus = landingPlan(withFeature(PLANS[2]!, 'cash_alerts', true), PLANS[1]!);
+    expect(plus.includes[0]).toBe('Todo lo de Estándar');
+    expect(plus.includes).toContain('Alertas de caja');
+    expect(landingPlan(withFeature(PLANS[0]!, 'member_import', true), null).includes).toContain(
+      'Importar socios desde una planilla',
+    );
+  });
+
+  it('la lista completa del plan más grande entra en el esquema', () => {
+    // Max sin una función de Plus lista todo: lo base, los dos límites y el resto del catálogo.
+    const max = landingPlan(withFeature(PLANS[3]!, 'member_import', false), PLANS[2]!);
+    expect(max.includes).toHaveLength(BASE_INCLUDES.length + 2 + CATALOG.length - 2);
+    const content = structuredClone(LANDING_DEFAULT);
+    content.pricing.plans = [max];
+    expect(landingSchema.safeParse(content).success).toBe(true);
+  });
+
   it('pricingMatches: iguales sí; con otro precio o límite, no', () => {
     expect(pricingMatches(built, built)).toBe(true);
     expect(pricingMatches(built, built.slice(1))).toBe(false);
