@@ -21,6 +21,8 @@ const BATCH_SIZE = 50; // svc_claim_deliveries acepta hasta 200
 // 5 envíos por tanda de al menos 1 s: ≤5/s, la mitad del límite de Resend (10/s por equipo).
 const CHUNK_SIZE = 5;
 const SEND_ENV = ['RESEND_API_KEY', 'EMAIL_FROM', 'VAPID_PRIVATE_KEY', 'NEXT_PUBLIC_VAPID_PUBLIC_KEY', 'VAPID_SUBJECT'];
+// Avisos de seguridad: el email sale aunque la persona haya apagado los emails (quien roba la cuenta también puede apagarlos).
+const SECURITY_TEMPLATES = new Set(['passkey_added.v1']);
 // El worker corre cada minuto: un aviso a Sentry por hora y por instancia alcanza y no se come la cuota.
 let misconfigReportedAt = 0;
 
@@ -81,7 +83,7 @@ async function deliverEmail(db: Db, d: Delivery): Promise<Result> {
     console.warn('deliveries: email skipped (sin RESEND_API_KEY o EMAIL_FROM)', d.id);
     return { status: 'skipped' };
   }
-  if (!(await wantsChannel(db, d.user_id, 'email'))) return { status: 'skipped' };
+  if (!SECURITY_TEMPLATES.has(d.template) && !(await wantsChannel(db, d.user_id, 'email'))) return { status: 'skipped' };
   const to = await recipientEmail(db, d);
   if (!to) return { status: 'skipped' };
   const msg = renderEmail(d.template, d.payload); // { subject, text, html } — sin datos de salud

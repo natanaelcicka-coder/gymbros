@@ -1965,6 +1965,25 @@ ok(pfFunnel.created >= 2 && pfFunnel.with_promo >= 1 && pfFunnel.recent.some((r)
 const pfOverview = (await as(U.admin, 'aal2', `select public.admin_overview() o`)).rows[0].o;
 ok(['gyms_trialing', 'gyms_read_only_over_limit', 'gyms_in_over_limit_grace'].every((k) => typeof pfOverview[k] === 'number'), 'el tablero trae prueba y exceso');
 
+// Llave de acceso: el stub de auth no trae webauthn_credentials, así que la migración se aplicó sin trigger.
+// Se crea la tabla y se vuelve a aplicar la migración (es idempotente) para probar la rama con tabla.
+ok((await db.query(`select count(*)::int n from pg_trigger where tgname='webauthn_credentials_notify_added'`)).rows[0].n === 0, 'sin la tabla de llaves la migración aplica y no crea el trigger');
+await db.exec(`create table auth.webauthn_credentials (id uuid primary key default gen_random_uuid(), user_id uuid not null references auth.users (id) on delete cascade, credential_id bytea not null, public_key bytea not null, friendly_name text not null default '')`);
+await db.exec(readFileSync(join(ROOT, 'supabase', 'migrations', '20261127000001_aviso_llave_de_acceso.sql'), 'utf8'));
+const [pkUser, pkOther] = ['00000000-0000-0000-0000-00000000aa01', '00000000-0000-0000-0000-00000000aa02'];
+await db.query(`insert into auth.users(id,email,email_confirmed_at) values ($1,'llave1@x.com',now()),($2,'llave2@x.com',now())`, [pkUser, pkOther]);
+const pkCount = async (table, user) => (await db.query(`select count(*)::int n from public.${table} where template='passkey_added.v1' and user_id=$1`, [user])).rows[0].n;
+await db.query(`insert into auth.webauthn_credentials(user_id,credential_id,public_key,friendly_name) values ($1,'\\x01','\\x02','iPhone de Ana')`, [pkUser]);
+ok((await pkCount('notifications', pkUser)) === 1 && (await pkCount('notification_deliveries', pkUser)) === 2, 'agregar una llave avisa en la app, por email y por push');
+ok((await pkCount('notifications', pkOther)) === 0 && (await pkCount('notification_deliveries', pkOther)) === 0, 'y a nadie más');
+ok((await db.query(`select payload::text p from public.notifications where template='passkey_added.v1' and user_id=$1`, [pkUser])).rows[0]?.p === '{}', 'el aviso no lleva el nombre de la llave');
+ok((await as(pkUser, 'aal1', `select count(*)::int n from public.notifications where template='passkey_added.v1'`)).rows[0].n === 1 && (await as(pkOther, 'aal1', `select count(*)::int n from public.notifications where template='passkey_added.v1'`)).rows[0].n === 0, 'cada uno lee solo su aviso');
+// Si el aviso no se puede encolar, la llave se registra igual.
+await db.exec(`alter table public.notifications add constraint pk_tmp check (template <> 'passkey_added.v1') not valid`);
+await db.query(`insert into auth.webauthn_credentials(user_id,credential_id,public_key) values ($1,'\\x03','\\x04')`, [pkOther]);
+await db.exec(`alter table public.notifications drop constraint pk_tmp`);
+ok((await db.query(`select count(*)::int n from auth.webauthn_credentials where user_id=$1`, [pkOther])).rows[0].n === 1 && (await pkCount('notification_deliveries', pkOther)) === 0, 'un aviso que falla no impide registrar la llave');
+
 console.log(`\n${pass} OK, ${fail} fallas`);
 process.exit(fail ? 1 : 0);
 

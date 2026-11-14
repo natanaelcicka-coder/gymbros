@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { safeNextPath } from './url';
 import { homeFor, mfaDaysLeft, needsMfa, type Workspace } from './workspaces';
-import { signInSchema, signUpSchema } from './schemas/auth';
+import { changePasswordSchema, signInSchema, signUpSchema } from './schemas/auth';
 import { onboardingSchema } from './schemas/profile';
 
 describe('safeNextPath', () => {
@@ -97,6 +97,18 @@ describe('esquemas de auth', () => {
   it('en el login no exige el mínimo: la cuenta ya existe', () => {
     expect(signInSchema.safeParse({ email: 'ana@gym.com', password: 'x' }).success).toBe(true);
     expect(signInSchema.safeParse({ email: 'no-es-email', password: 'x' }).success).toBe(false);
+  });
+
+  it('el cambio de contraseña pide la misma regla (10 a 200) y que las dos coincidan', () => {
+    const message = (password: string, confirm: string) =>
+      changePasswordSchema.safeParse({ password, confirm }).error?.issues[0]?.message;
+    expect(changePasswordSchema.safeParse({ password: '1234567890', confirm: '1234567890' }).success).toBe(true);
+    expect(message('corta', 'corta')).toMatch(/al menos 10/);
+    expect(message('1234567890', '1234567891')).toBe('Las contraseñas no coinciden.');
+    expect(changePasswordSchema.safeParse({ password: 'a'.repeat(201), confirm: 'a'.repeat(201) }).success).toBe(false);
+    // 72 bytes, no 72 letras: una ñ ocupa dos.
+    expect(changePasswordSchema.safeParse({ password: 'a'.repeat(72), confirm: 'a'.repeat(72) }).success).toBe(true);
+    expect(message('ñ'.repeat(37), 'ñ'.repeat(37))).toBe('La contraseña puede tener hasta 72 caracteres.');
   });
 });
 

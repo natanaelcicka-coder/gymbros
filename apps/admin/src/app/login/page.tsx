@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { Button, Input, Label } from '@gymbros/ui';
 import { AuthFrame } from '@/components/auth-frame';
+import { PasskeyButton } from './passkey-button';
 
 export const metadata: Metadata = { title: 'Entrar' };
 
@@ -26,6 +27,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           Entrar
         </Button>
       </form>
+      <PasskeyButton />
     </AuthFrame>
   );
 }

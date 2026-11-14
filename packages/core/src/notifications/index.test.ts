@@ -97,6 +97,16 @@ describe('plantillas de avisos', () => {
     );
   });
 
+  it('passkey_added.v1: texto fijo, sin nada del payload', () => {
+    const msg = renderEmail('passkey_added.v1', { friendly_name: 'iPhone de Ana' });
+    expect(msg.subject).toBe('Se agregó una llave de acceso a tu cuenta');
+    expect(msg.text).toContain('Si fuiste vos, no hagas nada.');
+    expect(msg.text).toContain('Perfil > Llaves de acceso');
+    expect(msg.text).toContain('cambiá tu contraseña');
+    expect(msg.html).toContain('/perfil');
+    expect(msg.text + msg.html).not.toContain('Ana');
+  });
+
   it('falla con una plantilla desconocida', () => {
     expect(() => renderEmail('no_existe.v9', {})).toThrow();
   });

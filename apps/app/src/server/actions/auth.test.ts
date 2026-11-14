@@ -6,6 +6,7 @@ const auth = {
   signInWithPassword: vi.fn(),
   signUp: vi.fn(),
   resetPasswordForEmail: vi.fn(),
+  passkey: { list: vi.fn(), delete: vi.fn() },
 };
 const redirect = vi.fn((to: string) => {
   throw new Error(`redirect:${to}`);
@@ -32,11 +33,14 @@ const form = (fields: Record<string, string>) => {
 const withAmr = (amr: unknown) => auth.getClaims.mockResolvedValue({ data: { claims: { amr } }, error: null });
 const reset = () => resetPassword({}, form({ password: 'una-clave-larga-123' }));
 const RECOVERY_REQUIRED = { error: 'Por seguridad, pedí un link nuevo desde "Olvidé mi contraseña".' };
+const PASSKEYS_PENDING = 'redirect:/perfil?llaves=pendientes';
 
 describe('resetPassword', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     auth.updateUser.mockResolvedValue({ error: null });
+    auth.passkey.list.mockResolvedValue({ data: [], error: null });
+    auth.passkey.delete.mockResolvedValue({ data: null, error: null });
   });
 
   it('con un link de recuperación reciente cambia la contraseña', async () => {
@@ -90,6 +94,52 @@ describe('resetPassword', () => {
     });
     auth.updateUser.mockResolvedValue({ error: { code: 'session_not_found', status: 403 } });
     expect(await reset()).toEqual({ error: 'El link venció. Pedí uno nuevo desde "Olvidé mi contraseña".' });
+    expect(auth.passkey.list).not.toHaveBeenCalled();
+  });
+
+  describe('llaves de acceso', () => {
+    beforeEach(() => withAmr([{ method: 'recovery', timestamp: now() - 60 }]));
+
+    it('después de cambiar la contraseña borra todas las llaves de la cuenta', async () => {
+      auth.passkey.list.mockResolvedValue({ data: [{ id: 'llave-1' }, { id: 'llave-2' }], error: null });
+      await expect(reset()).rejects.toThrow('redirect:/inicio');
+      expect(auth.passkey.delete.mock.calls).toEqual([[{ passkeyId: 'llave-1' }], [{ passkeyId: 'llave-2' }]]);
+      expect(auth.updateUser.mock.invocationCallOrder[0]).toBeLessThan(auth.passkey.list.mock.invocationCallOrder[0]!);
+    });
+
+    it('también las borra si repitió la contraseña que ya tenía', async () => {
+      auth.updateUser.mockResolvedValue({ error: { code: 'same_password', status: 422 } });
+      auth.passkey.list.mockResolvedValue({ data: [{ id: 'llave-1' }], error: null });
+      await expect(reset()).rejects.toThrow('redirect:/inicio');
+      expect(auth.passkey.delete).toHaveBeenCalledWith({ passkeyId: 'llave-1' });
+    });
+
+    it('si no puede listarlas o borrar alguna sigue a /perfil, que lo avisa: la contraseña ya cambió', async () => {
+      auth.passkey.list.mockResolvedValue({ data: null, error: { code: 'unexpected_failure', status: 500 } });
+      await expect(reset()).rejects.toThrow(new Error(PASSKEYS_PENDING));
+
+      auth.passkey.list.mockResolvedValue({ data: [{ id: 'llave-1' }, { id: 'llave-2' }], error: null });
+      auth.passkey.delete.mockResolvedValueOnce({ data: null, error: { code: 'insufficient_aal', status: 403 } });
+      await expect(reset()).rejects.toThrow(new Error(PASSKEYS_PENDING));
+      expect(auth.passkey.delete).toHaveBeenCalledTimes(2); // una falla no frena el borrado de las demás
+
+      auth.passkey.list.mockRejectedValue(new Error('fetch failed'));
+      await expect(reset()).rejects.toThrow(new Error(PASSKEYS_PENDING));
+      expect(auth.updateUser).toHaveBeenCalledTimes(3);
+    });
+
+    it('el aviso de /perfil conserva next solo si es una ruta interna', async () => {
+      auth.passkey.list.mockResolvedValue({ data: null, error: { code: 'unexpected_failure', status: 500 } });
+      const withNext = (next: string) => resetPassword({}, form({ password: 'una-clave-larga-123', next }));
+      await expect(withNext('/i/abc?x=1')).rejects.toThrow(new Error(`${PASSKEYS_PENDING}&next=%2Fi%2Fabc%3Fx%3D1`));
+      await expect(withNext('//otro.com')).rejects.toThrow(new Error(PASSKEYS_PENDING));
+    });
+
+    it('con las llaves desactivadas en el proyecto no hay nada que borrar y sigue', async () => {
+      auth.passkey.list.mockResolvedValue({ data: null, error: { code: 'passkey_disabled', status: 404 } });
+      await expect(reset()).rejects.toThrow('redirect:/inicio');
+      expect(auth.passkey.delete).not.toHaveBeenCalled();
+    });
   });
 
   it('después de guardar vuelve a next solo si es una ruta interna', async () => {
