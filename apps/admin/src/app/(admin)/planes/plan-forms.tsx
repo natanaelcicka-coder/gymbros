@@ -28,6 +28,9 @@ export function PlanForm({
 }) {
   const [state, action, pending] = useActionState(savePlanAction, initial);
   const helpId = `plan-help-${plan.code}`;
+  const priceHelpId = `plan-price-help-${plan.code}`;
+  // Tras un error vuelve lo tipeado: React 19 resetea el formulario a estos defaultValue.
+  const typed = state.values;
   return (
     <form action={action} className={formBox}>
       <input type="hidden" name="code" value={plan.code} />
@@ -44,7 +47,7 @@ export function PlanForm({
             name="maxMembers"
             type="number"
             min={1}
-            defaultValue={plan.max_active_members ?? ''}
+            defaultValue={typed?.maxMembers ?? plan.max_active_members ?? ''}
             aria-describedby={helpId}
             className={field}
           />
@@ -55,7 +58,7 @@ export function PlanForm({
             name="maxStaff"
             type="number"
             min={1}
-            defaultValue={plan.max_staff ?? ''}
+            defaultValue={typed?.maxStaff ?? plan.max_staff ?? ''}
             aria-describedby={helpId}
             className={field}
           />
@@ -66,7 +69,7 @@ export function PlanForm({
             name="maxBranches"
             type="number"
             min={1}
-            defaultValue={plan.max_branches ?? ''}
+            defaultValue={typed?.maxBranches ?? plan.max_branches ?? ''}
             aria-describedby={helpId}
             className={field}
           />
@@ -78,19 +81,28 @@ export function PlanForm({
           name="maxExports"
           type="number"
           min={1}
-          defaultValue={plan.max_csv_exports_per_day ?? ''}
+          defaultValue={typed?.maxExports ?? plan.max_csv_exports_per_day ?? ''}
           aria-describedby={helpId}
           className={field}
         />
       </label>
-      <label className="grid gap-1.5">
-        <span className={labelText}>Precio por mes</span>
-        <input name="price" inputMode="decimal" defaultValue={plan.monthly_price} className={field} />
-      </label>
-      <label className="grid gap-1.5">
-        <span className={labelText}>Motivo</span>
-        <input name="reason" required minLength={5} placeholder="Queda en la auditoría" className={field} />
-      </label>
+      <div className="grid gap-1.5">
+        <label className="grid gap-1.5">
+          <span className={labelText}>Precio por mes</span>
+          <input
+            name="price"
+            inputMode="decimal"
+            maxLength={20}
+            defaultValue={typed?.price ?? plan.monthly_price}
+            aria-describedby={priceHelpId}
+            className={field}
+          />
+        </label>
+        <p id={priceHelpId} className="text-xs text-muted-foreground">
+          Escribilo sin $ ni coma de miles: 60000 o 60.000. Vale para las facturas que emitas desde ahora: las ya
+          emitidas no cambian y los gimnasios con precio especial siguen con el suyo.
+        </p>
+      </div>
       <Button type="submit" disabled={pending} className="h-10 w-fit rounded-full px-5 font-semibold">
         {pending ? 'Guardando…' : 'Guardar plan'}
       </Button>
@@ -135,7 +147,8 @@ export function FeatureForm({
                 type="checkbox"
                 name="feature"
                 value={feature.code}
-                defaultChecked={enabled.includes(feature.code)}
+                // Tras un error quedan los tildes que se mandaron, no los guardados.
+                defaultChecked={(state.features ?? enabled).includes(feature.code)}
                 className="size-4 shrink-0 accent-brand"
               />
               {feature.label}
@@ -143,10 +156,6 @@ export function FeatureForm({
           ))}
         </div>
       </fieldset>
-      <label className="grid gap-1.5">
-        <span className={labelText}>Motivo</span>
-        <input name="reason" required minLength={5} placeholder="Queda en la auditoría" className={field} />
-      </label>
       <Button
         type="submit"
         variant="outline"
@@ -175,13 +184,22 @@ export function FeatureForm({
 export function BetaForm({ feature, beta }: { feature: { code: string; label: string }; beta: boolean }) {
   const [state, action, pending] = useActionState(saveBetaAction, initial);
   return (
-    <form action={action} className="flex flex-wrap items-end gap-2">
+    <form
+      action={action}
+      // Poner en beta le saca la función a los gimnasios fuera del grupo beta: se confirma antes de mandar.
+      onSubmit={(event) => {
+        if (
+          !beta &&
+          !window.confirm(
+            `¿Ponés «${feature.label}» en beta? Solo la van a ver los gimnasios Max del grupo beta; al resto se le saca.`,
+          )
+        )
+          event.preventDefault();
+      }}
+      className="flex flex-wrap items-end gap-2"
+    >
       <input type="hidden" name="feature" value={feature.code} />
       <input type="hidden" name="beta" value={String(!beta)} />
-      <label className="grid min-w-0 flex-1 basis-48 gap-1.5">
-        <span className="sr-only">Motivo para {feature.label}</span>
-        <input name="reason" required minLength={5} placeholder="Motivo (queda en la auditoría)" className={field} />
-      </label>
       <Button
         type="submit"
         variant="outline"
