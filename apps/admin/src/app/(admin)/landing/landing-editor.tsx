@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState, useId, useState, useTransition } from 'react';
+import { startTransition, useActionState, useId, useState, useTransition } from 'react';
 import { LANDING_DEFAULT, LANDING_ICONS, type LandingContent, type LandingIcon } from '@gymbros/core';
 import { cn } from '@gymbros/ui';
 import { Notice } from '@/components/admin-ui';
@@ -29,7 +29,15 @@ const ring = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring
 const field = `w-full rounded-xl border bg-card px-3 py-2 text-sm ${ring} focus-visible:ring-offset-0`;
 const small = `inline-flex h-8 items-center rounded-full border bg-card px-3 text-sm font-medium transition-colors hover:bg-muted disabled:pointer-events-none disabled:opacity-40 ${ring}`;
 
-export function LandingEditor({ initial, imageBase }: { initial: LandingContent; imageBase: string }) {
+export function LandingEditor({
+  initial,
+  imageBase,
+  publicUrl,
+}: {
+  initial: LandingContent;
+  imageBase: string;
+  publicUrl?: string;
+}) {
   const [c, setC] = useState(initial);
   const [state, action, pending] = useActionState<LandingState, FormData>(saveLandingAction, {});
   const edit: Edit = (fn) =>
@@ -40,7 +48,15 @@ export function LandingEditor({ initial, imageBase }: { initial: LandingContent;
     });
 
   return (
-    <form action={action} className="grid gap-6">
+    <form
+      // Con action={...} React resetea el form al terminar, y el reset deja cada <select> de ícono en la primera opción.
+      onSubmit={(e) => {
+        e.preventDefault();
+        const data = new FormData(e.currentTarget);
+        startTransition(() => action(data));
+      }}
+      className="grid gap-6"
+    >
       <input type="hidden" name="content" value={JSON.stringify(c)} />
       <Notice tone="info">
         <div className="grid gap-2">
@@ -400,6 +416,12 @@ export function LandingEditor({ initial, imageBase }: { initial: LandingContent;
         >
           Volver a los de fábrica
         </button>
+        {publicUrl && (
+          <a href={`${publicUrl}/`} target="_blank" rel="noopener noreferrer" className={cn(small, 'h-10 px-4')}>
+            Ver la landing
+            <span className="sr-only"> (se abre en otra pestaña)</span>
+          </a>
+        )}
         <p role="status" className="flex min-w-0 items-center gap-1.5 text-sm font-medium">
           {state.error ? (
             <DangerIcon className="size-4 text-destructive" />
