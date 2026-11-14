@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { toUserError } from './errors';
+import { toAuthError, toUserError } from './errors';
 
 describe('toUserError', () => {
   it('traduce los códigos de private.fail y respeta el texto propio de la acción', () => {
@@ -12,5 +12,22 @@ describe('toUserError', () => {
     expect(toUserError({ code: 'P0001', message: 'toString' }, 'Genérico')).toBe('Genérico');
     expect(toUserError({ code: '42501', message: 'FORBIDDEN' }, 'Genérico')).toBe('Genérico');
     expect(toUserError(null, 'Genérico')).toBe('Genérico');
+  });
+});
+
+describe('toAuthError', () => {
+  it('traduce los códigos de Supabase Auth y nunca devuelve el mensaje crudo', () => {
+    expect(toAuthError({ code: 'too_many_passkeys' }, 'Genérico')).toMatch(/máximo de llaves/);
+    expect(toAuthError({ code: 'webauthn_credential_exists' }, 'Genérico')).toMatch(/ya tiene una llave/);
+    expect(toAuthError({ code: 'same_password' }, 'Genérico')).toBe('Esa ya es tu contraseña. Elegí otra.');
+    expect(toAuthError({ code: 'weak_password' }, 'Genérico')).toMatch(/fácil de adivinar/);
+    expect(toAuthError({ code: 'reauthentication_needed' }, 'Genérico')).toMatch(/cerrá sesión, volvé a entrar/);
+    expect(toAuthError({ code: 'over_request_rate_limit' }, 'Genérico')).toMatch(/Demasiados intentos/);
+    expect(toAuthError({ code: 'raro' }, 'Genérico')).toBe('Genérico');
+    expect(toAuthError(null, 'Genérico')).toBe('Genérico');
+  });
+
+  it('el ingreso con llave sigue con su mensaje único: toUserError no mira los códigos de Auth', () => {
+    expect(toUserError({ code: 'passkey_disabled', message: 'crudo' }, 'Genérico')).toBe('Genérico');
   });
 });
