@@ -1,11 +1,27 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { ChevronRight, Gift, IdCard, LayoutDashboard, Receipt, Search, Wallet } from 'lucide-react';
-import { formatDate, formatMoney } from '@gymbros/core';
+import {
+  CalendarCheck,
+  ChevronRight,
+  Flame,
+  Gift,
+  History,
+  IdCard,
+  LayoutDashboard,
+  Receipt,
+  Search,
+  Wallet,
+} from 'lucide-react';
+import { formatDate, formatDateTime, formatMoney, gymToday, memberTenure } from '@gymbros/core';
 import { AccessBadge } from '@/components/access-badge';
+import { Avatar } from '@/components/avatar';
 import { GymBar } from '@/components/gym-bar';
 import { RenewInfo } from '@/components/renew-info';
+import { WeekBars } from '@/components/week-bars';
+import { activitySince, weekStreak, weeklyCounts } from '@/lib/activity';
+import { createClient } from '@/lib/supabase/server';
+import { ROLE_LABEL } from '@/app/(business)/panel/[slug]/nav';
 import { getActiveGym } from '@/server/active-gym';
 import { nextInvoice, openInvoices } from '@/server/athlete';
 import { getMyMemberCard } from '@/server/member-card';
@@ -47,7 +63,25 @@ export default async function InicioPage() {
     );
   }
 
-  const card = await getMyMemberCard(active.gym_id);
+  const supabase = await createClient();
+  // Ocho semanas de check-ins para el gráfico; el último aparte, por si vino hace más tiempo. La RLS limita a los suyos.
+  const since = activitySince(gymToday());
+  const [card, { data: recent }, { data: lastRow }] = await Promise.all([
+    getMyMemberCard(active.gym_id),
+    supabase.from('checkins').select('created_at').eq('gym_member_id', active.gym_member_id).gte('created_at', since),
+    supabase
+      .from('checkins')
+      .select('created_at')
+      .eq('gym_member_id', active.gym_member_id)
+      .order('created_at', { ascending: false })
+      .limit(1),
+  ]);
+  const today = card?.today ?? gymToday();
+  const stamps = (recent ?? []).map((row) => row.created_at);
+  const weeks = weeklyCounts(stamps, today);
+  const thisMonth = stamps.filter((at) => gymToday(new Date(at)).slice(0, 7) === today.slice(0, 7)).length;
+  const streak = weekStreak(weeks);
+  const lastCheckin = lastRow?.[0]?.created_at ?? null;
   const next = nextInvoice(active);
   const pending = openInvoices(active).length;
   // Sin cuota abierta, el vencimiento que le importa es el del plan, que trae el carnet.
@@ -63,19 +97,16 @@ export default async function InicioPage() {
     <>
       <GymBar gyms={gyms} active={active} next="/inicio" />
       <main className="mx-auto flex w-full max-w-md flex-col gap-5 px-5 py-6">
-        <h1 className="text-2xl font-bold">{firstName ? `Hola, ${firstName}` : 'Hola'}</h1>
-
-        {staff.length > 0 && (
-          <Link href={panelGym ? `/panel/${panelGym.slug}` : '/panel'} className={ACTION}>
-            <span aria-hidden className={ICON_BOX}>
-              <LayoutDashboard className="size-5" />
-            </span>
-            <span className="min-w-0 flex-1 break-words font-semibold">
-              {panelGym ? `Abrir el panel de ${panelGym.gym_name}` : 'Abrir el panel'}
-            </span>
-            <ChevronRight aria-hidden className="size-5 shrink-0 text-muted-foreground" />
-          </Link>
-        )}
+        <div className="flex items-center gap-3">
+          <Avatar name={card?.display_name ?? 'Socio'} url={card?.avatar_url ?? null} className="size-12 text-base" />
+          <div className="grid min-w-0">
+            <h1 className="text-2xl font-bold leading-tight">{firstName ? `Hola, ${firstName}` : 'Hola'}</h1>
+            <p className="text-sm text-muted-foreground">
+              Socio de {active.gym_name}
+              {card?.member_since && ` desde ${memberTenure(card.member_since, today).since}`}
+            </p>
+          </div>
+        </div>
 
         <section
           aria-labelledby="cuota-titulo"
@@ -129,7 +160,8 @@ export default async function InicioPage() {
               <Gift aria-hidden className="mt-0.5 size-4 shrink-0" />
               <span>
                 <span className="font-semibold">
-                  Tenés un pase libre{freePass.months > 0 && ` de ${freePass.months} ${freePass.months === 1 ? 'mes' : 'meses'}`}
+                  Tenés un pase libre
+                  {freePass.months > 0 && ` de ${freePass.months} ${freePass.months === 1 ? 'mes' : 'meses'}`}
                   {freePass.from > card.today && ` desde el ${formatDate(freePass.from)}`}.
                 </span>{' '}
                 Volvés a pagar desde el {formatDate(freePass.until)}.
@@ -144,6 +176,50 @@ export default async function InicioPage() {
             <IdCard aria-hidden className="size-5" />
             Mostrar carnet
           </Link>
+        </section>
+
+        <section aria-labelledby="actividad-titulo" className="grid gap-4 rounded-3xl border bg-card p-5">
+          <div className="flex items-baseline justify-between gap-2">
+            <h2 id="actividad-titulo" className="text-lg font-semibold">
+              Tu actividad
+            </h2>
+            <span className="text-xs text-muted-foreground">últimas 8 semanas</span>
+          </div>
+          <dl className="grid grid-cols-3 gap-2">
+            {[
+              {
+                Icon: CalendarCheck,
+                label: 'Este mes',
+                value: thisMonth,
+                hint: thisMonth === 1 ? 'ingreso' : 'ingresos',
+              },
+              { Icon: Flame, label: 'Racha', value: streak, hint: streak === 1 ? 'semana' : 'semanas' },
+              {
+                Icon: History,
+                label: 'Último',
+                value: lastCheckin ? formatDate(gymToday(new Date(lastCheckin))).slice(0, 5) : '—',
+                hint: lastCheckin ? formatDateTime(lastCheckin).slice(-5) : 'sin ingresos',
+              },
+            ].map(({ Icon, label, value, hint }) => (
+              <div key={label} className="grid min-w-0 gap-1 rounded-2xl bg-muted p-3">
+                <dt className="flex min-w-0 items-center gap-1 whitespace-nowrap text-xs text-muted-foreground">
+                  <Icon aria-hidden className="size-3.5 shrink-0" />
+                  {label}
+                </dt>
+                <dd className="grid">
+                  <span className="text-2xl font-black leading-none tabular-nums">{value}</span>
+                  <span className="truncate text-xs text-muted-foreground">{hint}</span>
+                </dd>
+              </div>
+            ))}
+          </dl>
+          {stamps.length === 0 ? (
+            <p className="rounded-2xl bg-muted p-4 text-center text-sm text-muted-foreground">
+              Cuando hagas check-in con tu carnet, acá vas a ver cuántas veces viniste cada semana.
+            </p>
+          ) : (
+            <WeekBars weeks={weeks} caption="Check-ins por semana" />
+          )}
         </section>
 
         <nav aria-label="Accesos rápidos" className="grid grid-cols-3 gap-3">
@@ -172,6 +248,27 @@ export default async function InicioPage() {
           </h2>
           <RenewInfo instructions={active.payment_instructions} />
         </section>
+
+        {/* Solo para quien además trabaja en un gimnasio: los socios no lo ven. Va abajo para no mezclarse con lo del socio. */}
+        {staff.length > 0 && (
+          <Link href={panelGym ? `/panel/${panelGym.slug}` : '/panel'} className={ACTION}>
+            <span aria-hidden className={ICON_BOX}>
+              <LayoutDashboard className="size-5" />
+            </span>
+            <span className="grid min-w-0 flex-1">
+              <span className="break-words font-semibold">
+                {panelGym ? `Ir al panel de ${panelGym.gym_name}` : 'Ir al panel de tus gimnasios'}
+              </span>
+              <span className="text-xs text-muted-foreground">
+                {panelGym
+                  ? `Lo ves porque sos ${(ROLE_LABEL[panelGym.role] ?? 'parte del equipo').toLowerCase()} ahí.`
+                  : 'Lo ves porque sos parte del equipo.'}{' '}
+                Tus socios no lo ven.
+              </span>
+            </span>
+            <ChevronRight aria-hidden className="size-5 shrink-0 text-muted-foreground" />
+          </Link>
+        )}
 
         {/* En el celular lo cubre la barra de abajo; en escritorio no hay barra, así que quedan. */}
         <nav
