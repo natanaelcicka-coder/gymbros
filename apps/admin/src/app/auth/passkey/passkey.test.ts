@@ -5,6 +5,8 @@ const passkey = { startAuthentication: vi.fn(), verifyAuthentication: vi.fn() };
 vi.mock('@/lib/supabase/server', () => ({ createClient: async () => ({ auth: { passkey } }) }));
 // Sin config de vitest el alias @/ no resuelve: se apunta al módulo real.
 vi.mock('@/lib/errors', () => import('../../../lib/errors'));
+vi.mock('server-only', () => ({}));
+vi.mock('@/server/reauth', () => import('../../../server/reauth'));
 
 const { POST: start } = await import('./start/route');
 const { POST: verify } = await import('./verify/route');

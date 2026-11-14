@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { toUserError } from '@/lib/errors';
 import { createClient } from '@/lib/supabase/server';
 import { revealPhone } from '@/server/privileged/break-glass';
-import { reauthenticate, totpCode } from '@/server/reauth';
+import { reauthenticate } from '@/server/reauth';
 
 export type GrantState = { error?: string; ok?: string; phone?: string };
 
@@ -21,15 +21,14 @@ export async function openGrantAction(_prev: GrantState, formData: FormData): Pr
       email: z.string().optional(),
       minutes: z.coerce.number().int().min(1).max(60),
       reason: z.string().trim().min(10, 'El motivo necesita al menos 10 caracteres.').max(500),
-      codigo: totpCode,
     })
     .safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? 'Revisá los datos.' };
   if (!parsed.data.gymId && !parsed.data.email) return { error: 'Elegí un gimnasio o un email.' };
 
   const supabase = await createClient();
-  // Abre teléfonos de socios: pide un código nuevo aunque la sesión ya sea aal2.
-  const codeError = await reauthenticate(supabase, parsed.data.codigo);
+  // Abre teléfonos de socios: pide un código nuevo (o la llave) aunque la sesión ya sea aal2.
+  const codeError = await reauthenticate(supabase, formData);
   if (codeError) return { error: codeError };
 
   let targetUserId: string | null = null;

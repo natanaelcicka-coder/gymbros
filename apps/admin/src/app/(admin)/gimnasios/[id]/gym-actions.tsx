@@ -2,6 +2,7 @@
 
 import { useActionState } from 'react';
 import { cn } from '@gymbros/ui';
+import { PasskeyConfirm } from '@/components/passkey-confirm';
 import { DangerIcon, OkIcon } from '@/components/status-icons';
 import { gymAction, type GymActionState } from '@/server/actions/gyms';
 
@@ -83,6 +84,7 @@ function Form({
           {pending ? 'Guardando…' : label}
         </button>
       </div>
+      <PasskeyConfirm />
       {state.error && (
         <p role="alert" className="flex items-start gap-1.5 text-sm font-medium text-destructive">
           <DangerIcon className="mt-px size-4" />

@@ -5,7 +5,7 @@ import { toAmountString } from '@gymbros/core';
 import { z } from 'zod';
 import { toUserError } from '@/lib/errors';
 import { createClient } from '@/lib/supabase/server';
-import { reauthenticate, totpCode } from '@/server/reauth';
+import { reauthenticate } from '@/server/reauth';
 
 export type GymActionState = { error?: string; ok?: string };
 
@@ -15,7 +15,6 @@ export async function gymAction(_prev: GymActionState, formData: FormData): Prom
       tipo: z.enum(['plan', 'prueba', 'precio', 'estado', 'beta']),
       gymId: z.uuid(),
       motivo: z.string().trim().min(5, 'El motivo necesita al menos 5 caracteres.').max(500),
-      codigo: totpCode,
       plan: z.string().optional(),
       fecha: z.string().optional(),
       precio: z.string().optional(),
@@ -24,10 +23,10 @@ export async function gymAction(_prev: GymActionState, formData: FormData): Prom
     })
     .safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? 'Revisá los datos.' };
-  const { tipo, gymId, motivo, codigo, plan, fecha, precio, estado, beta } = parsed.data;
+  const { tipo, gymId, motivo, plan, fecha, precio, estado, beta } = parsed.data;
 
   const supabase = await createClient();
-  const codeError = await reauthenticate(supabase, codigo);
+  const codeError = await reauthenticate(supabase, formData);
   if (codeError) return { error: codeError };
 
   let message = 'Listo.';
@@ -79,7 +78,9 @@ export async function gymAction(_prev: GymActionState, formData: FormData): Prom
   }
 
   if (error)
-    return { error: toUserError(error, 'No pudimos guardar el cambio.', { NOT_FOUND: 'No encontramos ese gimnasio o plan.' }) };
+    return {
+      error: toUserError(error, 'No pudimos guardar el cambio.', { NOT_FOUND: 'No encontramos ese gimnasio o plan.' }),
+    };
 
   revalidatePath(`/gimnasios/${gymId}`);
   revalidatePath('/gimnasios');
