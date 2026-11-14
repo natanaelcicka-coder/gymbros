@@ -64,9 +64,47 @@ export const ERROR_MESSAGES: Record<string, string> = {
   VOTES_EXHAUSTED: 'Ya usaste tus 3 votos de este trimestre. ¡Gracias!',
   PLAN_TOO_SMALL:
     'Ese plan no te alcanza: tenés más socios activos, sedes o equipo de los que permite. Elegí uno más grande.',
+  // Llaves de acceso (passkeys): no salen de una RPC, las traduce passkeyError().
+  PASSKEY_FAILED: 'No pudimos usar la llave de acceso. Probá de nuevo.',
+  PASSKEY_CHALLENGE_EXPIRED: 'Pasaron más de 5 minutos y el pedido venció. Probá de nuevo.',
+  PASSKEY_LIMIT_REACHED: 'Llegaste al máximo de llaves de acceso. Quitá una para agregar otra.',
+  PASSKEY_MFA_REQUIRED:
+    'Para agregar o quitar una llave de acceso primero tenés que ingresar el código de la verificación en dos pasos.',
+  PASSKEY_DISABLED: 'Las llaves de acceso todavía no están disponibles.',
+  PASSKEY_UNSUPPORTED: 'Este navegador no permite usar llaves de acceso. Actualizalo o probá con otro.',
+  PASSKEY_ALREADY_REGISTERED: 'Este dispositivo ya tiene una llave de acceso de tu cuenta.',
+  PASSKEY_NOT_RECOGNIZED:
+    'No reconocimos esa llave de acceso. Puede que la hayan quitado de tu cuenta: entrá con tu contraseña.',
 };
 
 const FALLBACK = 'Algo salió mal. Probá de nuevo en un momento.';
+
+// Supabase Auth manda error.code en minúsculas; la ceremonia WebAuthn del navegador (auth-js), ERROR_*.
+const PASSKEY_CODES: Record<string, string> = {
+  webauthn_challenge_expired: 'PASSKEY_CHALLENGE_EXPIRED',
+  webauthn_challenge_not_found: 'PASSKEY_CHALLENGE_EXPIRED',
+  too_many_passkeys: 'PASSKEY_LIMIT_REACHED',
+  insufficient_aal: 'PASSKEY_MFA_REQUIRED',
+  passkey_disabled: 'PASSKEY_DISABLED',
+  webauthn_credential_exists: 'PASSKEY_ALREADY_REGISTERED',
+  ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED: 'PASSKEY_ALREADY_REGISTERED',
+  webauthn_credential_not_found: 'PASSKEY_NOT_RECOGNIZED',
+  webauthn_verification_failed: 'PASSKEY_NOT_RECOGNIZED',
+  over_request_rate_limit: 'RATE_LIMITED',
+};
+
+/**
+ * Recibe el error de una llave de acceso (Supabase Auth o WebAuthn) y devuelve { code, message } para la UI.
+ * Devuelve null si la persona cerró el cartel del navegador: cancelar no es un error.
+ */
+export function passkeyError(error: { code?: string; name?: string } | null | undefined) {
+  if (error?.name === 'NotAllowedError' || error?.code === 'ERROR_CEREMONY_ABORTED') return null;
+  const code = error?.code ?? '';
+  return toUserError({
+    code: 'P0001',
+    message: Object.hasOwn(PASSKEY_CODES, code) ? PASSKEY_CODES[code] : 'PASSKEY_FAILED',
+  });
+}
 
 /** redeem_promo_code devuelve los PROMO_* como { error: 'CODIGO' } (no como excepción). */
 export function promoError(code: string) {

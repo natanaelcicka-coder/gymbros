@@ -1,24 +1,38 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ChevronRight, LayoutDashboard } from 'lucide-react';
+import { safeNextPath } from '@gymbros/core';
 import { Button } from '@gymbros/ui';
 import { ThemeSelect } from '@/components/theme-select';
+import { passkeyError } from '@/lib/errors';
 import { createClient } from '@/lib/supabase/server';
 import { signAvatarUrls } from '@/server/avatars';
 import { signOut, signOutEverywhere } from '@/server/actions/auth';
 import { getTheme } from '@/server/theme';
 import { getWorkspaces } from '@/server/workspaces';
 import { NameForm, PhoneForm, PreferencesForm, PushButton } from './settings-forms';
+import { Passkeys } from './passkeys';
 import { RemoveMfa } from './remove-mfa';
 import { AvatarForm } from './avatar-form';
 
 export const metadata: Metadata = { title: 'Tu perfil' };
 
-export default async function ProfilePage() {
-  const [workspace, supabase, theme] = await Promise.all([getWorkspaces(), createClient(), getTheme()]);
+export default async function ProfilePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ llaves?: string; next?: string }>;
+}) {
+  const [workspace, supabase, theme, params] = await Promise.all([
+    getWorkspaces(),
+    createClient(),
+    getTheme(),
+    searchParams,
+  ]);
+  // resetPassword manda acá cuando cambió la contraseña y no pudo quitar las llaves; next: a dónde iba.
+  const next = safeNextPath(params.next, '');
   const userId = workspace?.user_id ?? '';
 
-  const [profile, contact, preferences, factors] = await Promise.all([
+  const [profile, contact, preferences, factors, passkeys] = await Promise.all([
     supabase.from('profiles').select('display_name, avatar_path').eq('user_id', userId).maybeSingle(),
     supabase
       .from('user_contacts')
@@ -32,6 +46,7 @@ export default async function ProfilePage() {
       .eq('user_id', userId)
       .maybeSingle(),
     supabase.auth.mfa.listFactors(),
+    supabase.auth.passkey.list(),
   ]);
   const factor = factors.data?.totp.find((f) => f.status === 'verified');
   const avatarPath = profile.data?.avatar_path ?? null;
@@ -45,6 +60,23 @@ export default async function ProfilePage() {
         </Link>
         <h1 className="text-2xl font-semibold">Tu perfil</h1>
       </div>
+
+      {params.llaves === 'pendientes' && (
+        <p role="alert" className="text-sm text-destructive">
+          Cambiamos tu contraseña, pero no pudimos quitar tus llaves de acceso. Quitalas desde Perfil.{' '}
+          <a className="font-medium text-foreground underline underline-offset-4" href="#llaves-de-acceso">
+            Ver mis llaves
+          </a>
+          {next && (
+            <>
+              {' · '}
+              <Link className="font-medium text-foreground underline underline-offset-4" href={next}>
+                Continuar
+              </Link>
+            </>
+          )}
+        </p>
+      )}
 
       {/* El staff llega desde "Mi perfil" del panel y /inicio no lo devuelve ahí. */}
       {(workspace?.staff.length ?? 0) > 0 && (
@@ -115,6 +147,19 @@ export default async function ProfilePage() {
               <Link href="/seguridad/mfa?next=/perfil">Activarla</Link>
             </Button>
           </>
+        )}
+      </section>
+
+      <section id="llaves-de-acceso" className="grid gap-2">
+        <h2 className="text-lg font-medium">Llaves de acceso</h2>
+        <p className="text-sm text-muted-foreground">
+          Con una llave entrás con la huella, la cara o el PIN de tu dispositivo, sin escribir la contraseña. Si tenés
+          la verificación en dos pasos, igual te vamos a pedir el código.
+        </p>
+        {passkeys.error ? (
+          <p className="text-sm">{passkeyError(passkeys.error)?.message}</p>
+        ) : (
+          <Passkeys passkeys={passkeys.data} />
         )}
       </section>
 

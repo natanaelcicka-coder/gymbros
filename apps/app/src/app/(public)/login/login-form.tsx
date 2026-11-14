@@ -1,20 +1,51 @@
 'use client';
 
-import { useActionState } from 'react';
+import { useActionState, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { KeyRound } from 'lucide-react';
 import { Button, Input, Label } from '@gymbros/ui';
 import { PasswordInput } from '@/components/password-input';
+import { passkeyError } from '@/lib/errors';
+import { createClient } from '@/lib/supabase/client';
 import { signIn, signInWithGoogle, type AuthState } from '@/server/actions/auth';
 
 const initial: AuthState = {};
+const subscribeNever = () => () => {};
 
 export function LoginForm({ next }: { next: string }) {
+  const router = useRouter();
   const [state, action, pending] = useActionState(signIn, initial);
   const [googleState, googleAction, googlePending] = useActionState(signInWithGoogle, initial);
+  // null en el servidor y hasta hidratar (botón deshabilitado); después, si el navegador tiene WebAuthn.
+  const passkeySupported = useSyncExternalStore<boolean | null>(
+    subscribeNever,
+    () => Boolean(window.PublicKeyCredential),
+    () => null,
+  );
+  const [passkeyPending, setPasskeyPending] = useState(false);
+  const [passkeyFailure, setPasskeyFailure] = useState<string | null>(null);
+  const error = passkeyFailure ?? state.error ?? googleState.error;
+
+  async function signInWithPasskey() {
+    setPasskeyPending(true);
+    setPasskeyFailure(null);
+    const { error: failure } = await createClient()
+      .auth.signInWithPasskey()
+      .catch((thrown: { code?: string; name?: string }) => ({ error: thrown }));
+    if (failure) {
+      setPasskeyPending(false);
+      // Cerrar el cartel del navegador no es un error: passkeyError devuelve null y no se muestra nada.
+      setPasskeyFailure(passkeyError(failure)?.message ?? null);
+      return;
+    }
+    // La sesión ya está en la cookie: /login redirige a `next` o al inicio (y de ahí al segundo factor si le toca).
+    router.refresh();
+  }
 
   return (
     <div className="grid gap-4">
-      <form action={action} className="grid gap-3">
+      <form action={action} onSubmit={() => setPasskeyFailure(null)} className="grid gap-3">
         <input type="hidden" name="next" value={next} />
         <div className="grid gap-1.5">
           <Label htmlFor="email">Email</Label>
@@ -29,9 +60,9 @@ export function LoginForm({ next }: { next: string }) {
           </div>
           <PasswordInput id="password" name="password" autoComplete="current-password" required />
         </div>
-        {(state.error ?? googleState.error) && (
+        {error && (
           <p role="alert" className="text-sm text-destructive">
-            {state.error ?? googleState.error}
+            {error}
           </p>
         )}
         <Button type="submit" variant="brand" disabled={pending}>
@@ -43,13 +74,28 @@ export function LoginForm({ next }: { next: string }) {
         o
       </p>
 
-      <form action={googleAction}>
-        <input type="hidden" name="next" value={next} />
-        <Button type="submit" variant="outline" className="w-full bg-card" disabled={googlePending}>
-          <GoogleLogo />
-          Entrar con Google
-        </Button>
-      </form>
+      <div className="grid gap-2">
+        <form action={googleAction} onSubmit={() => setPasskeyFailure(null)}>
+          <input type="hidden" name="next" value={next} />
+          <Button type="submit" variant="outline" className="w-full bg-card" disabled={googlePending}>
+            <GoogleLogo />
+            Entrar con Google
+          </Button>
+        </form>
+        {/* Sin WebAuthn en el navegador el botón no sirve: no se muestra. */}
+        {passkeySupported !== false && (
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full bg-card"
+            onClick={signInWithPasskey}
+            disabled={passkeySupported === null || passkeyPending}
+          >
+            <KeyRound aria-hidden className="size-5" />
+            Entrar con llave de acceso
+          </Button>
+        )}
+      </div>
     </div>
   );
 }

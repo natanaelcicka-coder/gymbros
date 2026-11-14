@@ -127,6 +127,20 @@ function hasFreshRecovery(amr: unknown, nowSeconds = Date.now() / 1000) {
   );
 }
 
+/** Borra todas las llaves de acceso de la sesión actual. false = alguna pudo quedar. */
+async function revokePasskeys(supabase: Awaited<ReturnType<typeof createClient>>) {
+  try {
+    const { data, error } = await supabase.auth.passkey.list();
+    // Con las llaves desactivadas en el proyecto nadie entra con una: no hay nada que revocar.
+    if (error?.code === 'passkey_disabled') return true;
+    if (error) return false;
+    const results = await Promise.all(data.map(({ id }) => supabase.auth.passkey.delete({ passkeyId: id })));
+    return results.every((result) => !result.error);
+  } catch {
+    return false;
+  }
+}
+
 export async function resetPassword(_prev: AuthState, formData: FormData): Promise<AuthState> {
   const parsed = resetPasswordSchema.safeParse({
     password: field(formData, 'password'),
@@ -150,7 +164,15 @@ export async function resetPassword(_prev: AuthState, formData: FormData): Promi
     };
 
   // next: a dónde iba antes de que /auth/confirm lo mandara a elegir la contraseña (el link de un gimnasio, una invitación).
-  redirect(safeNextPath(field(formData, 'next'), '') || homeFor(await getWorkspaces()));
+  const next = safeNextPath(field(formData, 'next'), '');
+
+  // Quien recupera la cuenta por email revoca las llaves de acceso: alguna la pudo registrar un intruso.
+  // La contraseña ya cambió: si falla no se frena acá; /perfil lo avisa, deja quitarlas y seguir a `next`.
+  // atajo: sin perfil el layout manda a /onboarding y el aviso se pierde; mejorarlo si se puede crear una llave antes del onboarding.
+  if (!(await revokePasskeys(supabase)))
+    redirect(`/perfil?llaves=pendientes${next ? `&next=${encodeURIComponent(next)}` : ''}`);
+
+  redirect(next || homeFor(await getWorkspaces()));
 }
 
 export async function signOut(): Promise<void> {
