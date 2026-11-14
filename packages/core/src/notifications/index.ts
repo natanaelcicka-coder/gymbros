@@ -199,6 +199,19 @@ const templates: Record<string, (p: Payload) => EmailMessage> = {
       html: layout('Acceso de soporte', lines),
     };
   },
+  // Aviso de seguridad: sin payload (ni el nombre de la llave ni el dispositivo).
+  'passkey_added.v1': () => {
+    const lines = [
+      'Se agregó una llave de acceso para entrar a tu cuenta de GymBrOS.',
+      'Si fuiste vos, no hagas nada.',
+      'Si no fuiste vos, entrá a Perfil > Llaves de acceso, quitala y cambiá tu contraseña.',
+    ];
+    return {
+      subject: 'Se agregó una llave de acceso a tu cuenta',
+      text: lines.join('\n'),
+      html: layout('Llave de acceso agregada', lines, { label: 'Ver mis llaves de acceso', path: '/perfil' }),
+    };
+  },
   'staff_invite.v1': (p) => {
     const lines = [`Te invitaron a sumarte al equipo de ${p.gym_name} en GymBrOS.`, 'El link vence en 7 días.'];
     return {

@@ -6,6 +6,12 @@ vi.mock('@gymbros/crypto', () => ({ decryptField: vi.fn() }));
 vi.mock('@/server/privileged/supabase-secret', () => ({ createSecretClient }));
 const captureMessage = vi.fn();
 vi.mock('@sentry/nextjs', () => ({ captureMessage, flush: vi.fn() }));
+const sendEmail = vi.fn();
+vi.mock('resend', () => ({
+  Resend: class {
+    emails = { send: sendEmail };
+  },
+}));
 const sendNotification = vi.fn();
 vi.mock('web-push', () => ({
   sendNotification,
@@ -241,6 +247,27 @@ describe('worker de avisos: una lectura que falla', () => {
       expect(sendNotification).not.toHaveBeenCalled();
     },
   );
+
+  it('con los emails apagados el aviso de llave de acceso sale igual; otra plantilla queda skipped', async () => {
+    const off = { notification_preferences: { data: { email_enabled: false, push_enabled: false }, error: null } };
+    const account = { data: { user: { email: 'socio@example.com' } }, error: null };
+    sendEmail.mockResolvedValue({ data: { id: 'r1' }, error: null });
+
+    const rpc = await run({ ...email, template: 'passkey_added.v1', payload: {} }, off, account);
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+    expect(rpc).toHaveBeenCalledWith(
+      'svc_complete_delivery',
+      expect.objectContaining({ p_id: 'd1', p_status: 'sent' }),
+    );
+
+    sendEmail.mockClear();
+    const other = await run({ ...email, template: 'invoice_due.v1', payload: {} }, off, account);
+    expect(sendEmail).not.toHaveBeenCalled();
+    expect(other).toHaveBeenCalledWith(
+      'svc_complete_delivery',
+      expect.objectContaining({ p_id: 'd1', p_status: 'skipped' }),
+    );
+  });
 
   it('si la cuenta ya no existe (404) el aviso queda skipped: reintentar no sirve', async () => {
     const rpc = await run(email, {}, { data: { user: null }, error: { status: 404, code: 'user_not_found' } });
