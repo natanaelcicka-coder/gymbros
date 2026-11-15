@@ -26,17 +26,20 @@ function layout(title: string, lines: string[], cta?: { label: string; path: str
   const button = cta
     ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:12px"><tr><td style="border-radius:999px;background:#c8f032"><a href="${esc(APP_URL() + cta.path)}" style="display:inline-block;padding:15px 28px;font-size:16px;font-weight:800;color:#0b0b0b;text-decoration:none;border-radius:999px">${esc(cta.label)}</a></td></tr></table>`
     : '';
-  return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"></head>
-<body style="margin:0;padding:0;background:#f2f2ee">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f2f2ee"><tr><td align="center" style="padding:32px 16px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#fff;border-radius:20px;overflow:hidden;font-family:${font};color:#0b0b0b">
-<tr><td style="background:#0b0b0b;padding:28px 32px"><img src="${esc(APP_URL())}/brand/email-logo.png" width="160" height="31" alt="GymBrOS" style="display:block;border:0;color:#c8f032;font-size:22px;font-weight:900"></td></tr>
+  // Modo oscuro: Apple Mail usa el bloque @media (mismos tonos que el panel); la app de Gmail invierte los colores
+  // por su cuenta, por eso la franja negra va también como degradé (no lo invierte) y el logo trae su fondo.
+  return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark">
+<style>:root{color-scheme:light dark;supported-color-schemes:light dark}@media (prefers-color-scheme:dark){.bg{background:#0b0b0b!important}.card{background:#161616!important;color:#f4f4f1!important}.txt{color:#d4d4cf!important}.muted{color:#a3a39c!important}.line{border-color:#2a2a2a!important}.head{background:#161616!important;background-image:none!important}}</style></head>
+<body class="bg" style="margin:0;padding:0;background:#f2f2ee">
+<table class="bg" role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f2f2ee"><tr><td align="center" style="padding:32px 16px">
+<table class="card" role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#fff;border-radius:20px;overflow:hidden;font-family:${font};color:#0b0b0b">
+<tr><td class="head" style="background:#0b0b0b;background-image:linear-gradient(#0b0b0b,#0b0b0b);padding:16px 20px"><img src="${esc(APP_URL())}/brand/email-logo-2.png" width="184" height="55" alt="GymBrOS" style="display:block;border:0;color:#c8f032;font-size:22px;font-weight:900"></td></tr>
 <tr><td style="padding:36px 32px 32px">
 <h1 style="margin:0 0 16px;font-size:26px;line-height:1.15;font-weight:900;text-transform:uppercase;letter-spacing:-0.3px">${esc(title)}</h1>
-${lines.map((l) => `<p style="margin:0 0 14px;font-size:16px;line-height:1.55;color:#3a3a3a">${esc(l)}</p>`).join('')}${button}
-<p style="margin:28px 0 0;padding-top:20px;border-top:1px solid #e6e6e0;font-size:12px;line-height:1.55;color:#8a8a8a">Recibís este aviso porque sos socio o staff de un gimnasio que usa GymBrOS. Podés elegir qué avisos recibir desde tu perfil.</p>
+${lines.map((l) => `<p class="txt" style="margin:0 0 14px;font-size:16px;line-height:1.55;color:#3a3a3a">${esc(l)}</p>`).join('')}${button}
+<p class="muted line" style="margin:28px 0 0;padding-top:20px;border-top:1px solid #e6e6e0;font-size:12px;line-height:1.55;color:#8a8a8a">Recibís este aviso porque sos socio o staff de un gimnasio que usa GymBrOS. Podés elegir qué avisos recibir desde tu perfil.</p>
 </td></tr></table>
-<p style="margin:20px 0 0;font-family:${font};font-size:12px;color:#8a8a8a">GymBrOS · Gestión para gimnasios</p>
+<p class="muted" style="margin:20px 0 0;font-family:${font};font-size:12px;color:#8a8a8a">GymBrOS · Gestión para gimnasios</p>
 </td></tr></table>
 </body></html>`;
 }
