@@ -71,7 +71,7 @@ select private.job_due_reminders();
 
 Las RPC usan `now()` y la zona del gimnasio. Para probar vencimientos sin esperar:
 
-- en **pgTAP**, crear las membresías con `start_date` en el pasado (hasta −31 días permitido) e insertar cuotas o pagos como `postgres` cuando haga falta un escenario armado;
+- en **pgTAP**, crear las membresías con `start_date` en el pasado (hasta 3 meses atrás permitido) e insertar cuotas o pagos como `postgres` cuando haga falta un escenario armado;
 - **no** cambiar la hora del sistema ni mockear `now()` con hacks. `// atajo: si hace falta más control, agregar un parámetro p_today a los job_* solo para tests.`
 
 ## 5. Antes del piloto (además de la matriz)

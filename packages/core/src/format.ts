@@ -117,6 +117,13 @@ export function gymToday(now: Date = new Date()): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' }).format(now);
 }
 
+/** ("2026-05-31", 3) → "2026-02-28": n meses antes, con el día recortado al fin de mes, igual que `date - interval` en Postgres. */
+export function monthsBefore(date: string, months: number): string {
+  const [year, month, day] = date.split('-').map(Number) as [number, number, number];
+  const lastDay = new Date(Date.UTC(year, month - 1 - months + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(year, month - 1 - months, Math.min(day, lastDay))).toISOString().slice(0, 10);
+}
+
 /** "2026-11-06" o Date → "06/11/2026". Las fechas de negocio se leen en UTC. */
 export function formatDate(value: string | Date): string {
   const date = typeof value === 'string' ? new Date(`${value.slice(0, 10)}T12:00:00Z`) : value;

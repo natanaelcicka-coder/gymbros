@@ -171,7 +171,8 @@ export async function createOwnerWithGym(name: string, { plan = 'estandar' }: { 
     p_billing_anchor: 'start_date',
     p_fixed_day: null,
     p_amount: 30000,
-    p_valid_from: new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10),
+    // Como la app: el primer precio rige desde 3 meses atrás (90 días entra siempre en esa ventana).
+    p_valid_from: new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10),
   });
   return { ...owner, gymId, slug, planId };
 }

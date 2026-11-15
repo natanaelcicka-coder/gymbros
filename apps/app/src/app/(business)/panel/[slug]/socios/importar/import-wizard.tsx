@@ -111,7 +111,7 @@ export function ImportWizard({ gymId, slug }: { gymId: string; slug: string }) {
         )}
         {(state.result.no_plan ?? 0) > 0 && (
           <p className="text-sm text-muted-foreground">
-            {state.result.no_plan} quedaron sin plan porque «pagó hasta» es de hace más de 31 días (o el plan no tenía
+            {state.result.no_plan} quedaron sin plan porque «pagó hasta» es de hace más de 3 meses (o el plan no tenía
             precio a esa fecha). Asignáselo desde la ficha de cada socio.
           </p>
         )}

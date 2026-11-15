@@ -182,6 +182,33 @@ test('dueño de punta a punta y socio con check-in por QR', async ({ browser }: 
   await tabletContext.close();
 });
 
+// 15/11: un plan se puede asignar desde hasta 3 meses atrás (antes, 31 días): el socio que pagó el 2 y se carga el 15.
+test('el dueño asigna un plan con fecha de hace 45 días', async ({ page }) => {
+  const owner = await createOwnerWithGym('Atrasado');
+  const member = await rpc<{ gym_member_id: string }>(owner.client, 'create_gym_member', {
+    p_gym_id: owner.gymId,
+    p_display_name: 'Marta Ríos',
+    p_phone_encrypted: 'v1:k:n:c:t',
+    p_phone_hmac: randomBytes(32).toString('hex'),
+    p_phone_hint: '1234',
+  });
+  const daysAgo = (n: number) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
+
+  await signInApp(page, owner, `/panel/${owner.slug}`);
+  await page.goto(`${APP}/panel/${owner.slug}/socios/${member.gym_member_id}`);
+  const start = page.getByLabel('Desde');
+  await expect(page.getByText('Puede ser de hasta 3 meses atrás')).toBeVisible();
+  // Más de 3 meses: el navegador no deja mandarlo (y la base lo vuelve a frenar).
+  await start.fill(daysAgo(100));
+  expect(await start.evaluate((el: HTMLInputElement) => el.validity.rangeUnderflow)).toBe(true);
+
+  const [y, m, d] = daysAgo(45).split('-');
+  await start.fill(`${y}-${m}-${d}`);
+  await page.getByRole('button', { name: 'Asignar plan' }).click();
+  await expect(page.getByText(`Activo · desde ${d}/${m}/${y}`)).toBeVisible();
+  await expectAccessible(page, 'ficha: plan asignado con fecha atrasada');
+});
+
 // P1-04 y P1-07: desde la ficha se pausa y se reanuda el plan, y se anula un pago (la cuota vuelve a deber).
 test('el dueño pausa y reanuda el plan y anula un pago desde la ficha', async ({ page }) => {
   const owner = await createOwnerWithGym('Ajustes');
