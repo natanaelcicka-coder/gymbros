@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import {
+  Camera,
   CalendarCheck,
   ChevronRight,
   Flame,
@@ -15,12 +16,14 @@ import {
 } from 'lucide-react';
 import { formatDate, formatDateTime, formatMoney, gymToday, memberTenure } from '@gymbros/core';
 import { Avatar } from '@/components/avatar';
+import { DaysRing } from '@/components/days-ring';
 import { GymBar } from '@/components/gym-bar';
+import { MedalsCard } from '@/components/medals-card';
 import { STATUS_STYLE } from '@/components/member-card';
 import { RenewInfo } from '@/components/renew-info';
 import { WeekBars } from '@/components/week-bars';
 import { activitySince, weekStreak, weeklyCounts } from '@/lib/activity';
-import { memberStatus } from '@/lib/member-status';
+import { daysLeft, memberStatus } from '@/lib/member-status';
 import { createClient } from '@/lib/supabase/server';
 import { ROLE_LABEL } from '@/app/(business)/panel/[slug]/nav';
 import { getActiveGym } from '@/server/active-gym';
@@ -70,7 +73,7 @@ export default async function InicioPage() {
   const supabase = await createClient();
   // Ocho semanas de check-ins para el gráfico; el último aparte, por si vino hace más tiempo. La RLS limita a los suyos.
   const since = activitySince(gymToday());
-  const [card, { data: recent }, { data: lastRow }, { data: transferRows }] = await Promise.all([
+  const [card, { data: recent }, { data: lastRow }, { data: transferRows }, { count: visits }] = await Promise.all([
     getMyMemberCard(active.gym_id),
     supabase.from('checkins').select('created_at').eq('gym_member_id', active.gym_member_id).gte('created_at', since),
     supabase
@@ -81,6 +84,8 @@ export default async function InicioPage() {
       .limit(1),
     // Pases a otro gimnasio de la cadena que esperan su respuesta (de cualquiera de sus gimnasios).
     supabase.rpc('my_member_transfers'),
+    // Ingresos de toda la historia para las medallas: solo el número.
+    supabase.from('checkins').select('id', { count: 'exact', head: true }).eq('gym_member_id', active.gym_member_id),
   ]);
   const transfers = (transferRows ?? []) as unknown as TransferOfferRow[];
   const today = card?.today ?? gymToday();
@@ -101,6 +106,11 @@ export default async function InicioPage() {
   const freePass = card?.free_pass ?? null;
   const status = card ? memberStatus(card) : null;
   const StatusIcon = status ? STATUS_STYLE[status.tone].Icon : null;
+  // El período del anillo empieza en el vencimiento anterior (el de la cuota de antes de esta).
+  const prevDue = due
+    ? (active.invoices.filter((i) => i.status !== 'void' && i.due_date < due).at(-1)?.due_date ?? null)
+    : null;
+  const left = due ? daysLeft(due, today, prevDue) : null;
 
   const staffLink =
     staff.length > 0 || chains.length > 0 ? (
@@ -142,6 +152,20 @@ export default async function InicioPage() {
             </p>
           </div>
         </div>
+        {card && !card.avatar_url && (
+          <Link href="/perfil#foto" className={`${ACTION} lg:col-span-2`}>
+            <span aria-hidden className={ICON_BOX}>
+              <Camera className="size-5" />
+            </span>
+            <span className="grid min-w-0 flex-1">
+              <span className="font-semibold">Subí tu foto de perfil</span>
+              <span className="text-xs text-muted-foreground">
+                Aparece en tu carnet y la recepción te reconoce de un vistazo.
+              </span>
+            </span>
+            <ChevronRight aria-hidden className="size-5 shrink-0 text-muted-foreground" />
+          </Link>
+        )}
 
         {transfers.map((offer) => (
           <TransferOffer key={offer.transfer_id} offer={offer} />
@@ -167,11 +191,23 @@ export default async function InicioPage() {
               )}
             </div>
 
-            {due ? (
-              <p className="grid">
-                <span className="text-sm font-medium">{overdue ? 'Venció el' : 'Vence el'}</span>
-                <span className="text-4xl font-black leading-tight tabular-nums">{formatDate(due)}</span>
-              </p>
+            {due && left ? (
+              <div className="flex items-center gap-4">
+                <DaysRing days={left.days} fraction={left.fraction} />
+                <p className="grid min-w-0">
+                  <span className="text-sm font-medium">{overdue ? 'Venció el' : 'Vence el'}</span>
+                  <span className="text-3xl font-black leading-tight tabular-nums">{formatDate(due)}</span>
+                  <span className="text-sm font-medium">
+                    {left.days > 1
+                      ? `Te quedan ${left.days} días`
+                      : left.days === 1
+                        ? 'Te queda 1 día'
+                        : left.days === 0
+                          ? 'Vence hoy'
+                          : `Hace ${-left.days} ${left.days === -1 ? 'día' : 'días'}`}
+                  </span>
+                </p>
+              </div>
             ) : (
               <p className="text-lg font-semibold">
                 {/* Rojo sin cuota abierta es "sin plan" o "plan en pausa": "sin pendientes" al lado del rojo confunde. */}
@@ -269,6 +305,16 @@ export default async function InicioPage() {
               <WeekBars weeks={weeks} caption="Check-ins por semana" />
             )}
           </section>
+
+          {card && (
+            <MedalsCard
+              visits={visits ?? 0}
+              memberSince={card.member_since}
+              today={today}
+              streak={streak}
+              thisMonth={thisMonth}
+            />
+          )}
 
           <nav aria-label="Accesos rápidos" className="grid grid-cols-3 gap-3">
             {QUICK.map(({ href, label, Icon }) => (
