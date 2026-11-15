@@ -6,6 +6,7 @@ import {
   Inbox,
   Layers,
   Lightbulb,
+  Network,
   ScanLine,
   Settings,
   Siren,
@@ -85,6 +86,8 @@ export const NAV: NavItem[] = [
   { href: '/planes', label: 'Planes', group: 'Cobros', roles: ['owner'], icon: Layers },
   { href: '/plan-gymbros', label: 'Plan GymBrOS', group: 'Gimnasio', roles: ['owner'], icon: Wallet },
   { href: '/reportes', label: 'Reportes', group: 'Gimnasio', roles: ['owner'], icon: ChartColumn },
+  // Sin feature: un gimnasio Estándar o Plus también entra a una cadena por invitación (crearla pide Max).
+  { href: '/cadena', label: 'Cadena', group: 'Gimnasio', roles: ['owner'], icon: Network },
   { href: '/checkin', label: 'Check-in', group: 'Gimnasio', roles: ['owner', 'reception'], icon: ScanLine },
   { href: '/equipo', label: 'Equipo', group: 'Gimnasio', roles: ['owner'], icon: UserCog },
   { href: '/configuracion', label: 'Configuración', group: 'Gimnasio', roles: ['owner'], icon: Settings },
