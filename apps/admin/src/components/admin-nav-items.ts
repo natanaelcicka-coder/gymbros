@@ -1,5 +1,6 @@
 // Menú de la Admin, fuera del archivo 'use client': así lo leen el layout y "Más" (Server Components) y AdminNav.
 import type { ComponentType } from 'react';
+import { CubeIcon } from '@/app/(admin)/modelo-3d/cube-icon';
 import {
   ActivityIcon,
   BuildingIcon,
@@ -71,6 +72,8 @@ export const GROUPS: { title: string; items: AdminNavItem[] }[] = [
     items: [
       { href: '/estado', label: 'Estado', icon: ActivityIcon, tab: OPS, roles: OPS },
       { href: '/operacion', label: 'Operación', icon: WrenchIcon, roles: OPS },
+      // Vista previa de "Mi progreso" con datos de ejemplo: no lee nada, la ve todo el equipo.
+      { href: '/modelo-3d', label: 'Modelo 3D', icon: CubeIcon },
       { href: '/emergencia', label: 'Emergencia', icon: ShieldIcon, roles: ['superadmin'] },
     ],
   },
