@@ -116,6 +116,29 @@ describe('estimateBodyComposition', () => {
     expect(Math.round((r.fatKg + r.leanKg) * 10) / 10).toBe(83.7);
   });
 
+  // Con los rangos de lo guardado (BODY_STORED_LIMITS): mismos números que antes de angostar BODY_LIMITS (15/11/2026).
+  it('una medición vieja fuera del rango nuevo da los mismos números que antes', () => {
+    const old = { back: 60, weight: 300, neck: 70, height: 120 };
+    expect(estimateBodyComposition('male', { ...BODY_DEFAULTS.male, ...old })).toEqual({
+      bmi: 208.3,
+      category: 'obesity',
+      fatPct: 19.9,
+      fatKg: 59.7,
+      leanKg: 240.3,
+      musclePct: 43.3,
+      muscleKg: 129.8,
+    });
+    expect(estimateBodyComposition('female', { ...BODY_DEFAULTS.female, ...old })).toEqual({
+      bmi: 208.3,
+      category: 'obesity',
+      fatPct: 42.7,
+      fatKg: 128.1,
+      leanKg: 171.9,
+      musclePct: 28.1,
+      muscleKg: 84.2,
+    });
+  });
+
   it.each([0, -5, NaN, Infinity, -Infinity, 1e9])('nunca devuelve NaN ni Infinity con todo en %s', (value) => {
     const m = { height: value, weight: value, neck: value, chest: value, arm: value, waist: value, back: value };
     for (const sex of ['male', 'female'] as const) {

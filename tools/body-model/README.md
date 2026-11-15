@@ -182,6 +182,34 @@ rodilla y el tobillo después de bajar los brazos.
   del dueño es un maniquí de rasgos lisos: alisar la cara es una decisión pendiente del dueño. La licencia CC0 cubre el
   derecho de autor del modelo, no la imagen de la persona escaneada.
 
+## Fórmulas de proporciones y medidas: `ansur-fit.py`
+
+Las bandas de "medidas que no pueden ir juntas" (`packages/core/src/body/plausibility.ts`) y las fórmulas que va a usar
+el maniquí salen de **ANSUR II** (Ejército de EE. UU., 2012; Gordon et al. 2014): 4082 hombres y 1986 mujeres medidos
+a mano. Es obra del gobierno de EE. UU., de dominio público.
+
+- Los dos CSV (`ANSUR_II_MALE_Public.csv` y `ANSUR_II_FEMALE_Public.csv`) se bajan de
+  <https://www.openlab.psu.edu/ansur2/>. **No se suben al repo**: son filas de personas, aunque sean anónimas.
+- Necesita Python 3 con numpy:
+
+```sh
+python -I tools/body-model/ansur-fit.py <carpeta con los CSV> <carpeta de salida>/coeficientes.json
+```
+
+- Escribe `coeficientes.json` (todo, con el diagnóstico de cada ajuste) y, al lado, `constantes.ts` (`ANSUR_FIT`).
+  Solo saca coeficientes y percentiles agregados, nunca filas. Es determinista: con los mismos CSV da los mismos números.
+- `packages/core/src/body/anthro.ts` es **un recorte a mano** de `constantes.ts`: las mismas claves y los mismos números,
+  solo los bloques que lee el código (cuatro `guards`, con `neckScale`; los dos modelos de peso y `weightSdCivil`
+  para la banda del peso, el cociente brazo/pecho, tres modelos condicionales (espalda y cuello para los avisos; el
+  ancho biacromial con todas las medidas, `biacromial~all6`, para el hueso de los hombros), los `unmeasured.*.simple`
+  (solo altura y peso: las otras medidas no mueven lo que no se mide) de glúteo, muslo, muslo sobre la rodilla,
+  pantorrilla, tobillo y muñeca, en la mujer `expectedFromHeightWeight.shoulder` para el busto, y de `lengthByStature`
+  pierna, coronilla→horquilla del esternón, alto y contorno de la cabeza, brazo hasta la muñeca, mano y pie, con su
+  `a` y su `b`, para las proporciones por altura). Si regenerás, copiá esos bloques tal cual.
+- Unidades: cm y kg (ANSUR viene en mm y el peso en hectogramos; el script convierte). El bíceps de ANSUR es
+  flexionado: el cociente brazo/pecho ya viene con el brazo relajado estimado (`flexMinusRelaxedCm` en `constantes.ts`).
+
 ## Créditos
 
 Modelos: Human Base Meshes v1.4.1, Blender Studio y la comunidad de Blender; cuerpos realistas de Dan Ulrich. CC0.
+Proporciones y medidas: ANSUR II (2012), dominio público.

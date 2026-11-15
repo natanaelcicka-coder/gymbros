@@ -414,6 +414,7 @@ export function createBodyScene(options: Options): BodyScene {
 
   // --- Figuras ---
   function setFigure(figure: Figure, sex: BodySex, measures: BodyMeasures, shape: BodyShape = BODY_SHAPE_NEUTRAL) {
+    // Van las medidas cargadas: deform() dibuja el valor posible más cercano, el mismo que dicen los avisos.
     if (figure.body && figure.body.sex === sex) {
       figure.body.deform(measures, shape);
       const geometry = figure.mesh.geometry;

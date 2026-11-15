@@ -19,8 +19,8 @@
 // pecho y abdomen lleva un lóbulo atrás, a la altura de su cinta, que devuelve ese perímetro (ver ringFix).
 //
 // "Más partes" (glúteos, cadera, pantorrillas y busto, un nivel cada una) va aparte, en extraPatterns: un patrón por
-// parte, sin relieve propio. El busto lleva su lóbulo, igual que el pecho.
-import { smoothstep } from './mannequin-mesh';
+// parte, sin relieve propio. El busto no: tiene su propio campo (bustField) y su lóbulo, igual que el pecho.
+import { smoothstep, type Neighbors } from './mannequin-mesh';
 
 /** Orden de las zonas en los arrays: el mismo que BODY_ZONES. */
 export const SHAPE_ZONES = 4;
@@ -53,6 +53,8 @@ export type ShapeData = {
   bustLobes: Float64Array;
   /** Forma del lóbulo del busto por vértice (se multiplica por el lóbulo de su nivel, ver `fix`). */
   hb: Float32Array;
+  /** Campo del busto, BUST_STRIDE por vértice (ver bustField y bustOffset). */
+  bust: Float32Array;
   /** "Más partes": desplazamiento por nivel a lo largo de la normal, SHAPE_EXTRAS por vértice (ver extraPatterns). */
   hx: Float32Array;
   /** Como `side`, por franja de altura y parte: cuánto crece hacia afuera el costado por nivel. */
@@ -92,13 +94,42 @@ export type BustWall = { cx: number; cy: number; c: readonly number[] };
 const BUST_R = [0.075, 0.115] as const;
 const WALL_RING = [0.095, 0.14] as const;
 const BUST_MAX = 0.06; // m: ningún busto sobresale más que esto de la pared
-// Cada nivel de "Busto" corre la piel un 30 % de lo que el busto sobresale (hacia abajo; hacia arriba, BUST_UP veces
-// eso): con -2 queda casi plano (60 % menos) y con +2 sobresale casi el doble. Escala el busto que ya tiene el cuerpo,
-// no le pega una campana: así conserva su forma. Con una campana fija de 11,5 mm por nivel, de -2 a +2 el perfil
-// cambiaba unos 3 cm y en el celular casi no se distinguía; con la misma cuenta para arriba que para abajo, el +2 casi
-// no se notaba (el calibrador se lleva una parte para conservar el contorno del pecho).
-const BUST_LEVEL = 0.3;
-export const BUST_UP = 1.5;
+// Busto ("Busto" de "Más partes", solo mujer). Escalar lo que el busto sobresale de la pared lo volvía un cono: medido
+// sobre la malla, en +2 la punta se afilaba (radio de 4,7 a 3,2 cm), abajo quedaba un estante de 4 cm y el pliegue
+// giraba 85°. De pie, un busto más grande no se afila: se redondea, se llena abajo y baja un poco, con el polo de arriba
+// recto. bustField arma la forma de +2 y la de -2 sobre la plantilla, y cada nivel es una mezcla lineal con la de 0
+// (como una forma de mezcla de un modelo 3D). La de +2 (dos niveles de lo que sigue):
+// - un empuje hacia adelante que crece con lo que sobresale: debajo de la punta y al costado se satura antes de llegar
+//   (la punta se traslada en vez de afilarse); arriba crece parejo hasta la punta, así el polo de arriba gira sobre donde
+//   arranca y sigue recto (con una campana se abombaba como un implante). Hacia el costado empuja menos;
+// - un inflado a lo largo de la normal, centrado un poco debajo de la punta y casi nada arriba: redondea la punta y
+//   llena el polo de abajo y el costado, que rueda hacia la axila;
+// - una caída, más en la punta que cerca del pliegue;
+// todo alisado sobre la malla (sin quiebres). Después, donde la piel quedó cóncava (el pliegue de abajo y del costado),
+// se rellena a lo largo de la normal: sin estante ni pliegue duro, también en los cuerpos pesados, donde el pliegue ya
+// era duro sin busto (giraba 70°). El pliegue relleno baja: el más cóncavo queda unos 2 cm más abajo en +2, porque el
+// relleno lo reparte (dejarlo fijo con la punta bajando y más proyección deja un estante: ver el informe del 15/11).
+// El surco con un labio que la malla trae del bajo busto a la axila se alisa en +2. La de -2: lo que sobresale se achica
+// en z y el pliegue que queda se rellena igual (sin la rayita dura). Valores ajustados midiendo cortes exactos de la
+// malla (radio de la punta, proyección, estante, giro del pliegue, aristas) en f_base, f_athletic, f_heavy y en
+// pecho/espalda 1,01 con +2.
+const BUST_PUSH = 0.024; // m por nivel, donde ya se saturó
+const BUST_SAT = 0.58; // fracción de lo que más sobresale donde se satura el empuje (debajo y al costado de la punta)
+const BUST_SAT_UP = 1.05; // la misma, arriba: casi en la punta (la punta está cerca de lo que más sobresale)
+const BUST_INFLATE = 0.05; // m por nivel, en el centro de la campana (antes de alisar)
+const BUST_INFLATE_R = [0.04, 0.015] as const; // m: desvío de la campana hacia abajo y hacia arriba
+const BUST_INFLATE_DY = 0.01; // m: cuánto más abajo de la punta está su centro
+const BUST_DROP = 0.014; // m por nivel, en la punta (antes de alisar)
+const BUST_SMOOTH = 60; // pasadas de alisado
+const BUST_FILL = 80; // pasadas del relleno del pliegue
+const BUST_SEAM = 0.3; // alisado del surco de la malla, por pasada (solo en +2)
+const BUST_SHRINK = 0.28; // fracción de lo que sobresale que se va por nivel negativo
+/** Floats por vértice del campo del busto: x, y, z por nivel positivo y por nivel negativo (x del lado x >= 0). */
+export const BUST_STRIDE = 6;
+const smootherstep = (a: number, b: number, x: number) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * t * (t * (6 * t - 15) + 10);
+};
 
 /**
  * Ajusta la pared del pecho debajo del busto: una superficie cuadrática sobre el anillo de piel que lo rodea (de
@@ -206,8 +237,17 @@ type Inputs = {
   hw: Float32Array;
   yMin: number;
   yMax: number;
-  /** Perímetro (m) del anillo de la cinta con cada vértice corrido d(v) a lo largo de su normal (en x y z, como al deformar). */
-  ringPerimeter: (ring: 'chest' | 'waist', d: (v: number) => number, forward?: (v: number) => number) => number;
+  /** Vecinos de cada vértice (para alisar el campo del busto). */
+  adj: Neighbors;
+  /**
+   * Perímetro (m) del anillo de la cinta con cada vértice corrido d(v) a lo largo de su normal (en x y z, como al
+   * deformar) y, si va, `offset` (x del lado de x >= 0, y, z) que escribe en `out`.
+   */
+  ringPerimeter: (
+    ring: 'chest' | 'waist',
+    d: (v: number) => number,
+    offset?: (v: number, out: Float64Array) => void,
+  ) => number;
   /** Los vértices de ese anillo. */
   ringVerts: (ring: 'chest' | 'waist') => Int32Array;
 };
@@ -437,9 +477,9 @@ export function shapePatterns(geo: ShapeGeometry, fix: ArrayLike<number> = [0, 0
 /**
  * "Más partes": un nivel (+1) de cada parte en un punto del tronco o de las piernas. o = [glúteos, cadera, pantorrillas,
  * busto]. Ninguna tiene medida propia: glúteos, cadera y pantorrillas cambian el volumen y nada las devuelve. El busto
- * cae sobre la cinta del pecho, que sí se mide: aparte lleva un lóbulo de costados y espalda (bustLobe, ver ringFix),
- * así que con más busto el tórax queda algo más angosto con el mismo contorno. Solo en la figura femenina; en la
- * masculina el busto vale 0. Exportada para el test de continuidad.
+ * vale 0 acá: lo corre su propio campo (bustField) y cae sobre la cinta del pecho, que sí se mide, así que lleva un
+ * lóbulo de costados y espalda (bustLobe, ver bustLobes): con más busto el tórax queda algo más angosto con el mismo
+ * contorno. Exportada para el test de continuidad.
  */
 export function extraPatterns(geo: ShapeGeometry): Fn {
   const { F: FY, torsoCz, legCx, legCz } = geo;
@@ -484,9 +524,7 @@ export function extraPatterns(geo: ShapeGeometry): Fn {
       const calf = Math.max(lobe(lc, ls, CALF_OUT) ** 2, lobe(lc, ls, CALF_IN) ** 2);
       o[2] = 0.0058 * (0.2 + 0.8 * calf) * bell(f, 0.215, 0.058, 0.034);
     }
-    // Busto: lo que sobresale de la pared del pecho, escalado (ver BUST_LEVEL). Solo lo que mira hacia adelante: el
-    // costado, que mira hacia el brazo, se abría hacia afuera y con +2 el busto quedaba como un disco ancho.
-    if (F && geo.bustWall) o[3] = BUST_LEVEL * bustHeight(geo.bustWall, ax, y, z) * smoothstep(0.6, 0.85, fr);
+    // El busto (o[3]) queda en 0: lo corre su propio campo (bustField).
   };
 }
 
@@ -533,33 +571,188 @@ function ringFix(inp: Inputs): Float64Array {
 }
 
 /**
+ * El desplazamiento del busto de un vértice (x del lado de x >= 0, y, z) en un nivel, en `out`: lineal de 0 a +2 y de
+ * 0 a -2 (como una forma de mezcla), y sigue la misma recta más allá.
+ */
+export function bustOffset(field: Float32Array, v: number, level: number, out: Float64Array): void {
+  const e = BUST_STRIDE * v + (level < 0 ? 3 : 0);
+  const s = Math.abs(level);
+  out[0] = s * field[e]!;
+  out[1] = s * field[e + 1]!;
+  out[2] = s * field[e + 2]!;
+}
+
+/** ~x hasta 0,85 y de ahí se aplana suave (C1) hasta 1 en 1,15. */
+const softClamp = (x: number) => {
+  if (x < 0.85) return x;
+  const u = Math.min(1, (x - 0.85) / 0.3);
+  return 0.85 + 0.3 * (u - 0.5 * u * u);
+};
+
+/**
+ * Campo del busto (BUST_STRIDE por vértice, ver BUST_PUSH y siguientes): la mitad de lo que se corre cada vértice de la
+ * plantilla para llegar a la forma de +2, y la mitad para la de -2 (ver bustOffset). En la figura masculina, todo 0.
+ */
+function* bustField(inp: Inputs): Generator<void, Float32Array> {
+  const { geo, nv, X, Y, Z, WA, N0, adj } = inp;
+  const out = new Float32Array(nv * BUST_STRIDE);
+  const wall = geo.bustWall;
+  if (!geo.female || !wall) return out;
+  const [bx, by] = geo.bust;
+  const h = new Float32Array(nv);
+  let hmax = 0;
+  for (let v = 0; v < nv; v++) {
+    h[v] = WA[v]! < 0.5 ? bustHeight(wall, X[v]!, Y[v]!, Z[v]!) : 0;
+    hmax = Math.max(hmax, h[v]!);
+  }
+  if (hmax === 0) return out;
+  // Solo alrededor del busto, con margen para lo que se extiende al alisar.
+  const region: number[] = [];
+  for (let v = 0; v < nv; v++) {
+    const dy = Y[v]! - by;
+    if (X[v]! < 0.28 && dy > -0.25 && dy < 0.12 && WA[v]! < 1) region.push(v);
+  }
+  const { start, nbr } = adj;
+  // Dirección alrededor de la punta: c = 1 hacia abajo, -1 hacia arriba (suavizada: en la punta no hay dirección).
+  const around = (v: number) => {
+    const dx = X[v]! - bx;
+    const dy = Y[v]! - by;
+    return -dy / Math.sqrt(dx * dx + dy * dy + 0.0004);
+  };
+  // Un nivel positivo antes de alisar (x, y, z, una componente detrás de otra).
+  let a = new Float32Array(3 * nv);
+  const [rd, ru] = BUST_INFLATE_R;
+  for (const v of region) {
+    const t = h[v]! / hmax;
+    if (t <= 0) continue;
+    const dx = X[v]! - bx;
+    const c = around(v);
+    const sat = BUST_SAT + (BUST_SAT_UP - BUST_SAT) * Math.max(0, -c);
+    const push = softClamp(t / sat) * (1 - 0.45 * smootherstep(0, 0.07, dx));
+    const iy = Y[v]! - by + BUST_INFLATE_DY;
+    const r = iy > 0 ? ru : rd;
+    const dn = BUST_INFLATE * Math.exp(-(dx * dx) / (2 * rd * rd) - (iy * iy) / (2 * r * r));
+    // El inflado, sin su parte hacia adelante (de eso se ocupa el empuje).
+    a[v] = dn * N0[3 * v]!;
+    a[nv + v] = dn * N0[3 * v + 1]! - BUST_DROP * t * Math.sqrt(t) * (0.5 + 0.5 * Math.max(0, c));
+    a[2 * nv + v] = BUST_PUSH * push + dn * (N0[3 * v + 2]! - 1);
+  }
+  yield;
+  // Alisado: la misma cuenta que diffuse, solo en la región (afuera vale 0).
+  let b = new Float32Array(3 * nv);
+  for (let pass = 0; pass < BUST_SMOOTH; pass++) {
+    for (const v of region) {
+      const s = start[v]!;
+      const e = start[v + 1]!;
+      for (let k = 0; k < 3; k++) {
+        const o = k * nv;
+        let sum = 0;
+        for (let i = s; i < e; i++) sum += a[o + nbr[i]!]!;
+        b[o + v] = e > s ? 0.5 * (a[o + v]! + sum / (e - s)) : a[o + v]!;
+      }
+    }
+    [a, b] = [b, a];
+    if (pass % 20 === 19) yield;
+  }
+  // Las formas de +2 y -2. Ni el brazo, ni la línea del medio (la franja del esternón queda plana), ni el borde de arriba
+  // de la región. Arriba de la punta, casi nada en y: lo alto del busto cae en la franja donde se mide la espalda, el
+  // calibrador la mide con la mitad del busto (ver BUST_KEEP en mannequin.ts) y correrla en altura cambiaba ese corte.
+  const P0 = new Float32Array(3 * nv);
+  for (let v = 0; v < nv; v++) P0.set([X[v]!, Y[v]!, Z[v]!], 3 * v);
+  const plus = P0.slice();
+  const minus = P0.slice();
+  // Dónde se rellena: todo alrededor de la punta menos justo arriba (el polo de arriba queda recto o apenas cóncavo),
+  // lejos de la línea del medio (no se junta con el otro lado) y del brazo.
+  const fillW = new Float32Array(nv);
+  for (const v of region) {
+    const dy = Y[v]! - by;
+    const keep = (1 - WA[v]!) * smootherstep(0, 0.06, X[v]!) * (1 - smootherstep(0.07, 0.12, dy));
+    plus[3 * v] = X[v]! + 2 * keep * a[v]!;
+    plus[3 * v + 1] = Y[v]! + 2 * keep * (1 - smootherstep(0.025, 0.065, dy)) * a[nv + v]!;
+    plus[3 * v + 2] = Z[v]! + 2 * keep * a[2 * nv + v]!;
+    minus[3 * v + 2] = Z[v]! - 2 * keep * BUST_SHRINK * h[v]!;
+    fillW[v] =
+      (1 - WA[v]!) *
+      smootherstep(0.025, 0.045, X[v]!) *
+      smootherstep(-1.1, -0.2, around(v)) *
+      (1 - smootherstep(0.11, 0.15, Math.hypot(X[v]! - bx, dy)));
+  }
+  // Media de (vecino - vértice) de v en P, y la media de los cuadrados de esas aristas.
+  const L = new Float64Array(4);
+  const lap = (P: Float32Array, v: number) => {
+    const s = start[v]!;
+    const n = start[v + 1]! - s;
+    L.fill(0);
+    for (let i = s; i < s + n; i++) {
+      const u = 3 * nbr[i]!;
+      const ux = P[u]! - P[3 * v]!;
+      const uy = P[u + 1]! - P[3 * v + 1]!;
+      const uz = P[u + 2]! - P[3 * v + 2]!;
+      L[0] = L[0]! + ux / n;
+      L[1] = L[1]! + uy / n;
+      L[2] = L[2]! + uz / n;
+      L[3] = L[3]! + (ux * ux + uy * uy + uz * uz) / n;
+    }
+  };
+  // El surco de la malla: donde la plantilla ya es cóncava (curvatura media de más de ~2,5 /m), con sus vecinos.
+  const seam = new Uint8Array(nv);
+  for (const v of region) {
+    if (fillW[v]! <= 0 || start[v + 1] === start[v]) continue;
+    lap(P0, v);
+    if (L[0]! * N0[3 * v]! + L[1]! * N0[3 * v + 1]! + L[2]! * N0[3 * v + 2]! > 2.5 * L[3]!) {
+      seam[v] = 1;
+      for (let i = start[v]!; i < start[v + 1]!; i++) seam[nbr[i]!] = 1;
+    }
+  }
+  // Relleno: cada pasada corre a lo largo de la normal la mitad de lo cóncavo que está el vértice (cero si es convexo) y,
+  // en el surco, también lo acerca a sus vecinos (el labio de al lado del surco no es cóncavo y se veía como una raya).
+  const Q = new Float32Array(3 * nv);
+  function* fill(P: Float32Array, seamRate: number) {
+    Q.set(P);
+    for (let pass = 0; pass < BUST_FILL; pass++) {
+      for (const v of region) {
+        const w = fillW[v]!;
+        if (w <= 0 || start[v + 1] === start[v]) continue;
+        lap(P, v);
+        const f = 0.5 * w * Math.max(0, L[0]! * N0[3 * v]! + L[1]! * N0[3 * v + 1]! + L[2]! * N0[3 * v + 2]!);
+        const g = seamRate * w * seam[v]!;
+        for (let k = 0; k < 3; k++) Q[3 * v + k] = P[3 * v + k]! + f * N0[3 * v + k]! + g * L[k]!;
+      }
+      for (const v of region) for (let k = 0; k < 3; k++) P[3 * v + k] = Q[3 * v + k]!;
+      if (pass % 20 === 19) yield;
+    }
+  }
+  yield* fill(plus, BUST_SEAM);
+  // En -2 el surco no se alisa: corría el pliegue de un cuerpo pesado 2 cm hacia arriba.
+  yield* fill(minus, 0);
+  for (const v of region) {
+    for (let k = 0; k < 3; k++) {
+      out[BUST_STRIDE * v + k] = 0.5 * (plus[3 * v + k]! - P0[3 * v + k]!);
+      out[BUST_STRIDE * v + 3 + k] = 0.5 * (minus[3 * v + k]! - P0[3 * v + k]!);
+    }
+  }
+  return out;
+}
+
+/**
  * El lóbulo del busto para cada nivel entero de -2 a 2 (ver ShapeData.bustLobes): el que deja la cinta del pecho de la
  * plantilla con el mismo perímetro, por secante (el perímetro no es lineal en un lóbulo de varios centímetros). Sin
  * busto (la figura masculina) todo da 0.
  */
-function bustLobes(inp: Inputs): Float64Array {
+function bustLobes(inp: Inputs, field: Float32Array): Float64Array {
   const { X, Y, Z } = inp;
-  const o = new Float64Array(SHAPE_EXTRAS);
-  const parts = extraPatterns(inp.geo);
   const lobe = bustLobe(inp.geo);
-  const n = X.length;
-  const bust = new Float32Array(n);
-  const ring = new Float32Array(n);
-  for (const v of inp.ringVerts('chest')) {
-    parts(X[v]!, Y[v]!, Z[v]!, o);
-    bust[v] = o[3]!;
-    ring[v] = lobe(X[v]!, Y[v]!, Z[v]!);
-  }
+  const ring = new Float32Array(X.length);
+  for (const v of inp.ringVerts('chest')) ring[v] = lobe(X[v]!, Y[v]!, Z[v]!);
   const base = inp.ringPerimeter('chest', () => 0);
   const out = new Float64Array(5);
   for (let level = -2; level <= 2; level++) {
-    const s = level > 0 ? level * BUST_UP : level; // como en la deformación
-    // El busto se corre hacia adelante (en z) y el lóbulo a lo largo de la normal, como en la deformación.
+    // El busto se corre con su campo (x, y, z) y el lóbulo a lo largo de la normal, como en la deformación.
     const grow = (k: number) =>
       inp.ringPerimeter(
         'chest',
         (v) => k * ring[v]!,
-        (v) => s * bust[v]!,
+        (v, o) => bustOffset(field, v, level, o),
       ) - base;
     let k0 = 0;
     let g0 = grow(0);
@@ -590,7 +783,8 @@ export function* buildShapeFields(inp: Inputs): Generator<void, ShapeData> {
   const HWN = hw.length;
   const fix = ringFix(inp);
   yield;
-  const lobes = bustLobes(inp);
+  const bust = yield* bustField(inp);
+  const lobes = bustLobes(inp, bust);
   yield;
   const { trunk, arm } = shapePatterns(geo, fix);
   const extra = extraPatterns(geo);
@@ -670,5 +864,5 @@ export function* buildShapeFields(inp: Inputs): Generator<void, ShapeData> {
       }
     }
   }
-  return { zi, hm, hf, rz, side, overflow, fix, bustLobes: lobes, hb, hx, sideX };
+  return { zi, hm, hf, rz, side, overflow, fix, bustLobes: lobes, hb, bust, hx, sideX };
 }

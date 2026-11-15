@@ -17,14 +17,31 @@ export type BodyMeasures = {
   back: number;
 };
 
+type BodyRange = Record<keyof BodyMeasures, { min: number; max: number }>;
+
+/** Lo que se puede cargar y guardar (decisión del dueño del 15/11/2026): deslizadores, campos y validación al guardar. */
 export const BODY_LIMITS: Record<keyof BodyMeasures, { min: number; max: number; step: number }> = {
-  height: { min: 120, max: 230, step: 0.5 },
-  weight: { min: 30, max: 300, step: 0.1 },
-  neck: { min: 20, max: 70, step: 0.5 },
-  chest: { min: 50, max: 200, step: 0.5 },
-  arm: { min: 15, max: 70, step: 0.5 },
-  waist: { min: 40, max: 220, step: 0.5 },
-  back: { min: 60, max: 200, step: 0.5 },
+  height: { min: 135, max: 215, step: 0.5 },
+  weight: { min: 35, max: 250, step: 0.1 },
+  neck: { min: 26, max: 56, step: 0.5 },
+  chest: { min: 68, max: 165, step: 0.5 },
+  arm: { min: 18, max: 58, step: 0.5 },
+  waist: { min: 50, max: 175, step: 0.5 },
+  back: { min: 80, max: 165, step: 0.5 },
+};
+
+/**
+ * Los rangos de antes del 15/11/2026: con ellos se leen las mediciones guardadas y se calculan IMC, grasa y músculo.
+ * Una medición vieja fuera de BODY_LIMITS se sigue viendo en el historial; recién al volver a guardar se pide corregirla.
+ */
+export const BODY_STORED_LIMITS: BodyRange = {
+  height: { min: 120, max: 230 },
+  weight: { min: 30, max: 300 },
+  neck: { min: 20, max: 70 },
+  chest: { min: 50, max: 200 },
+  arm: { min: 15, max: 70 },
+  waist: { min: 40, max: 220 },
+  back: { min: 60, max: 200 },
 };
 
 export const BODY_LABELS: Record<keyof BodyMeasures, { label: string; unit: 'cm' | 'kg'; help: string }> = {
@@ -37,7 +54,7 @@ export const BODY_LABELS: Record<keyof BodyMeasures, { label: string; unit: 'cm'
   back: {
     label: 'Espalda',
     unit: 'cm',
-    help: 'Contorno de hombros: la cinta pasa por los dos hombros, con los brazos al costado.',
+    help: 'Contorno de hombros: rodeá el cuerpo entero por lo más ancho de los hombros, con los brazos al costado. No es solo la espalda.',
   },
 };
 
@@ -50,7 +67,8 @@ export const BODY_DEFAULTS: Record<BodySex, BodyMeasures> = {
 export const BODY_CONSENT_VERSION = 1;
 export const BODY_PAYLOAD_VERSION = 1;
 
-const WITH_ARTICLE: Record<keyof BodyMeasures, string> = {
+/** El nombre de cada medida con su artículo, para armar frases ("Revisá la espalda"). */
+export const BODY_WITH_ARTICLE: Record<keyof BodyMeasures, string> = {
   height: 'la altura',
   weight: 'el peso',
   neck: 'el cuello',
@@ -65,25 +83,29 @@ const WITH_ARTICLE: Record<keyof BodyMeasures, string> = {
 const hasOneDecimal = (value: number) => Math.abs(value * 10 - Math.round(value * 10)) < 1e-9;
 
 // z.number() ya rechaza NaN, Infinity y strings.
-function measure(key: keyof BodyMeasures) {
-  const { min, max } = BODY_LIMITS[key];
-  const range = `Revisá ${WITH_ARTICLE[key]}: entre ${min} y ${max} ${BODY_LABELS[key].unit}.`;
+function measure(key: keyof BodyMeasures, limits: BodyRange) {
+  const { min, max } = limits[key];
+  const range = `Revisá ${BODY_WITH_ARTICLE[key]}: entre ${min} y ${max} ${BODY_LABELS[key].unit}.`;
   return z
     .number(range)
     .min(min, range)
     .max(max, range)
-    .refine(hasOneDecimal, `Revisá ${WITH_ARTICLE[key]}: usá un solo decimal.`);
+    .refine(hasOneDecimal, `Revisá ${BODY_WITH_ARTICLE[key]}: usá un solo decimal.`);
 }
 
-export const bodyMeasuresSchema = z.object({
-  height: measure('height'),
-  weight: measure('weight'),
-  neck: measure('neck'),
-  chest: measure('chest'),
-  arm: measure('arm'),
-  waist: measure('waist'),
-  back: measure('back'),
-}) satisfies z.ZodType<BodyMeasures>;
+const measuresSchema = (limits: BodyRange) =>
+  z.object({
+    height: measure('height', limits),
+    weight: measure('weight', limits),
+    neck: measure('neck', limits),
+    chest: measure('chest', limits),
+    arm: measure('arm', limits),
+    waist: measure('waist', limits),
+    back: measure('back', limits),
+  }) satisfies z.ZodType<BodyMeasures>;
+
+/** Lo que se carga y se guarda desde ahora. */
+export const bodyMeasuresSchema = measuresSchema(BODY_LIMITS);
 
 // Ajustes de forma del maniquí: más o menos músculo y grasa por zona. Solo cambian cómo se ve la figura;
 // no tocan las medidas ni los números de IMC, grasa y músculo.
@@ -215,7 +237,8 @@ export type BodyMeasurementInput = z.infer<typeof bodyMeasurementInputSchema>;
 export const bodyReminderMonthsSchema = z.union([z.literal(1), z.literal(2)], 'Elegí cada 1 o cada 2 meses.');
 export type BodyReminderMonths = z.infer<typeof bodyReminderMonthsSchema>;
 
-const payloadSchema = bodyMeasuresSchema.extend({
+// Con los rangos de antes: una medición guardada fuera del rango nuevo no puede desaparecer del historial.
+const payloadSchema = measuresSchema(BODY_STORED_LIMITS).extend({
   v: z.literal(BODY_PAYLOAD_VERSION),
   note: z.string().max(NOTE_MAX).nullish(),
   // Se valida aparte: una forma rota no puede volver ilegible la medición.

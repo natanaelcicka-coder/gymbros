@@ -6,6 +6,7 @@ import {
   BODY_LABELS,
   BODY_LIMITS,
   BODY_SHAPE_NEUTRAL,
+  BODY_STORED_LIMITS,
   BODY_ZONES,
   BODY_ZONE_LABELS,
   bodyExtraLevel,
@@ -54,15 +55,27 @@ describe('bodyMeasuresSchema', () => {
     }
   });
 
-  it.each([119.5, 230.5])('rechaza una altura de %s cm y lo explica con voseo', (height) => {
+  it('los rangos son los que decidió el dueño', () => {
+    expect(Object.fromEntries(Object.entries(BODY_LIMITS).map(([k, { min, max }]) => [k, [min, max]]))).toEqual({
+      height: [135, 215],
+      weight: [35, 250],
+      neck: [26, 56],
+      chest: [68, 165],
+      arm: [18, 58],
+      waist: [50, 175],
+      back: [80, 165],
+    });
+  });
+
+  it.each([134.5, 215.5])('rechaza una altura de %s cm y lo explica con voseo', (height) => {
     const result = bodyMeasuresSchema.safeParse({ ...male, height });
     expect(result.success).toBe(false);
-    expect(result.error?.issues[0]?.message).toBe('Revisá la altura: entre 120 y 230 cm.');
+    expect(result.error?.issues[0]?.message).toBe('Revisá la altura: entre 135 y 215 cm.');
   });
 
   it('el peso se explica en kilos', () => {
-    const result = bodyMeasuresSchema.safeParse({ ...male, weight: 29.9 });
-    expect(result.error?.issues[0]?.message).toBe('Revisá el peso: entre 30 y 300 kg.');
+    const result = bodyMeasuresSchema.safeParse({ ...male, weight: 34.9 });
+    expect(result.error?.issues[0]?.message).toBe('Revisá el peso: entre 35 y 250 kg.');
   });
 
   it('acepta un decimal (72.3 * 10 no da un entero exacto) y rechaza dos', () => {
@@ -77,9 +90,9 @@ describe('bodyMeasuresSchema', () => {
     expect(bodyMeasuresSchema.safeParse({ ...male, height: 175.0000001 }).success).toBe(false);
   });
 
-  it('acepta todos los pesos de un decimal, de 30 a 300 kg', () => {
+  it('acepta todos los pesos de un decimal, de 35 a 250 kg', () => {
     const rejected: number[] = [];
-    for (let tenths = 300; tenths <= 3000; tenths++) {
+    for (let tenths = 350; tenths <= 2500; tenths++) {
       if (!bodyMeasuresSchema.safeParse({ ...male, weight: tenths / 10 }).success) rejected.push(tenths / 10);
     }
     expect(rejected).toEqual([]);
@@ -144,7 +157,7 @@ describe('bodyMeasurementInputSchema', () => {
     // El cifrado (@gymbros/crypto) es v1:<clave, hasta 16>:<nonce, 16>:<texto en base64url>:<tag, 22>: 60 caracteres
     // fijos como mucho, más 4/3 del texto en claro, que es <user_id>: (37 bytes) y después este JSON.
     const cipherLength = (json: string) => 60 + Math.ceil(((37 + new TextEncoder().encode(json).length) * 4) / 3);
-    const widest = { height: 229.5, weight: 299.9, neck: 69.5, chest: 199.5, arm: 69.5, waist: 219.5, back: 199.5 };
+    const widest = { height: 214.5, weight: 249.9, neck: 55.5, chest: 164.5, arm: 57.5, waist: 174.5, back: 164.5 };
     const lengths = ['€'.repeat(280), '"'.repeat(280), '💪'.repeat(140), `${'a\n'.repeat(139)}a`].map((note) => {
       const parsed = bodyMeasurementInputSchema.parse({ ...widest, note, shape: widestShape });
       return cipherLength(encodeBodyPayload(parsed, parsed.note, parsed.shape));
@@ -182,6 +195,12 @@ describe('BODY_LABELS', () => {
   it('nombra la cintura como la nombra la gente', () => {
     expect(BODY_LABELS.waist.label).toBe('Panza');
     expect(BODY_LABELS.weight.unit).toBe('kg');
+  });
+
+  it('la espalda es el contorno entero de los hombros, no solo la espalda', () => {
+    expect(BODY_LABELS.back.help).toBe(
+      'Contorno de hombros: rodeá el cuerpo entero por lo más ancho de los hombros, con los brazos al costado. No es solo la espalda.',
+    );
   });
 });
 
@@ -333,6 +352,39 @@ describe('encodeBodyPayload / decodeBodyPayload', () => {
     expect(decodeBodyPayload(text)).toEqual({ measures: male, note: null, shape: neutral });
     expect(({} as Record<string, unknown>).polluted).toBeUndefined();
     expect(({} as Record<string, unknown>).muscle).toBeUndefined();
+  });
+
+  // Las guardadas antes del 15/11/2026 se leen con los rangos de entonces: ninguna desaparece del historial.
+  it.each([
+    ['la espalda', { back: 60 }, 'Revisá la espalda: entre 80 y 165 cm.'],
+    ['el peso', { weight: 300 }, 'Revisá el peso: entre 35 y 250 kg.'],
+    ['el cuello', { neck: 70 }, 'Revisá el cuello: entre 26 y 56 cm.'],
+    ['la altura', { height: 120 }, 'Revisá la altura: entre 135 y 215 cm.'],
+  ])(
+    'una medición vieja con %s fuera del rango nuevo se lee intacta; al guardar se pide corregirla',
+    (_n, old, message) => {
+      const measures = { ...male, ...old };
+      expect(decodeBodyPayload(JSON.stringify({ v: 1, ...measures, note: 'vieja' }))).toEqual({
+        measures,
+        note: 'vieja',
+        shape: neutral,
+      });
+      const result = bodyMeasuresSchema.safeParse(measures);
+      expect(result.success).toBe(false);
+      expect(result.error?.issues[0]?.message).toBe(message);
+    },
+  );
+
+  it('los bordes de lo guardado se leen, y lo de más allá no', () => {
+    const at = (key: keyof typeof BODY_STORED_LIMITS, value: number) =>
+      decodeBodyPayload(JSON.stringify({ v: 1, ...male, [key]: value }));
+    for (const key of Object.keys(BODY_STORED_LIMITS) as (keyof typeof BODY_STORED_LIMITS)[]) {
+      const { min, max } = BODY_STORED_LIMITS[key];
+      expect(at(key, min)?.measures[key]).toBe(min);
+      expect(at(key, max)?.measures[key]).toBe(max);
+      expect(at(key, min - 0.5)).toBeNull();
+      expect(at(key, max + 0.5)).toBeNull();
+    }
   });
 
   it('no guarda nada más que las siete medidas, aunque le pasen el formulario entero', () => {
