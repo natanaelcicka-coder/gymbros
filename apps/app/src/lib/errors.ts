@@ -16,6 +16,8 @@ export const ERROR_MESSAGES: Record<string, string> = {
   ALREADY_VOIDED: 'Ese pago ya estaba anulado.',
   PLAN_IN_USE:
     'Ese plan tiene o tuvo socios, así que no se puede borrar. Desactivalo para que no se use en altas nuevas.',
+  PLAN_PERIOD_IN_USE:
+    'Ese plan tiene o tuvo socios, así que su duración no cambia. Creá un plan nuevo con la duración correcta, pasale los socios y desactivá este.',
   SAME_PLAN: 'Elegí un plan distinto del actual.',
   CANCEL_ALREADY_SCHEDULED: 'Ese plan ya tiene la baja programada. Solo se puede adelantar.',
   PLAN_LIMIT_REACHED: 'Llegaste al límite de socios activos de tu plan. Elegí un plan más grande para sumar más.',

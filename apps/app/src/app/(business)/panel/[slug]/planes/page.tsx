@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { formatMoney, gymToday } from '@gymbros/core';
 import { PlanGate } from '@/components/plan-gate';
@@ -73,8 +74,8 @@ export default async function PlansPage({ params }: { params: Promise<{ slug: st
       <div className="grid gap-1">
         <h1 className="text-2xl font-semibold">Planes</h1>
         <p className="text-sm text-muted-foreground">
-          Los precios no se editan: se agrega uno nuevo con fecha. Un plan que nunca usó nadie se puede borrar; si ya
-          tuvo socios, desactivalo y deja de aparecer en las altas nuevas.
+          Con “Editar” cambiás el nombre, la duración (si nunca tuvo socios) y el precio desde hoy. Un plan que nunca
+          usó nadie se puede borrar; si ya tuvo socios, desactivalo y deja de aparecer en las altas nuevas.
         </p>
       </div>
 
@@ -101,7 +102,13 @@ export default async function PlansPage({ params }: { params: Promise<{ slug: st
                 {rows.map((plan) => (
                   <tr key={plan.id} className="border-b last:border-0">
                     <td className="min-w-36 p-3">
-                      {plan.name}
+                      {/* En el celular la tabla se desliza y el botón Editar queda a la derecha: el nombre también lleva. */}
+                      <Link
+                        href={`/panel/${slug}/planes/${plan.id}`}
+                        className="font-medium underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        {plan.name}
+                      </Link>
                       <span className="block text-xs text-muted-foreground">
                         {periodLabel(plan.period_unit, plan.period_count)}
                       </span>
@@ -130,14 +137,23 @@ export default async function PlansPage({ params }: { params: Promise<{ slug: st
                       </span>
                     </td>
                     <td className="p-3">
-                      <PlanRowActions
-                        gymId={gym.gym_id}
-                        slug={slug}
-                        plan={{ id: plan.id, name: plan.name, description: plan.description, active: plan.active }}
-                        inUse={usedPlans.has(plan.id)}
-                        activeMembers={activeByPlan.get(plan.id) ?? 0}
-                        targets={targets.filter((t) => t.id !== plan.id)}
-                      />
+                      <div className="flex flex-wrap items-start justify-end gap-2">
+                        <Link
+                          href={`/panel/${slug}/planes/${plan.id}`}
+                          aria-label={`Editar ${plan.name}`}
+                          className="inline-flex h-9 items-center rounded-md border bg-background px-3 text-sm font-medium hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          Editar
+                        </Link>
+                        <PlanRowActions
+                          gymId={gym.gym_id}
+                          slug={slug}
+                          plan={{ id: plan.id, name: plan.name, description: plan.description, active: plan.active }}
+                          inUse={usedPlans.has(plan.id)}
+                          activeMembers={activeByPlan.get(plan.id) ?? 0}
+                          targets={targets.filter((t) => t.id !== plan.id)}
+                        />
+                      </div>
                     </td>
                   </tr>
                 ))}
