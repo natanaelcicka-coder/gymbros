@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { formatDate, formatDateTime, formatMemberNumber, formatMoney, gymToday, memberTenure, monthsBefore, toAmountString, toPositiveInteger } from './format';
+import {
+  formatDate,
+  formatDateTime,
+  formatMemberNumber,
+  formatMoney,
+  gymToday,
+  memberTenure,
+  monthsBefore,
+  monthsSince,
+  toAmountString,
+  toPositiveInteger,
+} from './format';
 
 describe('formatMemberNumber', () => {
   it.each([
@@ -107,5 +118,13 @@ describe('monthsBefore', () => {
     expect(monthsBefore('2028-05-31', 3)).toBe('2028-02-29');
     expect(monthsBefore('2027-02-10', 3)).toBe('2026-11-10');
     expect(monthsBefore('2026-12-31', 1)).toBe('2026-11-30');
+  });
+});
+
+describe('monthsSince', () => {
+  it('cuenta meses cumplidos con la regla de fin de mes', () => {
+    expect(monthsSince('2026-01-31', '2026-02-28')).toBe(1);
+    expect(monthsSince('2026-01-15', '2026-02-14')).toBe(0);
+    expect(monthsSince('2025-11-15', '2026-11-15')).toBe(12);
   });
 });
