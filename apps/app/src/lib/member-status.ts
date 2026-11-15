@@ -15,7 +15,7 @@ export type MemberStatus = {
 };
 
 /** Días entre dos fechas "AAAA-MM-DD" del gimnasio (b - a). */
-function daysBetween(a: string, b: string) {
+export function daysBetween(a: string, b: string) {
   return Math.round(
     (Date.parse(`${b.slice(0, 10)}T00:00:00Z`) - Date.parse(`${a.slice(0, 10)}T00:00:00Z`)) / 86_400_000,
   );
@@ -59,4 +59,14 @@ export function memberStatus(card: MemberStatusInput): MemberStatus {
     };
   }
   return { tone: 'none', title: 'Sin plan activo', detail: 'Consultá en la recepción' };
+}
+
+/**
+ * Anillo de Inicio: cuántos días faltan para el vencimiento y qué parte del período queda (1 = recién pagado).
+ * El período va desde el vencimiento anterior (prev) hasta este; sin anterior, se toma un mes.
+ */
+export function daysLeft(due: string, today: string, prev: string | null) {
+  const days = daysBetween(today, due);
+  const total = prev ? daysBetween(prev, due) : 30;
+  return { days, fraction: total > 0 ? Math.min(1, Math.max(0, days / total)) : 0 };
 }

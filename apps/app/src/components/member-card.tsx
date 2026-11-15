@@ -1,6 +1,8 @@
-import { AlertTriangle, CheckCircle2, Gift, XCircle } from 'lucide-react';
+import Link from 'next/link';
+import { AlertTriangle, Camera, CheckCircle2, ChevronRight, Gift, XCircle } from 'lucide-react';
 import { formatMemberNumber, memberTenure } from '@gymbros/core';
 import { Avatar } from '@/components/avatar';
+import { LiveClock } from '@/components/live-clock';
 import { memberStatus, type MemberStatus } from '@/lib/member-status';
 
 export type MemberCardData = {
@@ -20,11 +22,6 @@ export type MemberCardData = {
   free_pass?: { from: string; until: string; months: number } | null;
 };
 
-/**
- * Carnet del socio (T63). Es el único lugar con su estética: los colores salen de los tokens
- * (primary y brand), así que cambia solo cuando cambia la identidad. Sin QR fijo: el check-in es con
- * el QR rotativo de la recepción, para que no se pueda pasar una captura.
- */
 // Fondo lleno: la recepción lo lee de lejos. Al día va con la marca (lima y negro, invertido respecto del carnet,
 // que es negro en claro y lima en oscuro); los avisos, en tonos oscuros fijos con blanco, que contrastan con los dos.
 // pill: la pastilla de Inicio, que va sobre lima en los dos temas.
@@ -49,6 +46,11 @@ export const STATUS_STYLE: Record<
   none: LATE,
 };
 
+/**
+ * Carnet del socio (T63). Es el único lugar con su estética: los colores salen de los tokens
+ * (primary y brand), así que cambia solo cuando cambia la identidad. Sin QR fijo: el check-in es con
+ * el QR rotativo de la recepción, para que no se pueda pasar una captura.
+ */
 export function MemberCard({ card }: { card: MemberCardData }) {
   const tenure = memberTenure(card.member_since, card.today);
   const status = memberStatus(card);
@@ -93,18 +95,24 @@ export function MemberCard({ card }: { card: MemberCardData }) {
         aria-label="Estado de la cuota"
         className={`flex items-center gap-3 rounded-2xl px-3.5 py-2.5 ${style.band}`}
       >
-        <span className="relative grid size-8 shrink-0 place-items-center">
-          {/* Latido solo cuando está al día: se nota que es el carnet en vivo y no una foto vieja. */}
-          {status.tone === 'ok' && (
-            <span aria-hidden className="absolute inset-0 rounded-full bg-current/20 motion-safe:animate-ping" />
-          )}
-          <Icon aria-hidden className="relative size-7" strokeWidth={2.25} />
-        </span>
+        <Icon aria-hidden className="size-7 shrink-0" strokeWidth={2.25} />
         <span className="grid min-w-0 gap-0.5">
           <span className="text-lg font-black uppercase leading-none tracking-tight">{status.title}</span>
           <span className="text-xs font-medium leading-snug">{status.detail}</span>
         </span>
       </section>
+
+      {/* Reloj con segundos: una captura de pantalla no avanza, así la recepción sabe que el carnet es de ahora. */}
+      <p className="-mt-3 flex items-center justify-between gap-3 px-1 text-xs">
+        <span className="flex items-center gap-2 font-semibold uppercase tracking-wider opacity-75">
+          <span aria-hidden className="relative flex size-2">
+            <span className="absolute inset-0 rounded-full bg-brand motion-safe:animate-ping dark:bg-brand-foreground" />
+            <span className="relative size-2 rounded-full bg-brand dark:bg-brand-foreground" />
+          </span>
+          En vivo
+        </span>
+        <LiveClock className="text-base font-bold" />
+      </p>
 
       <div className="flex items-center gap-4">
         <Avatar
@@ -118,6 +126,20 @@ export function MemberCard({ card }: { card: MemberCardData }) {
           <p className="truncate text-sm opacity-75">@{card.slug}</p>
         </div>
       </div>
+
+      {!card.avatar_url && (
+        <Link
+          href="/perfil#foto"
+          className="-mt-2 flex items-center gap-3 rounded-2xl border border-dashed border-primary-foreground/30 px-4 py-3 text-sm hover:bg-primary-foreground/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-foreground"
+        >
+          <Camera aria-hidden className="size-5 shrink-0" />
+          <span className="min-w-0 flex-1">
+            <span className="block font-semibold">Subí tu foto</span>
+            <span className="block text-xs opacity-75">Así la recepción te reconoce de un vistazo.</span>
+          </span>
+          <ChevronRight aria-hidden className="size-4 shrink-0" />
+        </Link>
+      )}
 
       <dl className="grid text-sm">
         {rows.map(([label, value]) => (
