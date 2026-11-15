@@ -13,8 +13,9 @@ import {
   type BodyShapeZones,
   type BodyZone,
 } from '../schemas/body';
+import { ANSUR } from './anthro';
 import {
-  clampBodyMeasures,
+  bustFromMeasures,
   createMannequin,
   getMannequinTemplate,
   hasMannequinTemplate,
@@ -27,6 +28,7 @@ import {
 import { loopLength, pickLoop, signedVolume, sliceLoops, splineWeights } from './mannequin-mesh';
 import { parseBodyModel } from './mannequin-model';
 import { extraPatterns, shapePatterns } from './mannequin-shape';
+import { plausibleBody } from './plausibility';
 
 // Los 7 cuerpos del banco de pruebas del prototipo (cm y kg).
 const PRESETS = {
@@ -38,10 +40,45 @@ const PRESETS = {
   f_heavy: ['female', { height: 158, weight: 88, neck: 36, chest: 112, arm: 34, waist: 106, back: 112 }],
   f_athletic: ['female', { height: 170, weight: 63, neck: 32, chest: 92, arm: 29, waist: 66, back: 104 }],
 } satisfies Record<string, [BodySex, BodyMeasures]>;
-// Error máximo aceptado entre lo pedido y lo que mide la malla, en %.
+// Las 8 típicas de la auditoría del 15/11/2026.
+const TYPICAL: [string, BodySex, BodyMeasures][] = [
+  ['m-alto-flaco', 'male', { height: 195, weight: 72, neck: 36, chest: 92, arm: 28, waist: 76, back: 110 }],
+  ['m-bajo-pesado', 'male', { height: 160, weight: 95, neck: 42, chest: 112, arm: 35, waist: 112, back: 120 }],
+  ['m-musculoso', 'male', { height: 178, weight: 90, neck: 42, chest: 115, arm: 40, waist: 82, back: 132 }],
+  ['m-con-panza', 'male', { height: 172, weight: 92, neck: 41, chest: 108, arm: 33, waist: 110, back: 120 }],
+  ['f-alta-flaca', 'female', { height: 180, weight: 58, neck: 30, chest: 84, arm: 24, waist: 64, back: 96 }],
+  ['f-baja-pesada', 'female', { height: 150, weight: 85, neck: 37, chest: 110, arm: 35, waist: 102, back: 108 }],
+  ['f-musculosa', 'female', { height: 168, weight: 66, neck: 33, chest: 94, arm: 31, waist: 68, back: 106 }],
+  ['f-con-panza', 'female', { height: 160, weight: 78, neck: 35, chest: 104, arm: 31, waist: 100, back: 104 }],
+];
+// Las capturas del dueño (15/11/2026): su base y los 7 datos que guardó con los rangos de antes.
+const OWNER: BodyMeasures = { height: 180, weight: 65.7, neck: 41, chest: 100, arm: 33, waist: 88, back: 118 };
+const OWNER_CASES: [string, BodySex, BodyMeasures][] = [
+  ['dueño', 'male', OWNER],
+  ['dueño altura 230', 'male', { ...OWNER, height: 230 }],
+  ['dueño altura 120', 'male', { ...OWNER, height: 120 }],
+  ['dueño peso 30', 'male', { ...OWNER, weight: 30 }],
+  ['dueño peso 300', 'male', { ...OWNER, weight: 300 }],
+  ['dueño cuello 70', 'male', { ...OWNER, neck: 70 }],
+  ['dueño espalda 75,5', 'male', { ...OWNER, back: 75.5 }],
+  ['dueño espalda 200', 'male', { ...OWNER, back: 200 }],
+];
+// Combinaciones que no cierran: plausibleBody avisa y la figura dibuja el valor posible más cercano.
+const CONTRADICTORY: [string, BodySex, BodyMeasures][] = [
+  ...OWNER_CASES.slice(1),
+  ['h espalda menor que el pecho', 'male', { ...PRESETS.m_base[1], chest: 110, back: 90 }],
+  ['m espalda menor que el pecho', 'female', { ...PRESETS.f_base[1], chest: 100, back: 80 }],
+  ['h cuello enorme', 'male', { height: 160, weight: 55, neck: 60, chest: 85, arm: 25, waist: 70, back: 100 }],
+  ['m cuello enorme', 'female', { height: 150, weight: 45, neck: 55, chest: 78, arm: 22, waist: 60, back: 88 }],
+  ['h peso alto, medidas chicas', 'male', { ...PRESETS.m_base[1], weight: 200 }],
+  ['m peso alto, medidas chicas', 'female', { ...PRESETS.f_base[1], weight: 150 }],
+  ['h peso bajo, medidas grandes', 'male', { ...PRESETS.m_base[1], weight: 45, chest: 120, waist: 110 }],
+];
+// Error máximo aceptado entre lo dibujado y lo que mide la malla, en %.
 const TOLERANCE = { height: 0.2, neck: 0.5, chest: 0.5, waist: 0.5, arm: 0.5, back: 1 } as const;
 const SEXES = ['male', 'female'] as const;
 const KEYS = Object.keys(BODY_LIMITS) as (keyof BodyMeasures)[];
+const drawn = (sex: BodySex, m: BodyMeasures) => plausibleBody(sex, m).draw;
 
 const allFinite = (values: Float32Array) => values.every(Number.isFinite);
 // Tope de una tanda del armado (ms, en Node): ver el test de las tandas. Se puede pisar con MANIQUI_TANDA_MS para medir.
@@ -224,17 +261,32 @@ describe('lector del modelo', () => {
   }, 10_000);
 });
 
-describe('medidas pedidas contra medidas reales', () => {
+// deform() dibuja lo que dice plausibleBody (lo mismo que los avisos) y la malla mide eso. Un cuerpo real se dibuja tal cual.
+describe('lo que mide la malla contra lo dibujado', () => {
   it.each(Object.entries(PRESETS))('%s', (_name, [sex, measures]) => {
     const real = createMannequin(sex, measures).measure();
+    expect(drawn(sex, measures)).toEqual(measures);
     for (const key of Object.keys(TOLERANCE) as (keyof typeof TOLERANCE)[]) {
       const error = (Math.abs(real[key] - measures[key]) / measures[key]) * 100;
       expect(error, `${key}: pedido ${measures[key]}, mide ${real[key].toFixed(2)}`).toBeLessThan(TOLERANCE[key]);
     }
   });
 
+  // Antes la figura saturaba en silencio (espalda 75,5 medía 37 % de más). Ahora mide lo dibujado, y pasarle lo cargado
+  // o lo ya proyectado da la misma figura (el visor le pasa lo cargado).
+  it.each(CONTRADICTORY)('%s: mide lo dibujado y no lo pedido', (_name, sex, measures) => {
+    const p = plausibleBody(sex, measures);
+    expect(p.notices.some((n) => n.kind !== 'proportions')).toBe(true);
+    const body = createMannequin(sex, measures);
+    const real = body.measure();
+    for (const key of Object.keys(TOLERANCE) as (keyof typeof TOLERANCE)[]) {
+      const error = (Math.abs(real[key] - p.draw[key]) / p.draw[key]) * 100;
+      expect(error, `${key}: dibuja ${p.draw[key]}, mide ${real[key].toFixed(2)}`).toBeLessThan(TOLERANCE[key]);
+    }
+    expect(createMannequin(sex, p.draw).positions).toEqual(body.positions);
+  });
+
   // Fuera de los 7 cuerpos fijos: cuerpos al azar pero coherentes (todas las medidas acompañan a la corpulencia).
-  // Las combinaciones contradictorias (espalda 60 con pecho 100) no entran acá: el maniquí las muestra saturadas.
   it.each(SEXES)('%s: 120 cuerpos al azar con medidas coherentes', (sex) => {
     const base = BODY_DEFAULTS[sex];
     const body = createMannequin(sex);
@@ -252,8 +304,8 @@ describe('medidas pedidas contra medidas reales', () => {
       for (const key of keys) measures[key] = Math.round(base[key] * build * (0.93 + 0.14 * random()) * 2) / 2;
       body.deform(measures);
       const real = body.measure();
-      // Contra lo que se puede cargar: el cuello de 25 de una mujer chica se dibuja con 26 (BODY_LIMITS).
-      const asked = clampBodyMeasures(sex, measures);
+      // Contra lo dibujado: el cuello de 25 de una mujer chica se dibuja con 26 (BODY_LIMITS).
+      const asked = drawn(sex, measures);
       for (const key of keys) {
         worst[key] = Math.max(worst[key], (Math.abs(real[key] - asked[key]) / asked[key]) * 100);
       }
@@ -391,47 +443,16 @@ describe('deformación', () => {
     },
   );
 
-  // Regresión: con cuello grueso quedaba un cilindro más ancho que la cara, con un escalón debajo de la mandíbula
-  // (se leía como un collarín ortopédico).
-  // El cuello 70 de antes ya no se puede cargar: se prueba en plausibility.test.ts (se dibuja ajustado, con aviso).
-  it.each(SEXES)('%s: con cuello 55 y el máximo el cuello no es más ancho que la mandíbula', (sex) => {
-    const body = createMannequin(sex);
-    const T = body.template;
-    const widest = (lo: number, hi: number) => {
-      let w = 0;
-      for (let v = 0; v < T.uniqueCount; v++) {
-        const y = T.Y[v]!;
-        if (T.WA[v] === 0 && y > lo && y < hi) w = Math.max(w, Math.abs(body.positions[3 * v]!));
-      }
-      return w;
-    };
-    const { headBottom, jaw } = T.levels;
-    // El cuello justo debajo del mentón contra la mandíbula (la franja queda por debajo de la oreja). En el cuerpo
-    // escaneado el cuello debajo del mentón ya es casi tan ancho como la mandíbula: lo que no puede es engordar más
-    // rápido que ella (ese era el escalón).
-    const ratio = () => widest(headBottom - 0.012, headBottom - 0.004) / widest(jaw - 0.005, jaw + 0.01);
-    const base = ratio();
-    for (const cm of [55, BODY_LIMITS.neck.max]) {
-      body.deform({ ...BODY_DEFAULTS[sex], neck: cm });
-      expect(ratio(), `cuello ${cm}`).toBeLessThan(Math.max(1, base) * 1.08);
-      expect(Math.abs(body.measure().neck - cm) / cm).toBeLessThan(0.005);
-    }
-  });
+  // (El test de "cuello 55: el cuello no es más ancho que la mandíbula" hacía que la mandíbula siguiera al cuello, que
+  // era el defecto: lo reemplaza "cuello: un tubo que no toca la cabeza ni los hombros" en mannequin-proportions.test.ts.)
 
-  it('con datos imposibles acota a BODY_LIMITS o cae al valor por defecto', () => {
+  // Cómo se acota cada valor lo prueba plausibility.test.ts; acá, que la figura sea esa y sin NaN.
+  it('con datos imposibles dibuja lo que dice plausibleBody, sin NaN', () => {
     const junk = { height: NaN, weight: Infinity, neck: -5, chest: 1e9, arm: 0, waist: NaN, back: 100 };
-    expect(clampBodyMeasures('female', junk)).toEqual({
-      height: 162,
-      weight: 60,
-      neck: BODY_LIMITS.neck.min,
-      chest: BODY_LIMITS.chest.max,
-      arm: BODY_LIMITS.arm.min,
-      waist: 72,
-      back: 100,
-    });
     const body = createMannequin('female', junk);
     expect(allFinite(body.positions)).toBe(true);
     expect(allFinite(body.normals)).toBe(true);
+    expect(body.positions).toEqual(createMannequin('female', drawn('female', junk)).positions);
   });
 
   // La grasa suaviza el detalle fino (el mapa de normales) y el músculo lo marca; cabeza, manos y pies no cambian.
@@ -481,6 +502,120 @@ describe('deformación', () => {
       expect(w).toBe(T.tangent[4 * v + 3]);
     }
     expect(worst).toBeLessThan(1e-4);
+  });
+});
+
+// Cadera, glúteos y piernas no se miden: salen de ANSUR II (modelos sin bíceps) con las medidas dibujadas y el peso de
+// la figura. Antes el peso inflaba solo las piernas sin tope (muslo × 1,79 con 250 kg), el muslo se achicaba con más
+// peso en la mujer y el cráneo, el antebrazo y la muñeca engordaban.
+describe('peso: solo mueve lo que no se mide', () => {
+  it.each(SEXES)(
+    '%s: de 35 a 250 kg cadera, muslo y pantorrilla nunca bajan y lo medido y la cabeza no se mueven',
+    (sex) => {
+      const base = BODY_DEFAULTS[sex];
+      const body = createMannequin(sex);
+      const T = body.template;
+      const P = body.positions;
+      // El contorno de la cabeza, por encima de las cejas: un lazo de la plantilla seguido en la malla deformada.
+      const P0 = new Float32Array(T.uniqueCount * 3);
+      for (let v = 0; v < T.uniqueCount; v++) P0.set([T.SGN[v]! * T.X[v]!, T.Y[v]!, T.Z[v]!], 3 * v);
+      const yHead = T.levels.headBottom + 0.72 * (T.yMax - T.levels.headBottom);
+      const head = pickLoop(P0, sliceLoops(P0, T.tri, null, 0, yHead, 0, 0, 1, 0), 0, yHead, 0)!;
+      const rings = () => ({
+        hip: loopLength(P, T.rings.hip),
+        thigh: loopLength(P, T.rings.thigh),
+        calf: loopLength(P, T.rings.calf),
+        head: loopLength(P, head),
+      });
+      const ref = rings();
+      const refMeasured = body.measure();
+      const broken: string[] = [];
+      let prev = ref;
+      let first = ref;
+      for (let kg = 35; kg <= 250; kg++) {
+        body.deform({ ...base, weight: kg });
+        const r = rings();
+        if (kg === 35) first = r;
+        for (const k of ['hip', 'thigh', 'calf'] as const) {
+          if (kg > 35 && r[k] < prev[k] - 1e-6) broken.push(`${k} baja en ${kg} kg`);
+        }
+        if (Math.abs(r.head - ref.head) > 0.002) broken.push(`cabeza ${(100 * r.head).toFixed(2)} cm en ${kg} kg`);
+        const real = body.measure();
+        for (const k of ['neck', 'chest', 'waist', 'arm', 'back'] as const) {
+          if (Math.abs(real[k] / refMeasured[k] - 1) > 0.005) broken.push(`${k} ${real[k].toFixed(2)} en ${kg} kg`);
+        }
+        prev = r;
+      }
+      expect(broken).toEqual([]);
+      // El muslo sigue a ANSUR (altura y peso: elasticidad 0,57 en los dos sexos) con el peso de la figura, que la banda
+      // de ANSUR a 3,5 desvíos tiene cerca del que dan los contornos: el plan pedía ≤ 1,12 (hombre) / 1,17 (mujer) con
+      // 250 kg y ≥ 0,85 con 35. Los vecinos de la curva (entrepierna, rodilla) lo suavizan un poco, nunca de más.
+      const b = ANSUR[sex].unmeasured.thigh.simple.b.weight;
+      for (const [kg, r, lo, hi] of [
+        [35, first, 0.85, 1],
+        [250, prev, 1, sex === 'male' ? 1.12 : 1.17],
+      ] as const) {
+        const model = Math.log(plausibleBody(sex, { ...base, weight: kg }).shapeWeight / base.weight) * b;
+        const got = Math.log(r.thigh / ref.thigh);
+        expect(got / model, `muslo × ${Math.exp(got).toFixed(3)} en ${kg} kg`).toBeGreaterThan(0.9);
+        expect(got / model, `muslo × ${Math.exp(got).toFixed(3)} en ${kg} kg`).toBeLessThan(1.001);
+        expect(Math.exp(got)).toBeGreaterThanOrEqual(lo);
+        expect(Math.exp(got)).toBeLessThanOrEqual(hi);
+      }
+    },
+    60_000,
+  );
+
+  // Un cuerpo real pesa de 0,95 a 1,07 kg por litro: el peso de la figura contra el volumen de la malla. La malla no es
+  // exacta (la cabeza y las manos son de la plantilla, la panza y la cadera se dibujan con nudos), así que se acepta de
+  // 0,85 a 1,2; con la banda de peso de antes daba de 0,75 a 1,22, y en staging, de 0,46 a 2,3.
+  it.each([...Object.entries(PRESETS).map(([n, [s, m]]) => [n, s, m] as const), ...TYPICAL, ...OWNER_CASES])(
+    '%s: la figura tiene una densidad creíble',
+    (_name, sex, measures) => {
+      const body = createMannequin(sex, measures);
+      const litres = signedVolume(body.positions, body.template.tri) * 1000;
+      const density = plausibleBody(sex, measures).shapeWeight / litres;
+      expect(density).toBeGreaterThan(0.85);
+      expect(density).toBeLessThan(1.2);
+    },
+  );
+});
+
+describe('busto que dan las medidas (figura femenina)', () => {
+  const F = BODY_DEFAULTS.female;
+  const before = (m: BodyMeasures) => Math.min(0.8, Math.max(0, (m.chest / m.back - 0.93) / 0.1));
+
+  it('crece con el pecho, sin saltos, y ni el peso ni la espalda ni el cuello lo mueven', () => {
+    expect(bustFromMeasures(F)).toBe(before(F));
+    let prev = 0;
+    for (let chest = BODY_LIMITS.chest.min; chest <= BODY_LIMITS.chest.max; chest += 0.5) {
+      const m = { ...F, chest };
+      const bust = bustFromMeasures(m);
+      expect(bust).toBeGreaterThanOrEqual(prev);
+      expect(bust - prev).toBeLessThan(0.05);
+      prev = bust;
+      for (const other of [{ back: 80 }, { back: 165 }, { weight: 35 }, { weight: 250 }, { neck: 26 }, { neck: 56 }]) {
+        expect(bustFromMeasures({ ...m, ...other })).toBe(bust);
+      }
+    }
+  });
+
+  it('una mujer pesada con el pecho grande no tiene el busto al máximo solo por el pecho', () => {
+    // f-con-panza (cuerpo típico): con un tórax fijo daba 0,8 y el pliegue de la axila se cerraba.
+    const bust = bustFromMeasures({ height: 160, weight: 78, neck: 35, chest: 104, arm: 31, waist: 100, back: 104 });
+    expect(bust).toBeGreaterThan(0.3);
+    expect(bust).toBeLessThan(0.75);
+  });
+
+  it('con el pecho fijo, la altura apenas lo mueve y sin saltos', () => {
+    const m = { ...F, chest: 96 };
+    let prev = bustFromMeasures({ ...m, height: 135 });
+    for (let h = 135.5; h <= 215; h += 0.5) {
+      const bust = bustFromMeasures({ ...m, height: h });
+      expect(bust).toBeLessThanOrEqual(prev);
+      expect(prev - bust).toBeLessThan(0.02);
+      prev = bust;
+    }
   });
 });
 

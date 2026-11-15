@@ -16,7 +16,7 @@ describe('BodyMeasureFields: avisos', () => {
 
   it('espalda 75,5: el aviso va debajo de la espalda y se suma a la descripción del campo y del deslizador', () => {
     const html = render({ ...BODY_DEFAULTS.male, back: 75.5 });
-    expect(html).toMatch(/<p id="body-back-aviso"[^>]*>.*la figura usa 105 cm/);
+    expect(html).toMatch(/<p id="body-back-aviso"[^>]*>.*la figura usa 104 cm/);
     expect(html).toContain('aria-describedby="body-back-unit body-back-help body-back-aviso"');
     expect(html).toMatch(/type="range"[^>]*aria-describedby="body-back-aviso"/);
     expect(html.match(/id="body-\w+-aviso"/g)).toEqual(['id="body-back-aviso"']);

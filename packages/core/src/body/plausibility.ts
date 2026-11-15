@@ -19,13 +19,17 @@ export type BodyNoticeKind = 'range' | 'check' | 'figure' | 'proportions';
 /** `value` es lo que usa la figura; `related`, las medidas contra las que se comparó. */
 export type BodyNotice = { key: Key; kind: BodyNoticeKind; related: Key[]; value: number };
 
-/** Espalda/pecho que la plantilla dibuja bien (prototipo de la auditoría). Se reajusta con la geometría nueva. */
-export const BACK_FIGURE_BAND: Record<BodySex, Band> = { male: [1.05, 1.4], female: [0.97, 1.32] };
+/**
+ * Espalda/pecho que la plantilla dibuja (medido con la cintura escapular nueva): con esto ve el aviso 'figure' el 0,9 %
+ * de los hombres de ANSUR II y el 0,9 % de las mujeres (antes, 10 % y 3,7 %). En la punta de abajo, con mucho pecho, los
+ * hombros quedan caídos (trapecio de hasta 51°).
+ */
+export const BACK_FIGURE_BAND: Record<BodySex, Band> = { male: [1, 1.4], female: [0.94, 1.32] };
 
-// Peso / peso esperable por las medidas (ANSUR sin bíceps). ANSUR a ±3,5 desvíos da ×0,874–1,144 (hombre) y ×0,822–1,217
-// (mujer), pero la base del dueño (180 cm, 65,7 kg, pecho 100, panza 88) da 0,80: se ensancha a la banda del plan, y en
-// hombre a 0,75 abajo, porque con su espalda 200 (dibujada 126,7) da 0,76 y el aviso caería sobre el peso.
-const WEIGHT_BAND: Record<BodySex, Band> = { male: [0.75, 1.32], female: [0.78, 1.4] };
+// Peso / peso esperable por las medidas: ANSUR a ±3,5 desvíos del civil (×0,874–1,144 en hombre, ×0,822–1,217 en mujer).
+// Más ancha, el peso solo inflaba o afinaba las piernas con el torso quieto. La base del dueño (180 cm, 65,7 kg, pecho
+// 100, panza 88) da 0,80 y ve el aviso: sus contornos están unos 3 desvíos arriba de lo que da su peso.
+const WEIGHT_BAND = (sex: BodySex): Band => around(1, ANSUR[sex].weightSdCivil);
 // Pecho y panza: bandas del plan. ANSUR no tiene un modelo de pecho con solo la altura (en sus datos, pecho/altura va de
 // 0,44 a 0,80), y la panza a ±3,5 desvíos (0,72 a 1,08 del pecho) marca a los atletas y queda corta en obesidad. El techo
 // de panza/altura es 1,1 y no 0,9: ANSUR extrapolado a IMC 60 da panzas de 1,12 × la altura (LEEME §5), y 1,1 deja
@@ -41,6 +45,17 @@ const stretch = (p50: number, p: number) => p50 * (p / p50) ** (clampSd / 2.5758
 const around = (pred: number, sd: number): Band => [pred * Math.exp(-clampSd * sd), pred * Math.exp(clampSd * sd)];
 const clamp = (v: number, [lo, hi]: Band) => Math.min(hi, Math.max(lo, v));
 const limits = (key: Key): Band => [BODY_LIMITS[key].min, BODY_LIMITS[key].max];
+
+/** El peso que ANSUR II espera para esa altura y esos contornos (sin el bíceps): no usa el peso cargado. */
+export function contourWeight(sex: BodySex, m: BodyMeasures): number {
+  return ansurPredict(ANSUR[sex].weight.no_biceps5, {
+    stature: m.height,
+    chest: m.chest,
+    waist: m.waist,
+    neck: m.neck,
+    shoulder: m.back,
+  });
+}
 
 /**
  * Lo que dibuja la figura para estas medidas, y por qué. Orden fijo: cada paso acota solo su medida contra las que ya
@@ -117,14 +132,8 @@ export function plausibleBody(
   );
   // h) Peso: el esperable por los contornos ya fijos, con la banda de arriba. El IMC de 15 a 50 es el tope de la figura
   // (LEEME, "Dominio y guardas"), no de lo posible: un IMC de 52 con contornos que cierran avisa 'figure', no "Revisá".
-  const wpred = ansurPredict(A.weight.no_biceps5, {
-    stature: H,
-    chest: C,
-    waist: d.waist,
-    neck: d.neck,
-    shoulder: d.back,
-  });
-  const [c0, c1] = WEIGHT_BAND[sex];
+  const wpred = contourWeight(sex, d);
+  const [c0, c1] = WEIGHT_BAND(sex);
   fit(
     'weight',
     ['height', 'chest', 'waist', 'neck', 'back'],

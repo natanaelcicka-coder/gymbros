@@ -295,9 +295,9 @@ describe('"Más partes": glúteos, cadera, pantorrillas y busto', () => {
       };
       for (const part of bodyExtrasFor(sex)) {
         const w = mannequinZone(T, part);
-        const zone = (pick: (v: number) => number) => {
+        const zone = (pick: (v: number) => number, core = 0.5) => {
           let best = -Infinity;
-          for (let v = 0; v < T.uniqueCount; v++) if (w[v]! > 0.5 && T.WA[v] === 0) best = Math.max(best, pick(v));
+          for (let v = 0; v < T.uniqueCount; v++) if (w[v]! > core && T.WA[v] === 0) best = Math.max(best, pick(v));
           return best;
         };
         const P = body.positions;
@@ -306,7 +306,10 @@ describe('"Más partes": glúteos, cadera, pantorrillas y busto', () => {
         const grows = {
           hips: () => zone((v) => Math.abs(P[3 * v]!)),
           glutes: () => zone((v) => -P[3 * v + 2]!),
-          bust: () => zone((v) => P[3 * v + 2]!),
+          // El núcleo del busto: en la mujer pesada, con el busto en -2 y -1 lo más saliente de la zona entera era su
+          // borde de abajo (la panza, w = 0,56), que no es busto. Desde que la espalda se calibra con los brazos al
+          // costado, ese borde se corre 0,2 mm hacia atrás de -2 a -1 y el busto (que sí crece) no se veía.
+          bust: () => zone((v) => P[3 * v + 2]!, 0.9),
           calves: legCm,
         }[part];
         const min = part === 'bust' ? 0.006 : 0.0035;
@@ -522,7 +525,9 @@ function bustProfile(body: Mannequin, x0?: number): BustProfile {
 
 describe('busto: la forma de perfil (redondo, sin cono, sin estante)', () => {
   const ATHLETIC = { height: 170, weight: 63, neck: 32, chest: 92, arm: 29, waist: 66, back: 104 };
-  // Pecho/espalda 1,01: el busto que dan las medidas al tope (0,8); con +2 llega al nivel 2,4. La pesada lleva 0,7.
+  // Pecho 101 con 165 cm y 62 kg: el busto que dan las medidas es 0,7 (con +2 llega al nivel 2,35); la pesada lleva el
+  // tope, 0,8. Antes salían 0,8 y 0,7 del pecho/espalda; ahora el tórax es la espalda que ANSUR espera para esa altura y
+  // ese peso (bustFromMeasures).
   const TOP = { height: 165, weight: 62, neck: 32, chest: 101, arm: 28, waist: 70, back: 100 };
 
   // Antes, en +2 la punta avanzaba 6 cm, subía 0,8 y su radio bajaba de 4,7 a 3,2 cm (un cono), abajo quedaba un estante

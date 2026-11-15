@@ -199,9 +199,13 @@ python -I tools/body-model/ansur-fit.py <carpeta con los CSV> <carpeta de salida
 - Escribe `coeficientes.json` (todo, con el diagnóstico de cada ajuste) y, al lado, `constantes.ts` (`ANSUR_FIT`).
   Solo saca coeficientes y percentiles agregados, nunca filas. Es determinista: con los mismos CSV da los mismos números.
 - `packages/core/src/body/anthro.ts` es **un recorte a mano** de `constantes.ts`: las mismas claves y los mismos números,
-  solo los bloques que lee el código (tres `guards`, los dos modelos de peso, el cociente brazo/pecho y dos modelos
-  condicionales). Si regenerás, copiá esos bloques tal cual. Lo que el maniquí vaya a leer (`lengthByStature`,
-  `unmeasured`) se copia de `constantes.ts` cuando el código lo use.
+  solo los bloques que lee el código (cuatro `guards`, con `neckScale`; los dos modelos de peso y `weightSdCivil`
+  para la banda del peso, el cociente brazo/pecho, tres modelos condicionales (espalda y cuello para los avisos; el
+  ancho biacromial con todas las medidas, `biacromial~all6`, para el hueso de los hombros), los `unmeasured.*.simple`
+  (solo altura y peso: las otras medidas no mueven lo que no se mide) de glúteo, muslo, muslo sobre la rodilla,
+  pantorrilla, tobillo y muñeca, en la mujer `expectedFromHeightWeight.shoulder` para el busto, y de `lengthByStature`
+  pierna, coronilla→horquilla del esternón, alto y contorno de la cabeza, brazo hasta la muñeca, mano y pie, con su
+  `a` y su `b`, para las proporciones por altura). Si regenerás, copiá esos bloques tal cual.
 - Unidades: cm y kg (ANSUR viene en mm y el peso en hectogramos; el script convierte). El bíceps de ANSUR es
   flexionado: el cociente brazo/pecho ya viene con el brazo relajado estimado (`flexMinusRelaxedCm` en `constantes.ts`).
 

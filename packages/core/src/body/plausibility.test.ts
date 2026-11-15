@@ -29,7 +29,6 @@ const REAL: [string, BodySex, BodyMeasures][] = [
   ['f-baja-pesada', 'female', { height: 150, weight: 85, neck: 37, chest: 110, arm: 35, waist: 102, back: 108 }],
   ['f-musculosa', 'female', { height: 168, weight: 66, neck: 33, chest: 94, arm: 31, waist: 68, back: 106 }],
   ['f-con-panza', 'female', { height: 160, weight: 78, neck: 35, chest: 104, arm: 31, waist: 100, back: 104 }],
-  ['dueño', 'male', OWNER],
   // ANSUR II con cada medida en su percentil 5, 50 y 95 (brazo relajado = bíceps flexionado − 2,5 o − 1,0 cm).
   ['ansur-h-p5', 'male', { height: 164.8, weight: 64.4, neck: 36, chest: 92.2, arm: 27.8, waist: 76.8, back: 108 }],
   [
@@ -49,22 +48,43 @@ const REAL: [string, BodySex, BodyMeasures][] = [
     { height: 162.6, weight: 66.8, neck: 32.8, chest: 94, arm: 29.4, waist: 85.2, back: 102.7 },
   ],
   ['ansur-m-p95', 'female', { height: 174, weight: 87.1, neck: 36.3, chest: 109.4, arm: 35, waist: 104, back: 111.9 }],
+  // Mucho pecho con la espalda que ANSUR espera para ese pecho (hombros/pecho 1,03): antes la figura no llegaba.
+  [
+    'h pecho 125, espalda ANSUR',
+    'male',
+    { height: 175.5, weight: 109.6, neck: 44, chest: 125, arm: 39, waist: 111, back: 128.5 },
+  ],
 ];
 
 // key:kind de cada aviso, en orden, y lo que dibuja la figura (± 0,05). Los números salen de esta fórmula (ANSUR II).
 const CONTRADICTORY: [string, BodySex, BodyMeasures, string[], Partial<BodyMeasures>][] = [
+  // La base del dueño: sus contornos están unos 3 desvíos arriba de lo que da su peso (ANSUR, banda de 3,5 desvíos), así
+  // que la cadera y las piernas se dibujan con 71,9 kg. Por eso todos sus casos de abajo avisan también del peso.
+  ['dueño', 'male', OWNER, ['weight:check'], { weight: 71.946 }],
   // Del dueño: todos son datos guardados con los rangos de antes, fuera del rango nuevo.
-  ['dueño cuello 70', 'male', { ...OWNER, neck: 70 }, ['neck:range'], { neck: 43.665 }],
-  ['dueño espalda 75,5', 'male', { ...OWNER, back: 75.5 }, ['back:range'], { back: 105 }],
-  ['dueño espalda 200', 'male', { ...OWNER, back: 200 }, ['back:range'], { back: 126.715 }],
-  ['dueño peso 300', 'male', { ...OWNER, weight: 300 }, ['weight:range'], { weight: 108.672 }],
-  ['dueño peso 30', 'male', { ...OWNER, weight: 30 }, ['weight:range'], { weight: 61.746 }],
+  ['dueño cuello 70', 'male', { ...OWNER, neck: 70 }, ['neck:range', 'weight:check'], { neck: 43.665, weight: 73.147 }],
+  [
+    'dueño espalda 75,5',
+    'male',
+    { ...OWNER, back: 75.5 },
+    ['back:range', 'weight:check'],
+    { back: 104.764, weight: 66.667 },
+  ],
+  [
+    'dueño espalda 200',
+    'male',
+    { ...OWNER, back: 200 },
+    ['back:range', 'weight:check'],
+    { back: 126.715, weight: 75.306 },
+  ],
+  ['dueño peso 300', 'male', { ...OWNER, weight: 300 }, ['weight:range'], { weight: 94.207 }],
+  ['dueño peso 30', 'male', { ...OWNER, weight: 30 }, ['weight:range'], { weight: 71.946 }],
   [
     'dueño altura 230',
     'male',
     { ...OWNER, height: 230 },
     ['height:range', 'weight:check', 'height:proportions'],
-    { height: 215, weight: 73.262 },
+    { height: 215, weight: 85.364 },
   ],
   // Captura 2: con la altura en 135 la espalda deja de cerrar, y el aviso lo dice (related = pecho y altura).
   [
@@ -75,16 +95,28 @@ const CONTRADICTORY: [string, BodySex, BodyMeasures, string[], Partial<BodyMeasu
     { height: 135, back: 117.42 },
   ],
   // Los mismos casos en los bordes del rango nuevo: se pueden cargar, así que avisan "Revisá" y no 'range'.
-  ['dueño cuello 56', 'male', { ...OWNER, neck: 56 }, ['neck:check'], { neck: 43.665 }],
-  ['dueño espalda 80', 'male', { ...OWNER, back: 80 }, ['back:check'], { back: 105 }],
-  ['dueño espalda 165', 'male', { ...OWNER, back: 165 }, ['back:check'], { back: 126.715 }],
-  ['dueño peso 35', 'male', { ...OWNER, weight: 35 }, ['weight:check'], { weight: 61.746 }],
-  ['dueño peso 250', 'male', { ...OWNER, weight: 250 }, ['weight:check'], { weight: 108.672 }],
+  ['dueño cuello 56', 'male', { ...OWNER, neck: 56 }, ['neck:check', 'weight:check'], { neck: 43.665, weight: 73.147 }],
+  [
+    'dueño espalda 80',
+    'male',
+    { ...OWNER, back: 80 },
+    ['back:check', 'weight:check'],
+    { back: 104.764, weight: 66.667 },
+  ],
+  [
+    'dueño espalda 165',
+    'male',
+    { ...OWNER, back: 165 },
+    ['back:check', 'weight:check'],
+    { back: 126.715, weight: 75.306 },
+  ],
+  ['dueño peso 35', 'male', { ...OWNER, weight: 35 }, ['weight:check'], { weight: 71.946 }],
+  ['dueño peso 250', 'male', { ...OWNER, weight: 250 }, ['weight:check'], { weight: 94.207 }],
   ['dueño altura 135', 'male', { ...OWNER, height: 135 }, ['back:check', 'height:proportions'], { back: 117.42 }],
-  ['dueño altura 215', 'male', { ...OWNER, height: 215 }, ['weight:check', 'height:proportions'], { weight: 73.262 }],
+  ['dueño altura 215', 'male', { ...OWNER, height: 215 }, ['weight:check', 'height:proportions'], { weight: 85.364 }],
   // Contradictorias de la auditoría.
-  ['h espalda menor que el pecho', 'male', { ...M, chest: 110, back: 90 }, ['back:check'], { back: 115.5 }],
-  ['m espalda menor que el pecho', 'female', { ...F, chest: 100, back: 80 }, ['back:check'], { back: 97 }],
+  ['h espalda menor que el pecho', 'male', { ...M, chest: 110, back: 90 }, ['back:check'], { back: 110 }],
+  ['m espalda menor que el pecho', 'female', { ...F, chest: 100, back: 80 }, ['back:check'], { back: 94 }],
   [
     'h cuello enorme, cuerpo chico',
     'male',
@@ -99,14 +131,14 @@ const CONTRADICTORY: [string, BodySex, BodyMeasures, string[], Partial<BodyMeasu
     ['neck:check'],
     { neck: 34.068 },
   ],
-  ['h peso alto, medidas chicas', 'male', { ...M, weight: 200 }, ['weight:check'], { weight: 103.672 }],
-  ['m peso alto, medidas chicas', 'female', { ...F, weight: 150 }, ['weight:check'], { weight: 81.43 }],
+  ['h peso alto, medidas chicas', 'male', { ...M, weight: 200 }, ['weight:check'], { weight: 89.873 }],
+  ['m peso alto, medidas chicas', 'female', { ...F, weight: 150 }, ['weight:check'], { weight: 70.798 }],
   [
     'h peso bajo, medidas grandes',
     'male',
     { ...M, weight: 45, chest: 120, waist: 110 },
     ['back:figure', 'weight:check'],
-    { back: 126, weight: 76.017 },
+    { back: 120, weight: 85.85 },
   ],
   [
     'h pecho chico para su altura',
@@ -116,49 +148,48 @@ const CONTRADICTORY: [string, BodySex, BodyMeasures, string[], Partial<BodyMeasu
     { chest: 88.2 },
   ],
   ['h brazo grueso para su pecho', 'male', { ...M, arm: 50 }, ['arm:check'], { arm: 39.849 }],
-  ['h panza chica para su pecho', 'male', { ...M, waist: 55 }, ['waist:check'], { waist: 58 }],
+  [
+    'h panza chica para su pecho',
+    'male',
+    { ...M, waist: 55 },
+    ['waist:check', 'weight:check'],
+    { waist: 58, weight: 70.76 },
+  ],
 ];
 
-// Cuerpos posibles que la plantilla de hoy no dibuja tal cual: nunca "Revisá", solo 'figure'. Que estas personas vean
-// el aviso de límite de la figura es una decisión pendiente del dueño; BACK_FIGURE_BAND se reajusta con la geometría nueva.
+// Cuerpos posibles que la plantilla no dibuja tal cual: nunca "Revisá", solo 'figure'. Que estas personas vean el aviso
+// de límite de la figura es una decisión pendiente del dueño. Con la cintura escapular nueva, de la espalda lo ve menos de
+// 1 de cada 100 personas de ANSUR II (antes, 1 de cada 10 hombres).
 const AT_FIGURE_LIMIT: [string, BodySex, BodyMeasures, string[], Partial<BodyMeasures>][] = [
-  // Colas conjuntas de ANSUR: pecho grande con la espalda que ANSUR espera para ese pecho (hombros/pecho < 1,05 en
-  // hombres o < 0,97 en mujeres, cerca de 1 de cada 10 hombres).
-  [
-    'h pecho 125, espalda ANSUR',
-    'male',
-    { height: 175.5, weight: 109.6, neck: 44, chest: 125, arm: 39, waist: 111, back: 128.5 },
-    ['back:figure'],
-    { back: 131.25 },
-  ],
+  // Cola conjunta de ANSUR: mucho pecho con la espalda que ANSUR espera para ese pecho (hombros/pecho < 0,94 en mujeres).
   [
     'm pecho 112, espalda 104',
     'female',
     { height: 162.6, weight: 80.9, neck: 36, chest: 112, arm: 35, waist: 101.5, back: 104 },
     ['back:figure'],
-    { back: 108.64 },
+    { back: 105.28 },
   ],
   // Obesidad mórbida con contornos que cierran: el IMC de más de 50 es el tope de la figura, no un error.
   [
     'h 175 cm, 160 kg',
     'male',
     { height: 175, weight: 160, neck: 50, chest: 145, arm: 44, waist: 150, back: 145 },
-    ['back:figure', 'weight:figure'],
-    { back: 152.25, weight: 153.125 },
+    ['weight:figure'],
+    { back: 145, weight: 153.125 },
   ],
   [
     'm 162 cm, 150 kg',
     'female',
     { height: 162, weight: 150, neck: 42, chest: 145, arm: 46, waist: 140, back: 125 },
     ['back:figure', 'weight:figure'],
-    { back: 140.65, weight: 131.22 },
+    { back: 136.3, weight: 131.22 },
   ],
   [
     'm 155 cm, 130 kg, panza 145',
     'female',
     { height: 155, weight: 130, neck: 42, chest: 140, arm: 45, waist: 145, back: 122 },
     ['back:figure', 'weight:figure'],
-    { back: 135.8, weight: 120.125 },
+    { back: 131.6, weight: 120.125 },
   ],
 ];
 
@@ -298,9 +329,10 @@ describe('bodyNoticeText', () => {
   it('dato viejo fuera de rango, con los números como se escriben acá', () => {
     expect(text('male', { ...OWNER, neck: 70 })).toEqual([
       'Este valor está fuera de lo que se puede cargar (26 a 56 cm). Revisalo antes de guardar: la figura usa 43,7 cm.',
+      'El peso no cierra con tu altura, tu pecho, tu panza, tu cuello y tu espalda. Revisá esas medidas. Para la cadera y las piernas, la figura usa 73,1 kg.',
     ]);
     expect(text('male', { ...OWNER, weight: 300 })).toEqual([
-      'Este valor está fuera de lo que se puede cargar (35 a 250 kg). Revisalo antes de guardar: la figura usa 108,7 kg.',
+      'Este valor está fuera de lo que se puede cargar (35 a 250 kg). Revisalo antes de guardar: la figura usa 94,2 kg.',
     ]);
   });
 
@@ -309,15 +341,12 @@ describe('bodyNoticeText', () => {
       'El cuello no cierra con tu pecho, tu panza y tu altura. Revisá la medida: va a mitad del cuello, sin apretar. La figura usa 34,1 cm.',
     ]);
     expect(text('male', { ...M, weight: 45, chest: 120, waist: 110 })).toEqual([
-      'La espalda es posible, pero la figura no llega a mostrarla así: usa 126 cm. Tus números no cambian.',
-      'El peso no cierra con tu altura, tu pecho, tu panza, tu cuello y tu espalda. Revisá esas medidas. Para la cadera y las piernas, la figura usa 76 kg.',
+      'La espalda es posible, pero la figura no llega a mostrarla así: usa 120 cm. Tus números no cambian.',
+      'El peso no cierra con tu altura, tu pecho, tu panza, tu cuello y tu espalda. Revisá esas medidas. Para la cadera y las piernas, la figura usa 85,8 kg.',
     ]);
     expect(
       text('male', { ...M, weight: 160, height: 175, neck: 50, chest: 145, arm: 44, waist: 150, back: 145 }),
-    ).toEqual([
-      'La espalda es posible, pero la figura no llega a mostrarla así: usa 152,3 cm. Tus números no cambian.',
-      'El peso es posible, pero la figura no llega a mostrarlo así: usa 153,1 kg. Tus números no cambian.',
-    ]);
+    ).toEqual(['El peso es posible, pero la figura no llega a mostrarlo así: usa 153,1 kg. Tus números no cambian.']);
   });
 
   it('el "Revisá" nombra todas las medidas contra las que se comparó', () => {
@@ -330,9 +359,9 @@ describe('bodyNoticeText', () => {
     expect(text('male', { ...M, arm: 50 })).toEqual([
       'El brazo no cierra con tu pecho. Revisá la medida: brazo relajado, a mitad del bíceps. La figura usa 39,8 cm.',
     ]);
-    expect(text('male', { ...M, waist: 55 })).toEqual([
+    expect(text('male', { ...M, waist: 55 })[0]).toEqual(
       'La panza no cierra con tu altura y tu pecho. Revisá la medida: a la altura del ombligo, sin meter la panza. La figura usa 58 cm.',
-    ]);
+    );
   });
 
   it('altura fuera de 145 a 205 cm: las proporciones son aproximadas', () => {

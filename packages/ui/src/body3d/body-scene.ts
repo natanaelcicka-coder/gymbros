@@ -26,14 +26,7 @@ import {
   type Texture,
 } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import {
-  BODY_SHAPE_NEUTRAL,
-  plausibleBody,
-  sameBodyShape,
-  type BodyMeasures,
-  type BodySex,
-  type BodyShape,
-} from '@gymbros/core';
+import { BODY_SHAPE_NEUTRAL, sameBodyShape, type BodyMeasures, type BodySex, type BodyShape } from '@gymbros/core';
 import {
   createMannequin,
   hasMannequinTemplate,
@@ -420,10 +413,8 @@ export function createBodyScene(options: Options): BodyScene {
   }
 
   // --- Figuras ---
-  function setFigure(figure: Figure, sex: BodySex, loaded: BodyMeasures, shape: BodyShape = BODY_SHAPE_NEUTRAL) {
-    // Se dibuja el valor posible más cercano, el mismo que dicen los avisos debajo de cada medida. Es idempotente: si
-    // deform() pasa a proyectar por su cuenta, da lo mismo.
-    const measures = plausibleBody(sex, loaded).draw;
+  function setFigure(figure: Figure, sex: BodySex, measures: BodyMeasures, shape: BodyShape = BODY_SHAPE_NEUTRAL) {
+    // Van las medidas cargadas: deform() dibuja el valor posible más cercano, el mismo que dicen los avisos.
     if (figure.body && figure.body.sex === sex) {
       figure.body.deform(measures, shape);
       const geometry = figure.mesh.geometry;
