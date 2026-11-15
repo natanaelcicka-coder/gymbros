@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { cn } from '@gymbros/ui';
 import { AlertIcon } from '@/components/status-icons';
-import { GymStatusPill, MembersMeter, PlanChip, SubscriptionPill } from './gym-pills';
+import { ChainLink, GymStatusPill, MembersMeter, PlanChip, SubscriptionPill } from './gym-pills';
 
 export type Row = {
   gym_id: string;
@@ -17,6 +17,9 @@ export type Row = {
   owner_name: string | null;
   owner_email: string | null;
   owner_count: number;
+  /** La cadena del gimnasio (null si no está en ninguna). */
+  chain_id: string | null;
+  chain_name: string | null;
 };
 
 /** Dueño de la fila: nombre y email (el más antiguo si hay varios). Lo usan la tabla, el tablero y las filas del celular. */
@@ -100,6 +103,7 @@ export function GymRows({
               <PlanChip>{planName.get(row.plan_code) ?? row.plan_code}</PlanChip>
               <SubscriptionPill status={row.saas_status} />
               {row.status !== 'active' && <GymStatusPill status={row.status} />}
+              <ChainLink row={row} />
             </div>
           </div>
           <div className="w-20 shrink-0 text-xs tabular-nums">
@@ -191,6 +195,7 @@ export function GymBoard({ rows, planName }: { rows: Row[]; planName: Map<string
                         <SubscriptionPill status={row.saas_status} />
                         {/* Solo si no está activo: un gimnasio suspendido o cerrado puede seguir en "Pagando". */}
                         {row.status !== 'active' && <GymStatusPill status={row.status} />}
+                        <ChainLink row={row} />
                       </div>
                       <div className="grid gap-1 border-t pt-2.5 text-xs tabular-nums">
                         <span className="text-muted-foreground">Socios activos</span>

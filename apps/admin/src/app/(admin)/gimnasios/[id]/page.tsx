@@ -20,7 +20,7 @@ import { addDays, PROMO_KIND_LABEL, SUBSCRIPTION_LABEL } from '@/lib/saas';
 import { requirePlatformStaff } from '@/server/guard';
 import { OpenGrant } from '../../emergencia/emergency-forms';
 import { IssueInvoice } from '../../facturacion/billing-forms';
-import { GymStatusPill, MembersMeter, PlanChip, SubscriptionPill } from '../gym-pills';
+import { ChainLink, GymStatusPill, MembersMeter, PlanChip, SubscriptionPill } from '../gym-pills';
 import { GymActions } from './gym-actions';
 
 export const metadata: Metadata = { title: 'Gimnasio' };
@@ -70,6 +70,7 @@ type Detail = {
   effective_max_active_members: number | null;
   write_block: 'suspended' | 'over_limit' | null;
   promos: { code: string; kind: string; redeemed_at: string }[];
+  chain: { chain_id: string; name: string; gym_count: number } | null;
   invoices: { id: string; period_start: string; amount: string; status: string; due_date: string }[];
 };
 
@@ -312,6 +313,7 @@ export default async function GymDetailPage({ params }: { params: Promise<{ id: 
               <GymStatusPill status={gym.status} />
               <PlanChip>{courtesy ? `${planName} · cortesía` : gym.plan_name}</PlanChip>
               <SubscriptionPill status={gym.subscription_status} />
+              <ChainLink row={{ chain_id: gym.chain?.chain_id ?? null, chain_name: gym.chain?.name ?? null }} />
             </div>
           </div>
         </div>

@@ -5,7 +5,7 @@ import { ActionLink, EmptyState, Notice, PageHeader, SearchBar, TableCard } from
 import { BuildingIcon, SearchIcon } from '@/components/status-icons';
 import { requirePlatformStaff } from '@/server/guard';
 import { GymBoard, GymRows, Members, Owner, type Row } from './gym-board';
-import { GymCell, GymStatusPill, PlanChip, SubscriptionPill } from './gym-pills';
+import { ChainLink, GymCell, GymStatusPill, PlanChip, SubscriptionPill } from './gym-pills';
 
 export const metadata: Metadata = { title: 'Gimnasios' };
 
@@ -156,7 +156,10 @@ export default async function GymsPage({
               {rows.map((row) => (
                 <TableRow key={row.gym_id}>
                   <TableCell>
-                    <GymCell id={row.gym_id} name={row.name} slug={row.slug} />
+                    <div className="grid gap-1.5">
+                      <GymCell id={row.gym_id} name={row.name} slug={row.slug} />
+                      <ChainLink row={row} />
+                    </div>
                   </TableCell>
                   <TableCell className="max-w-64">
                     <Owner row={row} />
