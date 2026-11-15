@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
-import { inspectJpeg, JpegRejected } from '@/lib/jpeg';
+import { inspectJpeg, JpegRejected, stripJpegMetadata } from '@/lib/jpeg';
 import { createClient } from '@/lib/supabase/server';
 import { field } from '@/lib/form';
 import { toUserError } from '@/lib/errors';
@@ -76,8 +76,9 @@ export async function uploadLogoAction(_prev: PublicState, formData: FormData): 
   const file = formData.get('logo');
   if (!parsed.success || !(file instanceof File) || file.size === 0) return { error: 'Elegí una imagen.' };
 
-  const bytes = new Uint8Array(await file.arrayBuffer());
+  let bytes: Uint8Array;
   try {
+    bytes = stripJpegMetadata(new Uint8Array(await file.arrayBuffer())); // igual que la foto de perfil
     inspectJpeg(bytes);
   } catch (error) {
     if (error instanceof JpegRejected) return { error: LOGO_REJECTED[error.reason] };
