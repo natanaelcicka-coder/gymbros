@@ -32,7 +32,7 @@ const ICONS = {
   alert: [CIRCLE, 'M12 8v4', 'M12 16h.01'],
 } as const;
 
-function Icon({ name, className }: { name: keyof typeof ICONS; className?: string }) {
+export function Icon({ name, className }: { name: keyof typeof ICONS; className?: string }) {
   return (
     <svg
       aria-hidden

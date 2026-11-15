@@ -9,6 +9,7 @@ import {
   BODY_SHAPE_NEUTRAL,
   estimateBodyComposition,
   formatDate,
+  plausibleBody,
   sameBodyShape,
   type BodyExtra,
   type BodyMeasures,
@@ -194,6 +195,9 @@ export function BodyStudio({
     (KEYS.some((key) => sameDay.measures[key] !== draft[key]) || !sameBodyShape(sameDay.shape, shape));
   const spokenView = VIEWS.find((option) => option.value === view)?.spoken ?? '';
   const { bmi, fatPct } = estimateBodyComposition(sex, draft);
+  // El visor recibe lo cargado y lo proyecta él mismo; acá solo hace falta saber si hay avisos.
+  // 'proportions' avisa de la altura sin ajustar nada.
+  const adjusted = plausibleBody(sex, draft).notices.some((n) => n.kind !== 'proportions');
 
   const noViewer = (
     <p className={PLACEHOLDER}>
@@ -228,7 +232,9 @@ export function BodyStudio({
                   highlight={shapeFocus ?? highlight}
                   label={`Figura 3D ${sex === 'female' ? 'femenina' : 'masculina'} armada con ${
                     example ? 'medidas de ejemplo' : 'tus medidas'
-                  }, vista ${spokenView}${comparing ? ', comparada con tu estado inicial' : ''}. Los números están más abajo.`}
+                  }, vista ${spokenView}${comparing ? ', comparada con tu estado inicial' : ''}. Los números están más abajo.${
+                    adjusted ? ' Algunas medidas se dibujan ajustadas: los avisos están debajo de cada medida.' : ''
+                  }`}
                   className={VIEWER_BOX}
                 />
               </BodyViewerBoundary>
@@ -345,7 +351,7 @@ export function BodyStudio({
             </p>
           </div>
 
-          <BodyMeasureFields value={draft} onChange={setDraft} onFocusField={setHighlight} />
+          <BodyMeasureFields sex={sex} value={draft} onChange={setDraft} onFocusField={setHighlight} />
 
           {/* Dentro del formulario: los ocho ajustes y "Más partes" viajan con "Guardar medición". */}
           <div className="border-t pt-5">

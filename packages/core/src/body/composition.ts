@@ -1,4 +1,4 @@
-import { BODY_LIMITS, type BodyMeasures, type BodySex } from '../schemas/body';
+import { BODY_STORED_LIMITS, type BodyMeasures, type BodySex } from '../schemas/body';
 
 // Estimaciones a partir de la cinta métrica. Orientan; no reemplazan una medición profesional.
 
@@ -19,8 +19,9 @@ const round1 = (value: number) => Math.round(value * 10) / 10;
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
 // Fuera de rango (o NaN, con el campo a medio escribir) se acota: así ninguna cuenta da NaN ni Infinity.
+// Con los rangos de lo guardado: los números de una medición vieja no cambian porque se angostó lo que se puede cargar.
 function bounded(key: keyof BodyMeasures, value: number): number {
-  const { min, max } = BODY_LIMITS[key];
+  const { min, max } = BODY_STORED_LIMITS[key];
   return Number.isFinite(value) ? clamp(value, min, max) : min;
 }
 

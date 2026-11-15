@@ -252,8 +252,10 @@ describe('medidas pedidas contra medidas reales', () => {
       for (const key of keys) measures[key] = Math.round(base[key] * build * (0.93 + 0.14 * random()) * 2) / 2;
       body.deform(measures);
       const real = body.measure();
+      // Contra lo que se puede cargar: el cuello de 25 de una mujer chica se dibuja con 26 (BODY_LIMITS).
+      const asked = clampBodyMeasures(sex, measures);
       for (const key of keys) {
-        worst[key] = Math.max(worst[key], (Math.abs(real[key] - measures[key]) / measures[key]) * 100);
+        worst[key] = Math.max(worst[key], (Math.abs(real[key] - asked[key]) / asked[key]) * 100);
       }
     }
     for (const key of keys) expect(worst[key], key).toBeLessThan(TOLERANCE[key]);
@@ -391,7 +393,8 @@ describe('deformación', () => {
 
   // Regresión: con cuello grueso quedaba un cilindro más ancho que la cara, con un escalón debajo de la mandíbula
   // (se leía como un collarín ortopédico).
-  it.each(SEXES)('%s: con cuello 55 y 70 el cuello no es más ancho que la mandíbula', (sex) => {
+  // El cuello 70 de antes ya no se puede cargar: se prueba en plausibility.test.ts (se dibuja ajustado, con aviso).
+  it.each(SEXES)('%s: con cuello 55 y el máximo el cuello no es más ancho que la mandíbula', (sex) => {
     const body = createMannequin(sex);
     const T = body.template;
     const widest = (lo: number, hi: number) => {
@@ -408,7 +411,7 @@ describe('deformación', () => {
     // rápido que ella (ese era el escalón).
     const ratio = () => widest(headBottom - 0.012, headBottom - 0.004) / widest(jaw - 0.005, jaw + 0.01);
     const base = ratio();
-    for (const cm of [55, 70]) {
+    for (const cm of [55, BODY_LIMITS.neck.max]) {
       body.deform({ ...BODY_DEFAULTS[sex], neck: cm });
       expect(ratio(), `cuello ${cm}`).toBeLessThan(Math.max(1, base) * 1.08);
       expect(Math.abs(body.measure().neck - cm) / cm).toBeLessThan(0.005);
@@ -664,8 +667,8 @@ describe('forma por zona (músculo y grasa)', () => {
         }
       }
     }
-    // 0,45 y no 0,35: el busto sigue la pendiente de la pared del pecho (es lo que sobresale de ella); un corte da 2,4.
-    expect(worst).toBeLessThan(0.45);
+    // (El busto ya no es un patrón de acá: tiene su propio campo, alisado sobre la malla.)
+    expect(worst).toBeLessThan(0.35);
   });
 
   // Las piernas no se miden: la forma cambia su volumen (hasta un 13 % del contorno en ±2).

@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import {
   BODY_DEFAULTS,
   BODY_SHAPE_NEUTRAL,
+  plausibleBody,
   type BodyExtra,
   type BodyMeasures,
   type BodySex,
@@ -130,6 +131,9 @@ export function BodyPreview() {
   );
   const spokenSex = SEXES.find((option) => option.value === sex)?.spoken ?? '';
   const spokenView = VIEWS.find((option) => option.value === view)?.spoken ?? '';
+  // Como en la app: el visor recibe lo cargado; acá solo hace falta saber si hay avisos.
+  // 'proportions' avisa de la altura sin ajustar nada.
+  const adjusted = plausibleBody(sex, measures).notices.some((n) => n.kind !== 'proportions');
 
   const noViewer = (
     <p className={PLACEHOLDER}>
@@ -175,7 +179,9 @@ export function BodyPreview() {
                 highlight={shapeFocus ?? highlight}
                 label={`Figura 3D ${spokenSex} con medidas de ejemplo, vista ${spokenView}${
                   comparing ? ', comparada con los valores de ejemplo' : ''
-                }. Los números están en la tarjeta Números.`}
+                }. Los números están en la tarjeta Números.${
+                  adjusted ? ' Algunas medidas se dibujan ajustadas: los avisos están debajo de cada medida.' : ''
+                }`}
                 className={VIEWER_BOX}
               />
             </BodyViewerBoundary>
@@ -203,7 +209,7 @@ export function BodyPreview() {
         </Panel>
         <Panel
           title="Medidas"
-          description="Movés un control y la figura y los números cambian al toque. Acá no se guarda nada."
+          description="Movés un control y la figura y los números cambian al toque. Acá no se guarda nada. Si una medida no cierra con las demás, la figura usa el valor posible más cercano y te avisa debajo del control."
           actions={
             <Button
               type="button"
@@ -217,7 +223,7 @@ export function BodyPreview() {
             </Button>
           }
         >
-          <BodyMeasureFields value={measures} onChange={setMeasures} onFocusField={setHighlight} />
+          <BodyMeasureFields sex={sex} value={measures} onChange={setMeasures} onFocusField={setHighlight} />
           <div className="border-t pt-4">
             {/* El busto aparece con la figura femenina. */}
             <BodyShapeFields sex={sex} value={shape} onChange={setShape} onFocusZone={setShapeFocus} />
