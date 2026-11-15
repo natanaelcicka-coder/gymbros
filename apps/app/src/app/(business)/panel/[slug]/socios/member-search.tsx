@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, useTransition, type ReactNode } from 'react';
+import { Search } from 'lucide-react';
 import { Input } from '@gymbros/ui';
 import { searchMembersAction } from '@/server/actions/member-search';
 import type { MemberFilter, MemberSearchResult } from '@/server/member-search';
@@ -81,19 +82,26 @@ export function MemberSearch({
         <label htmlFor="member-search" className="text-sm font-medium">
           Buscar socio por nombre o teléfono
         </label>
-        {/* autoFocus a propósito: en Socios y en Cobrar lo primero que se hace es escribir el nombre. */}
-        <Input
-          id="member-search"
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-          placeholder="Juan, #184 o 11 5555…"
-          autoComplete="off"
-          inputMode="search"
-          enterKeyHint="search"
-          type="search"
-          autoFocus={autoFocus}
-          className="max-md:rounded-full max-md:px-4"
-        />
+        <div className="relative">
+          {/* Lupa adentro del campo solo en el celular: el escritorio queda como estaba. */}
+          <Search
+            aria-hidden
+            className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground md:hidden"
+          />
+          {/* autoFocus a propósito: en Socios y en Cobrar lo primero que se hace es escribir el nombre. */}
+          <Input
+            id="member-search"
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            placeholder="Juan, #184 o 11 5555…"
+            autoComplete="off"
+            inputMode="search"
+            enterKeyHint="search"
+            type="search"
+            autoFocus={autoFocus}
+            className="max-md:h-12 max-md:rounded-xl max-md:bg-card max-md:pr-4 max-md:pl-11 max-md:shadow-none"
+          />
+        </div>
       </div>
 
       {filters}

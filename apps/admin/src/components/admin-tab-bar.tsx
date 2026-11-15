@@ -25,22 +25,22 @@ export function AdminTabBar({ items, hideOn = [], label }: { items: Tab[]; hideO
         aria-label={label ?? 'Principal'}
         className="fixed inset-x-0 bottom-0 z-40 border-t bg-card px-2 pt-2 pb-[var(--tab-bar-pad)] md:hidden print:hidden"
       >
-        <ul className="grid auto-cols-fr grid-flow-col">
+        <ul className="mx-auto grid max-w-md auto-cols-fr grid-flow-col">
           {items.map((item, i) => {
             const active = i === current;
             return (
-              <li key={item.href}>
+              <li key={item.href} className="flex">
                 <Link
                   href={item.href}
                   aria-current={active ? 'page' : undefined}
-                  className={`flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 text-[0.7rem] leading-tight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${
-                    active ? 'font-semibold text-foreground' : 'text-muted-foreground'
+                  className={`flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[0.7rem] leading-tight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${
+                    active ? 'font-bold text-foreground' : 'text-muted-foreground hover:text-foreground'
                   }`}
                 >
-                  {/* La activa lleva la pastilla lima detrás del ícono y el texto en negrita: no depende solo del color. */}
+                  {/* La activa lleva la pastilla de tinte lima detrás del ícono y el texto en negrita: no depende solo del color. */}
                   <span
                     className={`grid h-7 w-12 place-items-center rounded-full ${
-                      active ? 'bg-brand text-brand-foreground' : ''
+                      active ? 'bg-accent text-accent-foreground' : ''
                     }`}
                   >
                     {item.icon}

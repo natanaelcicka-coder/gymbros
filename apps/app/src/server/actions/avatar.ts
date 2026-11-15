@@ -2,7 +2,7 @@
 
 import { randomUUID } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
-import { inspectJpeg, JpegRejected } from '@/lib/jpeg';
+import { inspectJpeg, JpegRejected, stripJpegMetadata } from '@/lib/jpeg';
 import { createClient } from '@/lib/supabase/server';
 import { toUserError } from '@/lib/errors';
 
@@ -17,15 +17,17 @@ const REJECTED: Record<JpegRejected['reason'], string> = {
 };
 
 /**
- * T61: guarda la foto de perfil. El navegador la recorta y la re-codifica (sin EXIF); acá se vuelve a
- * validar porque ese paso se puede saltear. Ruta: avatars/{user_id}/{uuid}.jpg (la política exige su carpeta).
+ * T61: guarda la foto de perfil. El navegador la recorta y la re-codifica; acá se le sacan los metadatos y se
+ * valida, porque ese paso se puede saltear. Ruta: avatars/{user_id}/{uuid}.jpg (la política exige su carpeta).
  */
 export async function uploadAvatarAction(_prev: AvatarState, formData: FormData): Promise<AvatarState> {
   const file = formData.get('photo');
   if (!(file instanceof File) || file.size === 0) return { error: 'Elegí una foto.' };
 
-  const bytes = new Uint8Array(await file.arrayBuffer());
+  let bytes: Uint8Array;
   try {
+    // Se limpia siempre en el servidor: el canvas de Safari agrega su propio EXIF y el navegador se puede saltear.
+    bytes = stripJpegMetadata(new Uint8Array(await file.arrayBuffer()));
     inspectJpeg(bytes);
   } catch (error) {
     if (error instanceof JpegRejected) return { error: REJECTED[error.reason] };

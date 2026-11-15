@@ -32,6 +32,8 @@ export type NavItem = {
   tab?: Role[];
   /** Botón central lima de la barra. */
   center?: true;
+  /** Título del grupo en la barra lateral del escritorio; sin grupo va en "Más herramientas". */
+  group?: 'General' | 'Cobros' | 'Gimnasio';
 };
 
 // Una sola lista para la barra lateral, la barra de abajo y "Más". El orden es el de la barra lateral.
@@ -39,6 +41,7 @@ export const NAV: NavItem[] = [
   {
     href: '',
     label: 'Inicio',
+    group: 'General',
     roles: ['owner', 'reception', 'trainer'],
     icon: House,
     tab: ['owner', 'reception', 'trainer'],
@@ -46,29 +49,45 @@ export const NAV: NavItem[] = [
   {
     href: '/socios',
     label: 'Socios',
+    group: 'General',
     roles: ['owner', 'reception', 'trainer'],
     icon: Users,
     tab: ['owner', 'reception', 'trainer'],
   },
-  { href: '/solicitudes', label: 'Solicitudes', roles: ['owner', 'reception'], icon: Inbox, tab: ['reception'] },
-  { href: '/sumar-socios', label: 'Sumar socios', roles: ['owner', 'reception'], icon: UserPlus },
+  {
+    href: '/solicitudes',
+    label: 'Solicitudes',
+    group: 'General',
+    roles: ['owner', 'reception'],
+    icon: Inbox,
+    tab: ['reception'],
+  },
+  { href: '/sumar-socios', label: 'Sumar socios', group: 'General', roles: ['owner', 'reception'], icon: UserPlus },
   {
     href: '/cobros/registrar',
     label: 'Cobrar',
+    group: 'Cobros',
     roles: ['owner', 'reception'],
     icon: Banknote,
     tab: ['owner', 'reception'],
     center: true,
   },
   // Decisión del dueño (13/11): Morosos es su pestaña; Reportes queda en "Más".
-  { href: '/morosos', label: 'Morosos', roles: ['owner', 'reception'], icon: TriangleAlert, tab: ['owner'] },
-  { href: '/en-riesgo', label: 'En riesgo', roles: ['owner', 'reception'], icon: TrendingDown },
-  { href: '/planes', label: 'Planes', roles: ['owner'], icon: Layers },
-  { href: '/plan-gymbros', label: 'Plan GymBrOS', roles: ['owner'], icon: Wallet },
-  { href: '/reportes', label: 'Reportes', roles: ['owner'], icon: ChartColumn },
-  { href: '/checkin', label: 'Check-in', roles: ['owner', 'reception'], icon: ScanLine },
-  { href: '/equipo', label: 'Equipo', roles: ['owner'], icon: UserCog },
-  { href: '/configuracion', label: 'Configuración', roles: ['owner'], icon: Settings },
+  {
+    href: '/morosos',
+    label: 'Morosos',
+    group: 'Cobros',
+    roles: ['owner', 'reception'],
+    icon: TriangleAlert,
+    tab: ['owner'],
+  },
+  { href: '/en-riesgo', label: 'En riesgo', group: 'Cobros', roles: ['owner', 'reception'], icon: TrendingDown },
+  { href: '/planes', label: 'Planes', group: 'Cobros', roles: ['owner'], icon: Layers },
+  { href: '/plan-gymbros', label: 'Plan GymBrOS', group: 'Gimnasio', roles: ['owner'], icon: Wallet },
+  { href: '/reportes', label: 'Reportes', group: 'Gimnasio', roles: ['owner'], icon: ChartColumn },
+  { href: '/checkin', label: 'Check-in', group: 'Gimnasio', roles: ['owner', 'reception'], icon: ScanLine },
+  { href: '/equipo', label: 'Equipo', group: 'Gimnasio', roles: ['owner'], icon: UserCog },
+  { href: '/configuracion', label: 'Configuración', group: 'Gimnasio', roles: ['owner'], icon: Settings },
   { href: '/alertas', label: 'Alertas', roles: ['owner'], icon: Siren, feature: 'cash_alerts' },
   {
     href: '/avisos-automaticos',
@@ -84,5 +103,9 @@ export const NAV: NavItem[] = [
 export function navFor(role: string, plan: GymPlan | null): NavItem[] {
   return NAV.filter((item) => item.roles.includes(role as Role) && (!item.feature || canUse(plan, item.feature)));
 }
+
+// Clases de cada link de la barra lateral; acá y no en panel-nav.tsx porque el layout (servidor) también las usa.
+export const SIDE_ITEM =
+  'flex min-h-10 items-center gap-2.5 rounded-xl px-2.5 py-2 text-sm font-medium transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
 export const ROLE_LABEL: Record<string, string> = { owner: 'Dueño', reception: 'Recepción', trainer: 'Entrenador' };

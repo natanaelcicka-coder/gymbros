@@ -109,7 +109,7 @@ export function TabBar({ items, hideOn = [], label }: { items: TabItem[]; hideOn
                   // Sin aria-label: el nombre es el texto visible (WCAG 2.5.3); lo activo se nota por la pastilla y el peso, no solo por el color.
                   className={cn(
                     'flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[0.7rem] leading-tight outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
-                    current ? 'font-semibold text-foreground' : 'text-muted-foreground hover:text-foreground',
+                    current ? 'font-bold text-foreground' : 'text-muted-foreground hover:text-foreground',
                   )}
                 >
                   <span
@@ -117,7 +117,7 @@ export function TabBar({ items, hideOn = [], label }: { items: TabItem[]; hideOn
                       'relative grid place-items-center rounded-full',
                       item.center
                         ? '-mt-7 size-14 bg-brand text-brand-foreground shadow-md ring-4 ring-card'
-                        : cn('h-7 w-12', current && 'bg-brand text-brand-foreground'),
+                        : cn('h-7 w-12', current && 'bg-accent text-accent-foreground'),
                     )}
                   >
                     {item.icon}
