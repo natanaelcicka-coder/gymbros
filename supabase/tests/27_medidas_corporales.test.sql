@@ -1,4 +1,4 @@
--- Medidas corporales (20261205000001): son de la persona. Solo ella las lee y las escribe; ni otra persona,
+-- Medidas corporales (20261210000001): son de la persona. Solo ella las lee y las escribe; ni otra persona,
 -- ni el staff de su gimnasio, ni la Admin, ni anon. El contenido llega cifrado y la base solo valida el formato.
 begin;
 set timezone = 'America/Argentina/Buenos_Aires';
