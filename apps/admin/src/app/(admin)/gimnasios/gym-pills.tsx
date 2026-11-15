@@ -1,7 +1,7 @@
 // Píldoras de la lista y de la ficha de un gimnasio: siempre ícono + texto, nunca solo color.
 import Link from 'next/link';
 import { rowLinkClass, StatusPill, type Tone } from '@/components/admin-ui';
-import { ClockIcon } from '@/components/status-icons';
+import { ClockIcon, NetworkIcon } from '@/components/status-icons';
 import { SUBSCRIPTION_LABEL } from '@/lib/saas';
 
 const GYM_STATUS: Record<string, { tone: Tone; label: string }> = {
@@ -74,5 +74,19 @@ export function MembersMeter({
     <div aria-hidden className={`h-1.5 w-full rounded-full ${dark ? 'bg-white/15' : 'bg-secondary'}`}>
       <div className={`h-1.5 rounded-full ${fill}`} style={{ width: `${Math.min(100, ratio * 100)}%` }} />
     </div>
+  );
+}
+
+/** "Cadena: X" con link a la ficha de la cadena. relative z-10: queda arriba del link estirado de las filas. */
+export function ChainLink({ row }: { row: { chain_id: string | null; chain_name: string | null } }) {
+  if (!row.chain_id) return null;
+  return (
+    <Link
+      href={`/cadenas/${row.chain_id}`}
+      className="relative z-10 inline-flex w-fit min-w-0 items-center gap-1.5 rounded-full border bg-card px-2.5 py-0.5 text-xs font-semibold text-foreground underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      <NetworkIcon className="size-3.5" />
+      <span className="break-words">Cadena: {row.chain_name}</span>
+    </Link>
   );
 }
