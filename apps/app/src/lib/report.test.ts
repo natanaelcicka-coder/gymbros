@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { methodRows, reportPdfTitle } from './report';
+import { methodRows, reportPdfFilename } from './report';
 
 describe('methodRows', () => {
   it('ordena los medios siempre igual y deja los montos como vienen', () => {
@@ -20,16 +20,10 @@ describe('methodRows', () => {
   });
 });
 
-describe('reportPdfTitle', () => {
-  it('arma el nombre del archivo con el gimnasio y el período en dd-mm-aaaa', () => {
-    expect(reportPdfTitle('Iron Gym', '2026-11-01', '2026-11-15')).toBe(
-      'Reporte Iron Gym del 01-11-2026 al 15-11-2026',
-    );
-  });
-
-  it('saca los caracteres que no van en un nombre de archivo', () => {
-    expect(reportPdfTitle('Fit/Box: "Centro"', '2026-10-01', '2026-10-31')).toBe(
-      'Reporte Fit Box Centro del 01-10-2026 al 31-10-2026',
+describe('reportPdfFilename', () => {
+  it('arma el nombre del archivo con el gimnasio y el período', () => {
+    expect(reportPdfFilename('iron-club', '2026-11-01', '2026-11-15')).toBe(
+      'reporte-iron-club-2026-11-01-al-2026-11-15.pdf',
     );
   });
 });

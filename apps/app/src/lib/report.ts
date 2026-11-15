@@ -31,8 +31,7 @@ export function methodRows(byMethod: Record<string, string>): { label: string; a
     .map(([code, amount]) => ({ label: METHOD[code] ?? code, amount }));
 }
 
-/** Título de la página = nombre del archivo al "Guardar como PDF". Sin "/": el navegador los cambia por "_". */
-export function reportPdfTitle(gymName: string, from: string, to: string): string {
-  const day = (date: string) => date.split('-').reverse().join('-');
-  return `Reporte ${gymName.replace(/[\\/:*?"<>|\s]+/g, ' ').trim()} del ${day(from)} al ${day(to)}`;
+/** Nombre del archivo: reporte-<@usuario del gimnasio>-<desde>-al-<hasta>.pdf. El slug ya es solo a-z, 0-9 y "-". */
+export function reportPdfFilename(slug: string, from: string, to: string): string {
+  return `reporte-${slug}-${from}-al-${to}.pdf`;
 }
