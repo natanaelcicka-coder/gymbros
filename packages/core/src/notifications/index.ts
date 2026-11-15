@@ -224,6 +224,30 @@ const templates: Record<string, (p: Payload) => EmailMessage> = {
       }),
     };
   },
+  // Cadenas: el socio con App acepta o rechaza el pase desde la App (hoy sale solo en la App y por push).
+  'member_transfer.v1': (p) => {
+    const lines = [
+      `${p.from_gym_name} quiere pasarte a ${p.to_gym_name}, de la misma cadena.`,
+      'Si aceptás, pasan tu nombre, tu teléfono, tu email y tu cuenta. Tus cuotas y tu plan quedan en el gimnasio de antes.',
+    ];
+    return {
+      subject: `Te quieren pasar a ${p.to_gym_name}`,
+      text: lines.join('\n'),
+      html: layout('Pase a otro gimnasio', lines, { label: 'Ver el pedido', path: '/inicio' }),
+    };
+  },
+  // Cadenas: invitación a un gimnasio, para sus dueños (hoy sale solo en la App y por push).
+  'chain_gym_invite.v1': (p) => {
+    const lines = [
+      `Invitaron a ${p.gym_name} a la cadena ${p.chain_name}.`,
+      'Entrá a Cadena, en el panel de tu gimnasio, para aceptarla eligiendo qué compartís, o rechazarla.',
+    ];
+    return {
+      subject: `Te invitaron a la cadena ${p.chain_name}`,
+      text: lines.join('\n'),
+      html: layout('Invitación a una cadena', lines, { label: 'Ver la invitación', path: '/panel' }),
+    };
+  },
   // Plan GymBrOS (tarea diaria saas_lifecycle). Sin montos: el detalle está en el panel.
   'trial_ending.v1': (p) => {
     const lines = [
