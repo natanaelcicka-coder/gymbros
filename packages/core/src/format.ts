@@ -73,18 +73,28 @@ export function toPositiveInteger(input: string): number | null {
   return value;
 }
 
-const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+const MONTHS = [
+  'enero',
+  'febrero',
+  'marzo',
+  'abril',
+  'mayo',
+  'junio',
+  'julio',
+  'agosto',
+  'septiembre',
+  'octubre',
+  'noviembre',
+  'diciembre',
+];
 
 /**
  * Antigüedad del socio a partir de dos fechas "AAAA-MM-DD" (las da la base, en la zona del gimnasio).
  * Un mes se cumple el mismo día del mes siguiente, o el último día si ese mes es más corto (31/1 → 28/2).
  */
 export function memberTenure(since: string, today: string): { since: string; tenure: string } {
-  const [sy, sm, sd] = since.slice(0, 10).split('-').map(Number) as [number, number, number];
-  const [ty, tm, td] = today.slice(0, 10).split('-').map(Number) as [number, number, number];
-  const lastDayOfMonth = new Date(Date.UTC(ty, tm, 0)).getUTCDate();
-  let months = (ty - sy) * 12 + (tm - sm);
-  if (td < sd && td !== lastDayOfMonth) months -= 1;
+  const [sy, sm] = since.slice(0, 10).split('-').map(Number) as [number, number];
+  const months = monthsSince(since, today);
 
   const sinceLabel = `${MONTHS[sm - 1]} ${sy}`;
   if (months <= 0) {
@@ -97,6 +107,15 @@ export function memberTenure(since: string, today: string): { since: string; ten
     rest > 0 ? `${rest} ${rest === 1 ? 'mes' : 'meses'}` : '',
   ].filter(Boolean);
   return { since: sinceLabel, tenure: parts.join(' y ') };
+}
+
+/** Meses cumplidos entre dos fechas "AAAA-MM-DD", con la misma regla de fin de mes que memberTenure. */
+export function monthsSince(since: string, today: string): number {
+  const [sy, sm, sd] = since.slice(0, 10).split('-').map(Number) as [number, number, number];
+  const [ty, tm, td] = today.slice(0, 10).split('-').map(Number) as [number, number, number];
+  const lastDayOfMonth = new Date(Date.UTC(ty, tm, 0)).getUTCDate();
+  const months = (ty - sy) * 12 + (tm - sm);
+  return td < sd && td !== lastDayOfMonth ? months - 1 : months;
 }
 
 /** 184 → "#0184": cuatro cifras como mínimo, para que se lea como número de carnet. */
@@ -153,5 +172,11 @@ export function formatDateTime(value: string | Date): string {
 
 /** Estado de una cuota en palabras (la base guarda open/partial/paid/void). */
 export function invoiceStatusLabel(status: string): string {
-  return status === 'paid' ? 'pagada' : status === 'partial' ? 'pago parcial' : status === 'void' ? 'anulada' : 'abierta';
+  return status === 'paid'
+    ? 'pagada'
+    : status === 'partial'
+      ? 'pago parcial'
+      : status === 'void'
+        ? 'anulada'
+        : 'abierta';
 }

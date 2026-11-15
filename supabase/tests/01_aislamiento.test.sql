@@ -134,6 +134,7 @@ insert into public.checkins (gym_id, branch_id, gym_member_id, method, access_st
 select :'gym_a', b.id, m.id, 'manual', 'green'
   from public.gym_branches b cross join (values (:'own_a'::uuid), (:'other_a'::uuid)) m(id)
  where b.gym_id = :'gym_a';
+insert into public.member_badges (gym_id, gym_member_id, badge, level) values (:'gym_a', :'own_a', 'visits', 1);
 
 -- Membresías (emiten la cuota) y un pago por socio, con las RPC del dueño A.
 set local role authenticated;
@@ -189,7 +190,7 @@ select tap.act('a0000000-0000-4000-8000-000000000001', 'aal2');
 select is(tap.visible_tables(:'gym_a'),
   '{auto_notice_log,cash_alerts,checkins,gym_auto_rules,gym_branches,gym_cash_alert_settings,gym_join_links,
     gym_join_requests,gym_member_invites,gym_members,gym_plan_prices,gym_plans,gym_saas_subscriptions,gym_settings,
-    gym_staff,gym_staff_invites,invoice_adjustments,invoices,medical_clearances,member_imports,memberships,
+    gym_staff,gym_staff_invites,invoice_adjustments,invoices,medical_clearances,member_badges,member_imports,memberships,
     owner_report_optouts,owner_report_runs,owner_report_settings,payment_allocations,payment_voids,payments,
     promo_redemptions,roadmap_votes,saas_invoices,saas_payments,usage_snapshots}'::text[],
   'A ve una fila suya en cada tabla de su gimnasio');
@@ -257,7 +258,7 @@ select is(tap.user_tables(false), '{}'::text[], 'el dueño de A no ve avisos, co
 
 -- 1b. Roles dentro del gimnasio: el entrenador no ve plata ni aptos; recepción ve plata pero no aptos.
 select tap.act('d0000000-0000-4000-8000-000000000001', 'aal2');
-select is(tap.visible_tables(:'gym_a'), '{checkins,gym_branches,gym_members,gym_plan_prices,gym_plans,gym_settings,gym_staff}'::text[],
+select is(tap.visible_tables(:'gym_a'), '{checkins,gym_branches,gym_members,gym_plan_prices,gym_plans,gym_settings,gym_staff,member_badges}'::text[],
   'el entrenador ve exactamente fichas, check-ins y la configuración del gimnasio');
 select is(
   array(select unnest(tap.visible_tables(:'gym_a'))
@@ -266,7 +267,7 @@ select is(
 select is((select count(*)::int from public.invoice_balances where gym_id = :'gym_a'), 0, 'ni los saldos de las cuotas');
 select tap.act('e0000000-0000-4000-8000-000000000001', 'aal2');
 select is(tap.visible_tables(:'gym_a'),
-  '{auto_notice_log,checkins,gym_branches,gym_join_links,gym_join_requests,gym_member_invites,gym_members,gym_plan_prices,gym_plans,gym_settings,gym_staff,invoice_adjustments,invoices,member_imports,memberships,payment_allocations,payment_voids,payments}'::text[],
+  '{auto_notice_log,checkins,gym_branches,gym_join_links,gym_join_requests,gym_member_invites,gym_members,gym_plan_prices,gym_plans,gym_settings,gym_staff,invoice_adjustments,invoices,member_badges,member_imports,memberships,payment_allocations,payment_voids,payments}'::text[],
   'recepción ve exactamente lo operativo: cuotas y pagos sí, aptos y facturación de GymBrOS no');
 select ok(not 'medical_clearances' = any (tap.visible_tables(:'gym_a')), 'recepción no ve los aptos');
 select tap.act('a0000000-0000-4000-8000-000000000001', 'aal2');

@@ -1,6 +1,9 @@
-import { formatDate, formatMemberNumber, memberTenure } from '@gymbros/core';
-import { AccessBadge } from '@/components/access-badge';
+import Link from 'next/link';
+import { AlertTriangle, Camera, CheckCircle2, ChevronRight, Gift, XCircle } from 'lucide-react';
+import { formatMemberNumber, memberTenure } from '@gymbros/core';
 import { Avatar } from '@/components/avatar';
+import { LiveClock } from '@/components/live-clock';
+import { memberStatus, type MemberStatus } from '@/lib/member-status';
 
 export type MemberCardData = {
   gym_name: string;
@@ -19,6 +22,30 @@ export type MemberCardData = {
   free_pass?: { from: string; until: string; months: number } | null;
 };
 
+// Fondo lleno: la recepción lo lee de lejos. Al día va con la marca (lima y negro, invertido respecto del carnet,
+// que es negro en claro y lima en oscuro); los avisos, en tonos oscuros fijos con blanco, que contrastan con los dos.
+// pill: la pastilla de Inicio, que va sobre lima en los dos temas.
+const LATE = {
+  Icon: XCircle,
+  band: 'bg-[#b42318] text-white',
+  pill: 'bg-[#b42318] text-white',
+  ring: 'ring-destructive',
+};
+export const STATUS_STYLE: Record<
+  MemberStatus['tone'],
+  { Icon: typeof CheckCircle2; band: string; pill: string; ring: string }
+> = {
+  ok: {
+    Icon: CheckCircle2,
+    band: 'bg-brand text-brand-foreground dark:bg-[#0b0b0b] dark:text-brand',
+    pill: 'bg-[#0b0b0b] text-brand',
+    ring: 'ring-brand',
+  },
+  soon: { Icon: AlertTriangle, band: 'bg-[#9a4708] text-white', pill: 'bg-[#9a4708] text-white', ring: 'ring-warning' },
+  late: LATE,
+  none: LATE,
+};
+
 /**
  * Carnet del socio (T63). Es el único lugar con su estética: los colores salen de los tokens
  * (primary y brand), así que cambia solo cuando cambia la identidad. Sin QR fijo: el check-in es con
@@ -26,19 +53,31 @@ export type MemberCardData = {
  */
 export function MemberCard({ card }: { card: MemberCardData }) {
   const tenure = memberTenure(card.member_since, card.today);
+  const status = memberStatus(card);
+  const style = STATUS_STYLE[status.tone];
+  const Icon = status.title === 'Pase libre' ? Gift : style.Icon;
   const rows: [string, string][] = [
+    ['Plan', card.plan_name ?? 'Sin plan'],
     ['Socio desde', tenure.since],
     ['Antigüedad', tenure.tenure],
-    ['Plan', card.plan_name ?? 'Sin plan'],
   ];
-  if (card.next_due_date) rows.push(['Próximo vencimiento', formatDate(card.next_due_date)]);
 
   return (
     <article
-      aria-label={`Carnet de ${card.display_name} en ${card.gym_name}`}
+      aria-label={`Carnet de ${card.display_name} en ${card.gym_name}: ${status.title}`}
       // min-w-0 y grid-cols-1: sin esto, un nombre largo ensancha el carnet en vez de cortarse.
-      className="grid min-w-0 grid-cols-1 gap-6 overflow-hidden rounded-3xl bg-primary p-6 text-primary-foreground shadow-lg"
+      // El borde de color repite el estado alrededor de todo el carnet, por si la banda queda tapada por un dedo.
+      className={`relative isolate grid min-w-0 grid-cols-1 gap-6 overflow-hidden rounded-3xl bg-primary p-6 text-primary-foreground shadow-lg ring-4 ring-offset-4 ring-offset-background ${style.ring}`}
     >
+      {/* Adorno: dos círculos suaves para que no sea un bloque plano. */}
+      <span
+        aria-hidden
+        className="absolute -right-16 -top-16 -z-10 size-48 rounded-full bg-primary-foreground/[0.06]"
+      />
+      <span
+        aria-hidden
+        className="absolute -bottom-24 -left-10 -z-10 size-56 rounded-full bg-primary-foreground/[0.04]"
+      />
       <header className="flex items-center justify-between gap-4 border-b border-primary-foreground/15 pb-4">
         <span className="flex min-w-0 items-center gap-2.5">
           {card.logo_url && (
@@ -51,6 +90,29 @@ export function MemberCard({ card }: { card: MemberCardData }) {
           Socio {formatMemberNumber(card.member_number)}
         </span>
       </header>
+
+      <section
+        aria-label="Estado de la cuota"
+        className={`flex items-center gap-3 rounded-2xl px-3.5 py-2.5 ${style.band}`}
+      >
+        <Icon aria-hidden className="size-7 shrink-0" strokeWidth={2.25} />
+        <span className="grid min-w-0 gap-0.5">
+          <span className="text-lg font-black uppercase leading-none tracking-tight">{status.title}</span>
+          <span className="text-xs font-medium leading-snug">{status.detail}</span>
+        </span>
+      </section>
+
+      {/* Reloj con segundos: una captura de pantalla no avanza, así la recepción sabe que el carnet es de ahora. */}
+      <p className="-mt-3 flex items-center justify-between gap-3 px-1 text-xs">
+        <span className="flex items-center gap-2 font-semibold uppercase tracking-wider opacity-75">
+          <span aria-hidden className="relative flex size-2">
+            <span className="absolute inset-0 rounded-full bg-brand motion-safe:animate-ping dark:bg-brand-foreground" />
+            <span className="relative size-2 rounded-full bg-brand dark:bg-brand-foreground" />
+          </span>
+          En vivo
+        </span>
+        <LiveClock className="text-base font-bold" />
+      </p>
 
       <div className="flex items-center gap-4">
         <Avatar
@@ -65,6 +127,20 @@ export function MemberCard({ card }: { card: MemberCardData }) {
         </div>
       </div>
 
+      {!card.avatar_url && (
+        <Link
+          href="/perfil#foto"
+          className="-mt-2 flex items-center gap-3 rounded-2xl border border-dashed border-primary-foreground/30 px-4 py-3 text-sm hover:bg-primary-foreground/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-foreground"
+        >
+          <Camera aria-hidden className="size-5 shrink-0" />
+          <span className="min-w-0 flex-1">
+            <span className="block font-semibold">Subí tu foto</span>
+            <span className="block text-xs opacity-75">Así la recepción te reconoce de un vistazo.</span>
+          </span>
+          <ChevronRight aria-hidden className="size-4 shrink-0" />
+        </Link>
+      )}
+
       <dl className="grid text-sm">
         {rows.map(([label, value]) => (
           <div
@@ -78,10 +154,6 @@ export function MemberCard({ card }: { card: MemberCardData }) {
       </dl>
 
       <footer className="grid gap-3">
-        {/* El semáforo va sobre fondo claro para que sus colores se lean igual que en el resto de la app. */}
-        <span className="flex w-fit items-center rounded-full bg-background px-3 py-1.5">
-          <AccessBadge status={card.access_status} />
-        </span>
         <details className="group rounded-2xl bg-primary-foreground/10 text-sm">
           <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 font-semibold [&::-webkit-details-marker]:hidden">
             Cómo hacer check-in

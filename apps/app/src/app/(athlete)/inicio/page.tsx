@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import {
+  Camera,
   CalendarCheck,
   ChevronRight,
   Flame,
@@ -15,17 +16,22 @@ import {
   Wallet,
 } from 'lucide-react';
 import { formatDate, formatDateTime, formatMoney, gymToday, memberTenure } from '@gymbros/core';
-import { AccessBadge } from '@/components/access-badge';
 import { Avatar } from '@/components/avatar';
+import { DaysRing } from '@/components/days-ring';
 import { GymBar } from '@/components/gym-bar';
+import { BadgeCelebration } from '@/components/badge-celebration';
+import { MedalsCard } from '@/components/medals-card';
+import { STATUS_STYLE } from '@/components/member-card';
 import { RenewInfo } from '@/components/renew-info';
 import { WeekBars } from '@/components/week-bars';
 import { activitySince, weekStreak, weeklyCounts } from '@/lib/activity';
+import { daysLeft, memberStatus } from '@/lib/member-status';
 import { createClient } from '@/lib/supabase/server';
 import { ROLE_LABEL } from '@/app/(business)/panel/[slug]/nav';
 import { getActiveGym } from '@/server/active-gym';
 import { getMyChains } from '@/server/chains';
 import { nextInvoice, openInvoices } from '@/server/athlete';
+import { getMyBadges } from '@/server/badges';
 import { getMyMemberCard } from '@/server/member-card';
 import { getWorkspaces } from '@/server/workspaces';
 import { TransferOffer, type TransferOfferRow } from './transfer-offer';
@@ -71,7 +77,7 @@ export default async function InicioPage() {
   const supabase = await createClient();
   // Ocho semanas de check-ins para el gráfico; el último aparte, por si vino hace más tiempo. La RLS limita a los suyos.
   const since = activitySince(gymToday());
-  const [card, { data: recent }, { data: lastRow }, { data: transferRows }] = await Promise.all([
+  const [card, { data: recent }, { data: lastRow }, { data: transferRows }, badges] = await Promise.all([
     getMyMemberCard(active.gym_id),
     supabase.from('checkins').select('created_at').eq('gym_member_id', active.gym_member_id).gte('created_at', since),
     supabase
@@ -82,6 +88,7 @@ export default async function InicioPage() {
       .limit(1),
     // Pases a otro gimnasio de la cadena que esperan su respuesta (de cualquiera de sus gimnasios).
     supabase.rpc('my_member_transfers'),
+    getMyBadges(active.gym_id),
   ]);
   const transfers = (transferRows ?? []) as unknown as TransferOfferRow[];
   const today = card?.today ?? gymToday();
@@ -100,6 +107,13 @@ export default async function InicioPage() {
   const firstName = card?.display_name.trim().split(/\s+/)[0];
   const panelGym = staff.length === 1 ? staff[0] : undefined;
   const freePass = card?.free_pass ?? null;
+  const status = card ? memberStatus(card) : null;
+  const StatusIcon = status ? STATUS_STYLE[status.tone].Icon : null;
+  // El período del anillo empieza en el vencimiento anterior (el de la cuota de antes de esta).
+  const prevDue = due
+    ? (active.invoices.filter((i) => i.status !== 'void' && i.due_date < due).at(-1)?.due_date ?? null)
+    : null;
+  const left = due ? daysLeft(due, today, prevDue) : null;
 
   const staffLink =
     staff.length > 0 || chains.length > 0 ? (
@@ -141,6 +155,20 @@ export default async function InicioPage() {
             </p>
           </div>
         </div>
+        {card && !card.avatar_url && (
+          <Link href="/perfil#foto" className={`${ACTION} lg:col-span-2`}>
+            <span aria-hidden className={ICON_BOX}>
+              <Camera className="size-5" />
+            </span>
+            <span className="grid min-w-0 flex-1">
+              <span className="font-semibold">Subí tu foto de perfil</span>
+              <span className="text-xs text-muted-foreground">
+                Aparece en tu carnet y la recepción te reconoce de un vistazo.
+              </span>
+            </span>
+            <ChevronRight aria-hidden className="size-5 shrink-0 text-muted-foreground" />
+          </Link>
+        )}
 
         {transfers.map((offer) => (
           <TransferOffer key={offer.transfer_id} offer={offer} />
@@ -155,19 +183,34 @@ export default async function InicioPage() {
               <h2 id="cuota-titulo" className="text-sm font-semibold uppercase tracking-wider">
                 Tu cuota
               </h2>
-              {/* Pastilla de fondo: el verde/amarillo/rojo del semáforo no se lee directo sobre lima. */}
-              {card && (
-                <span className="rounded-full bg-background px-3 py-1">
-                  <AccessBadge status={card.access_status} />
+              {/* La misma frase que el carnet ("Pago atrasado", "Vence pronto"…), en una pastilla llena. */}
+              {status && StatusIcon && (
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-semibold ${STATUS_STYLE[status.tone].pill}`}
+                >
+                  <StatusIcon aria-hidden className="size-4" />
+                  {status.title}
                 </span>
               )}
             </div>
 
-            {due ? (
-              <p className="grid">
-                <span className="text-sm font-medium">{overdue ? 'Venció el' : 'Vence el'}</span>
-                <span className="text-4xl font-black leading-tight tabular-nums">{formatDate(due)}</span>
-              </p>
+            {due && left ? (
+              <div className="flex items-center gap-4">
+                <DaysRing days={left.days} fraction={left.fraction} />
+                <p className="grid min-w-0">
+                  <span className="text-sm font-medium">{overdue ? 'Venció el' : 'Vence el'}</span>
+                  <span className="text-3xl font-black leading-tight tabular-nums">{formatDate(due)}</span>
+                  <span className="text-sm font-medium">
+                    {left.days > 1
+                      ? `Te quedan ${left.days} días`
+                      : left.days === 1
+                        ? 'Te queda 1 día'
+                        : left.days === 0
+                          ? 'Vence hoy'
+                          : `Hace ${-left.days} ${left.days === -1 ? 'día' : 'días'}`}
+                  </span>
+                </p>
+              </div>
             ) : (
               <p className="text-lg font-semibold">
                 {/* Rojo sin cuota abierta es "sin plan" o "plan en pausa": "sin pendientes" al lado del rojo confunde. */}
@@ -235,14 +278,14 @@ export default async function InicioPage() {
                   Icon: CalendarCheck,
                   label: 'Este mes',
                   value: thisMonth,
-                  hint: thisMonth === 1 ? 'ingreso' : 'ingresos',
+                  hint: thisMonth === 1 ? 'entreno' : 'entrenos',
                 },
                 { Icon: Flame, label: 'Racha', value: streak, hint: streak === 1 ? 'semana' : 'semanas' },
                 {
                   Icon: History,
                   label: 'Último',
                   value: lastCheckin ? formatDate(gymToday(new Date(lastCheckin))).slice(0, 5) : '—',
-                  hint: lastCheckin ? formatDateTime(lastCheckin).slice(-5) : 'sin ingresos',
+                  hint: lastCheckin ? formatDateTime(lastCheckin).slice(-5) : 'sin entrenamientos',
                 },
               ].map(({ Icon, label, value, hint }) => (
                 <div key={label} className="grid min-w-0 gap-1 rounded-2xl bg-muted p-3">
@@ -265,6 +308,8 @@ export default async function InicioPage() {
               <WeekBars weeks={weeks} caption="Check-ins por semana" />
             )}
           </section>
+
+          {badges && badges.badges.length > 0 && <MedalsCard badges={badges.badges} />}
 
           {/* Cuatro accesos: 2 × 2 en el celular y en la columna de escritorio; en una fila de 4 a 375 px no entran. */}
           <nav aria-label="Accesos rápidos" className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-2">
@@ -297,6 +342,8 @@ export default async function InicioPage() {
           {staffLink && <div className="lg:hidden">{staffLink}</div>}
         </div>
       </main>
+      {/* Insignias ganadas que todavía no festejó (por ejemplo, con un check-in de la recepción). */}
+      {badges && badges.unseen.length > 0 && <BadgeCelebration gymId={active.gym_id} earned={badges.unseen} />}
     </>
   );
 }

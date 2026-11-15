@@ -176,6 +176,13 @@ test('dueño de punta a punta y socio con check-in por QR', async ({ browser }: 
   const issued = await rpc<{ token: string }>(ownerApi, 'issue_checkin_token', { p_branch_id: branch.data!.id });
 
   await phone.goto(`${APP}/c/${issued.token}`);
+  // Primer entrenamiento: festeja su primera insignia encima del semáforo; al cerrarla queda vista.
+  const festejo = phone.getByRole('dialog', { name: '¡Entrenamientos!' });
+  await expect(festejo).toBeVisible();
+  await expect(festejo).toContainText('1 entrenamiento');
+  await expectAccessible(phone, 'festejo de insignia');
+  await festejo.getByRole('button', { name: '¡Vamos!' }).click();
+  await expect(festejo).toBeHidden();
   await expect(phone.getByRole('heading', { name: '¡Bienvenido!' })).toBeVisible();
   await expectAccessible(phone, 'check-in del socio');
   // La tablet muestra el ingreso (consulta cada 2 s).
