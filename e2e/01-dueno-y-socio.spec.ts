@@ -32,6 +32,10 @@ async function signUp(page: Page, email: string, next: string, name: string) {
   await expectAccessible(page, 'onboarding');
   await page.getByLabel('Tu nombre').fill(name);
   await page.getByLabel('Teléfono').fill('11 5555 0' + Math.floor(100 + Math.random() * 899));
+  // La figura de Mi progreso se le pide al socio; el dueño que va a crear su gimnasio no ve el campo.
+  const figure = page.getByRole('radio', { name: 'Femenino' });
+  if (next.startsWith('/panel/nuevo')) await expect(figure).toHaveCount(0);
+  else await figure.check();
   await page.locator('input[name=adult]').check();
   // Los términos ya se aceptaron al crear la cuenta: el onboarding no vuelve a pedirlos.
   await expect(page.locator('input[name=acceptTerms]')).toHaveCount(0);

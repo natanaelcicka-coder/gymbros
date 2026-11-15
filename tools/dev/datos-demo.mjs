@@ -8,7 +8,7 @@ import { createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createClient } from '@supabase/supabase-js';
 // Necesita node --conditions=react-server (por 'server-only') y las claves FIELD_ENC_* en el entorno.
-import { protectPhone } from '@gymbros/crypto';
+import { encryptField, protectPhone } from '@gymbros/crypto';
 
 const FILE = new URL('../../.demo-local.json', import.meta.url);
 
@@ -130,6 +130,44 @@ for (const [i, name] of people.entries()) {
   }
 }
 
+// Mi progreso: figura, consentimiento y 4 mediciones viejas. La última tiene más de un mes, así se ven la evolución
+// y el cartel de "ya toca medirte". Mismo JSON y mismo propósito que la app (03 §5.12); la versión 1 del payload y
+// del consentimiento van a mano porque @gymbros/core no se puede importar desde un .mjs suelto.
+// Adelante del JSON va el id del dueño, como en sealBodyPayload (apps/app/src/server/body.ts): sin eso la app no la muestra.
+await rpc('set_my_body_sex', { p_sex: 'male' });
+await rpc('give_my_body_consent', { p_version: 1 });
+// "shape" son los ajustes de forma del maniquí: las cuatro zonas con sus dos niveles enteros de -2 a 2, o nada
+// (si falta una zona o un nivel, la app la toma como neutra). La primera y la última la llevan: la comparación
+// inicial contra actual muestra cada medición con su forma.
+const shape = (changes) => ({
+  chest: { muscle: 0, fat: 0 },
+  abdomen: { muscle: 0, fat: 0 },
+  arms: { muscle: 0, fat: 0 },
+  legs: { muscle: 0, fat: 0 },
+  ...changes,
+});
+const progress = [
+  { weight: 86, waist: 97, chest: 101, arm: 33, shape: shape({ abdomen: { muscle: -1, fat: 2 } }) },
+  { weight: 84.2, waist: 94.5, chest: 101.5, arm: 33.5 },
+  { weight: 82.5, waist: 92, chest: 102, arm: 34 },
+  {
+    weight: 81,
+    waist: 90,
+    chest: 103,
+    arm: 34.5,
+    shape: shape({ chest: { muscle: 1, fat: 0 }, abdomen: { muscle: 0, fat: 1 }, arms: { muscle: 2, fat: -1 } }),
+  },
+];
+for (const [i, measures] of progress.entries()) {
+  await rpc('log_my_body_measurement', {
+    p_payload_encrypted: encryptField(
+      `${created.user.id}:${JSON.stringify({ v: 1, height: 176, neck: 39, back: 120, ...measures })}`,
+      'body_measurement',
+    ),
+    p_measured_on: daysAgo(130 - i * 30),
+  });
+}
+
 // Superadmin para la Admin (con la secret key: platform_staff no tiene RPC de alta, la gestiona la base).
 const { error: staffError } = await admin
   .from('platform_staff')
@@ -143,6 +181,7 @@ console.log(`
     Contraseña:  ${password}
     Clave para tu app de autenticación (Google Authenticator, etc.): ${enroll.totp.secret}
     Código de ahora: ${totp(enroll.totp.secret)}  → otro cuando quieras: probar-local.cmd -Codigo
-  Gimnasio "Iron Club Palermo" con ${people.length} socios. La cuenta también es superadmin de la Admin.
+  Gimnasio "Iron Club Palermo" con ${people.length} socios. La cuenta también es superadmin de la Admin
+  y tiene 4 mediciones cargadas en Mi progreso.
   Esto queda guardado en .demo-local.json.
 `);

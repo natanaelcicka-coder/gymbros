@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { ChevronRight, Gift, IdCard, LayoutDashboard, Receipt, Search, Wallet } from 'lucide-react';
+import { ChevronRight, Gift, IdCard, LayoutDashboard, Receipt, Ruler, Search, Wallet } from 'lucide-react';
 import { formatDate, formatMoney } from '@gymbros/core';
 import { AccessBadge } from '@/components/access-badge';
 import { GymBar } from '@/components/gym-bar';
@@ -19,6 +19,7 @@ const ICON_BOX = 'grid size-10 shrink-0 place-items-center rounded-xl bg-accent 
 
 const QUICK = [
   { href: '/cuotas', label: 'Mis cuotas', Icon: Receipt },
+  { href: '/progreso', label: 'Mi progreso', Icon: Ruler },
   { href: '#renovar', label: 'Cómo renovar', Icon: Wallet },
   { href: '/buscar', label: 'Otro gimnasio', Icon: Search },
 ];
@@ -146,12 +147,13 @@ export default async function InicioPage() {
           </Link>
         </section>
 
-        <nav aria-label="Accesos rápidos" className="grid grid-cols-3 gap-3">
+        {/* Cuatro accesos en 2 × 2: en una sola fila, "Otro gimnasio" no entra en un celular de 375 px. */}
+        <nav aria-label="Accesos rápidos" className="grid grid-cols-2 gap-3">
           {QUICK.map(({ href, label, Icon }) => (
             <Link
               key={href}
               href={href}
-              className={`flex min-h-24 flex-col justify-between gap-2 rounded-2xl border bg-card p-3 text-sm font-semibold leading-tight hover:bg-accent ${FOCUS}`}
+              className={`flex min-h-16 items-center gap-3 rounded-2xl border bg-card p-3 text-sm font-semibold leading-tight hover:bg-accent ${FOCUS}`}
             >
               <span aria-hidden className={ICON_BOX}>
                 <Icon className="size-5" />
@@ -180,6 +182,9 @@ export default async function InicioPage() {
         >
           <Link className="flex min-h-11 items-center underline" href="/cuotas">
             Mis cuotas
+          </Link>
+          <Link className="flex min-h-11 items-center underline" href="/progreso">
+            Mi progreso
           </Link>
           <Link className="flex min-h-11 items-center underline" href="/buscar">
             Buscar otro gimnasio
