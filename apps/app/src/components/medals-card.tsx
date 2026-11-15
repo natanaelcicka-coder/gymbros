@@ -20,7 +20,7 @@ type Badge = {
   first: number;
   /** El número de la pastilla. */
   short: (goal: number) => string;
-  /** La meta dicha en palabras ("25 ingresos"). */
+  /** La meta dicha en palabras ("25 entrenamientos"). */
   label: (goal: number) => string;
 };
 
@@ -40,13 +40,13 @@ export function MedalsCard({
 }) {
   const badges: Badge[] = [
     {
-      name: 'Ingresos',
+      name: 'Entrenamientos',
       Icon: Dumbbell,
       colors: LIME,
       track: medalTrack(VISIT_GOALS, visits),
       first: VISIT_GOALS[0],
       short: String,
-      label: (g) => plural(g, 'ingreso', 'ingresos'),
+      label: (g) => plural(g, 'entrenamiento', 'entrenamientos'),
     },
     {
       name: 'Antigüedad',
@@ -73,7 +73,7 @@ export function MedalsCard({
       track: medalTrack(MONTH_GOALS, thisMonth),
       first: MONTH_GOALS[0],
       short: String,
-      label: (g) => `${plural(g, 'ingreso', 'ingresos')} en el mes`,
+      label: (g) => `${plural(g, 'entrenamiento', 'entrenamientos')} en el mes`,
     },
   ];
   const earned = badges.filter((b) => b.track.level !== null).length;

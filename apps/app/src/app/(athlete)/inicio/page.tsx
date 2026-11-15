@@ -277,14 +277,14 @@ export default async function InicioPage() {
                   Icon: CalendarCheck,
                   label: 'Este mes',
                   value: thisMonth,
-                  hint: thisMonth === 1 ? 'ingreso' : 'ingresos',
+                  hint: thisMonth === 1 ? 'entreno' : 'entrenos',
                 },
                 { Icon: Flame, label: 'Racha', value: streak, hint: streak === 1 ? 'semana' : 'semanas' },
                 {
                   Icon: History,
                   label: 'Último',
                   value: lastCheckin ? formatDate(gymToday(new Date(lastCheckin))).slice(0, 5) : '—',
-                  hint: lastCheckin ? formatDateTime(lastCheckin).slice(-5) : 'sin ingresos',
+                  hint: lastCheckin ? formatDateTime(lastCheckin).slice(-5) : 'sin entrenamientos',
                 },
               ].map(({ Icon, label, value, hint }) => (
                 <div key={label} className="grid min-w-0 gap-1 rounded-2xl bg-muted p-3">
