@@ -23,6 +23,11 @@ const nextConfig: NextConfig = {
   transpilePackages: ['@gymbros/core', '@gymbros/crypto', '@gymbros/db', '@gymbros/ui'],
   // El apto físico (≤ 4 MB) se sube en una Server Action; Vercel rechaza cuerpos de más de 4,5 MB.
   experimental: { serverActions: { bodySizeLimit: '5mb' } },
+  // El PDF de Reportes lee la tipografía y el logo del disco: sin esto no viajan al deploy.
+  outputFileTracingIncludes: {
+    // Los corchetes van escapados: la clave es un glob de picomatch.
+    '/panel/\\[slug\\]/reportes/pdf': ['./src/fonts/*.ttf', './public/brand/asset-1.svg'],
+  },
   async headers() {
     return [
       { source: '/:path*', headers: securityHeaders },

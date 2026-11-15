@@ -10,6 +10,7 @@ import {
   IdCard,
   LayoutDashboard,
   Receipt,
+  Ruler,
   Search,
   Wallet,
 } from 'lucide-react';
@@ -37,6 +38,7 @@ const ICON_BOX = 'grid size-10 shrink-0 place-items-center rounded-xl bg-accent 
 
 const QUICK = [
   { href: '/cuotas', label: 'Mis cuotas', Icon: Receipt },
+  { href: '/progreso', label: 'Mi progreso', Icon: Ruler },
   { href: '#renovar', label: 'Cómo renovar', Icon: Wallet },
   { href: '/buscar', label: 'Otro gimnasio', Icon: Search },
 ];
@@ -264,7 +266,8 @@ export default async function InicioPage() {
             )}
           </section>
 
-          <nav aria-label="Accesos rápidos" className="grid grid-cols-3 gap-3">
+          {/* Cuatro accesos: 2 × 2 en el celular y en la columna de escritorio; en una fila de 4 a 375 px no entran. */}
+          <nav aria-label="Accesos rápidos" className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-2">
             {QUICK.map(({ href, label, Icon }) => (
               <Link
                 key={href}

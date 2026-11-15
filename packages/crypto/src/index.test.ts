@@ -69,6 +69,29 @@ describe('crypto', () => {
     expect(() => decryptField(encryptField('x', 'phone'), 'email')).toThrow();
   });
 
+  it('medidas corporales: el JSON vuelve igual, entra en lo que acepta la base y no se lee con otro propósito', () => {
+    // '€' x 280 es la nota imprimible más pesada (3 bytes por carácter). Los caracteres de control no entran:
+    // JSON los escribe como \uXXXX (6 bytes) y la misma nota pasa de 2000; los rechaza el esquema de core (NOTE_TEXT en schemas/body.ts).
+    const plain = JSON.stringify({
+      v: 1,
+      height: 175,
+      weight: 78.5,
+      neck: 38,
+      chest: 100,
+      arm: 33,
+      waist: 88,
+      back: 118,
+      note: '€'.repeat(280),
+    });
+    const enc = encryptField(plain, 'body_measurement');
+    expect(JSON.parse(decryptField(enc, 'body_measurement'))).toEqual(JSON.parse(plain));
+    // El mismo formato y tope que valida log_my_body_measurement.
+    expect(enc).toMatch(/^v1:[a-z0-9]{1,16}:[A-Za-z0-9_-]+:[A-Za-z0-9_-]*:[A-Za-z0-9_-]+$/);
+    expect(enc.length).toBeLessThanOrEqual(2000);
+    expect(enc).not.toContain('78.5');
+    expect(() => decryptField(enc, 'support_note')).toThrow();
+  });
+
   it('rota: cifra con la activa y descifra con las viejas', () => {
     const old = encryptField('dato', 'email');
     setEnv('k2', { k1, k2 });

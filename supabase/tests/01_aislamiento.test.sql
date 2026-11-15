@@ -126,6 +126,10 @@ insert into public.push_subscriptions (user_id, endpoint, p256dh, auth_secret) v
 insert into public.notifications (user_id, gym_id, template, dedupe_key) values
   ('a0000000-0000-4000-8000-000000000001', null, 'tap.v1', 'tap:a'),
   ('c0000000-0000-4000-8000-000000000001', :'gym_a', 'tap.v1', 'tap:c');
+insert into public.body_profiles (user_id, sex) values
+  ('a0000000-0000-4000-8000-000000000001', 'female'), ('c0000000-0000-4000-8000-000000000001', 'male');
+insert into public.body_measurements (user_id, measured_on, payload_encrypted) values
+  ('a0000000-0000-4000-8000-000000000001', current_date, 'v1:tap'), ('c0000000-0000-4000-8000-000000000001', current_date, 'v1:tap');
 insert into public.checkins (gym_id, branch_id, gym_member_id, method, access_status)
 select :'gym_a', b.id, m.id, 'manual', 'green'
   from public.gym_branches b cross join (values (:'own_a'::uuid), (:'other_a'::uuid)) m(id)
@@ -239,17 +243,17 @@ reset role;
 
 -- 2b. Tablas por user_id (P2-02): cada uno ve lo suyo y nada de otro usuario.
 select tap.act('c0000000-0000-4000-8000-000000000001', 'aal1');
-select ok(tap.user_tables(false) @> '{notification_preferences,notifications,profiles,push_subscriptions,user_contacts}'::text[],
+select ok(tap.user_tables(false) @> '{body_measurements,body_profiles,notification_preferences,notifications,profiles,push_subscriptions,user_contacts}'::text[],
   'control: hay filas de otros usuarios en las tablas por user_id');
 set local role authenticated;
 select is(tap.user_tables(false), '{}'::text[], 'el socio no ve filas de otro usuario en las tablas por user_id');
-select is(tap.user_tables(true), '{notification_preferences,notifications,profiles,push_subscriptions,user_contacts}'::text[],
-  'el socio ve su perfil, su contacto, sus avisos, su push y sus preferencias');
+select is(tap.user_tables(true), '{body_measurements,body_profiles,notification_preferences,notifications,profiles,push_subscriptions,user_contacts}'::text[],
+  'el socio ve su perfil, su contacto, sus avisos, su push, sus preferencias y sus medidas');
 select tap.act('b0000000-0000-4000-8000-000000000001', 'aal2');
 select is(tap.user_tables(false), '{}'::text[], 'el dueño de B tampoco ve filas de otro usuario');
 -- El staff del mismo gimnasio tampoco: una política que abra por gym_id (avisos del socio) se nota acá.
 select tap.act('a0000000-0000-4000-8000-000000000001', 'aal2');
-select is(tap.user_tables(false), '{}'::text[], 'el dueño de A no ve avisos, contacto ni push de su socio');
+select is(tap.user_tables(false), '{}'::text[], 'el dueño de A no ve avisos, contacto, push ni medidas de su socio');
 
 -- 1b. Roles dentro del gimnasio: el entrenador no ve plata ni aptos; recepción ve plata pero no aptos.
 select tap.act('d0000000-0000-4000-8000-000000000001', 'aal2');
