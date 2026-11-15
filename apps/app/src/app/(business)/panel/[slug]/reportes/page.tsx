@@ -1,31 +1,20 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { FileDown } from 'lucide-react';
 import { formatMoney, gymToday } from '@gymbros/core';
-import { Card, CardContent, CardHeader, CardTitle } from '@gymbros/ui';
+import { Button, Card, CardContent, CardHeader, CardTitle } from '@gymbros/ui';
 import { BetaBadge } from '@/components/beta-badge';
 import { PlanGate } from '@/components/plan-gate';
 import { ERROR_MESSAGES } from '@/lib/errors';
+import { chainPeriod } from '@/lib/chain-period';
 import { atLimit, canExport, canUse } from '@/lib/gym-plan';
+import { methodRows, type Report } from '@/lib/report';
 import { createClient } from '@/lib/supabase/server';
 import { getGymPlan } from '@/server/gym-plan';
 import { getGymAccess, getWorkspaces } from '@/server/workspaces';
 
 export const metadata: Metadata = { title: 'Reportes' };
-
-type Report = {
-  collected: string;
-  collected_by_method: Record<string, string>;
-  invoiced: string;
-  pending_total: string;
-  overdue_total: string;
-  overdue_members: number;
-  overdue_rate: string | null; // % con 1 decimal (lo calcula Postgres); null sin socios activos
-  new_members: number;
-  ended_memberships: number;
-  checkins: number;
-  active_members: number;
-};
 
 // revenue_projection: montos como string (las cuentas las hace Postgres); min/max null sin 3 meses de historia.
 type Projection = {
@@ -38,21 +27,12 @@ type Projection = {
   imported_recently: boolean;
 };
 
-const METHOD: Record<string, string> = {
-  cash: 'Efectivo',
-  transfer: 'Transferencia',
-  mercadopago_gym: 'Mercado Pago',
-  card: 'Tarjeta',
-  other: 'Otro',
-};
-
 function exportsLeftText(limit: { used: number; max: number | null } | undefined) {
   if (!limit || limit.max === null) return 'Exportaciones sin tope.';
   const left = Math.max(0, limit.max - limit.used);
   return left === 1 ? 'Te queda 1 exportación hoy.' : `Te quedan ${left} exportaciones hoy.`;
 }
 
-const isoDate = /^\d{4}-\d{2}-\d{2}$/;
 const asText = (date: string) => date.split('-').reverse().join('/');
 
 export default async function ReportsPage({
@@ -68,20 +48,10 @@ export default async function ReportsPage({
   const gym = workspace?.staff.find((s) => s.slug === slug);
   if (!gym || gym.role !== 'owner') notFound();
 
-  const today = gymToday();
-  const [year, month] = today.split('-').map(Number) as [number, number];
-  const thisMonth = { from: `${today.slice(0, 7)}-01`, to: today };
-  // Día 0 del mes en curso = último día del mes anterior.
-  const prevPrefix = month === 1 ? `${year - 1}-12` : `${year}-${String(month - 1).padStart(2, '0')}`;
-  const previousMonth = {
-    from: `${prevPrefix}-01`,
-    to: `${prevPrefix}-${String(new Date(Date.UTC(year, month - 1, 0)).getUTCDate()).padStart(2, '0')}`,
-  };
-
-  const from = desde && isoDate.test(desde) ? desde : thisMonth.from;
-  const to = hasta && isoDate.test(hasta) ? hasta : thisMonth.to;
-  const isThisMonth = from === thisMonth.from && to === thisMonth.to;
-  const isPreviousMonth = from === previousMonth.from && to === previousMonth.to;
+  // El mismo control de rango que report_summary (hasta 366 días): si no sirve, este mes.
+  const { from, to, preset, previousMonth } = chainPeriod(desde, hasta, gymToday());
+  const isThisMonth = preset === 'this_month';
+  const isPreviousMonth = preset === 'previous_month';
 
   const supabase = await createClient();
   const [{ data, error }, plan, access] = await Promise.all([
@@ -95,6 +65,7 @@ export default async function ReportsPage({
   const projection = projectionRes?.data as unknown as Projection | null | undefined;
   const exportOk = canExport(plan, access?.write_block);
   const exports = plan?.limits.csv_exports_today;
+  const atCsvLimit = !!exports && atLimit(exports.used, exports.max);
 
   const base = `/panel/${slug}/reportes`;
 
@@ -147,8 +118,8 @@ export default async function ReportsPage({
               <CardContent className="grid gap-1">
                 <span className="text-2xl font-semibold">{formatMoney(report.collected)}</span>
                 <span className="text-xs text-muted-foreground">
-                  {Object.entries(report.collected_by_method)
-                    .map(([method, total]) => `${METHOD[method] ?? method}: ${formatMoney(total)}`)
+                  {methodRows(report.collected_by_method)
+                    .map((row) => `${row.label}: ${formatMoney(row.amount)}`)
                     .join(' · ') || 'sin cobros en el rango'}
                 </span>
               </CardContent>
@@ -228,23 +199,34 @@ export default async function ReportsPage({
 
           {!exportOk ? (
             <PlanGate plan={plan} feature="csv_export" slug={slug} isOwner />
-          ) : exports && atLimit(exports.used, exports.max) ? (
-            <p className="text-sm text-muted-foreground">{ERROR_MESSAGES.EXPORT_LIMIT_REACHED}</p>
           ) : (
             <div className="grid gap-2">
-              <div className="flex flex-wrap gap-3 text-sm">
-                <a className="rounded-md border px-3 py-2" href={`${base}/exportar?tipo=socios`} download>
-                  Exportar socios (CSV)
-                </a>
-                <a
-                  className="rounded-md border px-3 py-2"
-                  href={`${base}/exportar?tipo=pagos&desde=${from}&hasta=${to}`}
-                  download
-                >
-                  Exportar pagos del rango (CSV)
-                </a>
+              <div className="flex flex-wrap items-center gap-3 text-sm">
+                {/* El PDF es el resumen sin datos de socios: no gasta exportaciones del día. */}
+                <Button asChild variant="brand">
+                  <Link href={`${base}/pdf?desde=${from}&hasta=${to}`}>
+                    <FileDown aria-hidden className="size-4" />
+                    Descargar PDF
+                  </Link>
+                </Button>
+                {!atCsvLimit && (
+                  <>
+                    <a className="rounded-md border px-3 py-2" href={`${base}/exportar?tipo=socios`} download>
+                      Exportar socios (CSV)
+                    </a>
+                    <a
+                      className="rounded-md border px-3 py-2"
+                      href={`${base}/exportar?tipo=pagos&desde=${from}&hasta=${to}`}
+                      download
+                    >
+                      Exportar pagos del rango (CSV)
+                    </a>
+                  </>
+                )}
               </div>
-              <p className="text-sm text-muted-foreground">{exportsLeftText(exports)}</p>
+              <p className="text-sm text-muted-foreground">
+                {atCsvLimit ? ERROR_MESSAGES.EXPORT_LIMIT_REACHED : exportsLeftText(exports)}
+              </p>
             </div>
           )}
         </>
