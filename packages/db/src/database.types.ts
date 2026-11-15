@@ -111,6 +111,60 @@ export type Database = {
         };
         Relationships: [];
       };
+      body_measurements: {
+        Row: {
+        id: string;
+        user_id: string;
+        measured_on: string;
+        payload_encrypted: string;
+        created_at: string;
+        };
+        Insert: {
+        id?: string;
+        user_id?: string;
+        measured_on?: string;
+        payload_encrypted?: string;
+        created_at?: string;
+        };
+        Update: {
+        id?: string;
+        user_id?: string;
+        measured_on?: string;
+        payload_encrypted?: string;
+        created_at?: string;
+        };
+        Relationships: [];
+      };
+      body_profiles: {
+        Row: {
+        user_id: string;
+        sex: string;
+        consent_version: number | null;
+        consent_at: string | null;
+        reminder_months: number;
+        created_at: string;
+        updated_at: string;
+        };
+        Insert: {
+        user_id?: string;
+        sex?: string;
+        consent_version?: number | null;
+        consent_at?: string | null;
+        reminder_months?: number;
+        created_at?: string;
+        updated_at?: string;
+        };
+        Update: {
+        user_id?: string;
+        sex?: string;
+        consent_version?: number | null;
+        consent_at?: string | null;
+        reminder_months?: number;
+        created_at?: string;
+        updated_at?: string;
+        };
+        Relationships: [];
+      };
       cash_alerts: {
         Row: {
         id: string;
@@ -2458,6 +2512,12 @@ export type Database = {
         };
         Returns: Json;
       };
+      delete_my_body_measurement: {
+        Args: {
+          p_id: string;
+        };
+        Returns: Json;
+      };
       end_free_pass: {
         Args: {
           p_gym_id: string;
@@ -2502,6 +2562,12 @@ export type Database = {
       get_my_member_card: {
         Args: {
           p_gym_id: string;
+        };
+        Returns: Json;
+      };
+      give_my_body_consent: {
+        Args: {
+          p_version: number;
         };
         Returns: Json;
       };
@@ -2563,6 +2629,13 @@ export type Database = {
           p_gym_id: string;
         };
         Returns: Json;
+      };
+      log_my_body_measurement: {
+        Args: {
+          p_payload_encrypted: string;
+          p_measured_on?: string;
+        };
+        Returns: string;
       };
       mark_notifications_read: {
         Args: {
@@ -2835,6 +2908,18 @@ export type Database = {
         };
         Returns: string;
       };
+      set_my_body_reminder: {
+        Args: {
+          p_months: number;
+        };
+        Returns: Json;
+      };
+      set_my_body_sex: {
+        Args: {
+          p_sex: string;
+        };
+        Returns: Json;
+      };
       set_my_phone: {
         Args: {
           p_encrypted: string;
@@ -2983,6 +3068,10 @@ export type Database = {
           p_payment_id: string;
           p_reason: string;
         };
+        Returns: Json;
+      };
+      withdraw_my_body_consent: {
+        Args: never;
         Returns: Json;
       };
     };

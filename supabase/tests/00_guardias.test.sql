@@ -3,7 +3,7 @@
 -- se portan a pgTAP cuando haya Docker (H-02) y `supabase test db` pueda correr.
 begin;
 set timezone = 'America/Argentina/Buenos_Aires';
-select plan(22);
+select plan(24);
 
 -- 9. Toda tabla de public tiene RLS activa.
 select is(
@@ -61,6 +61,18 @@ select is(
    join pg_namespace n on n.oid = p.pronamespace
    where n.nspname = 'public' and p.proname like 'admin\_%' and p.prosrc ~* '\mpayload\M'),
   0, 'admin_* no lee el payload de los avisos');
+
+-- 8. Las medidas corporales son de la persona: ninguna admin_* menciona public.body_*.
+select is(
+  (select count(*)::int from pg_proc p
+   join pg_namespace n on n.oid = p.pronamespace
+   where n.nspname = 'public' and p.proname like 'admin\_%' and p.prosrc ~* 'public\.body_\w+'),
+  0, 'admin_* no lee las medidas corporales');
+-- Ni muestra quién usa la función: la Auditoría deja afuera las acciones body.% (el comportamiento se prueba en 27).
+select ok(
+  exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+          where n.nspname = 'public' and p.proname = 'admin_audit_search' and p.prosrc like $$%not like 'body.\%'%$$),
+  'admin_audit_search deja afuera las acciones body.%');
 
 -- 3. El MFA se exige en la base: private.is_aal2() mira el claim aal; staff_mfa_ok lo usa (con los
 -- 14 días de gracia del staff) y assert_gym_role pasa por staff_mfa_ok; has_gym_role e is_gym_staff llevan la misma
