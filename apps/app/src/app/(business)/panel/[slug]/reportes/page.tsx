@@ -1,18 +1,18 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { FileDown } from 'lucide-react';
 import { formatMoney, gymToday } from '@gymbros/core';
-import { Button, Card, CardContent, CardHeader, CardTitle } from '@gymbros/ui';
+import { Card, CardContent, CardHeader, CardTitle } from '@gymbros/ui';
 import { BetaBadge } from '@/components/beta-badge';
 import { PlanGate } from '@/components/plan-gate';
 import { ERROR_MESSAGES } from '@/lib/errors';
 import { chainPeriod } from '@/lib/chain-period';
 import { atLimit, canExport, canUse } from '@/lib/gym-plan';
-import { methodRows, type Report } from '@/lib/report';
+import { methodRows, reportPdfFilename, type Report } from '@/lib/report';
 import { createClient } from '@/lib/supabase/server';
 import { getGymPlan } from '@/server/gym-plan';
 import { getGymAccess, getWorkspaces } from '@/server/workspaces';
+import { DownloadPdfButton } from './download-pdf-button';
 
 export const metadata: Metadata = { title: 'Reportes' };
 
@@ -203,12 +203,10 @@ export default async function ReportsPage({
             <div className="grid gap-2">
               <div className="flex flex-wrap items-center gap-3 text-sm">
                 {/* El PDF es el resumen sin datos de socios: no gasta exportaciones del día. */}
-                <Button asChild variant="brand">
-                  <Link href={`${base}/pdf?desde=${from}&hasta=${to}`}>
-                    <FileDown aria-hidden className="size-4" />
-                    Descargar PDF
-                  </Link>
-                </Button>
+                <DownloadPdfButton
+                  href={`${base}/pdf?desde=${from}&hasta=${to}`}
+                  filename={reportPdfFilename(slug, from, to)}
+                />
                 {!atCsvLimit && (
                   <>
                     <a className="rounded-md border px-3 py-2" href={`${base}/exportar?tipo=socios`} download>
