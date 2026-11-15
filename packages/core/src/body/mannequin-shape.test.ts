@@ -21,7 +21,7 @@ import {
   type Mannequin,
 } from './mannequin';
 import { hullPerimeterAtY, loopLength, pickLoop, sliceLoops } from './mannequin-mesh';
-import { BUST_UP, SHAPE_EXTRAS, bustLobeAt } from './mannequin-shape';
+import { bustLobeAt, bustOffset } from './mannequin-shape';
 
 const SEXES = ['male', 'female'] as const;
 for (const sex of SEXES) {
@@ -233,17 +233,20 @@ describe('forma por zona: que se note', () => {
 
 describe('"Más partes": glúteos, cadera, pantorrillas y busto', () => {
   // El busto cae sobre la cinta del pecho, que se mide: para cada nivel, su lóbulo de costados y espalda devuelve el
-  // contorno de la cinta (apoyada en lo que sobresale, como una cinta de verdad). El busto se corre hacia adelante.
+  // contorno de la cinta (apoyada en lo que sobresale, como una cinta de verdad). El busto se corre con su campo.
   it('female: en cada nivel, el lóbulo del busto deja la cinta del pecho de la plantilla igual', () => {
     const T = getMannequinTemplate('female');
     const P = new Float32Array(T.uniqueCount * 3);
+    const o = new Float64Array(3);
     for (let level = -2; level <= 2; level++) {
-      const scale = level > 0 ? level * BUST_UP : level;
       const lobe = bustLobeAt(T.shape.bustLobes, level);
       for (let v = 0; v < T.uniqueCount; v++) {
         const d = lobe * T.shape.hb[v]!;
-        const forward = scale * T.shape.hx[SHAPE_EXTRAS * v + 3]!;
-        P.set([T.SGN[v]! * (T.X[v]! + d * T.N0[3 * v]!), T.Y[v]!, T.Z[v]! + d * T.N0[3 * v + 2]! + forward], 3 * v);
+        bustOffset(T.shape.bust, v, level, o);
+        P.set(
+          [T.SGN[v]! * (T.X[v]! + d * T.N0[3 * v]! + o[0]!), T.Y[v]! + o[1]!, T.Z[v]! + d * T.N0[3 * v + 2]! + o[2]!],
+          3 * v,
+        );
       }
       const mm = 1000 * (hullPerimeterAtY(P, T.tri, T.chestT, T.levels.chest) - T.chest0);
       expect(Math.abs(mm), `nivel ${level}`).toBeLessThan(2.5);
@@ -252,8 +255,9 @@ describe('"Más partes": glúteos, cadera, pantorrillas y busto', () => {
     expect(bustLobeAt(T.shape.bustLobes, -1)).toBeGreaterThan(0);
   });
 
-  // El busto escala el que ya tiene el cuerpo: con -2 queda casi plano y con +2 se nota claramente más grande. La mitad
-  // del cambio la compensa el tórax y la otra mitad cambia el contorno de la figura (el número guardado no cambia).
+  // Con -2 queda casi plano y con +2 se nota claramente más grande. La mitad del cambio la compensa el tórax y la otra
+  // mitad cambia el contorno de la figura (el número guardado no cambia). La punta avanza ~0,9 cm por nivel: antes eran
+  // 1,5 cm porque se afilaba como un cono; ahora el volumen también va al polo de abajo y al costado.
   it('female: con -2 el busto casi desaparece, con +2 crece y el contorno cambia menos que el busto', () => {
     const m = BODY_DEFAULTS.female;
     const body = createMannequin('female', m);
@@ -268,7 +272,7 @@ describe('"Más partes": glúteos, cadera, pantorrillas y busto', () => {
       body.deform(m, extra('bust', level));
       return { z: front(), chest: body.measure().chest };
     });
-    expect(tip[2]!.z - tip[0]!.z).toBeGreaterThan(0.045); // más de 1 cm por nivel, de perfil
+    expect(tip[2]!.z - tip[0]!.z).toBeGreaterThan(0.03);
     expect(tip[1]!.chest).toBeCloseTo(m.chest, 0);
     expect(tip[2]!.chest).toBeGreaterThan(m.chest);
     expect(tip[2]!.chest).toBeLessThan(m.chest * 1.08);
@@ -372,5 +376,219 @@ describe('"Más partes": glúteos, cadera, pantorrillas y busto', () => {
         expect(gap(body), `${m.weight} kg`).toBeGreaterThan(before - 0.0005);
       }
     }
+  });
+});
+
+// Corte de perfil del busto, como en la investigación del 15/11/2026: el plano x = x0 corta los triángulos y, por cada
+// milímetro de altura desde y0, queda lo más adelantado (z), suavizado con una gaussiana de 3 mm.
+function frontProfile(P: Float32Array, tri: Uint32Array, x0: number, y0: number, n: number): Float64Array {
+  const raw = new Float64Array(n).fill(-Infinity);
+  const pts: number[] = [];
+  for (let i = 0; i < tri.length; i += 3) {
+    pts.length = 0;
+    for (let k = 0; k < 3; k++) {
+      const a = 3 * tri[i + k]!;
+      const b = 3 * tri[i + ((k + 1) % 3)]!;
+      const sa = P[a]! - x0;
+      const sb = P[b]! - x0;
+      if (sa < 0 !== sb < 0) {
+        const u = sa / (sa - sb);
+        pts.push(P[a + 1]! + u * (P[b + 1]! - P[a + 1]!), P[a + 2]! + u * (P[b + 2]! - P[a + 2]!));
+      }
+    }
+    if (pts.length !== 4 || pts[0] === pts[2]) continue;
+    const [ya, za, yb, zb] = (pts[0]! < pts[2]! ? pts : [pts[2]!, pts[3]!, pts[0]!, pts[1]!]) as [
+      number,
+      number,
+      number,
+      number,
+    ];
+    for (let j = Math.max(0, Math.ceil((ya - y0) * 1000)); j <= Math.min(n - 1, (yb - y0) * 1000); j++) {
+      raw[j] = Math.max(raw[j]!, za + ((y0 + j / 1000 - ya) / (yb - ya)) * (zb - za));
+    }
+  }
+  const out = new Float64Array(n);
+  for (let j = 0; j < n; j++) {
+    let s = 0;
+    let w = 0;
+    for (let k = -9; k <= 9; k++) {
+      const z = raw[j + k];
+      if (z === undefined || !Number.isFinite(z)) continue;
+      s += Math.exp(-(k * k) / 18) * z;
+      w += Math.exp(-(k * k) / 18);
+    }
+    out[j] = s / w;
+  }
+  return out;
+}
+
+type BustProfile = {
+  x: number;
+  tipZ: number;
+  tipY: number;
+  cap: number;
+  proj: number;
+  foldY: number;
+  shelf: number;
+  turn: number;
+  upperSag: number;
+};
+
+// Métricas del perfil por la punta (lo más adelantado del pecho), o por x0: el radio del círculo que mejor ajusta el
+// último centímetro y medio de la punta, cuánto sobresale de la cuerda entre el pliegue y donde arranca arriba
+// (proyección), cuánto del polo de abajo mira hacia abajo (más de 65° de la vertical: el "estante"), cuánto gira el
+// contorno en el pliegue (±1,2 cm alrededor de lo más cóncavo debajo de la punta) y cuánto se aparta el polo de arriba
+// de la cuerda entre la punta y donde arranca (+ = abombado), dividido por esa cuerda.
+function bustProfile(body: Mannequin, x0?: number): BustProfile {
+  const P = body.positions;
+  const T = body.template;
+  const H = body.bounds.yMax - body.bounds.yMin;
+  let x = 0;
+  let yTip = 0;
+  let best = -Infinity;
+  for (let v = 0; v < T.uniqueCount; v++) {
+    const f = (P[3 * v + 1]! - body.bounds.yMin) / H;
+    if (P[3 * v]! > 0.02 && P[3 * v]! < 0.13 && f > 0.66 && f < 0.78 && P[3 * v + 2]! > best) {
+      best = P[3 * v + 2]!;
+      x = P[3 * v]!;
+      yTip = P[3 * v + 1]!;
+    }
+  }
+  if (x0 !== undefined) x = x0;
+  const y0 = yTip - 0.12;
+  const z = frontProfile(P, T.tri, x, y0, 260);
+  const deg = (j: number) => (Math.atan((z[j + 1]! - z[j - 1]!) * 500) * 180) / Math.PI;
+  const concave = (j: number) => z[j + 1]! - 2 * z[j]! + z[j - 1]!;
+  const argmax = (lo: number, hi: number, f: (j: number) => number) => {
+    let at = lo;
+    for (let j = lo; j < hi; j++) if (f(j) > f(at)) at = j;
+    return at;
+  };
+  const iA = argmax(70, 170, (j) => z[j]!);
+  const iL = argmax(Math.max(2, iA - 100), iA - 15, concave);
+  const iU = argmax(iA + 30, Math.min(258, iA + 120), concave);
+  let shelf = 0;
+  for (let j = iL; j < iA; j++) if (deg(j) > 65) shelf += 0.001;
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (let j = iL - 12; j <= iL + 12; j++) {
+    lo = Math.min(lo, deg(j));
+    hi = Math.max(hi, deg(j));
+  }
+  // Círculo por mínimos cuadrados (ajuste algebraico: 2ay + 2bz + c = y² + z²) a lo que está a menos de 1,5 cm de la punta.
+  const S = [new Float64Array(4), new Float64Array(4), new Float64Array(4)];
+  for (let j = 0; j < 260; j++) {
+    if (z[j]! < z[iA]! - 0.015) continue;
+    const y = y0 + j / 1000;
+    const r = [2 * y, 2 * z[j]!, 1];
+    for (let a = 0; a < 3; a++) {
+      for (let b = 0; b < 3; b++) S[a]![b] = S[a]![b]! + r[a]! * r[b]!;
+      S[a]![3] = S[a]![3]! + r[a]! * (y * y + z[j]! * z[j]!);
+    }
+  }
+  for (let a = 0; a < 3; a++) {
+    for (let b = a + 1; b < 3; b++) {
+      const f = S[b]![a]! / S[a]![a]!;
+      for (let c = a; c < 4; c++) S[b]![c] = S[b]![c]! - f * S[a]![c]!;
+    }
+  }
+  const sol = [0, 0, 0];
+  for (let a = 2; a >= 0; a--) {
+    let s = S[a]![3]!;
+    for (let b = a + 1; b < 3; b++) s -= S[a]![b]! * sol[b]!;
+    sol[a] = s / S[a]![a]!;
+  }
+  const cap = Math.sqrt(sol[2]! + sol[0]! ** 2 + sol[1]! ** 2);
+  // Distancia (con signo, + hacia adelante) de cada punto j del contorno a la cuerda entre i y k.
+  const off = (i: number, k: number, j: number) =>
+    ((j - i) * (z[i]! - z[k]!) + (z[j]! - z[i]!) * (k - i)) / 1000 / Math.hypot((k - i) / 1000, z[k]! - z[i]!);
+  let upperSag = 0;
+  for (let j = iA; j <= iU; j++) if (Math.abs(off(iA, iU, j)) > Math.abs(upperSag)) upperSag = off(iA, iU, j);
+  let proj = 0;
+  for (let j = iL; j <= iU; j++) proj = Math.max(proj, off(iL, iU, j));
+  const len = Math.hypot((iU - iA) / 1000, z[iU]! - z[iA]!);
+  return {
+    x,
+    tipZ: z[iA]!,
+    tipY: y0 + iA / 1000,
+    cap,
+    proj,
+    foldY: y0 + iL / 1000,
+    shelf,
+    turn: hi - lo,
+    upperSag: upperSag / len,
+  };
+}
+
+describe('busto: la forma de perfil (redondo, sin cono, sin estante)', () => {
+  const ATHLETIC = { height: 170, weight: 63, neck: 32, chest: 92, arm: 29, waist: 66, back: 104 };
+  // Pecho/espalda 1,01: el busto que dan las medidas al tope (0,8); con +2 llega al nivel 2,4. La pesada lleva 0,7.
+  const TOP = { height: 165, weight: 62, neck: 32, chest: 101, arm: 28, waist: 70, back: 100 };
+
+  // Antes, en +2 la punta avanzaba 6 cm, subía 0,8 y su radio bajaba de 4,7 a 3,2 cm (un cono), abajo quedaba un estante
+  // de 4 cm que miraba al piso y el contorno giraba 85° en el pliegue; en la figura pesada, aun sin tocar el control.
+  // Ahora crece redondeándose, baja un poco, el polo de arriba no se abomba y el pliegue se ablanda.
+  it.each([
+    ['base', BODY_DEFAULTS.female],
+    ['atlética', ATHLETIC],
+    ['pesada', HEAVY.female],
+    ['pecho/espalda 1,01', TOP],
+  ] as const)('%s: más busto agranda el radio de la punta, baja un poco y no deja estante ni pliegue duro', (_, m) => {
+    const body = createMannequin('female', m);
+    const at = [0, 1, 2].map((level) => {
+      body.deform(m, extra('bust', level));
+      return bustProfile(body);
+    });
+    const [p0, p1, p2] = at as [BustProfile, BustProfile, BustProfile];
+    // La punta nunca se afila: el radio crece con el nivel y no se achica al lado de lo que sobresale (el cono daba 0,3
+    // veces el de 0; ahora, de 0,74 a 0,9).
+    expect(p1.cap).toBeGreaterThan(p0.cap);
+    expect(p2.cap).toBeGreaterThan(p1.cap);
+    expect(p2.cap / p2.proj).toBeGreaterThan(0.7 * (p0.cap / p0.proj));
+    // Se nota (más de 1,5 cm de perfil en +2), pero no avanza como un cono.
+    expect(p2.tipZ - p0.tipZ).toBeGreaterThan(0.015);
+    expect(p2.tipZ - p0.tipZ).toBeLessThan(0.03);
+    // La punta baja (de 0,6 a 1 cm en +2) y no se corre al costado más de 1 cm. El pliegue relleno queda más abajo (lo
+    // más cóncavo, hasta 3 cm en el caso extremo), pero no cuelga como una bolsa.
+    expect(p2.tipY - p0.tipY).toBeLessThan(-0.005);
+    expect(Math.abs(p2.x - p0.x)).toBeLessThan(0.01);
+    expect(p2.foldY - p0.foldY).toBeGreaterThan(-0.035);
+    // Sin estante en ningún nivel; el pliegue no se endurece (en la pesada ya giraba 50° sin tocar el control).
+    for (const p of at) expect(p.shelf).toBeLessThan(0.002);
+    expect(p1.turn).toBeLessThan(Math.min(58, p0.turn + 1));
+    expect(p2.turn).toBeLessThan(Math.min(65, p0.turn + 1));
+    // Recto arriba, redondo abajo: el polo de arriba no se abomba más que en 0 (antes, como un implante).
+    expect(p2.upperSag).toBeLessThan(p0.upperSag + 0.01);
+  });
+
+  // Con -2 queda casi plano y el pliegue apenas gira: sin la rayita dura (antes 18°). La pesada no: su panza sale más
+  // que el busto aplanado y este corte no encuentra la punta.
+  it.each([
+    ['base', BODY_DEFAULTS.female],
+    ['atlética', ATHLETIC],
+    ['pecho/espalda 1,01', TOP],
+  ] as const)('%s, -2 y -1: casi plano, con el pliegue suave y la punta más redonda', (_, m) => {
+    const body = createMannequin('female', m);
+    const p0 = bustProfile(body);
+    body.deform(m, extra('bust', -1));
+    const p1 = bustProfile(body, p0.x);
+    body.deform(m, extra('bust', -2));
+    const p2 = bustProfile(body, p0.x);
+    expect(p0.tipZ - p2.tipZ).toBeGreaterThan(0.015);
+    expect(p1.turn).toBeLessThan(30);
+    expect(p2.turn).toBeLessThan(12);
+    expect(p2.cap).toBeGreaterThan(p0.cap);
+    expect(p2.shelf).toBe(0);
+  });
+
+  it('los dos lados son iguales', () => {
+    const body = createMannequin('female', BODY_DEFAULTS.female, extra('bust', 2));
+    const p = bustProfile(body);
+    const right = frontProfile(body.positions, body.template.tri, p.x, p.tipY - 0.12, 260);
+    const mirrored = body.positions.map((v, i) => (i % 3 === 0 ? -v : v));
+    const left = frontProfile(mirrored, body.template.tri, p.x, p.tipY - 0.12, 260);
+    let worst = 0;
+    for (let j = 0; j < 260; j++) worst = Math.max(worst, Math.abs(right[j]! - left[j]!));
+    expect(worst).toBeLessThan(1e-4);
   });
 });

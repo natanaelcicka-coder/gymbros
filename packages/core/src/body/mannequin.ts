@@ -48,9 +48,9 @@ import {
 } from './mannequin-mesh';
 import { fetchMannequinModel, parseBodyModel, type BodyModel } from './mannequin-model';
 import {
-  BUST_UP,
   SHAPE_EXTRAS,
   bustLobeAt,
+  bustOffset,
   SHAPE_ZONES,
   buildShapeFields,
   extraPatterns,
@@ -874,11 +874,19 @@ function* buildTemplate(sex: BodySex, M: BodyModel): Generator<void, MannequinTe
   // Para el lóbulo de cada patrón (ver ringFix): la cinta con sus vértices corridos a lo largo de la normal.
   const moved = Float32Array.from(P0);
   const ringVerts = (key: 'chest' | 'waist') => (key === 'chest' ? chestV : rings.waist.verts);
-  const ringPerimeter = (key: 'chest' | 'waist', d: (v: number) => number, forward?: (v: number) => number) => {
+  const off = new Float64Array(3);
+  const ringPerimeter = (
+    key: 'chest' | 'waist',
+    d: (v: number) => number,
+    offset?: (v: number, out: Float64Array) => void,
+  ) => {
     for (const v of ringVerts(key)) {
       const dv = d(v);
-      moved[3 * v] = P0[3 * v]! + SGN[v]! * dv * N0[3 * v]!;
-      moved[3 * v + 2] = P0[3 * v + 2]! + dv * N0[3 * v + 2]! + (forward ? forward(v) : 0);
+      if (offset) offset(v, off);
+      else off.fill(0);
+      moved[3 * v] = P0[3 * v]! + SGN[v]! * (dv * N0[3 * v]! + off[0]!);
+      moved[3 * v + 1] = P0[3 * v + 1]! + off[1]!;
+      moved[3 * v + 2] = P0[3 * v + 2]! + dv * N0[3 * v + 2]! + off[2]!;
     }
     return key === 'chest' ? hullPerimeterAtY(moved, tri, chestT, yChest) : loopLength(moved, rings.waist);
   };
@@ -894,6 +902,7 @@ function* buildTemplate(sex: BodySex, M: BodyModel): Generator<void, MannequinTe
     hw,
     yMin,
     yMax,
+    adj,
     ringPerimeter,
     ringVerts,
   });
@@ -958,7 +967,7 @@ function* buildTemplate(sex: BodySex, M: BodyModel): Generator<void, MannequinTe
   if (!shape.fix.every((v) => Math.abs(v) < 0.01)) {
     checks.push(`lóbulo de perímetro fuera de rango: ${shape.fix.join(', ')}`);
   }
-  // El del busto es más grande: el busto escala con lo que ya sobresale (hasta 5 cm) y su contorno se devuelve entero.
+  // El del busto es más grande: el busto corre la piel varios centímetros y su contorno se devuelve entero.
   if (!shape.bustLobes.every((v) => Math.abs(v) < 0.06)) {
     checks.push(`lóbulo del busto fuera de rango: ${shape.bustLobes.join(', ')}`);
   }
@@ -1206,16 +1215,22 @@ export function mannequinZone(T: MannequinTemplate, key: MannequinZoneKey): Floa
       break;
     }
     default: {
-      // Una parte: donde su patrón corre la piel (sin el lóbulo que devuelve el perímetro del pecho al busto).
+      // Una parte: donde su patrón corre la piel (sin el lóbulo que devuelve el perímetro del pecho al busto); el busto,
+      // donde lo corre su campo en +1.
       const k = BODY_EXTRAS.indexOf(key);
       const fn = extraPatterns(T.shapeGeo);
       const o = new Float64Array(SHAPE_EXTRAS);
       w = new Float32Array(nu);
       let max = 0;
       for (let v = 0; v < nu; v++) {
-        if (WA[v]! >= 1 || T.shape.hx[SHAPE_EXTRAS * v + k] === 0) continue;
-        fn(X[v]!, Y[v]!, Z[v]!, o);
-        w[v] = (1 - WA[v]!) * Math.max(0, o[k]!);
+        if (WA[v]! >= 1) continue;
+        if (key === 'bust') {
+          bustOffset(T.shape.bust, v, 1, o);
+          w[v] = (1 - WA[v]!) * Math.hypot(o[0]!, o[1]!, o[2]!);
+        } else if (T.shape.hx[SHAPE_EXTRAS * v + k] !== 0) {
+          fn(X[v]!, Y[v]!, Z[v]!, o);
+          w[v] = (1 - WA[v]!) * Math.max(0, o[k]!);
+        }
         max = Math.max(max, w[v]!);
       }
       // Desde poco más de 0: con 0,15 el busto se pintaba solo en su mitad de abajo (donde más crece).
@@ -1354,6 +1369,7 @@ export function createMannequin(sexIn: BodySex, measures?: BodyMeasures, shape?:
   const LF = new Float64Array(SHAPE_ZONES + 1);
   // Nivel de cada parte de "Más partes" (glúteos, cadera, pantorrillas, busto); extraShaped = alguna no es 0.
   const LX = new Float64Array(SHAPE_EXTRAS);
+  const BO = new Float64Array(3); // desplazamiento del busto de un vértice (ver apply)
   const RSOFT = new Float64Array(3);
   let shaped = false;
   let extraShaped = false;
@@ -1579,7 +1595,7 @@ export function createMannequin(sexIn: BodySex, measures?: BodyMeasures, shape?:
       u >= 0 ? bustAuto + u * (1 - bustAuto / 4) : bustAuto + (u / BODY_SHAPE_MIN) * (BODY_SHAPE_MIN - bustAuto);
     const extrasOn = extraShaped || bustAuto !== 0;
     const { SGN, X, Z, SEG, CW, WL, XC, ZC, MCL, WA, AT, A1, A2, AC1, AC2, ASEG, AW, N0, RL, NS, RW, sT, cT } = T;
-    const { zi: ZI, hm: HM, hf: HF, rz: RZ, hx: HX, hb: HB } = T.shape;
+    const { zi: ZI, hm: HM, hf: HF, rz: RZ, hx: HX, hb: HB, bust: BF } = T.shape;
     // Decisión: la mitad de lo que el control agrega o saca de busto conserva el contorno del pecho medido (el tórax
     // se angosta o se ensancha) y la otra mitad lo cambia en la figura (el número no cambia). Conservarlo entero pedía
     // angostar tanto los costados que quedaba un pliegue debajo de los brazos. El busto que dan las medidas (bustAuto)
@@ -1587,7 +1603,6 @@ export function createMannequin(sexIn: BodySex, measures?: BodyMeasures, shape?:
     const calLevel = bustAuto + BUST_KEEP * (bustLevel - bustAuto);
     const bustRing = bustLobeAt(T.shape.bustLobes, calLevel);
     const level = list ? calLevel : bustLevel;
-    const bustScale = level > 0 ? level * BUST_UP : level;
     const n = list ? list.length : nu;
     for (let i = 0; i < n; i++) {
       const v = list ? list[i]! : i;
@@ -1629,6 +1644,7 @@ export function createMannequin(sexIn: BodySex, measures?: BodyMeasures, shape?:
       }
       // Forma por zona: la superficie se corre a lo largo de su normal (la del tronco en x, z; la del brazo en su
       // marco). Antes de escalar: el calibrador mide con la forma ya puesta.
+      let oy = 0;
       if (shaped || extrasOn) {
         const s = 2 * v;
         const zA = ZI[s]!;
@@ -1637,11 +1653,16 @@ export function createMannequin(sexIn: BodySex, measures?: BodyMeasures, shape?:
         if (extrasOn) {
           const e = SHAPE_EXTRAS * v;
           d += LX[0]! * HX[e]! + LX[1]! * HX[e + 1]! + LX[2]! * HX[e + 2]! + bustRing * HB[v]!;
-          // El busto crece hacia adelante y no a lo largo de la normal: el costado, que mira al brazo, se abría hacia
-          // afuera y con +2 el busto quedaba como un disco ancho.
-          const fwd = bustScale * HX[e + 3]!;
-          z0 += fwd;
-          a20 += fwd;
+          // El busto se corre con su propio campo (x, y, z; ver bustField), no a lo largo de la normal.
+          bustOffset(BF, v, level, BO);
+          const ox = BO[0]!;
+          const oz = BO[2]!;
+          oy = BO[1]!;
+          x0 += ox;
+          z0 += oz;
+          at0 += ox * sT - oy * cT;
+          a10 += ox * cT + oy * sT;
+          a20 += oz;
         }
         if (d !== 0) {
           const n0 = N0[g]!;
@@ -1673,7 +1694,7 @@ export function createMannequin(sexIn: BodySex, measures?: BodyMeasures, shape?:
         sz = szb + (szf - szb) * fb;
       }
       let x = xc * sB + dx * sx + rx;
-      let y = KY[k]! + (KY[k + 1]! - KY[k]!) * WL[v]!;
+      let y = KY[k]! + (KY[k + 1]! - KY[k]!) * WL[v]! + oy * sB;
       let z = zc * sB + dz * sz + rz;
       const m = MCL[v]!;
       if (m > 0 && x < m) x = m * Math.exp((x - m) / m);
