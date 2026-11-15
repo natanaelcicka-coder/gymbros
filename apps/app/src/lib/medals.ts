@@ -1,4 +1,4 @@
-// Insignias del socio. Se calculan con lo que ya hay (ingresos, antigüedad, racha y mes): no se guardan.
+// Insignias del socio. Se calculan con lo que ya hay (entrenamientos, antigüedad, racha y mes): no se guardan.
 export const VISIT_GOALS = [1, 10, 25, 50, 100, 250, 500] as const;
 export const TENURE_GOALS = [1, 3, 6, 12, 24, 36] as const;
 // La racha sale de las últimas 8 semanas que ya trae Inicio: más de 8 no se puede medir.
