@@ -191,7 +191,7 @@ export default async function GymLayout({
             </div>
           )}
         </div>
-        <PanelNav slug={slug} items={items} />
+        <PanelNav base={base} items={items} />
         <div className="grid gap-0.5 border-t px-3 py-3">
           <Link href="/perfil" className={SIDE_ITEM}>
             <UserRound aria-hidden className="size-[18px] text-muted-foreground" />
