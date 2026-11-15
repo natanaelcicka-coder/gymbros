@@ -11,8 +11,15 @@ vi.mock('@/lib/errors', () => import('../../lib/errors'));
 vi.mock('@/lib/form', () => import('../../lib/form'));
 vi.mock('@/lib/supabase/server', () => ({ createClient: async () => ({ rpc }) }));
 
-const { createPlanAction, movePlanMembersAction, planRowAction, previewIncreaseAction, scheduleIncreaseAction } =
-  await import('./plans');
+const {
+  createPlanAction,
+  editPlanAction,
+  movePlanMembersAction,
+  planRowAction,
+  previewIncreaseAction,
+  scheduleIncreaseAction,
+  setPlanPriceAction,
+} = await import('./plans');
 
 const GYM = '11111111-1111-4111-8111-111111111111';
 const PLAN = '22222222-2222-4222-8222-222222222222';
@@ -123,7 +130,8 @@ describe('pasar socios a otro plan', () => {
   it('llama a move_plan_members y cuenta los que quedaron como estaban', async () => {
     rpc.mockResolvedValue(result(12, 1, 1));
     expect(await movePlanMembersAction({}, form({ planId: PLAN, toPlanId: TO }))).toEqual({
-      message: 'Listo: pasaste 12 socios. 2 quedaron como estaban (1 en pausa o con pase libre, 1 con baja programada).',
+      message:
+        'Listo: pasaste 12 socios. 2 quedaron como estaban (1 en pausa o con pase libre, 1 con baja programada).',
       allMoved: false,
     });
     expect(rpc).toHaveBeenLastCalledWith('move_plan_members', {
@@ -161,5 +169,72 @@ describe('pasar socios a otro plan', () => {
     expect((await movePlanMembersAction({}, form({ planId: PLAN, toPlanId: TO }))).error).toBe(
       'Elegí un plan distinto del actual.',
     );
+  });
+});
+
+describe('editar un plan', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    rpc.mockResolvedValue({ data: null, error: null });
+  });
+
+  it('manda nombre, descripción y duración a edit_gym_plan', async () => {
+    const data = form({
+      planId: PLAN,
+      name: ' Anual ',
+      description: 'Doce meses',
+      periodUnit: 'month',
+      periodCount: '12',
+    });
+    expect(await editPlanAction({}, data)).toEqual({ ok: true });
+    expect(rpc).toHaveBeenCalledWith('edit_gym_plan', {
+      p_gym_id: GYM,
+      p_plan_id: PLAN,
+      p_name: 'Anual',
+      p_description: 'Doce meses',
+      p_period_unit: 'month',
+      p_period_count: 12,
+    });
+  });
+
+  it('una duración fuera de rango no llega a la base', async () => {
+    const data = form({ planId: PLAN, name: 'Anual', periodUnit: 'month', periodCount: '0' });
+    expect((await editPlanAction({}, data)).error).toBe('La cantidad va de 1 a 365.');
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it('con socios, la base frena el cambio de duración con un mensaje claro', async () => {
+    rpc.mockResolvedValue({ data: null, error: { code: 'P0001', message: 'PLAN_PERIOD_IN_USE' } });
+    const data = form({ planId: PLAN, name: 'Anual', periodUnit: 'month', periodCount: '1' });
+    expect((await editPlanAction({}, data)).error).toMatch(/su duración no cambia/);
+  });
+});
+
+describe('precio nuevo desde hoy', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    rpc.mockResolvedValue({ data: 'id', error: null });
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('rige desde hoy en la fecha del gimnasio', async () => {
+    vi.useFakeTimers({ now: new Date('2026-11-15T01:00:00Z'), toFake: ['Date'] });
+    expect(await setPlanPriceAction({}, form({ planId: PLAN, amount: '45000' }))).toEqual({ ok: true });
+    expect(rpc).toHaveBeenCalledWith('set_plan_price', {
+      p_gym_id: GYM,
+      p_plan_id: PLAN,
+      p_amount: '45000',
+      p_valid_from: '2026-11-14',
+    });
+  });
+
+  it('un segundo cambio el mismo día explica por qué no se puede', async () => {
+    rpc.mockResolvedValue({ data: null, error: { code: 'P0001', message: 'ALREADY_EXISTS' } });
+    expect((await setPlanPriceAction({}, form({ planId: PLAN, amount: '45000' }))).error).toMatch(/hoy/);
+  });
+
+  it('sin precio no llama a la base', async () => {
+    expect((await setPlanPriceAction({}, form({ planId: PLAN, amount: ' ' }))).error).toBe('Escribí el precio nuevo.');
+    expect(rpc).not.toHaveBeenCalled();
   });
 });

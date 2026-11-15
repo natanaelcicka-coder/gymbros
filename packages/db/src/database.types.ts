@@ -2777,6 +2777,17 @@ export type Database = {
         };
         Returns: Json;
       };
+      edit_gym_plan: {
+        Args: {
+          p_gym_id: string;
+          p_plan_id: string;
+          p_name: string;
+          p_description: string;
+          p_period_unit: string;
+          p_period_count: number;
+        };
+        Returns: Json;
+      };
       end_free_pass: {
         Args: {
           p_gym_id: string;
