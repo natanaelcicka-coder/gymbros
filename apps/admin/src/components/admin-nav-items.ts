@@ -1,10 +1,10 @@
 // Menú de la Admin, fuera del archivo 'use client': así lo leen el layout y "Más" (Server Components) y AdminNav.
 import type { ComponentType } from 'react';
-import { CubeIcon } from '@/app/(admin)/modelo-3d/cube-icon';
 import {
   ActivityIcon,
   BuildingIcon,
   ClipboardIcon,
+  CubeIcon,
   GlobeIcon,
   HomeIcon,
   LayersIcon,
