@@ -51,10 +51,14 @@ test('superadmin busca un gimnasio y lo suspende', async ({ browser }) => {
   const target = await createOwnerWithGym('Suspendible');
   const { context, page } = await signInAdmin(browser, staff);
 
-  await page.goto(`${ADMIN}/gimnasios?q=${target.slug}`);
+  // El @usuario se busca tal como se muestra, y la fila trae el dueño.
+  await page.goto(`${ADMIN}/gimnasios?q=@${target.slug}`);
+  await expect(page.getByRole('table').getByText(target.email)).toBeVisible();
   await expectAccessible(page, 'admin: gimnasios');
   await page.getByRole('link', { name: 'Gym Suspendible' }).click();
   await page.waitForURL(/\/gimnasios\/[0-9a-f-]{36}$/);
+  await expect(page.getByRole('list', { name: 'Personas del equipo' })).toContainText(target.email);
+  await expect(page.getByRole('list', { name: 'Personas del equipo' })).toContainText('Dueño');
   await expectAccessible(page, 'admin: ficha del gimnasio');
 
   const form = page.locator('form').filter({ has: page.getByRole('button', { name: 'Cambiar estado' }) });
@@ -178,9 +182,18 @@ test('superadmin ve el estado del sistema', async ({ browser }) => {
   const staff = await createSuperadmin();
   const { context, page } = await signInAdmin(browser, staff);
 
+  // Inicio: las cuatro tarjetas de crecimiento (con gráfico, o con el aviso de que todavía no hay datos).
+  await page.goto(`${ADMIN}/`);
+  const growth = page.getByRole('region', { name: 'Crecimiento' });
+  await expect(growth.locator('section')).toHaveCount(4);
+  await expect(growth.getByRole('alert')).toHaveCount(0);
+  await expectAccessible(page, 'admin: inicio con crecimiento');
+
   await page.goto(`${ADMIN}/estado`);
   await expect(page.getByRole('heading', { name: 'Estado', exact: true })).toBeVisible();
-  await expect(page.getByRole('status').filter({ hasText: /Todo funcionando|Hay algo para mirar|Algo no anda/ })).toBeVisible();
+  await expect(
+    page.getByRole('status').filter({ hasText: /Todo funcionando|Hay algo para mirar|Algo no anda/ }),
+  ).toBeVisible();
   const checks = page.getByRole('region', { name: 'Chequeos' }).getByRole('listitem');
   await expect(checks).toHaveCount(5);
   await expect(checks.filter({ hasText: 'Base de datos' })).toContainText('OK');

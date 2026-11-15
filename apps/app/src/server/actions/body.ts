@@ -81,11 +81,11 @@ export async function saveBodyMeasurementAction(_prev: BodyState, formData: Form
   if (!claims) return { error: toUserError({ code: 'P0001', message: 'UNAUTHENTICATED' }).message };
 
   const supabase = await createClient();
-  // La base acepta cualquier consentimiento no nulo: que sea el del texto vigente se controla acá (03 §5.12).
+  // La base acepta cualquier consentimiento no nulo: que sea el del texto vigente se controla acá (03 §5.14).
   const profile = await supabase.from('body_profiles').select('consent_version').maybeSingle();
   if (profile.error) return { error: toUserError(profile.error).message };
   if (profile.data?.consent_version !== BODY_CONSENT_VERSION) {
-    return { error: toUserError({ code: 'P0001', message: 'CONSENT_REQUIRED' }).message };
+    return { error: toUserError({ code: 'P0001', message: 'BODY_CONSENT_REQUIRED' }).message };
   }
 
   const { error } = await supabase.rpc('log_my_body_measurement', {

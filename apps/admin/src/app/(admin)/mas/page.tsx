@@ -9,8 +9,11 @@ import { getTheme } from '@/server/theme';
 
 export const metadata: Metadata = { title: 'Más' };
 
+// Celular: filas pegadas con divisor y anillo adentro (el grupo recorta); desde md, lo de antes.
 const rowClass =
-  'flex min-h-14 w-full items-center gap-3 rounded-2xl px-3 py-2 text-left transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+  'flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 max-md:focus-visible:ring-inset focus-visible:ring-ring md:rounded-2xl md:px-3';
+
+const groupBox = 'overflow-hidden rounded-2xl border bg-card md:overflow-visible md:rounded-3xl md:p-1.5';
 
 const iconBox = 'grid size-9 shrink-0 place-items-center rounded-xl bg-accent text-accent-foreground';
 
@@ -33,8 +36,10 @@ function Row({ item, hint }: { item: AdminNavItem; hint?: string }) {
 function Group({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="grid gap-2">
-      <h2 className="px-1 text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">{title}</h2>
-      <div className="rounded-3xl border bg-card p-1.5">{children}</div>
+      <h2 className="px-1 text-[11px] font-medium uppercase tracking-wider text-muted-foreground md:text-xs md:font-semibold md:tracking-[0.18em]">
+        {title}
+      </h2>
+      <div className={groupBox}>{children}</div>
     </section>
   );
 }
@@ -58,14 +63,14 @@ export default async function MorePage() {
 
       {/* Emergencia primero y marcada en rojo (ícono + texto, no solo color): solo para superadmin. */}
       {emergency && canSee(emergency, platformRole) && (
-        <div className="rounded-3xl border-2 border-destructive/50 bg-card p-1.5">
+        <div className={`${groupBox} border-2 border-destructive/50`}>
           <Row item={emergency} hint="Acceso por tiempo limitado" />
         </div>
       )}
 
       {groups.map((group) => (
         <Group key={group.title} title={group.title}>
-          <ul className="grid">
+          <ul className="divide-y md:grid md:divide-y-0">
             {group.items.map((item) => (
               <li key={item.href}>
                 <Row item={item} />
@@ -76,8 +81,8 @@ export default async function MorePage() {
       ))}
 
       <Group title="Tu cuenta">
-        <div className="grid gap-1.5">
-          <div className="px-3 py-2">
+        <div className="divide-y md:grid md:gap-1.5 md:divide-y-0">
+          <div className="px-4 py-3 md:px-3 md:py-2">
             <ThemeSelect current={theme} />
           </div>
           <form action="/auth/logout" method="post">

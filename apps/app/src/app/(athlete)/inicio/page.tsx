@@ -1,15 +1,34 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { ChevronRight, Gift, IdCard, LayoutDashboard, Receipt, Ruler, Search, Wallet } from 'lucide-react';
-import { formatDate, formatMoney } from '@gymbros/core';
+import {
+  CalendarCheck,
+  ChevronRight,
+  Flame,
+  Gift,
+  History,
+  IdCard,
+  LayoutDashboard,
+  Receipt,
+  Ruler,
+  Search,
+  Wallet,
+} from 'lucide-react';
+import { formatDate, formatDateTime, formatMoney, gymToday, memberTenure } from '@gymbros/core';
 import { AccessBadge } from '@/components/access-badge';
+import { Avatar } from '@/components/avatar';
 import { GymBar } from '@/components/gym-bar';
 import { RenewInfo } from '@/components/renew-info';
+import { WeekBars } from '@/components/week-bars';
+import { activitySince, weekStreak, weeklyCounts } from '@/lib/activity';
+import { createClient } from '@/lib/supabase/server';
+import { ROLE_LABEL } from '@/app/(business)/panel/[slug]/nav';
 import { getActiveGym } from '@/server/active-gym';
+import { getMyChains } from '@/server/chains';
 import { nextInvoice, openInvoices } from '@/server/athlete';
 import { getMyMemberCard } from '@/server/member-card';
 import { getWorkspaces } from '@/server/workspaces';
+import { TransferOffer, type TransferOfferRow } from './transfer-offer';
 
 export const metadata: Metadata = { title: 'Inicio' };
 
@@ -25,12 +44,13 @@ const QUICK = [
 ];
 
 export default async function InicioPage() {
-  const [{ gyms, active }, workspace] = await Promise.all([getActiveGym(), getWorkspaces()]);
+  const [{ gyms, active }, workspace, chains] = await Promise.all([getActiveGym(), getWorkspaces(), getMyChains()]);
   const staff = workspace?.staff ?? [];
 
   if (!active) {
-    // La PWA abre en /inicio (start_url): el staff sin membresía tiene que caer en su panel.
-    if (staff.length > 0) redirect('/panel');
+    // La PWA abre en /inicio (start_url): el staff sin membresía tiene que caer en su panel. También quien solo es
+    // de una cadena (un supervisor de zona): /panel le lista sus cadenas.
+    if (staff.length > 0 || chains.length > 0) redirect('/panel');
     return (
       <main className="mx-auto flex w-full max-w-md flex-col gap-5 px-5 py-8">
         <h1 className="text-2xl font-semibold">Tu gimnasio</h1>
@@ -48,7 +68,28 @@ export default async function InicioPage() {
     );
   }
 
-  const card = await getMyMemberCard(active.gym_id);
+  const supabase = await createClient();
+  // Ocho semanas de check-ins para el gráfico; el último aparte, por si vino hace más tiempo. La RLS limita a los suyos.
+  const since = activitySince(gymToday());
+  const [card, { data: recent }, { data: lastRow }, { data: transferRows }] = await Promise.all([
+    getMyMemberCard(active.gym_id),
+    supabase.from('checkins').select('created_at').eq('gym_member_id', active.gym_member_id).gte('created_at', since),
+    supabase
+      .from('checkins')
+      .select('created_at')
+      .eq('gym_member_id', active.gym_member_id)
+      .order('created_at', { ascending: false })
+      .limit(1),
+    // Pases a otro gimnasio de la cadena que esperan su respuesta (de cualquiera de sus gimnasios).
+    supabase.rpc('my_member_transfers'),
+  ]);
+  const transfers = (transferRows ?? []) as unknown as TransferOfferRow[];
+  const today = card?.today ?? gymToday();
+  const stamps = (recent ?? []).map((row) => row.created_at);
+  const weeks = weeklyCounts(stamps, today);
+  const thisMonth = stamps.filter((at) => gymToday(new Date(at)).slice(0, 7) === today.slice(0, 7)).length;
+  const streak = weekStreak(weeks);
+  const lastCheckin = lastRow?.[0]?.created_at ?? null;
   const next = nextInvoice(active);
   const pending = openInvoices(active).length;
   // Sin cuota abierta, el vencimiento que le importa es el del plan, que trae el carnet.
@@ -60,139 +101,201 @@ export default async function InicioPage() {
   const panelGym = staff.length === 1 ? staff[0] : undefined;
   const freePass = card?.free_pass ?? null;
 
+  const staffLink =
+    staff.length > 0 || chains.length > 0 ? (
+      <Link href={panelGym ? `/panel/${panelGym.slug}` : '/panel'} className={ACTION}>
+        <span aria-hidden className={ICON_BOX}>
+          <LayoutDashboard className="size-5" />
+        </span>
+        <span className="grid min-w-0 flex-1">
+          <span className="break-words font-semibold">
+            {panelGym
+              ? `Ir al panel de ${panelGym.gym_name}`
+              : staff.length > 0
+                ? 'Ir al panel de tus gimnasios'
+                : 'Ir al panel de tus cadenas'}
+          </span>
+          <span className="text-xs text-muted-foreground">
+            {panelGym
+              ? `Lo ves porque sos ${(ROLE_LABEL[panelGym.role] ?? 'parte del equipo').toLowerCase()} ahí.`
+              : 'Lo ves porque sos parte del equipo.'}{' '}
+            Tus socios no lo ven.
+          </span>
+        </span>
+        <ChevronRight aria-hidden className="size-5 shrink-0 text-muted-foreground" />
+      </Link>
+    ) : null;
   return (
     <>
       <GymBar gyms={gyms} active={active} next="/inicio" />
-      <main className="mx-auto flex w-full max-w-md flex-col gap-5 px-5 py-6">
-        <h1 className="text-2xl font-bold">{firstName ? `Hola, ${firstName}` : 'Hola'}</h1>
-
-        {staff.length > 0 && (
-          <Link href={panelGym ? `/panel/${panelGym.slug}` : '/panel'} className={ACTION}>
-            <span aria-hidden className={ICON_BOX}>
-              <LayoutDashboard className="size-5" />
-            </span>
-            <span className="min-w-0 flex-1 break-words font-semibold">
-              {panelGym ? `Abrir el panel de ${panelGym.gym_name}` : 'Abrir el panel'}
-            </span>
-            <ChevronRight aria-hidden className="size-5 shrink-0 text-muted-foreground" />
-          </Link>
-        )}
-
-        <section
-          aria-labelledby="cuota-titulo"
-          className="grid gap-4 rounded-3xl bg-brand p-5 text-brand-foreground shadow-sm"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 id="cuota-titulo" className="text-sm font-semibold uppercase tracking-wider">
-              Tu cuota
-            </h2>
-            {/* Pastilla de fondo: el verde/amarillo/rojo del semáforo no se lee directo sobre lima. */}
-            {card && (
-              <span className="rounded-full bg-background px-3 py-1">
-                <AccessBadge status={card.access_status} />
-              </span>
-            )}
+      {/* Celular: una columna. Computadora: la cuota a la izquierda (queda a la vista al bajar) y el resto a la
+          derecha. Las columnas son "contents" en el celular, así el orden de siempre no cambia. */}
+      <main className="mx-auto flex w-full max-w-md flex-col gap-5 px-5 py-6 md:max-w-2xl lg:grid lg:max-w-6xl lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start lg:gap-6 lg:px-6 lg:py-8">
+        <div className="flex items-center gap-3 lg:col-span-2">
+          <Avatar name={card?.display_name ?? 'Socio'} url={card?.avatar_url ?? null} className="size-12 text-base" />
+          <div className="grid min-w-0">
+            <h1 className="text-2xl font-bold leading-tight">{firstName ? `Hola, ${firstName}` : 'Hola'}</h1>
+            <p className="text-sm text-muted-foreground">
+              Socio de {active.gym_name}
+              {card?.member_since && ` desde ${memberTenure(card.member_since, today).since}`}
+            </p>
           </div>
+        </div>
 
-          {due ? (
-            <p className="grid">
-              <span className="text-sm font-medium">{overdue ? 'Venció el' : 'Vence el'}</span>
-              <span className="text-4xl font-black leading-tight tabular-nums">{formatDate(due)}</span>
-            </p>
-          ) : (
-            <p className="text-lg font-semibold">
-              {/* Rojo sin cuota abierta es "sin plan" o "plan en pausa": "sin pendientes" al lado del rojo confunde. */}
-              {card?.access_status === 'red'
-                ? 'No tenés un plan activo. Consultá en la recepción.'
-                : 'No tenés cuotas pendientes.'}
-            </p>
-          )}
+        {transfers.map((offer) => (
+          <TransferOffer key={offer.transfer_id} offer={offer} />
+        ))}
 
-          {(card || next) && (
-            <dl className="grid grid-cols-2 gap-3 text-sm">
-              {card && (
-                <div className="grid min-w-0 gap-0.5">
-                  <dt className="opacity-80">Plan</dt>
-                  <dd className="break-words font-semibold">{card.plan_name ?? 'Sin plan'}</dd>
-                </div>
-              )}
-              {next && (
-                <div className="grid min-w-0 gap-0.5">
-                  <dt className="opacity-80">Saldo de esa cuota</dt>
-                  <dd className="whitespace-nowrap font-semibold">{formatMoney(next.balance)}</dd>
-                </div>
-              )}
-            </dl>
-          )}
-          {pending > 1 && <p className="text-sm">Tenés {pending} cuotas pendientes.</p>}
-          {card && freePass && (
-            <p className="flex items-start gap-2 rounded-2xl bg-background p-3 text-sm text-foreground">
-              <Gift aria-hidden className="mt-0.5 size-4 shrink-0" />
-              <span>
-                <span className="font-semibold">
-                  Tenés un pase libre{freePass.months > 0 && ` de ${freePass.months} ${freePass.months === 1 ? 'mes' : 'meses'}`}
-                  {freePass.from > card.today && ` desde el ${formatDate(freePass.from)}`}.
-                </span>{' '}
-                Volvés a pagar desde el {formatDate(freePass.until)}.
-              </span>
-            </p>
-          )}
-
-          <Link
-            href="/carnet"
-            className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-brand-foreground px-6 font-semibold text-brand hover:bg-brand-foreground/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-brand"
+        <div className="contents lg:sticky lg:top-24 lg:flex lg:flex-col lg:gap-5">
+          <section
+            aria-labelledby="cuota-titulo"
+            className="grid gap-4 rounded-3xl bg-brand p-5 text-brand-foreground shadow-sm"
           >
-            <IdCard aria-hidden className="size-5" />
-            Mostrar carnet
-          </Link>
-        </section>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 id="cuota-titulo" className="text-sm font-semibold uppercase tracking-wider">
+                Tu cuota
+              </h2>
+              {/* Pastilla de fondo: el verde/amarillo/rojo del semáforo no se lee directo sobre lima. */}
+              {card && (
+                <span className="rounded-full bg-background px-3 py-1">
+                  <AccessBadge status={card.access_status} />
+                </span>
+              )}
+            </div>
 
-        {/* Cuatro accesos en 2 × 2: en una sola fila, "Otro gimnasio" no entra en un celular de 375 px. */}
-        <nav aria-label="Accesos rápidos" className="grid grid-cols-2 gap-3">
-          {QUICK.map(({ href, label, Icon }) => (
+            {due ? (
+              <p className="grid">
+                <span className="text-sm font-medium">{overdue ? 'Venció el' : 'Vence el'}</span>
+                <span className="text-4xl font-black leading-tight tabular-nums">{formatDate(due)}</span>
+              </p>
+            ) : (
+              <p className="text-lg font-semibold">
+                {/* Rojo sin cuota abierta es "sin plan" o "plan en pausa": "sin pendientes" al lado del rojo confunde. */}
+                {card?.access_status === 'red'
+                  ? 'No tenés un plan activo. Consultá en la recepción.'
+                  : 'No tenés cuotas pendientes.'}
+              </p>
+            )}
+
+            {(card || next) && (
+              <dl className="grid grid-cols-2 gap-3 text-sm">
+                {card && (
+                  <div className="grid min-w-0 gap-0.5">
+                    <dt className="opacity-80">Plan</dt>
+                    <dd className="break-words font-semibold">{card.plan_name ?? 'Sin plan'}</dd>
+                  </div>
+                )}
+                {next && (
+                  <div className="grid min-w-0 gap-0.5">
+                    <dt className="opacity-80">Saldo de esa cuota</dt>
+                    <dd className="whitespace-nowrap font-semibold">{formatMoney(next.balance)}</dd>
+                  </div>
+                )}
+              </dl>
+            )}
+            {pending > 1 && <p className="text-sm">Tenés {pending} cuotas pendientes.</p>}
+            {card && freePass && (
+              <p className="flex items-start gap-2 rounded-2xl bg-background p-3 text-sm text-foreground">
+                <Gift aria-hidden className="mt-0.5 size-4 shrink-0" />
+                <span>
+                  <span className="font-semibold">
+                    Tenés un pase libre
+                    {freePass.months > 0 && ` de ${freePass.months} ${freePass.months === 1 ? 'mes' : 'meses'}`}
+                    {freePass.from > card.today && ` desde el ${formatDate(freePass.from)}`}.
+                  </span>{' '}
+                  Volvés a pagar desde el {formatDate(freePass.until)}.
+                </span>
+              </p>
+            )}
+
             <Link
-              key={href}
-              href={href}
-              className={`flex min-h-16 items-center gap-3 rounded-2xl border bg-card p-3 text-sm font-semibold leading-tight hover:bg-accent ${FOCUS}`}
+              href="/carnet"
+              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-brand-foreground px-6 font-semibold text-brand hover:bg-brand-foreground/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-brand"
             >
-              <span aria-hidden className={ICON_BOX}>
-                <Icon className="size-5" />
-              </span>
-              {label}
+              <IdCard aria-hidden className="size-5" />
+              Mostrar carnet
             </Link>
-          ))}
-        </nav>
+          </section>
 
-        {/* scroll-mt: que la barra fija de arriba no tape el título al saltar desde el acceso rápido. */}
-        <section
-          id="renovar"
-          aria-labelledby="renovar-titulo"
-          className="grid scroll-mt-24 gap-4 rounded-3xl border bg-card p-5"
-        >
-          <h2 id="renovar-titulo" className="text-lg font-semibold">
-            Cómo renovar
-          </h2>
-          <RenewInfo instructions={active.payment_instructions} />
-        </section>
+          {/* Solo para quien además trabaja en un gimnasio (los socios no lo ven). En computadora va bajo la cuota. */}
+          {staffLink && <div className="hidden lg:block">{staffLink}</div>}
+        </div>
 
-        {/* En el celular lo cubre la barra de abajo; en escritorio no hay barra, así que quedan. */}
-        <nav
-          aria-label="Atajos"
-          className="hidden flex-wrap gap-x-6 gap-y-1 border-t pt-4 text-sm text-muted-foreground md:flex"
-        >
-          <Link className="flex min-h-11 items-center underline" href="/cuotas">
-            Mis cuotas
-          </Link>
-          <Link className="flex min-h-11 items-center underline" href="/progreso">
-            Mi progreso
-          </Link>
-          <Link className="flex min-h-11 items-center underline" href="/buscar">
-            Buscar otro gimnasio
-          </Link>
-          <Link className="flex min-h-11 items-center underline" href="/perfil">
-            Mi perfil
-          </Link>
-        </nav>
+        <div className="contents lg:flex lg:flex-col lg:gap-5">
+          <section aria-labelledby="actividad-titulo" className="grid gap-4 rounded-3xl border bg-card p-5">
+            <div className="flex items-baseline justify-between gap-2">
+              <h2 id="actividad-titulo" className="text-lg font-semibold">
+                Tu actividad
+              </h2>
+              <span className="text-xs text-muted-foreground">últimas 8 semanas</span>
+            </div>
+            <dl className="grid grid-cols-3 gap-2">
+              {[
+                {
+                  Icon: CalendarCheck,
+                  label: 'Este mes',
+                  value: thisMonth,
+                  hint: thisMonth === 1 ? 'ingreso' : 'ingresos',
+                },
+                { Icon: Flame, label: 'Racha', value: streak, hint: streak === 1 ? 'semana' : 'semanas' },
+                {
+                  Icon: History,
+                  label: 'Último',
+                  value: lastCheckin ? formatDate(gymToday(new Date(lastCheckin))).slice(0, 5) : '—',
+                  hint: lastCheckin ? formatDateTime(lastCheckin).slice(-5) : 'sin ingresos',
+                },
+              ].map(({ Icon, label, value, hint }) => (
+                <div key={label} className="grid min-w-0 gap-1 rounded-2xl bg-muted p-3">
+                  <dt className="flex min-w-0 items-center gap-1 whitespace-nowrap text-xs text-muted-foreground">
+                    <Icon aria-hidden className="size-3.5 shrink-0" />
+                    {label}
+                  </dt>
+                  <dd className="grid">
+                    <span className="text-2xl font-black leading-none tabular-nums">{value}</span>
+                    <span className="truncate text-xs text-muted-foreground">{hint}</span>
+                  </dd>
+                </div>
+              ))}
+            </dl>
+            {stamps.length === 0 ? (
+              <p className="rounded-2xl bg-muted p-4 text-center text-sm text-muted-foreground">
+                Cuando hagas check-in con tu carnet, acá vas a ver cuántas veces viniste cada semana.
+              </p>
+            ) : (
+              <WeekBars weeks={weeks} caption="Check-ins por semana" />
+            )}
+          </section>
+
+          {/* Cuatro accesos: 2 × 2 en el celular y en la columna de escritorio; en una fila de 4 a 375 px no entran. */}
+          <nav aria-label="Accesos rápidos" className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-2">
+            {QUICK.map(({ href, label, Icon }) => (
+              <Link
+                key={href}
+                href={href}
+                className={`flex min-h-24 flex-col justify-between gap-2 rounded-2xl border bg-card p-3 text-sm font-semibold leading-tight hover:bg-accent ${FOCUS}`}
+              >
+                <span aria-hidden className={ICON_BOX}>
+                  <Icon className="size-5" />
+                </span>
+                {label}
+              </Link>
+            ))}
+          </nav>
+
+          {/* scroll-mt: que la barra fija de arriba no tape el título al saltar desde el acceso rápido. */}
+          <section
+            id="renovar"
+            aria-labelledby="renovar-titulo"
+            className="grid scroll-mt-24 gap-4 rounded-3xl border bg-card p-5"
+          >
+            <h2 id="renovar-titulo" className="text-lg font-semibold">
+              Cómo renovar
+            </h2>
+            <RenewInfo instructions={active.payment_instructions} />
+          </section>
+          {/* En el celular, al final: mismo orden para la vista, el teclado y el lector de pantalla. */}
+          {staffLink && <div className="lg:hidden">{staffLink}</div>}
+        </div>
       </main>
     </>
   );

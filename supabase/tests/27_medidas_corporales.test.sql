@@ -77,7 +77,7 @@ select is((select row(sex, reminder_months, consent_version)::text from public.b
   'elegir figura y recordatorio no da el consentimiento');
 
 -- 5. Sin consentimiento no se carga nada.
-select throws_ok($$ select public.log_my_body_measurement('v1:k1:n1:c1:t1') $$, 'P0001', 'CONSENT_REQUIRED',
+select throws_ok($$ select public.log_my_body_measurement('v1:k1:n1:c1:t1') $$, 'P0001', 'BODY_CONSENT_REQUIRED',
   'sin consentimiento no se guarda una medición');
 select public.give_my_body_consent(1::smallint);
 
@@ -170,7 +170,7 @@ select is((select count(*)::int from public.body_measurements) + (select count(*
 -- 9. Retirar el consentimiento borra lo de A y no lo de B.
 select set_config('request.jwt.claims', :'a', true);
 select public.withdraw_my_body_consent();
-select throws_ok($$ select public.log_my_body_measurement('v1:k1:n4:c4:t4') $$, 'P0001', 'CONSENT_REQUIRED',
+select throws_ok($$ select public.log_my_body_measurement('v1:k1:n4:c4:t4') $$, 'P0001', 'BODY_CONSENT_REQUIRED',
   'retirado el consentimiento, no se carga más');
 -- Retirar de nuevo, o sin haber usado nunca la función, no hace nada ni audita.
 select lives_ok($$ select public.withdraw_my_body_consent() $$, 'retirar dos veces no falla');

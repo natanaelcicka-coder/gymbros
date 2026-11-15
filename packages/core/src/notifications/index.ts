@@ -224,6 +224,30 @@ const templates: Record<string, (p: Payload) => EmailMessage> = {
       }),
     };
   },
+  // Cadenas: el socio con App acepta o rechaza el pase desde la App (hoy sale solo en la App y por push).
+  'member_transfer.v1': (p) => {
+    const lines = [
+      `${p.from_gym_name} quiere pasarte a ${p.to_gym_name}, de la misma cadena.`,
+      'Si aceptás, pasan tu nombre, tu teléfono, tu email y tu cuenta. Tus cuotas y tu plan quedan en el gimnasio de antes.',
+    ];
+    return {
+      subject: `Te quieren pasar a ${p.to_gym_name}`,
+      text: lines.join('\n'),
+      html: layout('Pase a otro gimnasio', lines, { label: 'Ver el pedido', path: '/inicio' }),
+    };
+  },
+  // Cadenas: invitación a un gimnasio, para sus dueños (hoy sale solo en la App y por push).
+  'chain_gym_invite.v1': (p) => {
+    const lines = [
+      `Invitaron a ${p.gym_name} a la cadena ${p.chain_name}.`,
+      'Entrá a Cadena, en el panel de tu gimnasio, para aceptarla eligiendo qué compartís, o rechazarla.',
+    ];
+    return {
+      subject: `Te invitaron a la cadena ${p.chain_name}`,
+      text: lines.join('\n'),
+      html: layout('Invitación a una cadena', lines, { label: 'Ver la invitación', path: '/panel' }),
+    };
+  },
   // Plan GymBrOS (tarea diaria saas_lifecycle). Sin montos: el detalle está en el panel.
   'trial_ending.v1': (p) => {
     const lines = [
@@ -256,6 +280,34 @@ const templates: Record<string, (p: Payload) => EmailMessage> = {
       subject: 'Te pasaste del límite de socios de tu plan',
       text: lines.join('\n'),
       html: layout('Te pasaste del límite de socios', lines, { label: 'Elegí tu plan', path: planPath(p) }),
+    };
+  },
+  // Cortesía (la da el equipo de GymBrOS desde la Admin). Sin montos: es "sin cargo", no un precio.
+  'courtesy_granted.v1': (p) => {
+    const lines = [
+      `${p.gym_name} tiene el plan ${p.plan_name} sin cargo hasta el ${fmtDate(p.courtesy_until)}.`,
+      `Después sigue en su plan ${p.base_plan_name}. No tenés que hacer nada.`,
+    ];
+    return {
+      subject: 'Tenés una cortesía de GymBrOS',
+      text: lines.join('\n'),
+      html: layout('Tenés una cortesía de GymBrOS', lines, { label: 'Ver mi plan', path: planPath(p) }),
+    };
+  },
+  'courtesy_ending.v1': (p) => {
+    const lines = [
+      `La cortesía del plan ${p.plan_name} en ${p.gym_name} termina el ${fmtDate(p.courtesy_until)}. Después sigue en su plan ${p.base_plan_name}.`,
+      // La tarea diaria manda estos dos datos solo si hoy tiene más socios que su plan propio.
+      ...(p.active_members != null && p.max_active_members != null
+        ? [
+            `Hoy tiene ${p.active_members} socios activos y ese plan permite ${p.max_active_members}: elegí un plan más grande para no quedar en solo lectura.`,
+          ]
+        : []),
+    ];
+    return {
+      subject: 'Tu cortesía de GymBrOS termina en 3 días',
+      text: lines.join('\n'),
+      html: layout('Tu cortesía termina pronto', lines, { label: 'Elegí tu plan', path: planPath(p) }),
     };
   },
 };

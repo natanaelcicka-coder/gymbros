@@ -3,6 +3,7 @@ import type * as React from 'react';
 import localFont from 'next/font/local';
 import { connection } from 'next/server';
 import { themeColorFor } from '@gymbros/core';
+import { envLabel } from '@/lib/env-label';
 import { getTheme } from '@/server/theme';
 import '@gymbros/ui/styles.css';
 import './globals.css';
@@ -19,8 +20,12 @@ const novaform = localFont({
   display: 'swap',
 });
 
+// Fuera de producción la pestaña también avisa el ambiente: "[STAGING] Planes SaaS · GymBrOS Admin".
+const env = envLabel();
+const prefix = env ? `[${env}] ` : '';
+
 export const metadata: Metadata = {
-  title: { default: 'GymBrOS Admin', template: '%s · GymBrOS Admin' },
+  title: { default: `${prefix}GymBrOS Admin`, template: `${prefix}%s · GymBrOS Admin` },
   robots: { index: false, follow: false },
 };
 

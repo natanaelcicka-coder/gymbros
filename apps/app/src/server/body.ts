@@ -78,7 +78,7 @@ export const getMyBody = cache(async (): Promise<MyBody> => {
   const sex = bodySexSchema.safeParse(profile.data?.sex);
   return {
     sex: sex.success ? sex.data : null,
-    // Igualdad estricta: la base no sabe cuál es la versión vigente del texto (03 §5.12).
+    // Igualdad estricta: la base no sabe cuál es la versión vigente del texto (03 §5.14).
     consented: profile.data?.consent_version === BODY_CONSENT_VERSION,
     reminderMonths: profile.data?.reminder_months === 2 ? 2 : 1,
     entries,

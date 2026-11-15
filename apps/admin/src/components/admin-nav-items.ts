@@ -8,6 +8,7 @@ import {
   GlobeIcon,
   HomeIcon,
   LayersIcon,
+  NetworkIcon,
   ReceiptIcon,
   ShieldIcon,
   TagIcon,
@@ -46,6 +47,13 @@ export const GROUPS: { title: string; items: AdminNavItem[] }[] = [
     items: [
       { href: '/', label: 'Inicio', icon: HomeIcon, tab: ALL },
       { href: '/gimnasios', label: 'Gimnasios', icon: BuildingIcon, tab: ALL },
+      // Sin roles de contenido: admin_list_chains no los deja pasar.
+      {
+        href: '/cadenas',
+        label: 'Cadenas',
+        icon: NetworkIcon,
+        roles: ['superadmin', 'finance', 'support', 'readonly'],
+      },
       {
         href: '/facturacion',
         label: 'Facturación',

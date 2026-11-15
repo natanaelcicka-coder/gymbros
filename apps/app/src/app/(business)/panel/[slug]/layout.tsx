@@ -1,17 +1,31 @@
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
-import { AlertTriangle, Clock, Lock, Menu, XCircle } from 'lucide-react';
+import {
+  AlertTriangle,
+  ChevronDown,
+  Clock,
+  Eye,
+  Gift,
+  Lock,
+  LogOut,
+  Menu,
+  Plus,
+  Search,
+  UserRound,
+  XCircle,
+} from 'lucide-react';
 import { gymToday, mfaDaysLeft } from '@gymbros/core';
 import { NotificationBell } from '@/components/notification-bell';
 import { TabBar, type TabItem } from '@/components/tab-bar';
 import { canExport } from '@/lib/gym-plan';
 import { planBanner } from '@/lib/saas-plan';
 import { createClient } from '@/lib/supabase/server';
+import { signOut } from '@/server/actions/auth';
 import { getGymPlan } from '@/server/gym-plan';
 import { getGymAccess, getWorkspaces } from '@/server/workspaces';
 import { MfaBanner } from './mfa-banner';
-import { navFor, ROLE_LABEL, type Role } from './nav';
-import { PanelNav } from './panel-nav';
+import { navFor, ROLE_LABEL, SIDE_ITEM, type Role } from './nav';
+import { PanelNav, type PanelNavItem } from './panel-nav';
 
 // Nunca solo color: cada aviso lleva su ícono y el texto dice qué pasa.
 const BANNER = {
@@ -19,6 +33,7 @@ const BANNER = {
   read_only: { Icon: Lock, className: 'border-destructive/40 bg-destructive/10', iconClass: 'text-destructive' },
   over_limit: { Icon: AlertTriangle, className: 'border-warning/40 bg-warning/10', iconClass: 'text-warning' },
   trial: { Icon: Clock, className: 'border-border bg-secondary', iconClass: 'text-foreground' },
+  courtesy: { Icon: Gift, className: 'border-border bg-secondary', iconClass: 'text-foreground' },
 } as const;
 
 const DAY_MONTH = new Intl.DateTimeFormat('es-AR', {
@@ -54,8 +69,8 @@ export default async function GymLayout({
   const [access, plan, pending] = await Promise.all([
     getGymAccess(current.gym_id),
     getGymPlan(current.gym_id),
-    // Badge de Solicitudes en la barra de recepción (el dueño lo ve en "Más"). Con RLS; si falla, sin badge.
-    current.role === 'reception'
+    // Badge de Solicitudes: barra de recepción en el celular y barra lateral del escritorio. Con RLS; si falla, sin badge.
+    current.role === 'reception' || current.role === 'owner'
       ? supabase
           .from('gym_join_requests')
           .select('id', { count: 'exact', head: true })
@@ -65,7 +80,23 @@ export default async function GymLayout({
       : 0,
   ]);
   const nav = navFor(current.role, plan);
-  const items = nav.map(({ href, label }) => ({ href, label }));
+  // Íconos ya armados en el servidor: un componente no se puede pasar como prop a un Client Component.
+  const items: PanelNavItem[] = nav.map((item) => ({
+    href: item.href,
+    label: item.label,
+    group: item.group,
+    icon: <item.icon aria-hidden className="size-[18px]" />,
+    count: item.href === '/solicitudes' ? pending : undefined,
+  }));
+  const canCharge = current.role === 'owner' || current.role === 'reception';
+  const roleLabel = ROLE_LABEL[current.role] ?? current.role;
+  // Iniciales para el cuadrito lima del gimnasio; Array.from para no partir un emoji en dos.
+  const initials = current.gym_name
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((word) => Array.from(word)[0] ?? '')
+    .join('')
+    .toUpperCase();
   const banner = planBanner(access, gymToday(), current.role === 'owner', canExport(plan, access?.write_block));
   const bannerStyle = banner ? BANNER[banner.kind] : null;
 
@@ -106,62 +137,116 @@ export default async function GymLayout({
         Saltar al contenido
       </a>
 
-      {/* Barra negra con la marca, como los bloques oscuros de la landing. En el celular la reemplazan el header y la barra de abajo. */}
+      {/* Barra lateral del escritorio, en los colores del tema. En el celular la reemplazan el header y la barra de abajo. */}
       {/* print:hidden en el menú y la barra: al imprimir (el cartel del QR) sale solo el contenido. */}
-      <aside className="hidden bg-[#0b0b0b] text-white print:hidden md:sticky md:top-0 md:flex md:h-dvh md:w-64 md:shrink-0 md:flex-col">
-        <div className="grid gap-4 px-6 pb-6 pt-7">
+      <aside className="hidden border-r bg-card text-foreground print:hidden md:sticky md:top-0 md:flex md:h-dvh md:w-64 md:shrink-0 md:flex-col">
+        <div className="grid gap-4 px-3 pt-5">
           <Link
             href={base}
             aria-label={`${current.gym_name}, inicio del panel`}
-            className="w-fit rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+            className="ml-2.5 w-fit rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
+            {/* Logo negro y lima en claro, blanco y lima en oscuro. */}
             {/* eslint-disable-next-line @next/next/no-img-element -- SVG de marca, sin optimizar */}
-            <img src="/brand/asset-2.svg" alt="GymBrOS" width={130} height={25} className="h-6 w-auto" />
+            <img src="/brand/asset-1.svg" alt="GymBrOS" width={130} height={25} className="h-6 w-auto dark:hidden" />
+            {/* eslint-disable-next-line @next/next/no-img-element -- SVG de marca, sin optimizar */}
+            <img
+              src="/brand/asset-2.svg"
+              alt="GymBrOS"
+              width={130}
+              height={25}
+              className="hidden h-6 w-auto dark:block"
+            />
           </Link>
-          <div className="flex min-w-0 flex-col items-start gap-2 rounded-2xl bg-white/5 px-3.5 py-3 ring-1 ring-white/10">
-            {/* En la barra angosta, el nombre va arriba del rol para no cortarse. */}
-            <span className="line-clamp-2 min-w-0 flex-1 break-words text-sm font-bold">{current.gym_name}</span>
-            <span className="shrink-0 rounded-full bg-brand px-2.5 py-0.5 text-xs font-bold text-brand-foreground">
-              {ROLE_LABEL[current.role] ?? current.role}
-            </span>
-          </div>
+          {/* Con más de un gimnasio, la tarjeta se abre y cambia de gimnasio; <details> no necesita JS. */}
+          {gyms.length > 1 ? (
+            <details className="group rounded-2xl border bg-card">
+              <summary className="flex cursor-pointer list-none items-center gap-2.5 rounded-2xl p-2.5 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+                <GymCard initials={initials} name={current.gym_name} role={roleLabel} />
+                <span className="sr-only">Cambiar de gimnasio</span>
+                <ChevronDown
+                  aria-hidden
+                  className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180"
+                />
+              </summary>
+              <nav aria-label="Cambiar de gimnasio" className="border-t p-1.5">
+                <ul className="grid gap-0.5">
+                  {gyms.map((gym) => (
+                    <li key={gym.gym_id}>
+                      <Link
+                        href={`/panel/${gym.slug}`}
+                        aria-current={gym.slug === slug ? 'true' : undefined}
+                        className={`${SIDE_ITEM} ${gym.slug === slug ? 'bg-accent font-bold text-accent-foreground hover:bg-accent' : ''}`}
+                      >
+                        <span className="min-w-0 flex-1 break-words">{gym.gym_name}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </nav>
+            </details>
+          ) : (
+            <div className="flex items-center gap-2.5 rounded-2xl border p-2.5">
+              <GymCard initials={initials} name={current.gym_name} role={roleLabel} />
+            </div>
+          )}
         </div>
         <PanelNav slug={slug} items={items} />
+        <div className="grid gap-0.5 border-t px-3 py-3">
+          <Link href="/perfil" className={SIDE_ITEM}>
+            <UserRound aria-hidden className="size-[18px] text-muted-foreground" />
+            Mi perfil
+          </Link>
+          {(workspace?.memberships.length ?? 0) > 0 && (
+            <Link href="/inicio" className={SIDE_ITEM}>
+              <Eye aria-hidden className="size-[18px] text-muted-foreground" />
+              Ver como socio
+            </Link>
+          )}
+          {/* El mismo cierre de sesión que "Más" en el celular. */}
+          <form action={signOut}>
+            <button type="submit" className={`${SIDE_ITEM} w-full text-left text-destructive`}>
+              <LogOut aria-hidden className="size-[18px]" />
+              Cerrar sesión
+            </button>
+          </form>
+        </div>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
         {/* En el celular es la app bar: queda pegada arriba con el gimnasio, el rol y la campanita. */}
-        <header className="sticky top-0 z-30 flex flex-wrap items-center gap-3 border-b bg-card px-4 pb-3 pt-[calc(0.75rem+env(safe-area-inset-top))] print:hidden md:static md:bg-background md:px-8 md:pt-3">
-          <div className="flex min-w-0 flex-1 items-center gap-2 md:hidden">
-            <p className="line-clamp-1 min-w-0 font-bold">{current.gym_name}</p>
-            <span className="shrink-0 rounded-full bg-brand px-2.5 py-0.5 text-xs font-bold text-brand-foreground">
-              {ROLE_LABEL[current.role] ?? current.role}
-            </span>
+        <header className="sticky top-0 z-30 flex flex-wrap items-center gap-3 border-b bg-card px-4 pb-3 pt-[calc(0.75rem+env(safe-area-inset-top))] print:hidden md:static md:px-8 md:pt-3">
+          <div className="flex min-w-0 flex-1 items-center gap-2.5 md:hidden">
+            <GymCard initials={initials} name={current.gym_name} role={roleLabel} />
           </div>
-          {/* En el celular, cambiar de gimnasio y "Mi perfil" viven en "Más". */}
-          {gyms.length > 1 && (
-            <nav aria-label="Cambiar de gimnasio" className="hidden flex-wrap gap-1.5 text-sm md:flex">
-              {gyms.map((gym) => (
-                <Link
-                  key={gym.gym_id}
-                  href={`/panel/${gym.slug}`}
-                  aria-current={gym.slug === slug ? 'page' : undefined}
-                  className={`rounded-full px-3 py-1 ${
-                    gym.slug === slug ? 'bg-primary text-primary-foreground' : 'bg-secondary hover:bg-accent'
-                  }`}
-                >
-                  {gym.gym_name}
-                </Link>
-              ))}
-            </nav>
-          )}
+          {/* Lupa del celular: el mismo destino que el buscador del escritorio. */}
           <Link
-            className="ml-auto hidden text-sm font-medium underline-offset-4 hover:underline md:inline"
-            href="/perfil"
+            href={`${base}/socios`}
+            aria-label="Buscar socio"
+            className="inline-flex size-11 shrink-0 items-center justify-center rounded-full border bg-background hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:hidden"
           >
-            Mi perfil
+            <Search aria-hidden className="size-4" />
           </Link>
+          {/* Desde md: lleva a Socios, que abre con el buscador enfocado. Link y no input: lo buscado nunca va en la URL. */}
+          <Link
+            href={`${base}/socios`}
+            className="hidden h-10 items-center gap-2 rounded-xl border bg-muted px-3 text-sm text-muted-foreground hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:flex md:min-w-0 md:max-w-md md:flex-[1_1_16rem]"
+          >
+            <Search aria-hidden className="size-[18px] shrink-0" />
+            <span className="truncate">Buscá un socio</span>
+          </Link>
+          {/* En el celular, cambiar de gimnasio y "Mi perfil" viven en "Más"; en el escritorio, en la barra lateral. */}
+          <div aria-hidden className="hidden md:block md:flex-1" />
           <NotificationBell />
+          {canCharge && (
+            <Link
+              href={`${base}/cobros/registrar`}
+              className="hidden h-10 items-center gap-2 whitespace-nowrap rounded-full bg-brand px-4 text-sm font-bold text-brand-foreground hover:bg-brand/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background md:inline-flex"
+            >
+              <Plus aria-hidden className="size-[18px]" />
+              Cobrar
+            </Link>
+          )}
         </header>
 
         {banner && bannerStyle && (
@@ -194,5 +279,23 @@ export default async function GymLayout({
         <TabBar items={tabItems} hideOn={[`${base}/checkin`]} />
       </div>
     </div>
+  );
+}
+
+/** Cuadrito lima con las iniciales, nombre y rol del gimnasio actual (arriba de la barra lateral). */
+function GymCard({ initials, name, role }: { initials: string; name: string; role: string }) {
+  return (
+    <>
+      <span
+        aria-hidden
+        className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-brand text-sm font-black text-brand-foreground"
+      >
+        {initials}
+      </span>
+      <span className="grid min-w-0 flex-1">
+        <span className="line-clamp-2 break-words text-sm font-bold">{name}</span>
+        <span className="text-xs text-muted-foreground">{role}</span>
+      </span>
+    </>
   );
 }

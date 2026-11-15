@@ -49,7 +49,7 @@
 
 **Privacidad (no negociable)**
 - En el navegador: recorte cuadrado y re-codificado con `<canvas>` a JPEG de 512×512 como máximo. Eso borra los metadatos (las fotos del celular pueden traer la ubicación GPS).
-- En el servidor (la validación del navegador se puede saltear): **magic bytes** de JPEG, tamaño ≤ 300 KB, dimensiones ≤ 1024 px leídas del marcador SOF, y **rechazo si trae segmento APP1 `Exif` o XMP**. Sin dependencias nuevas: es leer marcadores JPEG, como el chequeo del apto físico. Con tests.
+- En el servidor (la validación del navegador se puede saltear): **magic bytes** de JPEG, tamaño ≤ 300 KB, dimensiones ≤ 1024 px leídas del marcador SOF, y **se le sacan los metadatos** con `stripJpegMetadata` (lista blanca: queda solo lo necesario para decodificar, JFIF sin miniatura, Adobe e ICC; se descartan Exif, XMP, IPTC, COM y lo pegado después del EOI) antes de validar con `inspectJpeg`, que rechaza si igual quedara Exif o XMP. Hace falta porque el canvas de Safari agrega un EXIF propio. La limpieza cubre el camino de la app (`uploadAvatarAction`, `uploadLogoAction`): la política de Storage todavía deja que el propio usuario suba directo a su carpeta. Sin dependencias nuevas: es leer marcadores JPEG, como el chequeo del apto físico. Con tests.
 - La foto **no** va al kiosco público del check-in: va en la lista de "últimos ingresos" que ve la recepción y en la ficha del socio.
 - Agregar en `/legal/privacidad` (provisorio) y en `docs/SEGURIDAD_Y_DATOS.md`: qué se guarda, quién la ve, que es opcional y cómo se borra.
 
@@ -57,7 +57,7 @@
 
 **Terminado cuando**
 - Un usuario no puede subir en la carpeta de otro ni leer la foto de alguien que no es socio de su gimnasio (escenarios).
-- Un JPEG con EXIF, un PNG renombrado y un archivo de 2 MB se rechazan (tests unitarios).
+- Un JPEG con EXIF se guarda sin el EXIF; un PNG renombrado y un archivo de 2 MB se rechazan (tests unitarios).
 - La URL de la foto vence a los 10 minutos.
 
 ## T62 · @usuario del gimnasio, logo y buscador

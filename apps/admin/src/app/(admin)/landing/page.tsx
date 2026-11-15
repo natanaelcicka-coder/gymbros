@@ -23,7 +23,7 @@ export default async function LandingPage() {
         title="Landing"
         description={
           <>
-            Textos y fotos de la página pública. Al publicar, se ve en menos de un minuto. Los precios salen de{' '}
+            Textos y fotos de la página pública. Al publicar, se ve en hasta un minuto. Los precios salen de{' '}
             <Link
               className="font-semibold text-foreground underline underline-offset-2 hover:text-highlight"
               href="/planes"
@@ -69,6 +69,7 @@ export default async function LandingPage() {
         <LandingEditor
           initial={content ?? LANDING_DEFAULT}
           imageBase={`${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/landing/`}
+          publicUrl={publicUrl}
         />
       ) : (
         <EmptyState icon={<ShieldIcon />} title="Solo un superadmin puede editar la landing.">

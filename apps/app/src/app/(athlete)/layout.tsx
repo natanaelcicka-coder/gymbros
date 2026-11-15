@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation';
 import { Bell, CircleUser, House, IdCard, LayoutDashboard, Receipt } from 'lucide-react';
-import { NotificationBell, unreadCount } from '@/components/notification-bell';
-import { TabBar, type TabItem } from '@/components/tab-bar';
+import { unreadCount } from '@/components/notification-bell';
+import { TabBar, TopNav, type TabItem } from '@/components/tab-bar';
 import { getWorkspaces } from '@/server/workspaces';
 
 const ICON = 'size-5';
@@ -33,10 +33,8 @@ export default async function AthleteLayout({ children }: { children: React.Reac
 
   return (
     <>
-      {/* Solo en escritorio: en el celular la reemplaza la pestaña Avisos. Flota para no romper las pantallas a pantalla completa. */}
-      <div className="fixed right-3 top-3 z-50 hidden md:block">
-        <NotificationBell />
-      </div>
+      {/* Escritorio: menú de arriba con las mismas pestañas (Avisos lleva su contador). Celular: barra de abajo. */}
+      <TopNav items={tabs} home={tabs[0]!.href} hideOn={['/c/']} />
       {children}
       <TabBar items={tabs} hideOn={['/c/']} />
     </>

@@ -75,3 +75,84 @@ describe('gymAction: grupo beta', () => {
     expect(client.rpc).toHaveBeenLastCalledWith('admin_set_early_access', expect.objectContaining({ p_enabled: false }));
   });
 });
+
+describe('gymAction: cortesía', () => {
+  const gymId = '11111111-1111-4111-8111-111111111111';
+  // Sin motivo: es la única acción que no lo pide.
+  const courtesyForm = (fecha: string) => {
+    const data = form();
+    data.set('tipo', 'cortesia');
+    data.delete('estado');
+    data.delete('motivo');
+    data.set('fecha', fecha);
+    return data;
+  };
+
+  beforeEach(() => {
+    client.auth.mfa.challengeAndVerify.mockResolvedValue({ error: null });
+  });
+
+  it('sin motivo, guarda la fecha y dice hasta cuándo', async () => {
+    client.rpc.mockResolvedValue({
+      data: { courtesy_until: '2026-12-31', plan_name: 'Max', open_invoices: 0 },
+      error: null,
+    });
+    const state = await gymAction({}, courtesyForm('2026-12-31'));
+    expect(client.rpc).toHaveBeenCalledWith('admin_set_gym_courtesy', { p_gym_id: gymId, p_until: '2026-12-31' });
+    expect(state.ok).toBe('Cortesía guardada: tiene el plan Max hasta el 31/12/2026. No se le cobra mientras dure.');
+  });
+
+  it('avisa si ya hay facturas emitidas que tocan esas fechas', async () => {
+    client.rpc.mockResolvedValue({
+      data: { courtesy_until: '2026-12-31', plan_name: 'Max', open_invoices: 2 },
+      error: null,
+    });
+    expect((await gymAction({}, courtesyForm('2026-12-31'))).ok).toBe(
+      'Cortesía guardada: tiene el plan Max hasta el 31/12/2026. No se le cobra mientras dure. Ojo: ya tiene 2 factura(s) emitida(s) que tocan esas fechas; no se anulan solas.',
+    );
+  });
+
+  it('la fecha vacía la quita', async () => {
+    client.rpc.mockResolvedValue({ data: { courtesy_until: null }, error: null });
+    const state = await gymAction({}, courtesyForm(''));
+    expect(client.rpc).toHaveBeenCalledWith('admin_set_gym_courtesy', { p_gym_id: gymId, p_until: null });
+    expect(state.ok).toBe('Se quitó la cortesía. Ya está de nuevo en su plan.');
+  });
+
+  it('una fecha mal escrita no gasta el código ni llega a la RPC', async () => {
+    expect((await gymAction({}, courtesyForm('31/12/2026'))).error).toBe('Revisá la fecha.');
+    expect(client.auth.mfa.challengeAndVerify).not.toHaveBeenCalled();
+    expect(client.rpc).not.toHaveBeenCalled();
+  });
+
+  it('si el código no verifica, no llama a la RPC', async () => {
+    client.auth.mfa.challengeAndVerify.mockResolvedValue({ error: { message: 'invalid' } });
+    expect((await gymAction({}, courtesyForm('2026-12-31'))).error).toMatch(/código no es válido/);
+    expect(client.rpc).not.toHaveBeenCalled();
+  });
+
+  it('los errores de la base salen con el texto de la cortesía', async () => {
+    const fail = async (code: string) => {
+      client.rpc.mockResolvedValue({ data: null, error: { code: 'P0001', message: code } });
+      return (await gymAction({}, courtesyForm('2026-12-31'))).error;
+    };
+    expect(await fail('INVALID_INPUT')).toBe('Elegí una fecha entre hoy y dentro de un año.');
+    expect(await fail('GYM_NOT_WRITABLE')).toBe('Ese gimnasio está suspendido o cerrado.');
+    expect(await fail('GYM_IN_TRIAL')).toBe(
+      'Ese gimnasio está en prueba. La cortesía es para cuando ya eligió su plan.',
+    );
+    // Esos textos son solo de la cortesía: las otras acciones siguen con el genérico.
+    client.rpc.mockResolvedValue({ data: null, error: { code: 'P0001', message: 'INVALID_INPUT' } });
+    expect((await gymAction({}, form())).error).toBe('Revisá los datos.');
+  });
+
+  it('los otros tipos siguen exigiendo motivo y no gastan el código sin él', async () => {
+    const data = form();
+    data.delete('motivo');
+    expect((await gymAction({}, data)).error).toBe('El motivo necesita al menos 5 caracteres.');
+    data.set('motivo', '  no ');
+    expect((await gymAction({}, data)).error).toBe('El motivo necesita al menos 5 caracteres.');
+    expect(client.auth.mfa.challengeAndVerify).not.toHaveBeenCalled();
+    expect(client.rpc).not.toHaveBeenCalled();
+  });
+});

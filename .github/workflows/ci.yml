@@ -82,7 +82,7 @@ jobs:
           FIELD_ENC_ACTIVE_KEY=kci
           BLIND_INDEX_KEY=$IDX"
           printf '%s\nNEXT_PUBLIC_APP_URL=http://localhost:3000\nTERMS_VERSION=1\nPRIVACY_VERSION=1\n' "$common" | sed 's/^ *//' > apps/app/.env.local
-          printf '%s\nCF_ACCESS_TEAM_DOMAIN=http://127.0.0.1:3999\nCF_ACCESS_AUD=e2e\n' "$common" | sed 's/^ *//' > apps/admin/.env.local
+          printf '%s\nNEXT_PUBLIC_APP_URL=http://localhost:3000\nCF_ACCESS_TEAM_DOMAIN=http://127.0.0.1:3999\nCF_ACCESS_AUD=e2e\n' "$common" | sed 's/^ *//' > apps/admin/.env.local
       - run: pnpm build
       - run: pnpm e2e
       - uses: actions/upload-artifact@v4

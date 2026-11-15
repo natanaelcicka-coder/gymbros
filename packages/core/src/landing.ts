@@ -89,7 +89,8 @@ export const landingSchema = z.object({
             .regex(/^[a-z_]*$/)
             .max(40)
             .default(''),
-          includes: z.array(text(80)).max(14).default([]),
+          // 30: un plan que pierde algo del anterior lista todo lo suyo (hoy son 18 como mucho; queda margen para las funciones que salgan de "Próximamente").
+          includes: z.array(text(80)).max(30).default([]),
           comingSoon: z.array(text(80)).max(8).default([]),
         }),
       )
@@ -334,6 +335,7 @@ const shown = (f: LandingPlanFeature) => f.enabled && !f.beta;
 /**
  * Un plan SaaS como se muestra en la landing: precio, socios y lo incluido, armado desde los límites y las
  * funciones del plan. previous = el plan anterior (null en el primero). comingSoon lo pone publishLanding.
+ * Dice "Todo lo de <anterior>" + lo que suma; si perdió algo del anterior, lista todo lo que tiene.
  */
 export function landingPlan(plan: LandingPlanInput, previous: LandingPlanInput | null) {
   const price = new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 }).format(
@@ -344,9 +346,13 @@ export function landingPlan(plan: LandingPlanInput, previous: LandingPlanInput |
       ? 'Socios sin límite'
       : `Hasta ${plan.max_active_members.toLocaleString('es-AR')} socios activos`;
   const csv = plan.features.find((f) => f.code === 'csv_export');
-  const before = new Set(previous?.features.filter(shown).map((f) => f.code));
+  const mine = new Set(plan.features.filter(shown).map((f) => f.code));
+  const inherited = previous?.features.filter(shown).map((f) => f.code) ?? [];
+  // Si le falta algo del anterior, "Todo lo de X" sería mentira: se lista todo lo que sí tiene, y así se ve lo que se quitó.
+  const keepsAll = previous !== null && inherited.every((code) => mine.has(code));
+  const before = new Set(keepsAll ? inherited : []);
   const includes = [
-    ...(previous ? [`Todo lo de ${previous.name}`] : BASE_INCLUDES),
+    ...(keepsAll ? [`Todo lo de ${previous.name}`] : BASE_INCLUDES),
     plan.max_staff === null ? 'Usuarios del equipo sin tope' : `Hasta ${plan.max_staff} usuarios del equipo`,
     ...(csv && shown(csv)
       ? [

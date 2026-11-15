@@ -64,7 +64,17 @@ export const ERROR_MESSAGES: Record<string, string> = {
   VOTES_EXHAUSTED: 'Ya usaste tus 3 votos de este trimestre. ¡Gracias!',
   PLAN_TOO_SMALL:
     'Ese plan no te alcanza: tenés más socios activos, sedes o equipo de los que permite. Elegí uno más grande.',
-  CONSENT_REQUIRED: 'Antes de guardar tus medidas tenés que aceptar cómo se usan.',
+  // Mi progreso: guardar medidas exige el consentimiento vigente (distinto del CONSENT_REQUIRED de las cadenas).
+  BODY_CONSENT_REQUIRED: 'Antes de guardar tus medidas tenés que aceptar cómo se usan.',
+  // Cadenas y franquicias.
+  GYM_IN_OTHER_CHAIN: 'Ese gimnasio ya está en una cadena. Tiene que salir de esa antes de sumarse a otra.',
+  CHAIN_PLAN_FREE: 'Un gimnasio en el plan Gratis no puede estar en una cadena. Tiene que elegir un plan pago.',
+  CHAIN_NOT_IN_PLAN:
+    'La cadena está en solo lectura: el gimnasio del titular no tiene el plan Max. Podés ver los números, pero no hacer cambios.',
+  CHAIN_HOME_GYM:
+    'El gimnasio del titular no puede salir solo: hay que cerrar la cadena (en Cadena, en el panel de ese gimnasio).',
+  NOT_SAME_CHAIN: 'Los dos gimnasios tienen que estar en la misma cadena.',
+  CONSENT_REQUIRED: 'El socio no tiene la App: confirmá que él pidió el pase.',
 };
 
 const FALLBACK = 'Algo salió mal. Probá de nuevo en un momento.';

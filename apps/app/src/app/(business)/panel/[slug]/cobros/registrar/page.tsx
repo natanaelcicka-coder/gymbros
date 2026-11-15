@@ -32,7 +32,7 @@ export default async function RegisterPaymentPage({
         <Link className="text-sm underline" href={`/panel/${slug}`}>
           ← Panel
         </Link>
-        <h1 className="text-2xl font-semibold">Registrar cobro</h1>
+        <h1 className="text-2xl font-semibold max-md:font-black max-md:tracking-tight">Registrar cobro</h1>
         <p className="text-sm text-muted-foreground">
           {access.write_block === 'over_limit'
             ? 'El panel está en solo lectura porque el gimnasio tiene más socios activos de los que permite su plan: no se pueden registrar cobros hasta que se resuelva.'
@@ -45,8 +45,8 @@ export default async function RegisterPaymentPage({
   // Sin socio, Cobrar es un buscador: el texto viaja por Server Action y la URL solo lleva el UUID elegido.
   if (!socio) {
     return (
-      <div className="grid max-w-md gap-3">
-        <h1 className="text-2xl font-semibold">¿A quién le cobrás?</h1>
+      <div className="grid max-w-md gap-3 max-md:gap-4">
+        <h1 className="text-2xl font-semibold max-md:font-black max-md:tracking-tight">¿A quién le cobrás?</h1>
         <MemberSearch slug={slug} pick="cobrar" autoFocus>
           <p className="text-sm text-muted-foreground">Escribí el nombre, el número de socio o el teléfono.</p>
         </MemberSearch>
@@ -67,7 +67,7 @@ export default async function RegisterPaymentPage({
       >
         ← Ficha
       </Link>
-      <h1 className="text-2xl font-semibold">Registrar cobro</h1>
+      <h1 className="text-2xl font-semibold max-md:font-black max-md:tracking-tight">Registrar cobro</h1>
       <PaymentForm
         gymId={gym.gym_id}
         slug={slug}

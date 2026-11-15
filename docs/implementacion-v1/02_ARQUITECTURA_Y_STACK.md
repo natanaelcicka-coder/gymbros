@@ -293,9 +293,10 @@ Las reglas viven en `packages/core/src/sentry.ts` y las usan las dos apps (`inst
 | Entorno    | Supabase                                | Vercel                 | Datos                        |
 | ---------- | --------------------------------------- | ---------------------- | ---------------------------- |
 | Local      | `supabase start` (Docker)               | `pnpm dev`             | `seed.sql` + datos de prueba |
-| Staging    | Proyecto `gymbros-staging` en São Paulo | Preview (rama `main`)  | Ficticios                    |
+| Staging    | Proyecto `gymbros-staging` en São Paulo | Preview (rama `staging`) | Ficticios                    |
 | Producción | Proyecto `gymbros-prod` en São Paulo    | Production (tags `v*`) | Reales                       |
 
 - Las migraciones llegan a staging/producción con `supabase db push` desde CI, **nunca a mano**.
 - Vercel: proyectos separados `gymbros-app` y `gymbros-admin`, región de funciones `gru1`, Root Directory `apps/app` y `apps/admin`.
 - La Admin en Vercel tiene **Deployment Protection** activada para las URLs `*.vercel.app` y solo se accede por `admin.<dominio>`, que pasa por Cloudflare Access.
+- La Admin muestra el cartel "STAGING · entorno de prueba" (y "[STAGING] " en el título de la pestaña) cuando `NEXT_PUBLIC_VERCEL_ENV` es `preview`. Esa variable la define Vercel sola (`production` / `preview`): no se carga a mano ni va en `.env.example`. En local no existe: con `pnpm dev` el cartel dice "LOCAL · entorno de prueba". En producción nunca hay cartel.

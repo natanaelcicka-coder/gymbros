@@ -63,7 +63,10 @@ test('dueño de punta a punta y socio con check-in por QR', async ({ browser }: 
   await tablet.getByLabel('Primera sucursal').fill('Central');
   await tablet.getByRole('button', { name: /crear/i }).click();
   await tablet.waitForURL(`${APP}/panel/${slug}`);
-  await expect(tablet.getByText('Pendiente')).toHaveCount(5);
+  // La tarjeta lista solo los pasos pendientes; getByRole ignora la copia oculta del otro tamaño de pantalla.
+  const steps = tablet.getByRole('region', { name: 'Primeros pasos' });
+  await expect(steps.getByText('0 de 5 listos')).toBeVisible();
+  await expect(steps.getByRole('listitem')).toHaveCount(5);
   await expectAccessible(tablet, 'primeros pasos');
 
   // El aviso recomienda activarlo y dice desde cuándo es obligatorio; el link vuelve a esta página.
@@ -102,7 +105,7 @@ test('dueño de punta a punta y socio con check-in por QR', async ({ browser }: 
   // Membresía (emite la cuota) y cobro con el monto sugerido.
   await tablet.getByRole('button', { name: 'Asignar plan' }).click();
   await expect(tablet.getByText(/activo · desde/i)).toBeVisible();
-  await expect(tablet.getByRole('cell', { name: 'abierta' })).toBeVisible();
+  await expect(tablet.getByRole('list', { name: 'Cuotas' }).getByText('abierta', { exact: true })).toBeVisible();
   await tablet.goto(`${APP}/panel/${slug}/cobros/registrar?socio=${memberId}`);
   await expect(tablet.getByText(/Deuda total: \$\s?30\.000/)).toBeVisible();
   await expectAccessible(tablet, 'registrar cobro');
@@ -124,7 +127,8 @@ test('dueño de punta a punta y socio con check-in por QR', async ({ browser }: 
 
   // Primeros pasos: plan y socio ya tildados.
   await tablet.goto(`${APP}/panel/${slug}`);
-  await expect(tablet.getByText('Listo')).toHaveCount(2);
+  await expect(steps.getByText('2 de 5 listos')).toBeVisible();
+  await expect(steps.getByRole('listitem')).toHaveCount(3);
 
   // Invitación personal.
   await tablet.goto(memberUrl);
@@ -144,7 +148,7 @@ test('dueño de punta a punta y socio con check-in por QR', async ({ browser }: 
 
   // Ve su cuota, pagada.
   await phone.goto(`${APP}/cuotas`);
-  await expect(phone.getByRole('region', { name: 'Gimnasio E2E' }).getByRole('listitem')).toContainText('(pagada)');
+  await expect(phone.getByRole('region', { name: 'Gimnasio E2E' }).getByRole('listitem')).toContainText('Pagada');
   await expectAccessible(phone, 'cuotas del socio');
   // Portal: el gimnasio activo siempre a la vista y las tres acciones.
   await phone.goto(`${APP}/inicio`);
@@ -203,7 +207,7 @@ test('el dueño pausa y reanuda el plan y anula un pago desde la ficha', async (
   await page.getByRole('button', { name: 'Confirmar cobro' }).click();
   await expect(page.getByText(/Comprobante interno de Lucas Pereyra/)).toBeVisible();
   await page.goto(memberUrl);
-  await expect(page.getByRole('cell', { name: 'pagada' })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Cuotas' }).getByText('pagada', { exact: true })).toBeVisible();
 
   // Con la cuota del período ya paga, pausar desde hoy se frena: el socio pagaría un mes que no usa.
   // Las acciones del plan están plegadas: se abre la fila y se completa dentro de ella.
@@ -227,7 +231,7 @@ test('el dueño pausa y reanuda el plan y anula un pago desde la ficha', async (
   await page.getByText('Anular', { exact: true }).click();
   await page.getByLabel('Motivo para anular el pago').fill('Cobro cargado por error (E2E)');
   await page.getByRole('button', { name: 'Anular pago' }).click();
-  await expect(page.getByText('anulado', { exact: true })).toBeVisible();
-  await expect(page.getByRole('cell', { name: 'abierta' })).toBeVisible();
-  await expect(page.getByRole('cell', { name: 'pagada' })).toHaveCount(0);
+  await expect(page.getByText('Anulado', { exact: true })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Cuotas' }).getByText('abierta', { exact: true })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Cuotas' }).getByText('pagada', { exact: true })).toHaveCount(0);
 });

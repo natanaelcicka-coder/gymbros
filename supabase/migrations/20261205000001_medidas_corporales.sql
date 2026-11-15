@@ -120,7 +120,7 @@ begin
 
   -- for update: serializa con withdraw_my_body_consent, para que no quede una medición sin consentimiento.
   select consent_version into v_consent from public.body_profiles where user_id = v_uid for update;
-  if v_consent is null then perform private.fail('CONSENT_REQUIRED'); end if;
+  if v_consent is null then perform private.fail('BODY_CONSENT_REQUIRED'); end if;
 
   -- atajo: los rangos de cada medida solo se validan en el servidor, porque la base ve el cifrado.
   if p_payload_encrypted is null or char_length(p_payload_encrypted) > 2000

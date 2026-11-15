@@ -52,7 +52,7 @@ select is(
   (select count(*)::int from pg_proc p
    join pg_namespace n on n.oid = p.pronamespace
    where n.nspname = 'public' and p.proname like 'admin\_%'
-     and p.prosrc ~* '(public\.(payments|payment_voids|payment_allocations|invoices|invoice_adjustments|invoice_balances|member_credits|gym_plan_prices|owner_report_runs|cash_alerts|report_summary|revenue_projection)|private\.(gym_report|revenue_projection_core))\M'),
+     and p.prosrc ~* '(public\.(payments|payment_voids|payment_allocations|invoices|invoice_adjustments|invoice_balances|member_credits|gym_plan_prices|owner_report_runs|cash_alerts|report_summary|revenue_projection|chain_report)|private\.(gym_report|revenue_projection_core))\M'),
   0, 'admin_* no lee el dinero de los socios');
 
 -- 8. El payload de los avisos puede llevar montos (informe al dueño): ninguna admin_* lo menciona.

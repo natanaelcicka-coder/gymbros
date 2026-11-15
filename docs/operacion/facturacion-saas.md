@@ -18,6 +18,14 @@ En `/facturacion`, formulario "Emitir factura":
 - vencimiento (por convención, el día 10 del mes siguiente);
 - monto: **vacío** = se toma el precio vigente (precio especial o precio del plan).
 
+**Si el gimnasio tuvo o tiene una cortesía.** Durante la cortesía no se le cobra. Si el período que elegís toca aunque sea un día de la cortesía (la vigente o la última que tuvo), con el monto vacío la factura **no se emite** y la pantalla avisa: "Ese período toca una cortesía y no se cobra. Si igual querés emitir la factura, escribí el monto a mano (puede ser 0)."
+
+- Mes entero de cortesía: no se emite nada, o se emite con monto 0 si querés que quede el comprobante.
+- Mes partido (parte con cortesía, parte sin): calculá vos lo que corresponde cobrar y escribí ese monto. No hay prorrateo automático.
+- Las fechas de la cortesía están en `/gimnasios/[id]`, fila "Cortesía" de la tarjeta "Suscripción a GymBrOS".
+- Una factura emitida **antes** de dar la cortesía no se anula sola: al guardar la cortesía la Admin avisa cuántas hay. Si no corresponde cobrarla, anulala con motivo (punto 5).
+- El MRR del dashboard no suma a los gimnasios en cortesía (el chip "en cortesía" dice cuántos son) y vuelve a sumarlos solo el día siguiente al fin.
+
 Se puede hacer de a una. No hay emisión masiva todavía: si son muchos gimnasios, repetir el formulario (el período no se puede duplicar: la RPC devuelve `ALREADY_EXISTS`).
 
 ## 3. Registrar los pagos
