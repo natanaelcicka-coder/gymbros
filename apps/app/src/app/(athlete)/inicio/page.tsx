@@ -14,12 +14,13 @@ import {
   Wallet,
 } from 'lucide-react';
 import { formatDate, formatDateTime, formatMoney, gymToday, memberTenure } from '@gymbros/core';
-import { AccessBadge } from '@/components/access-badge';
 import { Avatar } from '@/components/avatar';
 import { GymBar } from '@/components/gym-bar';
+import { STATUS_STYLE } from '@/components/member-card';
 import { RenewInfo } from '@/components/renew-info';
 import { WeekBars } from '@/components/week-bars';
 import { activitySince, weekStreak, weeklyCounts } from '@/lib/activity';
+import { memberStatus } from '@/lib/member-status';
 import { createClient } from '@/lib/supabase/server';
 import { ROLE_LABEL } from '@/app/(business)/panel/[slug]/nav';
 import { getActiveGym } from '@/server/active-gym';
@@ -98,6 +99,8 @@ export default async function InicioPage() {
   const firstName = card?.display_name.trim().split(/\s+/)[0];
   const panelGym = staff.length === 1 ? staff[0] : undefined;
   const freePass = card?.free_pass ?? null;
+  const status = card ? memberStatus(card) : null;
+  const StatusIcon = status ? STATUS_STYLE[status.tone].Icon : null;
 
   const staffLink =
     staff.length > 0 || chains.length > 0 ? (
@@ -153,10 +156,13 @@ export default async function InicioPage() {
               <h2 id="cuota-titulo" className="text-sm font-semibold uppercase tracking-wider">
                 Tu cuota
               </h2>
-              {/* Pastilla de fondo: el verde/amarillo/rojo del semáforo no se lee directo sobre lima. */}
-              {card && (
-                <span className="rounded-full bg-background px-3 py-1">
-                  <AccessBadge status={card.access_status} />
+              {/* La misma frase que el carnet ("Pago atrasado", "Vence pronto"…), en una pastilla llena. */}
+              {status && StatusIcon && (
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-semibold ${STATUS_STYLE[status.tone].pill}`}
+                >
+                  <StatusIcon aria-hidden className="size-4" />
+                  {status.title}
                 </span>
               )}
             </div>
