@@ -33,8 +33,8 @@ describe('crear un plan', () => {
   });
   afterEach(() => vi.useRealTimers());
 
-  it('el primer precio rige desde 31 días atrás, en la fecha del gimnasio', async () => {
-    // 14/11 01:00 UTC todavía es 13/11 en Buenos Aires: 31 días antes es el 13/10.
+  it('el primer precio rige desde 3 meses atrás, en la fecha del gimnasio', async () => {
+    // 14/11 01:00 UTC todavía es 13/11 en Buenos Aires: 3 meses antes es el 13/08.
     vi.useFakeTimers({ now: new Date('2026-11-14T01:00:00Z'), toFake: ['Date'] });
     const data = form({
       name: 'Mensual',
@@ -45,7 +45,7 @@ describe('crear un plan', () => {
     });
 
     expect(await createPlanAction({}, data)).toEqual({ ok: true });
-    expect(rpc).toHaveBeenLastCalledWith('create_gym_plan', expect.objectContaining({ p_valid_from: '2026-10-13' }));
+    expect(rpc).toHaveBeenLastCalledWith('create_gym_plan', expect.objectContaining({ p_valid_from: '2026-08-13' }));
   });
 });
 

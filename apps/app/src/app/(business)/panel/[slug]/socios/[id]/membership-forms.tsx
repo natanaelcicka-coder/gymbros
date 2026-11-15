@@ -2,6 +2,7 @@
 
 import { useActionState, type ComponentType, type ReactNode } from 'react';
 import { ChevronDown, CirclePause, CirclePlay, Gift, UserX } from 'lucide-react';
+import { monthsBefore } from '@gymbros/core';
 import { Button, Input, Label } from '@gymbros/ui';
 import {
   adjustInvoiceAction,
@@ -156,9 +157,21 @@ export function AssignPlanForm({
         </div>
         <div className="grid gap-1.5">
           <Label htmlFor="assign-start">Desde</Label>
-          <Input id="assign-start" type="date" name="startDate" defaultValue={today} required />
+          <Input
+            id="assign-start"
+            type="date"
+            name="startDate"
+            defaultValue={today}
+            min={monthsBefore(today, 3)}
+            aria-describedby="assign-start-hint"
+            required
+          />
         </div>
       </div>
+      <p id="assign-start-hint" className="text-xs text-muted-foreground">
+        Puede ser de hasta 3 meses atrás, por ejemplo si pagó el día 2 y lo cargás hoy. Las cuotas arrancan desde esa
+        fecha.
+      </p>
       <Button type="submit" variant="brand" className={SUBMIT} disabled={pending || plans.length === 0}>
         {pending ? 'Asignando…' : 'Asignar plan'}
       </Button>

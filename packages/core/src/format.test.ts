@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatDate, formatDateTime, formatMemberNumber, formatMoney, gymToday, memberTenure, toAmountString, toPositiveInteger } from './format';
+import { formatDate, formatDateTime, formatMemberNumber, formatMoney, gymToday, memberTenure, monthsBefore, toAmountString, toPositiveInteger } from './format';
 
 describe('formatMemberNumber', () => {
   it.each([
@@ -97,5 +97,15 @@ describe('gymToday', () => {
   it('a las 22 de Buenos Aires sigue siendo hoy (en UTC ya es mañana)', () => {
     expect(gymToday(new Date('2026-11-12T01:00:00Z'))).toBe('2026-11-11');
     expect(gymToday(new Date('2026-11-11T03:00:00Z'))).toBe('2026-11-11');
+  });
+});
+
+describe('monthsBefore', () => {
+  it('resta meses como Postgres: recorta al fin de mes y cruza el año', () => {
+    expect(monthsBefore('2026-11-15', 3)).toBe('2026-08-15');
+    expect(monthsBefore('2026-05-31', 3)).toBe('2026-02-28');
+    expect(monthsBefore('2028-05-31', 3)).toBe('2028-02-29');
+    expect(monthsBefore('2027-02-10', 3)).toBe('2026-11-10');
+    expect(monthsBefore('2026-12-31', 1)).toBe('2026-11-30');
   });
 });
