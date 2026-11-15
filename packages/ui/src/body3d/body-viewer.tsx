@@ -1,7 +1,15 @@
 'use client';
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
-import { BODY_SHAPE_NEUTRAL, type BodyMeasures, type BodySex, type BodyShape, type BodyZone } from '@gymbros/core';
+import {
+  BODY_SHAPE_NEUTRAL,
+  type BodyExtra,
+  type BodyMeasures,
+  type BodySex,
+  type BodyShape,
+  type BodyZone,
+} from '@gymbros/core';
+import { Button } from '../components/button';
 import { cn } from '../lib/utils';
 import { createBodyScene, type BodyScene, type BodySceneProps, type BodyView } from './body-scene';
 
@@ -20,15 +28,16 @@ export type BodyViewerProps = {
   compare?: { measures: BodyMeasures; mode: 'ghost' | 'side'; shape?: BodyShape } | null;
   /** Vista fija; al cambiar, la cámara se acomoda. El usuario igual puede girar y hacer zoom. */
   view?: BodyView;
-  /** Zona que se resalta en el modelo: la de una medida (leyenda de zonas) o la de un ajuste de forma. */
-  highlight?: keyof BodyMeasures | BodyZone | null;
+  /** Zona que se resalta en el modelo: la de una medida (leyenda de zonas), la de un ajuste de forma o una parte. */
+  highlight?: keyof BodyMeasures | BodyZone | BodyExtra | null;
   /** Texto para lectores de pantalla: el lienzo es una imagen, los números van aparte en la página. */
   label: string;
   className?: string;
 };
 
-// loading: todavía no hay figura · paused: el navegador se llevó el contexto WebGL · failed: no hay WebGL o falló.
-type Status = 'loading' | 'ready' | 'paused' | 'failed';
+// loading: todavía no hay figura · paused: el navegador se llevó el contexto WebGL · offline: no se pudo bajar el
+// modelo (se puede reintentar) · failed: no hay WebGL o falló.
+type Status = 'loading' | 'ready' | 'paused' | 'offline' | 'failed';
 
 const TURN = Math.PI / 12; // 15° por flecha
 const TILT = Math.PI / 18;
@@ -64,6 +73,11 @@ export default function BodyViewer({
   const sceneRef = useRef<BodyScene | null>(null);
   const propsRef = useRef<BodySceneProps>({ sex, measures, shape, compare, view, highlight });
   const [status, setStatus] = useState<Status>('loading');
+  // Fracción del modelo bajada mientras carga (null: ya bajó, se está armando). Con la red lenta del gimnasio la
+  // descarga tarda varios segundos y un cartel fijo parecía colgado.
+  const [progress, setProgress] = useState<number | null>(null);
+  // Cada reintento vuelve a montar la escena desde cero.
+  const [attempt, setAttempt] = useState(0);
   const hintId = useId();
 
   // Las props viajan por una ref: escribir en un campo no vuelve a montar nada, la escena compara y deforma lo justo.
@@ -91,11 +105,20 @@ export default function BodyViewer({
             tags: { initial, current },
             props: propsRef.current,
             onReady: () => setStatus('ready'),
+            onLoading: (fraction) => {
+              setProgress(fraction);
+              setStatus('loading');
+            },
             onFail: (error) => {
-              // Queda en la consola (y de ahí en Sentry) para poder diagnosticar por qué falló en ese equipo.
-              console.error(error);
               sceneRef.current?.dispose();
               sceneRef.current = null;
+              // Una descarga que falló (corte de red, sesión vencida) no es culpa del navegador: se puede reintentar.
+              if (error instanceof Error && error.name === 'MannequinLoadError') {
+                setStatus('offline');
+                return;
+              }
+              // Queda en la consola (y de ahí en Sentry) para poder diagnosticar por qué falló en ese equipo.
+              console.error(error);
               setStatus('failed');
             },
             onContextLost: (lost) => setStatus(lost ? 'paused' : 'ready'),
@@ -114,7 +137,7 @@ export default function BodyViewer({
       scene?.dispose();
       sceneRef.current = null;
     };
-  }, []);
+  }, [attempt]);
 
   // Sin WebGL (o si falló): un cartel de texto en el mismo lugar. No es una imagen: así lo leen los lectores de pantalla.
   if (status === 'failed') {
@@ -123,6 +146,27 @@ export default function BodyViewer({
         <p className={cn(NOTICE, 'text-foreground')}>
           Este navegador no puede mostrar la figura 3D. Tus números están abajo.
         </p>
+      </div>
+    );
+  }
+  if (status === 'offline') {
+    return (
+      <div className={cn('relative overflow-hidden', STUDIO, className)}>
+        <div role="alert" className={cn(NOTICE, 'content-center gap-3 text-foreground')}>
+          <p>No pudimos cargar la figura. Revisá tu conexión y probá de nuevo.</p>
+          <Button
+            type="button"
+            variant="outline"
+            className="justify-self-center"
+            onClick={() => {
+              setProgress(null);
+              setStatus('loading');
+              setAttempt((n) => n + 1);
+            }}
+          >
+            Reintentar
+          </Button>
+        </div>
       </div>
     );
   }
@@ -190,7 +234,7 @@ export default function BodyViewer({
       ) : null}
       {status === 'loading' ? (
         <p className={cn(NOTICE, 'pointer-events-none text-foreground/70 motion-safe:animate-pulse')}>
-          Armando la figura…
+          {progress === null ? 'Armando la figura…' : `Cargando la figura… ${Math.round(progress * 100)} %`}
         </p>
       ) : null}
       {status === 'paused' ? (

@@ -1,12 +1,16 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import {
   BODY_DEFAULTS,
+  BODY_EXTRAS,
   BODY_LIMITS,
   BODY_SHAPE_NEUTRAL,
   BODY_ZONES,
+  type BodyExtra,
   type BodyMeasures,
   type BodySex,
   type BodyShape,
+  type BodyShapeZones,
   type BodyZone,
 } from '../schemas/body';
 import {
@@ -15,12 +19,14 @@ import {
   getMannequinTemplate,
   hasMannequinTemplate,
   loadMannequinTemplate,
+  mannequinAsset,
   mannequinZone,
+  setMannequinModel,
   type Mannequin,
 } from './mannequin';
-import { loopLength, meshHead, pickLoop, refineMesh, signedVolume, sliceLoops, splineWeights } from './mannequin-mesh';
-import { faceFy, lidLineY, lidU, lut, makeSdf, makeSpec, mouthT, upperLipH } from './mannequin-sdf';
-import { shapePatterns } from './mannequin-shape';
+import { loopLength, pickLoop, signedVolume, sliceLoops, splineWeights } from './mannequin-mesh';
+import { parseBodyModel } from './mannequin-model';
+import { extraPatterns, shapePatterns } from './mannequin-shape';
 
 // Los 7 cuerpos del banco de pruebas del prototipo (cm y kg).
 const PRESETS = {
@@ -41,25 +47,49 @@ const allFinite = (values: Float32Array) => values.every(Number.isFinite);
 // Tope de una tanda del armado (ms, en Node): ver el test de las tandas. Se puede pisar con MANIQUI_TANDA_MS para medir.
 const MAX_SLICE_MS = Number(process.env.MANIQUI_TANDA_MS ?? 30);
 
-// Presupuesto del armado (pendiente de aprobar por el dueño): menos de 105k triángulos y la plantilla en unos 750 ms
-// en una PC (hombre; la mujer, unos 600; la vuelta 2, con la cara borrosa, 620 y 520), de 3 a 5 veces más en un celular
-// de gama media. El tiempo no se testea (en CI varía demasiado): lo cuidan los triángulos y las evaluaciones del campo
-// al mallar la cabeza (ver 'cara').
+// En el navegador el modelo se baja con fetch; acá se lee del disco, de la misma dirección.
+const modelBytes = (sex: BodySex) => {
+  const b = readFileSync(mannequinAsset(sex, 'model'));
+  return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
+};
+for (const sex of SEXES) setMannequinModel(sex, modelBytes(sex));
+
+// El tiempo no se testea (en CI varía demasiado): en una PC la plantilla se arma en ~200 ms y deformar lleva 4 a 10 ms.
 describe('plantilla del maniquí', () => {
-  it.each(SEXES)('%s: sale bien armada, con menos de 105k triángulos, y queda en caché', (sex) => {
+  it.each(SEXES)('%s: sale bien armada desde el modelo exportado y queda en caché', (sex) => {
     const T = getMannequinTemplate(sex);
     expect(T.checks).toEqual([]);
     expect(T.triangleCount).toBeLessThan(105_000);
     expect(T.index.length).toBe(T.triangleCount * 3);
-    expect(T.index.reduce((max, v) => Math.max(max, v), 0)).toBe(T.vertexCount - 1);
+    let max = 0;
+    for (const v of T.index) max = Math.max(max, v);
+    expect(max).toBe(T.vertexCount - 1);
     expect(T.occlusion.length).toBe(T.vertexCount * 3);
+    expect(T.uv.length).toBe(T.vertexCount * 2);
     expect(T.volumeL).toBeGreaterThan(40); // caras hacia afuera y un cuerpo de volumen creíble
     expect(getMannequinTemplate(sex)).toBe(T);
+  });
+
+  // Las alturas de referencia salen de la malla: si un modelo nuevo las corre de lugar, las medidas mienten.
+  it.each(SEXES)('%s: las alturas de referencia caen donde van', (sex) => {
+    const { levels: L, H } = getMannequinTemplate(sex);
+    const f = (y: number) => y / H;
+    expect(f(L.knee)).toBeGreaterThan(0.25);
+    expect(f(L.knee)).toBeLessThan(0.3);
+    expect(f(L.crotch)).toBeGreaterThan(0.43);
+    expect(f(L.crotch)).toBeLessThan(0.49);
+    expect(f(L.waist)).toBeGreaterThan(0.58); // el ombligo
+    expect(f(L.waist)).toBeLessThan(0.64);
+    expect(f(L.chest)).toBeGreaterThan(0.69); // las tetillas, o justo debajo de la axila
+    expect(f(L.chest)).toBeLessThan(0.74);
+    expect(f(L.neck)).toBeGreaterThan(0.83);
+    expect(f(L.neck)).toBeLessThan(0.87);
   });
 
   it('armada en tandas da la misma plantilla, y un sexo fuera de la lista cuenta como masculino', async () => {
     expect(await loadMannequinTemplate('female')).toBe(getMannequinTemplate('female'));
     // Un valor viejo o nulo en tiempo de ejecución: las tres entradas tienen que coincidir (si no, el visor se queda esperando).
+    getMannequinTemplate('male'); // sin depender de que otro test ya la haya armado
     const junk = null as unknown as BodySex;
     expect(hasMannequinTemplate(junk)).toBe(true);
     expect(await loadMannequinTemplate(junk)).toBe(getMannequinTemplate('male'));
@@ -70,17 +100,19 @@ describe('plantilla del maniquí', () => {
   // pantalla un cuarto de segundo mientras se arma la figura.
   it('armada en tandas, ningún tramo retiene el hilo más de unos milisegundos', async () => {
     vi.resetModules();
-    const { loadMannequinTemplate: load } = await import('./mannequin');
+    const fresh = await import('./mannequin');
+    fresh.setMannequinModel('male', modelBytes('male'));
     const slices: number[] = [];
+    const cpu = () => performance.now();
     let resumed = 0;
     // Espía de la pausa: cada mensaje es una devolución del hilo; entre una y otra corre una tanda.
     class SpyChannel {
       port1 = { onmessage: null as (() => void) | null, close: () => {} };
       port2 = {
         postMessage: () => {
-          slices.push(performance.now() - resumed);
+          slices.push(cpu() - resumed);
           setImmediate(() => {
-            resumed = performance.now();
+            resumed = cpu();
             this.port1.onmessage?.();
           });
         },
@@ -89,38 +121,107 @@ describe('plantilla del maniquí', () => {
     }
     vi.stubGlobal('MessageChannel', SpyChannel);
     try {
-      resumed = performance.now();
-      const T = await load('male');
+      resumed = cpu();
+      const T = await fresh.loadMannequinTemplate('male');
       expect(T.checks).toEqual([]);
     } finally {
       vi.unstubAllGlobals();
     }
-    expect(slices.length).toBeGreaterThan(20);
+    expect(slices.length).toBeGreaterThan(8);
     // Las tandas apuntan a 8 ms; el tope deja margen para una máquina de CI cargada.
-    expect(Math.max(...slices)).toBeLessThan(MAX_SLICE_MS);
+    // El percentil 90 y no el máximo: con turbo corriendo los paquetes en paralelo, alguna tanda suelta tardaba lo que
+    // tardaban los otros procesos (39 ms con tope de 30) y el test fallaba de a ratos. El tiempo de CPU tampoco sirve:
+    // suma los hilos del compilador y de la basura. Una tanda larga de verdad (un bucle sin pausas) igual pasa el tope
+    // en casi todas.
+    const sorted = [...slices].sort((a, b) => a - b);
+    expect(sorted[Math.floor(0.9 * (sorted.length - 1))]).toBeLessThan(MAX_SLICE_MS);
   });
 
-  // Regresión del prototipo: entre los muslos quedaba una V hundida de más de 2 cm con un bultito en el fondo.
-  it.each(SEXES)('%s: la entrepierna es lisa, sin relieve, y las piernas siguen separadas', (sex) => {
-    const { X, Y, Z, H, vertexCount } = getMannequinTemplate(sex);
-    let zMin = Infinity;
-    let zMax = -Infinity;
-    let gap = Infinity;
-    for (let v = 0; v < vertexCount; v++) {
-      const x = X[v]!;
-      const f = Y[v]! / H;
-      const z = Z[v]!;
-      // Frente del pubis, entre los muslos.
-      if (z > 0.03 && x < 0.04 && f > 0.455 && f < 0.48) {
-        zMin = Math.min(zMin, z);
-        zMax = Math.max(zMax, z);
-      }
-      // Cara interna de los muslos, debajo de la entrepierna.
-      if (f > 0.33 && f < 0.43) gap = Math.min(gap, x);
-    }
-    expect(zMax - zMin).toBeLessThan(0.02); // el prototipo daba más de 2,6 cm
-    expect(gap).toBeGreaterThan(0.008); // al menos 1,6 cm de luz entre los muslos
+  it('sin el modelo cargado, pedir la plantilla de un tirón avisa en vez de colgarse', async () => {
+    vi.resetModules();
+    const fresh = await import('./mannequin');
+    expect(() => fresh.getMannequinTemplate('female')).toThrow(/falta el modelo/);
   });
+});
+
+// El archivo del modelo viene de la propia app, pero igual se valida: un índice fuera de rango leería basura.
+describe('lector del modelo', () => {
+  it('rechaza un archivo corto, de otra versión, trunco o con índices fuera de rango', () => {
+    const good = modelBytes('female');
+    expect(parseBodyModel(good).nu).toBeGreaterThan(20_000);
+    expect(() => parseBodyModel(new ArrayBuffer(10))).toThrow(/inválido/);
+    const otherVersion = good.slice(0);
+    new DataView(otherVersion).setUint16(4, 1, true); // la versión 1 no traía tangentes
+    expect(() => parseBodyModel(otherVersion)).toThrow(/versión/);
+    expect(() => parseBodyModel(good.slice(0, good.byteLength - 100))).toThrow(/inválido/);
+    // El primer triángulo apunta a un vértice que no existe.
+    const bad = good.slice(0);
+    const dv = new DataView(bad);
+    const nv = dv.getUint32(8, true);
+    const nu = dv.getUint32(12, true);
+    const align = (n: number) => n + (-n & 3);
+    const triOffset = 64 + align(nu * 6) + align(nv * 4) + align(nv * 4) + align((nv - nu) * 2);
+    dv.setUint16(triOffset, 65535, true);
+    expect(() => parseBodyModel(bad)).toThrow(/triángulo/);
+  });
+
+  // Un número finito pero absurdo (un archivo dañado) dejaba al armado recorriendo kilómetros a pasos de 4 mm: 4 s
+  // colgado y "Invalid array length". Ahora no pasa del lector.
+  it('rechaza huesos y cajas fuera de un cuerpo humano', () => {
+    const good = modelBytes('female');
+    const dv0 = new DataView(good);
+    const nv = dv0.getUint32(8, true);
+    const nu = dv0.getUint32(12, true);
+    const nt = dv0.getUint32(16, true);
+    const nb = dv0.getUint16(22, true);
+    const idx = (dv0.getUint16(6, true) & 1) === 1 ? 4 : 2;
+    const align = (n: number) => n + (-n & 3);
+    const boneOffset =
+      64 + align(nu * 6) + align(nv * 4) + align(nv * 4) + align((nv - nu) * idx) + align(nt * 3 * idx) + 3 * align(nu);
+    const farBone = good.slice(0);
+    new DataView(farBone).setFloat32(boneOffset + 4 * (6 * (nb - 1) + 4), -1e7, true);
+    expect(() => parseBodyModel(farBone)).toThrow(/huesos/);
+    const nanBone = good.slice(0);
+    new DataView(nanBone).setFloat32(boneOffset, Number.NaN, true);
+    expect(() => parseBodyModel(nanBone)).toThrow(/huesos/);
+    const badBox = good.slice(0);
+    new DataView(badBox).setFloat32(48, 2.5, true); // alto de la caja distinto de la altura
+    expect(() => parseBodyModel(badBox)).toThrow(/caja/);
+    const zeroBox = good.slice(0);
+    new DataView(zeroBox).setFloat32(44, 0, true);
+    expect(() => parseBodyModel(zeroBox)).toThrow(/caja/);
+  });
+
+  // La figura ahora depende de una descarga: un corte pasajero se reintenta una vez, y si igual falla, el error dice
+  // que es la red (el visor ofrece reintentar) y el próximo pedido vuelve a intentar.
+  it('baja el modelo con un reintento y, si falla, avisa con MannequinLoadError sin quedar en caché', async () => {
+    vi.resetModules();
+    const model = await import('./mannequin-model');
+    const good = modelBytes('male');
+    let calls = 0;
+    vi.stubGlobal('fetch', async () => {
+      calls++;
+      if (calls === 1) throw new TypeError('Failed to fetch');
+      if (calls <= 3) return new Response('<html>Access</html>', { status: 200 });
+      return new Response(good, { status: 200, headers: { 'content-length': String(good.byteLength) } });
+    });
+    try {
+      // 1: corte; 2: llega HTML (sesión vencida): el reintento tampoco sirve.
+      await expect(model.fetchMannequinModel('male')).rejects.toBeInstanceOf(model.MannequinLoadError);
+      expect(calls).toBe(2);
+      // No quedó en caché: el próximo pedido baja de nuevo (3: HTML otra vez, 4: el modelo).
+      const seen: number[] = [];
+      const parsed = await model.fetchMannequinModel('male', (f) => seen.push(f));
+      expect(calls).toBe(4);
+      expect(parsed.nu).toBeGreaterThan(20_000);
+      expect(seen.at(-1)).toBe(1);
+      // Ya bajado: la misma promesa, sin otra descarga.
+      expect(await model.fetchMannequinModel('male')).toBe(parsed);
+      expect(calls).toBe(4);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  }, 10_000);
 });
 
 describe('medidas pedidas contra medidas reales', () => {
@@ -200,8 +301,13 @@ describe('deformación', () => {
     const heavy = PRESETS.m_heavy[1];
     const slim = PRESETS.m_slim[1];
     const body = createMannequin(sex, heavy);
-    const { positions, normals } = body;
-    const first = { positions: positions.slice(), normals: normals.slice(), bounds: { ...body.bounds } };
+    const { positions, normals, detail } = body;
+    const first = {
+      positions: positions.slice(),
+      normals: normals.slice(),
+      detail: detail.slice(),
+      bounds: { ...body.bounds },
+    };
 
     body.deform(heavy);
     expect(positions).toEqual(first.positions);
@@ -214,6 +320,7 @@ describe('deformación', () => {
     expect(body.positions).toBe(positions);
     expect(positions).toEqual(first.positions);
     expect(normals).toEqual(first.normals);
+    expect(detail).toEqual(first.detail);
 
     // Otra instancia del mismo sexo da lo mismo.
     expect(createMannequin(sex, heavy).positions).toEqual(first.positions);
@@ -233,6 +340,7 @@ describe('deformación', () => {
         const ok =
           allFinite(body.positions) &&
           allFinite(body.normals) &&
+          allFinite(body.detail) &&
           Object.values(bounds).every(Number.isFinite) &&
           Object.values(body.measure()).every(Number.isFinite) &&
           Math.abs(height - measures.height) / measures.height < 0.005;
@@ -243,67 +351,41 @@ describe('deformación', () => {
     30_000,
   ); // ~2 s solo; en CI corre en paralelo con todo el monorepo y el tope de 5 s no alcanza
 
-  // m_heavy y f_heavy tienen panza: ahí el fondo de adelante y el de atrás son muy distintos y se mezclan en el costado.
+  // Las normales salen de la malla deformada: unitarias, hacia afuera, iguales en los dos lados de cada costura de UV
+  // (si no, cada costura se vería como una raya) y la del mapa de normales sigue a la malla.
   it.each(['m_athletic', 'm_heavy', 'f_heavy'] as const)(
-    '%s: las normales quedan unitarias y apuntan hacia afuera',
+    '%s: las normales quedan unitarias, hacia afuera y sin costuras',
     (name) => {
       const [sex, measures] = PRESETS[name];
       const body = createMannequin(sex, measures);
       const { positions: P, normals: N } = body;
-      const idx = body.template.index;
-      // Normal geométrica acumulada por vértice, contra la normal analítica.
-      const M = new Float64Array(P.length);
-      for (let i = 0; i < idx.length; i += 3) {
-        const a = 3 * idx[i]!;
-        const b = 3 * idx[i + 1]!;
-        const c = 3 * idx[i + 2]!;
-        const ux = P[b]! - P[a]!;
-        const uy = P[b + 1]! - P[a + 1]!;
-        const uz = P[b + 2]! - P[a + 2]!;
-        const vx = P[c]! - P[a]!;
-        const vy = P[c + 1]! - P[a + 1]!;
-        const vz = P[c + 2]! - P[a + 2]!;
-        for (const o of [a, b, c]) {
-          M[o] = M[o]! + uy * vz - uz * vy;
-          M[o + 1] = M[o + 1]! + uz * vx - ux * vz;
-          M[o + 2] = M[o + 2]! + ux * vy - uy * vx;
-        }
-      }
-      // Cabeza y pies se mallan aparte y se solapan con el cuerpo: las tapas de cada pieza quedan escondidas dentro de
-      // la otra y llevan a propósito la normal de la superficie de afuera (así la franja donde se cruzan se sombrea
-      // igual). Solo esas no se ven: se saltean los vértices que quedan dentro de la otra pieza. La piel visible de la
-      // franja del solape se mide aparte, con un tope más laxo (ahí las dos mallas se cruzan), para que no empeore sin
-      // que nadie se entere.
-      const { X, Y, Z, sp } = body.template;
-      const { headLo, bodyHi, bodyLo, footHi } = sp.cuts;
-      const field = makeSdf(sp);
-      const other = (v: number) => {
-        const y = Y[v]!;
-        const neck = y > headLo - 0.008 && y < bodyHi + 0.008;
-        if (!neck && !(y > bodyLo - 0.008 && y < footHi + 0.008)) return null;
-        const own = field.sdf(X[v]!, y, Z[v]!, 1);
-        const piece = field.sdf(X[v]!, y, Z[v]!, neck ? 4 : 5);
-        // La pieza propia es aquella sobre cuya superficie está el vértice; adentro de la otra = escondido.
-        return Math.abs(own) < Math.abs(piece) ? piece : own;
-      };
-      // [suma de errores (rad), cantidad] de la piel común y de la franja del solape.
-      const err = { skin: { sum: 0, n: 0 }, band: { sum: 0, n: 0 } };
+      const T = body.template;
+      expect(signedVolume(P, T.tri)).toBeGreaterThan(0);
       let notUnit = 0;
-      for (let i = 0; i < P.length; i += 3) {
-        if (Math.abs(Math.hypot(N[i]!, N[i + 1]!, N[i + 2]!) - 1) > 1e-4) notUnit++;
-        const d = other(i / 3);
-        if (d !== null && d < -0.0005) continue;
-        const l = Math.hypot(M[i]!, M[i + 1]!, M[i + 2]!) || 1;
-        const cos = (M[i]! * N[i]! + M[i + 1]! * N[i + 1]! + M[i + 2]! * N[i + 2]!) / l;
-        const acc = d === null ? err.skin : err.band;
-        acc.sum += Math.acos(Math.min(1, Math.max(-1, cos)));
-        acc.n++;
-      }
-      const deg = ({ sum, n }: { sum: number; n: number }) => ((sum / n) * 180) / Math.PI;
+      for (let i = 0; i < N.length; i += 3) if (Math.abs(Math.hypot(N[i]!, N[i + 1]!, N[i + 2]!) - 1) > 1e-4) notUnit++;
       expect(notUnit).toBe(0);
-      expect(err.skin.n + err.band.n).toBeGreaterThan(0.95 * (P.length / 3));
-      expect(deg(err.skin)).toBeLessThan(3); // error medio, en grados
-      expect(deg(err.band)).toBeLessThan(10);
+      const nu = T.uniqueCount;
+      for (let k = 0; k < T.dup.length; k += 97) {
+        const a = 3 * (nu + k);
+        const b = 3 * T.dup[k]!;
+        expect([P[a], P[a + 1], P[a + 2], N[a], N[a + 1], N[a + 2]]).toEqual([
+          P[b],
+          P[b + 1],
+          P[b + 2],
+          N[b],
+          N[b + 1],
+          N[b + 2],
+        ]);
+      }
+      // Hacia afuera: en el tronco, la normal apunta lejos del eje del cuerpo.
+      let inward = 0;
+      let n = 0;
+      for (let v = 0; v < nu; v++) {
+        if (T.WA[v] !== 0 || T.Y[v]! < T.levels.crotch + 0.05 || T.Y[v]! > T.levels.chest) continue;
+        n++;
+        if (P[3 * v]! * N[3 * v]! + P[3 * v + 2]! * N[3 * v + 2]! < 0) inward++;
+      }
+      expect(inward / n).toBeLessThan(0.02);
     },
   );
 
@@ -311,20 +393,25 @@ describe('deformación', () => {
   // (se leía como un collarín ortopédico).
   it.each(SEXES)('%s: con cuello 55 y 70 el cuello no es más ancho que la mandíbula', (sex) => {
     const body = createMannequin(sex);
-    const { Y, H, WA, vertexCount } = body.template;
+    const T = body.template;
     const widest = (lo: number, hi: number) => {
       let w = 0;
-      for (let v = 0; v < vertexCount; v++) {
-        const f = Y[v]! / H;
-        if (WA[v] === 0 && f > lo && f < hi) w = Math.max(w, Math.abs(body.positions[3 * v]!));
+      for (let v = 0; v < T.uniqueCount; v++) {
+        const y = T.Y[v]!;
+        if (T.WA[v] === 0 && y > lo && y < hi) w = Math.max(w, Math.abs(body.positions[3 * v]!));
       }
       return w;
     };
-    for (const neck of [55, 70]) {
-      body.deform({ ...BODY_DEFAULTS[sex], neck });
-      // Cuello contra mandíbula (la franja queda por debajo de la oreja).
-      expect(widest(0.845, 0.86), `cuello ${neck}`).toBeLessThanOrEqual(widest(0.888, 0.906));
-      expect(Math.abs(body.measure().neck - neck) / neck).toBeLessThan(0.005);
+    const { headBottom, jaw } = T.levels;
+    // El cuello justo debajo del mentón contra la mandíbula (la franja queda por debajo de la oreja). En el cuerpo
+    // escaneado el cuello debajo del mentón ya es casi tan ancho como la mandíbula: lo que no puede es engordar más
+    // rápido que ella (ese era el escalón).
+    const ratio = () => widest(headBottom - 0.012, headBottom - 0.004) / widest(jaw - 0.005, jaw + 0.01);
+    const base = ratio();
+    for (const cm of [55, 70]) {
+      body.deform({ ...BODY_DEFAULTS[sex], neck: cm });
+      expect(ratio(), `cuello ${cm}`).toBeLessThan(Math.max(1, base) * 1.08);
+      expect(Math.abs(body.measure().neck - cm) / cm).toBeLessThan(0.005);
     }
   });
 
@@ -343,15 +430,70 @@ describe('deformación', () => {
     expect(allFinite(body.positions)).toBe(true);
     expect(allFinite(body.normals)).toBe(true);
   });
+
+  // La grasa suaviza el detalle fino (el mapa de normales) y el músculo lo marca; cabeza, manos y pies no cambian.
+  it('el detalle fino se suaviza con mucha panza y se marca en un cuerpo atlético', () => {
+    const mean = (b: Mannequin) => {
+      const T = b.template;
+      let s = 0;
+      let n = 0;
+      for (let v = 0; v < T.uniqueCount; v++) {
+        if (T.RW[v]! > 0.9) {
+          s += b.detail[v]!;
+          n++;
+        }
+      }
+      return s / n;
+    };
+    const heavy = createMannequin('male', PRESETS.m_heavy[1]);
+    const athletic = createMannequin('male', PRESETS.m_athletic[1]);
+    expect(mean(heavy)).toBeLessThan(0.6);
+    expect(mean(athletic)).toBeGreaterThan(1);
+    // Fuera del relieve (brazos, cabeza, manos): la grasa que dan las medidas también lo suaviza, salvo en la cara, las
+    // manos y los pies. Antes el hombre pesado conservaba las venas y las estrías del músculo en los brazos.
+    const T = heavy.template;
+    const arm = T.regionOf.forearm_l;
+    const head = T.regionOf.head;
+    for (let v = 0; v < T.uniqueCount; v += 7) {
+      if (T.region[v] === arm && T.DW[v]! > 0.95) {
+        expect(heavy.detail[v]).toBeLessThan(0.5);
+        expect(athletic.detail[v]).toBeGreaterThan(0.6);
+      }
+      if (T.region[v] === head && T.DW[v] === 0) expect(heavy.detail[v]).toBeCloseTo(athletic.detail[v]!, 1);
+    }
+  });
+
+  // Las tangentes van con el mapa de normales: unitarias, apoyadas sobre la normal de la malla deformada (también en el
+  // brazo, que gira) y con el signo del horneado. Sin ellas three armaba el marco con derivadas de pantalla y la línea
+  // media (islas de UV espejadas) quedaba con una raya de luz y sombra.
+  it.each(SEXES)('%s: las tangentes son unitarias, perpendiculares a la normal y conservan su signo', (sex) => {
+    const body = createMannequin(sex, sex === 'male' ? PRESETS.m_heavy[1] : PRESETS.f_heavy[1]);
+    const { tangents: TG, normals: N, template: T } = body;
+    expect(TG.length).toBe(T.vertexCount * 4);
+    let worst = 0;
+    for (let v = 0; v < T.vertexCount; v++) {
+      const [x, y, z, w] = [TG[4 * v]!, TG[4 * v + 1]!, TG[4 * v + 2]!, TG[4 * v + 3]!];
+      const dot = x * N[3 * v]! + y * N[3 * v + 1]! + z * N[3 * v + 2]!;
+      worst = Math.max(worst, Math.abs(Math.hypot(x, y, z) - 1), Math.abs(dot));
+      expect(w).toBe(T.tangent[4 * v + 3]);
+    }
+    expect(worst).toBeLessThan(1e-4);
+  });
 });
 
 describe('forma por zona (músculo y grasa)', () => {
   const shapeWith = (levels: Partial<Record<BodyZone, { muscle?: number; fat?: number }>>): BodyShape =>
     Object.fromEntries(
       BODY_ZONES.map((zone) => [zone, { muscle: levels[zone]?.muscle ?? 0, fat: levels[zone]?.fat ?? 0 }]),
-    ) as BodyShape;
+    ) as BodyShapeZones;
   const everywhere = (muscle: number, fat: number) =>
     shapeWith(Object.fromEntries(BODY_ZONES.map((zone) => [zone, { muscle, fat }])));
+  // Con las partes de "Más partes" (las que no se nombran, en 0).
+  const withExtras = (shape: BodyShape, levels: Partial<Record<BodyExtra, number>>): BodyShape => ({
+    ...shape,
+    extras: { glutes: 0, hips: 0, calves: 0, bust: 0, ...levels },
+  });
+  const allExtras = (level: number) => Object.fromEntries(BODY_EXTRAS.map((part) => [part, level]));
   const CORNERS = [
     [-2, -2],
     [-2, 2],
@@ -381,6 +523,12 @@ describe('forma por zona (músculo y grasa)', () => {
     body.deform(measures);
     expect(body.positions).toEqual(plain.positions);
     expect(body.normals).toEqual(plain.normals);
+    // "Más partes" en 0 (o el bloque que falta) es lo mismo que sin forma, también después de unas en ±2.
+    body.deform(measures, withExtras(everywhere(1, -1), allExtras(2)));
+    expect(body.positions).not.toEqual(plain.positions);
+    body.deform(measures, withExtras(shapeWith({}), {}));
+    expect(body.positions).toEqual(plain.positions);
+    expect(body.normals).toEqual(plain.normals);
   });
 
   // Pecho, panza y brazo se miden: la forma cambia la figura pero el calibrador deja los perímetros donde estaban.
@@ -395,6 +543,13 @@ describe('forma por zona (músculo y grasa)', () => {
     for (let i = 0; i < 12; i++) {
       shapes.push(shapeWith(Object.fromEntries(BODY_ZONES.map((z) => [z, { muscle: level(), fat: level() }]))));
     }
+    // "Más partes": cada una en sus dos puntas, todas juntas, y con zonas al azar.
+    for (const part of BODY_EXTRAS) for (const lv of [-2, 2]) shapes.push(withExtras(shapeWith({}), { [part]: lv }));
+    for (const lv of [-2, 2]) shapes.push(withExtras(everywhere(lv, lv), allExtras(lv)));
+    for (let i = 0; i < 6; i++) {
+      const zones = shapeWith(Object.fromEntries(BODY_ZONES.map((z) => [z, { muscle: level(), fat: level() }])));
+      shapes.push(withExtras(zones, Object.fromEntries(BODY_EXTRAS.map((part) => [part, level()]))));
+    }
     const body = createMannequin(sex);
     const failures: string[] = [];
     let moved = 0;
@@ -405,7 +560,11 @@ describe('forma por zona (músculo y grasa)', () => {
         body.deform(measures, shape);
         moved = Math.max(moved, maxShift(body.positions, neutral));
         const real = body.measure();
+        // El busto cambia a propósito el contorno de pecho de la figura (la mitad de su cambio; ver el test del busto
+        // en mannequin-shape.test.ts): con busto distinto de 0 el pecho no se compara.
+        const bust = sex === 'female' && (shape.extras?.bust ?? 0) !== 0;
         for (const key of Object.keys(TOLERANCE) as (keyof typeof TOLERANCE)[]) {
+          if (key === 'chest' && bust) continue;
           const error = (Math.abs(real[key] - measures[key]) / measures[key]) * 100;
           if (!(error < TOLERANCE[key])) failures.push(`${key} ${error.toFixed(2)} % con ${JSON.stringify(shape)}`);
         }
@@ -424,6 +583,7 @@ describe('forma por zona (músculo y grasa)', () => {
       arms: { muscle: -1, fat: 2 },
       legs: { fat: -2 },
     });
+    shape.extras = { glutes: 1, hips: -2, calves: 2, bust: -1 };
     const body = createMannequin(sex, heavy, shape);
     const first = { positions: body.positions.slice(), normals: body.normals.slice() };
     body.deform(slim, everywhere(-2, -2));
@@ -442,6 +602,7 @@ describe('forma por zona (músculo y grasa)', () => {
         const ok =
           allFinite(body.positions) &&
           allFinite(body.normals) &&
+          allFinite(body.detail) &&
           Object.values(body.bounds).every(Number.isFinite) &&
           Object.values(body.measure()).every(Number.isFinite);
         if (!ok) broken.push(label);
@@ -451,7 +612,7 @@ describe('forma por zona (músculo y grasa)', () => {
           KEYS.map((key, bit) => [key, (mask >> bit) & 1 ? BODY_LIMITS[key].max : BODY_LIMITS[key].min]),
         ) as BodyMeasures;
         for (const [muscle, fat] of CORNERS) {
-          body.deform(measures, everywhere(muscle, fat));
+          body.deform(measures, withExtras(everywhere(muscle, fat), allExtras(muscle)));
           check(`${JSON.stringify(measures)} ${muscle}/${fat}`);
         }
       }
@@ -459,54 +620,61 @@ describe('forma por zona (músculo y grasa)', () => {
       const junk = {
         chest: { muscle: NaN, fat: 99 },
         abdomen: { muscle: '2', fat: -Infinity },
+        extras: { glutes: Infinity, hips: '1', calves: -7, bust: null },
       } as unknown as BodyShape;
       body.deform(BODY_DEFAULTS[sex], junk);
       check('basura');
       const clamped = body.positions.slice();
-      body.deform(BODY_DEFAULTS[sex], shapeWith({ chest: { fat: 2 }, abdomen: { muscle: 2 } }));
+      body.deform(
+        BODY_DEFAULTS[sex],
+        withExtras(shapeWith({ chest: { fat: 2 }, abdomen: { muscle: 2 } }), { hips: 1, calves: -2 }),
+      );
       expect(body.positions).toEqual(clamped);
+      // Un bloque que no es un objeto cuenta como todo en 0.
+      body.deform(BODY_DEFAULTS[sex], { ...shapeWith({}), extras: 'mucho' } as unknown as BodyShape);
+      check('partes basura');
       expect(broken).toEqual([]);
     },
     30_000,
   ); // ~3 s solo: con la carga del CI se pasaba del tope de 5 s
 
-  // Regresión: un patrón cortado a una altura donde todavía no valía 0 dejaba una raya de normales rotas alrededor de
-  // la cadera (el gradiente se mide con muestras a 1 mm). Sobre líneas verticales que pasan por la piel, la pendiente
-  // de los patrones no puede saltar: sin cortes no pasa de 0,25; con aquel corte daba 2,4.
+  // Regresión: un patrón cortado a una altura donde todavía no valía 0 dejaba un escalón y una raya alrededor de la
+  // cadera. Sobre líneas verticales que pasan por la piel, la pendiente de los patrones no puede saltar: sin cortes no
+  // pasa de 0,35 (el deltoides, corto para no tocar la altura donde se mide la espalda); con aquel corte daba 2,4.
   it.each(SEXES)('%s: los patrones de forma no tienen saltos', (sex) => {
-    const { sp, X, Y, Z, WA, vertexCount } = getMannequinTemplate(sex);
-    const { trunk, arm } = shapePatterns({
-      sp,
-      torsoCz: (y) => lut(sp.torso.cz, sp.torso.s0, sp.torso.inv, y),
-      legCx: (y) => lut(sp.leg.cx, sp.leg.s0, sp.leg.inv, y),
-      legCz: (y) => lut(sp.leg.cz, sp.leg.s0, sp.leg.inv, y),
-      czAt: (t) => lut(sp.armCz.tab, sp.armCz.s0, sp.armCz.inv, t),
-    });
+    const T = getMannequinTemplate(sex);
+    const { trunk, arm } = shapePatterns(T.shapeGeo, T.shape.fix);
+    // "Más partes" en los primeros cuatro casilleros: son del tronco y las piernas.
+    const parts = extraPatterns(T.shapeGeo);
     const a = new Float64Array(8);
     const b = new Float64Array(8);
     const step = 2e-4;
     let worst = 0;
-    for (let v = 0; v < vertexCount; v += 37) {
-      const fn = WA[v]! > 0.5 ? arm : trunk;
-      let y = Y[v]! - 0.05;
-      fn(X[v]!, y, Z[v]!, a);
-      for (let k = 0; k < 500; k++) {
-        y += step;
-        fn(X[v]!, y, Z[v]!, b);
-        for (let i = 0; i < 8; i++) worst = Math.max(worst, Math.abs(b[i]! - a[i]!) / step);
-        a.set(b);
+    for (let v = 0; v < T.uniqueCount; v += 37) {
+      for (const fn of T.WA[v]! > 0.5 ? [arm] : [trunk, parts]) {
+        let y = T.Y[v]! - 0.05;
+        a.fill(0);
+        b.fill(0);
+        fn(T.X[v]!, y, T.Z[v]!, a);
+        for (let k = 0; k < 500; k++) {
+          y += step;
+          fn(T.X[v]!, y, T.Z[v]!, b);
+          for (let i = 0; i < 8; i++) worst = Math.max(worst, Math.abs(b[i]! - a[i]!) / step);
+          a.set(b);
+        }
       }
     }
-    expect(worst).toBeLessThan(0.25);
+    // 0,45 y no 0,35: el busto sigue la pendiente de la pared del pecho (es lo que sobresale de ella); un corte da 2,4.
+    expect(worst).toBeLessThan(0.45);
   });
 
-  // Las piernas no se miden: la forma cambia su volumen (hasta un 12 % del contorno en ±2).
+  // Las piernas no se miden: la forma cambia su volumen (hasta un 13 % del contorno en ±2).
   it.each(SEXES)('%s: piernas con más músculo o más grasa crecen, con menos se afinan', (sex) => {
     const measures = BODY_DEFAULTS[sex];
     const body = createMannequin(sex, measures);
     const legCm = (b: Mannequin, f: number) => {
       const y = f * (b.bounds.yMax - b.bounds.yMin);
-      const lp = pickLoop(b.positions, sliceLoops(b.positions, b.template.index, null, 0, y, 0, 0, 1, 0), 0.09, y, 0);
+      const lp = pickLoop(b.positions, sliceLoops(b.positions, b.template.tri, null, 0, y, 0, 0, 1, 0), 0.09, y, 0);
       return lp ? 100 * loopLength(b.positions, lp) : 0;
     };
     for (const kind of ['muscle', 'fat'] as const) {
@@ -530,245 +698,40 @@ describe('forma por zona (músculo y grasa)', () => {
 describe('zonas para resaltar', () => {
   it.each(SEXES)('%s: cada medida y cada ajuste de forma marcan una parte del cuerpo, entre 0 y 1', (sex) => {
     const T = getMannequinTemplate(sex);
-    for (const key of [...KEYS, ...BODY_ZONES]) {
+    for (const key of [...KEYS, ...BODY_ZONES, ...BODY_EXTRAS]) {
       const zone = mannequinZone(T, key);
       expect(zone.length).toBe(T.vertexCount);
       expect(zone.every((w) => w >= 0 && w <= 1)).toBe(true);
-      // Altura y peso son de todo el cuerpo: no pintan ninguna zona.
-      if (key === 'height' || key === 'weight') expect(zone.every((w) => w === 0)).toBe(true);
+      // Altura y peso son de todo el cuerpo: no pintan ninguna zona. La figura masculina no tiene busto.
+      if (key === 'height' || key === 'weight' || (key === 'bust' && sex === 'male'))
+        expect(zone.every((w) => w === 0)).toBe(true);
       else expect(zone.some((w) => w > 0.3)).toBe(true);
       expect(mannequinZone(T, key)).toBe(zone);
+      // Los duplicados de las costuras pintan igual que su vértice.
+      for (let k = 0; k < T.dup.length; k += 53) expect(zone[T.uniqueCount + k]).toBe(zone[T.dup[k]!]);
     }
+    const L = T.levels;
     // El cuello no pinta por debajo de los hombros ni la panza por fuera del abdomen.
     const neck = mannequinZone(T, 'neck');
     const waist = mannequinZone(T, 'waist');
-    let stray = 0;
-    for (let v = 0; v < T.vertexCount; v++) {
-      const f = T.Y[v]! / T.H;
-      if (f < 0.8 && neck[v] !== 0) stray++;
-      if ((f > 0.7 || f < 0.5) && waist[v] !== 0) stray++;
-    }
-    expect(stray).toBe(0);
-    // Las piernas no pintan el tronco ni los brazos el cuerpo.
     const legs = mannequinZone(T, 'legs');
     const arms = mannequinZone(T, 'arms');
-    for (let v = 0; v < T.vertexCount; v++) {
-      if (T.Y[v]! / T.H > 0.5 && legs[v] !== 0) stray++;
+    const [glutes, hips, calves, bust] = BODY_EXTRAS.map((part) => mannequinZone(T, part));
+    let stray = 0;
+    for (let v = 0; v < T.uniqueCount; v++) {
+      const y = T.Y[v]!;
+      if (y < L.shoulder && neck[v] !== 0) stray++;
+      if ((y > L.chest || y < L.crotch) && waist[v] !== 0) stray++;
+      // Las piernas (con los glúteos) no pintan el tronco de la panza para arriba, ni los brazos el cuerpo.
+      if (y > L.waist && legs[v] !== 0) stray++;
       if (T.WA[v] === 0 && arms[v] !== 0) stray++;
+      // Cada parte, en su lugar: glúteos y cadera entre la rodilla y la panza, pantorrillas debajo de la rodilla y el
+      // busto entre la panza y los hombros. Ninguna pinta el brazo.
+      if ((y > L.waist || y < L.knee) && (glutes![v] !== 0 || hips![v] !== 0)) stray++;
+      if (y > L.knee && calves![v] !== 0) stray++;
+      if ((y < L.waist || y > L.shoulder) && bust![v] !== 0) stray++;
+      if (T.WA[v]! > 0.5 && (glutes![v]! > 0.1 || hips![v]! > 0.1 || bust![v]! > 0.1)) stray++;
     }
     expect(stray).toBe(0);
-  });
-});
-
-describe('cara', () => {
-  // Campo de la cabeza en su marco (m de cabeza de hombre) y el z del frente de la cara en (x, y), por bisección.
-  const headField = (sex: BodySex) => {
-    const sp = makeSpec(sex);
-    const S = makeSdf(sp);
-    const [, oy, oz] = sp.headO;
-    const f = (x: number, y: number, z: number) => S.sdf(x * sp.hs, oy + y * sp.hs, oz + z * sp.hs, 4) / sp.hs;
-    const front = (x: number, y: number) => {
-      let hi = 0.16;
-      let lo = hi;
-      while (f(x, y, lo) > 0) lo -= 0.002;
-      for (let i = 0; i < 40; i++) {
-        const mid = (lo + hi) / 2;
-        if (f(x, y, mid) > 0) hi = mid;
-        else lo = mid;
-      }
-      return (lo + hi) / 2;
-    };
-    return { sp, f, front };
-  };
-
-  // La cabeza se malla espejando la mitad x >= 0: una pieza del costado que llega al medio sin unirse con su espejo
-  // quiebra el campo en x = 0 y deja una raya vertical (pasaba en el mentón y bajo la nariz). Pendiente de un solo lado
-  // en x = 0, por extrapolación de dos pasos: en una superficie lisa es casi 0 aunque la curva sea cerrada (la nariz).
-  it.each(SEXES)('%s: la cara es lisa en el medio, sin raya vertical', (sex) => {
-    const { f, front } = headField(sex);
-    let worst = 0;
-    for (let y = -0.11; y <= 0.03; y += 0.004) {
-      const z = front(0, y);
-      const h = 0.0005;
-      const g1 = f(h, y, z) - f(0, y, z);
-      const g2 = f(2 * h, y, z) - f(0, y, z);
-      worst = Math.max(worst, Math.abs((4 * g1 - g2) / (2 * h)));
-    }
-    expect(worst).toBeLessThan(0.01);
-  });
-
-  // De perfil la nariz es lo que más sobresale y la boca y el mentón van quedando atrás, como en la referencia: con el
-  // mentón casi a plomo con la punta (8 a 13 mm), la cara se veía chata, con el mentón adelantado.
-  it.each(SEXES)('%s: de perfil la punta de la nariz pasa al mentón por lo menos 1,2 cm', (sex) => {
-    const { sp, front } = headField(sex);
-    let tip = -Infinity;
-    for (let y = -0.015; y > -0.05; y -= 0.0025) tip = Math.max(tip, front(0, y));
-    const mm = 1000 * sp.hs * (tip - front(0, sp.head.chin[1]));
-    expect(mm).toBeGreaterThan(sex === 'male' ? 15 : 12);
-    expect(mm).toBeLessThan(24); // y sin caricatura: un mentón que se esconde se lee igual de raro
-  });
-
-  // Ojos poco hondos (el dueño: nada de cuencas de calavera): del arco de la ceja al centro del ojo, entre 1 y 6 mm.
-  it.each(SEXES)('%s: la cuenca del ojo es poco honda', (sex) => {
-    const { sp, front } = headField(sex);
-    const { eyeX, eyeY, browY } = sp.head;
-    const depth = front(eyeX, browY + 0.004) - front(eyeX, eyeY);
-    expect(depth).toBeGreaterThan(0.001);
-    expect(depth).toBeLessThan(0.006);
-  });
-
-  // Rasgos nítidos pero de hondura moderada (la vuelta 2 era borrosa, la 1 inquietante): la línea de los párpados, la
-  // raya de la boca y el borde del labio de arriba se marcan entre 0,5 y 2 mm en unos pocos milímetros, y la nariz
-  // arranca debajo del plano de la ceja (antes salía de la frente).
-  it.each(SEXES)('%s: párpados, boca y raíz de la nariz marcados con hondura moderada', (sex) => {
-    const { sp, front } = headField(sex);
-    const hd = sp.head;
-    // y del marco de la cabeza a una altura t sobre la raya de la boca (la cara de la mujer está estirada debajo de los ojos)
-    const yOfT = (x: number, t: number) => {
-      let a = -0.11;
-      let b = -0.03;
-      for (let i = 0; i < 50; i++) {
-        const m = (a + b) / 2;
-        if (mouthT(hd, x, faceFy(hd, m)) < t) a = m;
-        else b = m;
-      }
-      return (a + b) / 2;
-    };
-    const groove = (x: number, y: number, yUp: number, yDown: number) =>
-      (front(x, yUp) + front(x, yDown)) / 2 - front(x, y);
-    for (const u of [-0.5, 0, 0.5]) {
-      const x = hd.eyeX + 0.0005 + u * hd.eyeW;
-      const y = lidLineY(hd, u);
-      const lid = groove(x, y, y + 0.002, y - 0.002);
-      expect(lid, `párpado u=${u}`).toBeGreaterThan(0.0005);
-      expect(lid, `párpado u=${u}`).toBeLessThan(0.002);
-    }
-    for (const x of [0, 0.008]) {
-      const line = groove(x, yOfT(x, 0), yOfT(x, 0.002), yOfT(x, -0.002));
-      expect(line, `raya x=${x}`).toBeGreaterThan(0.0006);
-      expect(line, `raya x=${x}`).toBeLessThan(0.002);
-      const vU = upperLipH(hd, x);
-      const border = front(x, yOfT(x, vU - 0.0012)) - front(x, yOfT(x, vU + 0.0013));
-      expect(border, `borde x=${x}`).toBeGreaterThan(0.0006);
-      expect(border, `borde x=${x}`).toBeLessThan(0.002);
-    }
-    // La raíz (lo más hondo entre el entrecejo y el puente) queda a la altura del pliegue del párpado, no de los ojos.
-    const root = Math.min(...[0, 0.003, 0.006, 0.009, 0.012].map((y) => front(0, y)));
-    expect(front(0, 0.015) - root).toBeGreaterThan(0.0008); // entrecejo sobre la raíz
-    expect(front(0, -0.01) - root).toBeGreaterThan(0.002); // y el puente, más afuera
-    // De frente el puente se ve desde la raíz: a la altura de los ojos ya sobresale de la cara entre los ojos.
-    expect(front(0, 0) - front(0.01, 0)).toBeGreaterThan(0.002);
-  });
-
-  // Emparejar la malla de la cabeza ya partida (unos 25 000 vértices, 16 evaluaciones cada uno) sumaba un tercio al
-  // armado de la plantilla: se empareja la gruesa y de los vértices nuevos solo se apoya cada uno con un paso de Newton.
-  it.each(SEXES)('%s: la cabeza se malla dentro del presupuesto de evaluaciones del campo', (sex) => {
-    const sp = makeSpec(sex);
-    const S = makeSdf(sp);
-    let n = 0;
-    const steps = meshHead(sp, (x, y, z) => {
-      n++;
-      return S.sdf(x, y, z, 4);
-    });
-    let r = steps.next();
-    while (!r.done) r = steps.next();
-    expect(n).toBeLessThan(230_000);
-    expect(r.value.index.length / 3).toBeLessThan(48_000);
-  });
-
-  // Sobre una malla de 0,9 mm una línea de 2 mm salía serruchada: a lo largo de la línea de los párpados y de la raya de
-  // la boca la plantilla tiene que estar partida fina, y lejos de los rasgos (la mejilla) seguir gruesa, o no alcanzan
-  // los triángulos.
-  it.each(SEXES)('%s: párpados y boca mallados fino, la mejilla no', (sex) => {
-    const T = getMannequinTemplate(sex);
-    const { X, Y, Z, SGN, index, sp } = T;
-    const hd = sp.head;
-    const [, oy, oz] = sp.headO;
-    const lid: number[] = [];
-    const mouth: number[] = [];
-    const cheek: number[] = [];
-    for (let t = 0; t < index.length; t += 3) {
-      const a = index[t]!;
-      const b = index[t + 1]!;
-      const c = index[t + 2]!;
-      const hx = Math.abs(SGN[a]! * X[a]! + SGN[b]! * X[b]! + SGN[c]! * X[c]!) / 3 / sp.hs;
-      const hy = ((Y[a]! + Y[b]! + Y[c]!) / 3 - oy) / sp.hs;
-      if (((Z[a]! + Z[b]! + Z[c]!) / 3 - oz) / sp.hs < 0.06) continue;
-      const len = (p: number, q: number) =>
-        Math.hypot(SGN[p]! * X[p]! - SGN[q]! * X[q]!, Y[p]! - Y[q]!, Z[p]! - Z[q]!) / sp.hs;
-      const edge = Math.max(len(a, b), len(b, c), len(c, a));
-      const u = lidU(hd, hx);
-      if (u * u < 0.6 && Math.abs(hy - lidLineY(hd, u)) < 0.0006) lid.push(edge);
-      if ((hx / hd.mouthW) ** 2 < 0.6 && Math.abs(mouthT(hd, hx, faceFy(hd, hy))) < 0.0006) mouth.push(edge);
-      if (Math.abs(hx - 0.045) < 0.004 && Math.abs(hy + 0.055) < 0.006) cheek.push(edge);
-    }
-    const median = (v: number[]) => v.sort((p, q) => p - q)[v.length >> 1]!;
-    expect(lid.length).toBeGreaterThan(50);
-    expect(mouth.length).toBeGreaterThan(50);
-    expect(median(lid)).toBeLessThan(0.0008);
-    expect(median(mouth)).toBeLessThan(0.0008);
-    expect(median(cheek)).toBeGreaterThan(0.0025);
-  });
-});
-
-describe('refineMesh', () => {
-  // Octaedro de lado a lado 2, caras hacia afuera. Partir las cuatro caras de x > 0 deja 16 triángulos ahí y parte en
-  // dos las cuatro vecinas (cada una comparte una arista partida): sin vértices colgados ni caras dadas vuelta.
-  it('parte solo lo marcado, sin vértices colgados ni caras al revés', () => {
-    const pos = Float32Array.of(1, 0, 0, -1, 0, 0, 0, 1, 0, 0, -1, 0, 0, 0, 1, 0, 0, -1);
-    const index = Uint32Array.of(0, 2, 4, 0, 4, 3, 0, 3, 5, 0, 5, 2, 1, 4, 2, 1, 3, 4, 1, 5, 3, 1, 2, 5);
-    const steps = refineMesh({ pos, index }, (x) => x > 0);
-    let r = steps.next();
-    while (!r.done) r = steps.next();
-    const m = r.value;
-    expect(m.index.length / 3).toBe(16 + 8);
-    const nv = m.pos.length / 3;
-    const uses = new Map<number, number>();
-    for (let t = 0; t < m.index.length; t += 3) {
-      for (let k = 0; k < 3; k++) {
-        const a = m.index[t + k]!;
-        const b = m.index[t + ((k + 1) % 3)]!;
-        const key = Math.min(a, b) * nv + Math.max(a, b);
-        uses.set(key, (uses.get(key) ?? 0) + 1);
-      }
-    }
-    expect([...uses.values()].every((n) => n === 2)).toBe(true);
-    // Los puntos nuevos caen sobre las caras: el volumen (con signo) no cambia.
-    expect(signedVolume(m.pos, m.index)).toBeCloseTo(signedVolume(pos, index), 6);
-    expect(signedVolume(pos, index)).toBeCloseTo(4 / 3, 6);
-  });
-
-  // Un triángulo sin marcar que comparte dos aristas con marcados se parte entero (si no, quedaba uno largo y finito
-  // con un vértice colgado), y su otro vecino se parte en dos. Plano: el área no cambia y solo el borde queda suelto.
-  it('cierra: el que queda con dos aristas partidas se parte entero', () => {
-    const pos = Float32Array.of(0, 0, 0, 2, 0, 0, 1, 2, 0, 1, -2, 0, 3, 2, 0, -1, 2, 0);
-    const index = Uint32Array.of(0, 1, 2, 1, 0, 3, 2, 1, 4, 0, 2, 5);
-    const steps = refineMesh({ pos, index }, (x, y) => y < -0.3 || x > 1.6);
-    let r = steps.next();
-    while (!r.done) r = steps.next();
-    const m = r.value;
-    expect(m.index.length / 3).toBe(4 + 4 + 4 + 2);
-    const nv = m.pos.length / 3;
-    const uses = new Map<number, number>();
-    let area = 0;
-    for (let t = 0; t < m.index.length; t += 3) {
-      const [a, b, c] = [m.index[t]!, m.index[t + 1]!, m.index[t + 2]!];
-      area +=
-        ((m.pos[3 * b]! - m.pos[3 * a]!) * (m.pos[3 * c + 1]! - m.pos[3 * a + 1]!) -
-          (m.pos[3 * c]! - m.pos[3 * a]!) * (m.pos[3 * b + 1]! - m.pos[3 * a + 1]!)) /
-        2;
-      for (const [p, q] of [
-        [a, b],
-        [b, c],
-        [c, a],
-      ] as const) {
-        const key = Math.min(p, q) * nv + Math.max(p, q);
-        uses.set(key, (uses.get(key) ?? 0) + 1);
-      }
-    }
-    expect(area).toBeCloseTo(8, 6); // todas del mismo lado: ninguna dada vuelta
-    // Borde de afuera: 2 + 2 aristas de los marcados, partidas (8), y las 2 del vecino de abajo.
-    expect([...uses.values()].filter((n) => n === 1).length).toBe(10);
-    expect([...uses.values()].every((n) => n <= 2)).toBe(true);
   });
 });

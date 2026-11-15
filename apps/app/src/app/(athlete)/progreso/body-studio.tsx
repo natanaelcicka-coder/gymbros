@@ -1,20 +1,22 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import { useActionState, useMemo, useState, useSyncExternalStore } from 'react';
+import { useActionState, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { AlertTriangle, Eye, Info } from 'lucide-react';
 import {
   BODY_DEFAULTS,
   BODY_LABELS,
   BODY_SHAPE_NEUTRAL,
-  BODY_ZONES,
   estimateBodyComposition,
   formatDate,
+  sameBodyShape,
+  type BodyExtra,
   type BodyMeasures,
   type BodySex,
   type BodyShape,
   type BodyZone,
 } from '@gymbros/core';
+import { fetchMannequinModel } from '@gymbros/core/body-assets';
 import {
   BodyMeasureFields,
   BodyShapeFields,
@@ -151,7 +153,7 @@ export function BodyStudio({
   const [compare, setCompare] = useState<Compare>('none');
   const [highlight, setHighlight] = useState<Key | null>(null);
   // El ajuste de forma enfocado resalta su zona, como las medidas (y gana mientras se lo mueve).
-  const [shapeFocus, setShapeFocus] = useState<BodyZone | null>(null);
+  const [shapeFocus, setShapeFocus] = useState<BodyZone | BodyExtra | null>(null);
   const [measuredOn, setMeasuredOn] = useState(today);
   const [note, setNote] = useState('');
   // El borrador tal como se guardó por última vez: "Medición guardada." se va apenas se mueve una medida o un ajuste.
@@ -169,6 +171,11 @@ export function BodyStudio({
   }, initial);
   // En el servidor no hay lienzo: se asume que sí y se corrige al hidratar.
   const canRender = useSyncExternalStore(subscribeNever, hasWebGL, () => true);
+  // El modelo de la figura (unos 800 KB) se pide ya, a la par del bloque de three: si no, recién se pedía con el visor
+  // montado, una descarga detrás de la otra. Si falla, el visor lo vuelve a pedir y avisa.
+  useEffect(() => {
+    if (canRender) fetchMannequinModel(sex).catch(() => {});
+  }, [sex, canRender]);
 
   // Sin ninguna medición guardada, lo que se ve son las medidas de ejemplo de la figura elegida.
   const example = entries.length === 0;
@@ -184,10 +191,7 @@ export function BodyStudio({
   // Solo avisa si guardar cambiaría algo: recién guardada, la medición del día es igual al borrador.
   const replaces =
     sameDay !== undefined &&
-    (KEYS.some((key) => sameDay.measures[key] !== draft[key]) ||
-      BODY_ZONES.some(
-        (zone) => sameDay.shape[zone].muscle !== shape[zone].muscle || sameDay.shape[zone].fat !== shape[zone].fat,
-      ));
+    (KEYS.some((key) => sameDay.measures[key] !== draft[key]) || !sameBodyShape(sameDay.shape, shape));
   const spokenView = VIEWS.find((option) => option.value === view)?.spoken ?? '';
   const { bmi, fatPct } = estimateBodyComposition(sex, draft);
 
@@ -343,11 +347,16 @@ export function BodyStudio({
 
           <BodyMeasureFields value={draft} onChange={setDraft} onFocusField={setHighlight} />
 
-          {/* Dentro del formulario: los ocho ajustes viajan con "Guardar medición". */}
+          {/* Dentro del formulario: los ocho ajustes y "Más partes" viajan con "Guardar medición". */}
           <div className="border-t pt-5">
             {/* Copia: "Volver a normal" devuelve siempre la misma constante y, si se guardó con ella,
                 "Medición guardada." (que compara por identidad) reaparecía sin haber guardado nada. */}
-            <BodyShapeFields value={shape} onChange={(next) => setShape({ ...next })} onFocusZone={setShapeFocus} />
+            <BodyShapeFields
+              sex={sex}
+              value={shape}
+              onChange={(next) => setShape({ ...next })}
+              onFocusZone={setShapeFocus}
+            />
           </div>
 
           <div className="grid gap-1.5">

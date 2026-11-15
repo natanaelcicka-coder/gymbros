@@ -142,8 +142,56 @@ describe('guardar una medición', () => {
     expect(savedPayload().shape).toEqual({ ...BODY_SHAPE_NEUTRAL, arms: { muscle: 1, fat: 0 } });
   });
 
+  it('"Más partes" viaja en el mismo cifrado, al final de la forma; las partes que no vienen valen 0', async () => {
+    profile({ ...consented, sex: 'female' });
+    const fields = { shape_glutes: '2', shape_hips: '-1', shape_calves: ' 1 ', shape_bust: '-2' };
+    expect(await actions.saveBodyMeasurementAction({}, form({ ...MEASURES, ...SHAPE_FIELDS, ...fields }))).toEqual({
+      ok: true,
+    });
+    expect(savedPayload()).toEqual({
+      ...PAYLOAD,
+      shape: { ...SHAPE, extras: { glutes: 2, hips: -1, calves: 1, bust: -2 } },
+    });
+
+    // Solo una parte: las zonas en 0 y las demás partes también.
+    encryptField.mockClear();
+    expect(await actions.saveBodyMeasurementAction({}, form({ ...MEASURES, shape_calves: '2' }))).toEqual({ ok: true });
+    expect(savedPayload().shape).toEqual({ ...BODY_SHAPE_NEUTRAL, extras: { glutes: 0, hips: 0, calves: 2, bust: 0 } });
+  });
+
+  it('en la figura masculina el busto se guarda en 0 aunque llegue en el formulario', async () => {
+    const fields = { shape_glutes: '1', shape_bust: '2' };
+    expect(await actions.saveBodyMeasurementAction({}, form({ ...MEASURES, ...fields }))).toEqual({ ok: true });
+    expect(savedPayload().shape.extras).toEqual({ glutes: 1, hips: 0, calves: 0, bust: 0 });
+
+    // Si el busto era lo único, no queda nada que guardar de la forma.
+    encryptField.mockClear();
+    expect(await actions.saveBodyMeasurementAction({}, form({ ...MEASURES, shape_bust: '-2' }))).toEqual({ ok: true });
+    expect(savedPayload()).toEqual(PAYLOAD);
+  });
+
+  it.each([
+    ['shape_glutes', 'Revisá el tamaño de los glúteos'],
+    ['shape_hips', 'Revisá el ancho de la cadera'],
+    ['shape_calves', 'Revisá el tamaño de las pantorrillas'],
+    ['shape_bust', 'Revisá el tamaño del busto'],
+  ])('rechaza "%s" fuera de -2..2 en español, sin cifrar ni guardar', async (name, message) => {
+    for (const level of ['3', '-3', '1.5', 'mucho']) {
+      expect(await actions.saveBodyMeasurementAction({}, form({ ...MEASURES, [name]: level }))).toEqual({
+        error: `${message}: elegí entre "Mucho menos" y "Mucho más".`,
+      });
+    }
+    expect(encryptField).not.toHaveBeenCalled();
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
   it('con todos los ajustes en 0, o sin mandarlos, no guarda la forma', async () => {
-    const zeros = Object.fromEntries(Object.keys(SHAPE_FIELDS).map((name) => [name, '0']));
+    const zeros = Object.fromEntries(
+      [...Object.keys(SHAPE_FIELDS), 'shape_glutes', 'shape_hips', 'shape_calves', 'shape_bust'].map((name) => [
+        name,
+        '0',
+      ]),
+    );
     expect(await actions.saveBodyMeasurementAction({}, form({ ...MEASURES, ...zeros }))).toEqual({ ok: true });
     expect(savedPayload()).toEqual(PAYLOAD);
 
@@ -345,6 +393,28 @@ describe('getMyBody', () => {
       ['b', 'Rota', BODY_SHAPE_NEUTRAL],
       ['c', null, SHAPE],
     ]);
+    expect(body.unreadable).toBe(0);
+  });
+
+  it('"Más partes" se lee con la medición; sin el bloque, o con uno roto, las partes valen 0 y las zonas quedan', async () => {
+    const extras = { glutes: 1, hips: 2, calves: -1, bust: 0 };
+    tables.body_measurements = {
+      error: null,
+      data: [
+        {
+          id: 'b',
+          measured_on: '2026-11-02',
+          payload_encrypted: encrypted({ ...PAYLOAD, shape: { ...SHAPE, extras } }),
+        },
+        {
+          id: 'a',
+          measured_on: '2026-11-01',
+          payload_encrypted: encrypted({ ...PAYLOAD, shape: { ...SHAPE, extras: { ...extras, glutes: 7 } } }),
+        },
+      ],
+    };
+    const body = await getMyBody();
+    expect(body.entries.map((entry) => entry.shape)).toEqual([SHAPE, { ...SHAPE, extras }]);
     expect(body.unreadable).toBe(0);
   });
 

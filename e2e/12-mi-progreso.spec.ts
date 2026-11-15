@@ -63,6 +63,9 @@ test('el socio carga sus medidas, ve su historial y nadie más las ve', async ({
   const replaces = page.getByText('si guardás, la reemplazás');
   // Cada deslizador tiene nombre propio, con su zona: no hace falta buscar primero el grupo.
   const armMuscle = page.getByRole('slider', { name: 'Músculo de brazos', exact: true });
+  // "Más partes": un control por parte, con nombre propio. Con la figura femenina también está el busto.
+  const glutes = page.getByRole('slider', { name: 'Tamaño de los glúteos', exact: true });
+  await expect(page.getByRole('slider', { name: 'Tamaño del busto', exact: true })).toBeVisible();
   const due = page.getByText('Toca actualizar tus medidas');
   const rows = page.locator('tbody tr');
   // El IMC en pantalla: el número que sigue a la etiqueta en el mosaico.
@@ -110,6 +113,9 @@ test('el socio carga sus medidas, ve su historial y nadie más las ve', async ({
   await expect(armMuscle).toHaveAttribute('aria-valuetext', 'Normal');
   await armMuscle.press('ArrowRight');
   await expect(armMuscle).toHaveAttribute('aria-valuetext', 'Más');
+  // Y glúteos "Más": tampoco cambia los números.
+  await glutes.press('ArrowRight');
+  await expect(glutes).toHaveAttribute('aria-valuetext', 'Más');
   await expect(bmi).toHaveText('24,4');
   await save.click();
   await expect(rows).toHaveCount(2);
@@ -117,6 +123,7 @@ test('el socio carga sus medidas, ve su historial y nadie más las ve', async ({
   await expect(replaces).toHaveCount(0);
   // El valor real del deslizador, no solo el texto que sale del estado: guardar no lo devuelve al medio.
   await expect(armMuscle).toHaveValue('1');
+  await expect(glutes).toHaveValue('1');
   // De la más nueva a la más vieja, con la diferencia contra la anterior.
   await expect(rows.nth(0)).toContainText(shown(daysAgo(0)));
   await expect(rows.nth(0)).toContainText('64,0');
@@ -129,11 +136,15 @@ test('el socio carga sus medidas, ve su historial y nadie más las ve', async ({
   await page.reload();
   await page.waitForLoadState('networkidle');
   await expect(armMuscle).toHaveAttribute('aria-valuetext', 'Más');
+  await expect(glutes).toHaveAttribute('aria-valuetext', 'Más');
   await expect(replaces).toHaveCount(0);
+  // "Volver a normal" pone en "Normal" también "Más partes".
   await page.getByRole('button', { name: 'Volver a normal' }).click();
   await expect(armMuscle).toHaveAttribute('aria-valuetext', 'Normal');
+  await expect(glutes).toHaveAttribute('aria-valuetext', 'Normal');
   await expect(replaces).toBeVisible();
   await armMuscle.press('ArrowRight');
+  await glutes.press('ArrowRight');
   await expect(replaces).toHaveCount(0);
 
   // Cambiar una medida mueve el IMC en el momento, sin guardar; ahí sí avisa que ya hay una medición de hoy.
@@ -260,6 +271,11 @@ test('en el celular, la figura sigue a la vista al cargar y el resultado de guar
   await signInApp(page, account, '/progreso');
   await page.goto(`${APP}/progreso`);
   await page.waitForLoadState('networkidle');
+
+  // Figura masculina: "Más partes" trae glúteos, cadera y pantorrillas, sin busto.
+  await expect(page.getByRole('slider', { name: 'Ancho de la cadera', exact: true })).toBeVisible();
+  await expect(page.getByRole('slider', { name: 'Tamaño de las pantorrillas', exact: true })).toBeVisible();
+  await expect(page.getByRole('slider', { name: 'Tamaño del busto' })).toHaveCount(0);
 
   // Con un deslizador del medio en pantalla, la figura (con el IMC encima) sigue a la vista.
   const chest = page.getByRole('textbox', { name: 'Pecho' });

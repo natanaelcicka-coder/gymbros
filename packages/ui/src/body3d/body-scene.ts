@@ -20,15 +20,18 @@ import {
   ShaderChunk,
   ShaderMaterial,
   Spherical,
+  TextureLoader,
   Vector3,
   WebGLRenderer,
+  type Texture,
 } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { BODY_SHAPE_NEUTRAL, BODY_ZONES, type BodyMeasures, type BodySex, type BodyShape } from '@gymbros/core';
+import { BODY_SHAPE_NEUTRAL, sameBodyShape, type BodyMeasures, type BodySex, type BodyShape } from '@gymbros/core';
 import {
   createMannequin,
   hasMannequinTemplate,
   loadMannequinTemplate,
+  mannequinAsset,
   mannequinZone,
   type Mannequin,
   type MannequinZoneKey,
@@ -66,6 +69,11 @@ type Options = {
   props: BodySceneProps;
   /** Ya hay una figura dibujada. */
   onReady(): void;
+  /**
+   * No hay figura para mostrar todavía (la primera vez, o se eligió el otro sexo y su modelo se está bajando).
+   * `progress`: fracción del modelo bajada (0 a 1), o null si ya bajó y se está armando.
+   */
+  onLoading(progress: number | null): void;
   /** No se pudo armar o dibujar la figura. El error es de geometría o de WebGL: no lleva datos de la persona. */
   onFail(error: unknown): void;
   /** El navegador se llevó el contexto WebGL (true) o lo devolvió (false). */
@@ -108,8 +116,21 @@ const FOCUS: Record<MannequinZoneKey, number> = {
   abdomen: 0.58,
   arms: 0.62,
   legs: 0.3,
+  glutes: 0.5,
+  hips: 0.5,
+  calves: 0.2,
+  bust: 0.72,
 };
 const FOCUS_DEFAULT = 0.72; // sin zona resaltada: el pecho
+// Partes que de frente casi no se ven: al resaltarlas la figura gira hacia donde se notan (grados, como VIEW_ANGLE),
+// salvo que la persona ya haya elegido una vista que las muestra. Al soltarlas vuelve a la vista elegida.
+const ZONE_TURN: Partial<Record<MannequinZoneKey, { angle: number; keep: readonly BodyView[] }>> = {
+  glutes: { angle: 135, keep: ['side', 'back'] },
+  calves: { angle: 135, keep: ['side', 'back'] },
+  bust: { angle: 55, keep: ['side', 'quarter'] },
+  abdomen: { angle: 70, keep: ['side', 'quarter'] },
+  hips: { angle: 0, keep: ['front', 'back'] },
+};
 
 const sameMeasures = (a: BodyMeasures, b: BodyMeasures) =>
   a.height === b.height &&
@@ -120,8 +141,7 @@ const sameMeasures = (a: BodyMeasures, b: BodyMeasures) =>
   a.waist === b.waist &&
   a.back === b.back;
 
-const sameShape = (a: BodyShape = BODY_SHAPE_NEUTRAL, b: BodyShape = BODY_SHAPE_NEUTRAL) =>
-  a === b || BODY_ZONES.every((zone) => a[zone].muscle === b[zone].muscle && a[zone].fat === b[zone].fat);
+const sameShape = (a: BodyShape = BODY_SHAPE_NEUTRAL, b: BodyShape = BODY_SHAPE_NEUTRAL) => sameBodyShape(a, b);
 
 /** Token de color del tema, leído del contenedor (hex o rgb()); si no se puede leer, el de respaldo. */
 function token(style: CSSStyleDeclaration, name: string, fallback: string): Color {
@@ -179,12 +199,21 @@ export function createBodyScene(options: Options): BodyScene {
   // Arcilla mate: brillo tenue y ancho (Phong con poco exponente; más liviano en celulares que el material físico).
   // Dos retoques del sombreado: la luz "envuelve" un poco el borde de sombra (sin eso la arcilla se veía de plástico,
   // con el terminador duro) y un brillo suave de canto, como el terciopelo de la arcilla, que dibuja la silueta.
+  // El detalle fino (cara, manos, pliegues) viene del mapa de normales horneado en Blender, en espacio tangente: sigue a
+  // la malla deformada. Su fuerza va por vértice (atributo "detail"): la grasa lo suaviza y el músculo lo marca.
   const skin = new MeshPhongMaterial({ color: 0xd8dbd8, specular: 0x161716, shininess: 10, vertexColors: true });
   const sheen = { value: new Color(0, 0, 0) };
   skin.onBeforeCompile = (shader) => {
     shader.uniforms.uSheen = sheen;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float detail;\nvarying float vDetail;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvDetail = detail;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 uSheen;')
+      .replace('#include <common>', '#include <common>\nuniform vec3 uSheen;\nvarying float vDetail;')
+      .replace(
+        '#include <normal_fragment_maps>',
+        ShaderChunk.normal_fragment_maps.replace('mapN.xy *= normalScale;', 'mapN.xy *= normalScale * vDetail;'),
+      )
       .replace(
         '#include <lights_phong_pars_fragment>',
         ShaderChunk.lights_phong_pars_fragment
@@ -205,6 +234,21 @@ export function createBodyScene(options: Options): BodyScene {
       );
   };
   skin.customProgramCacheKey = () => 'gymbros-skin';
+  // Un mapa por sexo, bajado una sola vez y solo cuando ese sexo se muestra. Si no llega, la figura se ve igual, sin
+  // el detalle fino (no es motivo para dejar el visor vacío); la próxima vez que se pida ese sexo se reintenta.
+  const normalMaps: Partial<Record<BodySex, Promise<Texture | null>>> = {};
+  const loadNormalMap = (sex: BodySex) =>
+    (normalMaps[sex] ??= new TextureLoader()
+      .loadAsync(mannequinAsset(sex, 'normalMap').href)
+      .then((texture) => {
+        texture.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+        return texture;
+      })
+      .catch(() => {
+        delete normalMaps[sex];
+        return null;
+      }));
+  let mapSex: BodySex | null = null;
   // Piso: un halo de luz y una sombra de contacto falsa (sin mapas de sombra: más liviano en celulares).
   const floorGeometry = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   const blob = radialTexture();
@@ -313,6 +357,8 @@ export function createBodyScene(options: Options): BodyScene {
   let firstFrame = true;
   let fit = 5; // distancia que encuadra todo
   let centerY = 0.9; // altura a la que mira la cámara con el cuerpo entero en cuadro
+  let centerX = 0;
+  let zoneCenter: readonly [number, number] | null = null; // ver zoneXZ
   let yaw = 0; // giro de las figuras sobre su eje (la "vista")
   let anim: {
     t0: number;
@@ -373,6 +419,8 @@ export function createBodyScene(options: Options): BodyScene {
       const geometry = figure.mesh.geometry;
       geometry.getAttribute('position').needsUpdate = true;
       geometry.getAttribute('normal').needsUpdate = true;
+      geometry.getAttribute('tangent').needsUpdate = true;
+      geometry.getAttribute('detail').needsUpdate = true;
       return;
     }
     // Otro sexo = otra plantilla: buffers nuevos (cambia la cantidad de vértices).
@@ -380,6 +428,11 @@ export function createBodyScene(options: Options): BodyScene {
     const geometry = new BufferGeometry();
     geometry.setAttribute('position', new BufferAttribute(body.positions, 3).setUsage(DynamicDrawUsage));
     geometry.setAttribute('normal', new BufferAttribute(body.normals, 3).setUsage(DynamicDrawUsage));
+    // Con tangentes, three usa las del horneado (MikkTSpace) en vez de armarlas con derivadas de pantalla: sin ellas,
+    // en la línea media (islas de UV espejadas) el mapa dejaba una raya de luz y sombra de la nuca al sacro.
+    geometry.setAttribute('tangent', new BufferAttribute(body.tangents, 4).setUsage(DynamicDrawUsage));
+    geometry.setAttribute('detail', new BufferAttribute(body.detail, 1).setUsage(DynamicDrawUsage));
+    geometry.setAttribute('uv', new BufferAttribute(body.template.uv, 2));
     figure.colors = body.template.occlusion.slice();
     geometry.setAttribute('color', new BufferAttribute(figure.colors, 3, true));
     geometry.setIndex(new BufferAttribute(body.template.index, 1));
@@ -479,7 +532,8 @@ export function createBodyScene(options: Options): BodyScene {
     const pose = cameraPose();
     fit = Math.max(halfH / tv + 0.16, halfW / th + depth * 0.5) * 1.07;
     centerY = halfH;
-    controls.target.set((minX + maxX) / 2, halfH, 0);
+    centerX = (minX + maxX) / 2;
+    controls.target.set(centerX, halfH, 0);
     controls.minDistance = fit * MIN_ZOOM;
     controls.maxDistance = fit;
     if (!anim) placeCamera(pose.theta, pose.phi, pose.zoom);
@@ -490,27 +544,55 @@ export function createBodyScene(options: Options): BodyScene {
     return { theta: sph.theta, phi: sph.phi, zoom: Math.min(1, Math.max(MIN_ZOOM, sph.radius / fit)) };
   }
 
-  // Altura a la que mira la cámara según el zoom: con el cuerpo entero, el centro; al acercar, la zona resaltada.
-  function targetY(zoom: number) {
+  // Centro (x, z) de la zona resaltada en la figura actual, sin girar; null = el eje del cuerpo.
+  function zoneXZ(): readonly [number, number] | null {
+    const body = current.body;
+    const key = props.highlight;
+    if (!body || !key || key === 'height' || key === 'weight') return null;
+    if (zoneCenter) return zoneCenter;
+    const w = mannequinZone(body.template, key);
+    const p = body.positions;
+    let sx = 0;
+    let sz = 0;
+    let sw = 0;
+    for (let i = 0; i < w.length; i++) {
+      const wi = w[i] ?? 0;
+      if (wi < 0.3) continue;
+      sx += wi * (p[3 * i] ?? 0);
+      sz += wi * (p[3 * i + 2] ?? 0);
+      sw += wi;
+    }
+    zoneCenter = sw > 0 ? [sx / sw, sz / sw] : [0, 0];
+    return zoneCenter;
+  }
+
+  // Punto al que mira la cámara según el zoom: con el cuerpo entero, el centro; al acercar, la zona resaltada (su
+  // altura, y su centro ya girado con la figura: de perfil, el busto o los glúteos quedaban corridos a un costado).
+  function aimAt(zoom: number, out: Vector3) {
     const top = current.body?.bounds.yMax ?? 2 * centerY;
     const focus = (props.highlight ? FOCUS[props.highlight] : FOCUS_DEFAULT) * top;
     const k = (1 - zoom) / (1 - MIN_ZOOM);
-    return centerY + (focus - centerY) * k * k * (3 - 2 * k);
+    const s = k * k * (3 - 2 * k);
+    const xz = zoneXZ();
+    const gx = current.group.position.x;
+    const cx = xz ? gx + xz[0] * Math.cos(yaw) + xz[1] * Math.sin(yaw) : centerX;
+    const cz = xz ? -xz[0] * Math.sin(yaw) + xz[1] * Math.cos(yaw) : 0;
+    return out.set(centerX + (cx - centerX) * s, centerY + (focus - centerY) * s, cz * s);
   }
 
   function placeCamera(theta: number, phi: number, zoom: number) {
-    controls.target.y = targetY(zoom);
+    aimAt(zoom, controls.target);
     camera.position.setFromSphericalCoords(zoom * fit, phi, theta).add(controls.target);
     camera.lookAt(controls.target);
   }
 
-  // Después de que OrbitControls movió la cámara (rueda, pellizco): sube o baja cámara y punto de mira juntos, sin
-  // cambiar el ángulo ni la distancia.
+  // Después de que OrbitControls movió la cámara (rueda, pellizco): mueve cámara y punto de mira juntos, sin cambiar
+  // el ángulo ni la distancia.
   function aim() {
-    const dy = targetY(cameraPose().zoom) - controls.target.y;
-    if (Math.abs(dy) < 1e-5) return;
-    controls.target.y += dy;
-    camera.position.y += dy;
+    const d = aimAt(cameraPose().zoom, v).sub(controls.target);
+    if (d.lengthSq() < 1e-10) return;
+    controls.target.add(d);
+    camera.position.add(d);
   }
 
   function setYaw(value: number) {
@@ -533,15 +615,29 @@ export function createBodyScene(options: Options): BodyScene {
   }
 
   // Con una zona resaltada (no la altura ni el peso, que son de todo el cuerpo) la cámara se acerca a ella; al soltarla
-  // vuelve al cuerpo entero. No gira: la vista la elige la persona.
-  function zoomToZone(key: MannequinZoneKey | null) {
+  // vuelve al cuerpo entero. Las partes de ZONE_TURN, además, giran hacia donde se notan: de frente, el resaltado de los
+  // glúteos quedaba detrás del cuerpo y el cambio no se veía. Al soltarlas vuelve a la vista que eligió la persona.
+  function zoomToZone(key: MannequinZoneKey | null, prevKey: MannequinZoneKey | null) {
     // Las piernas, menos: con el mismo acercamiento quedaban afuera las pantorrillas, que también cambian.
     const zoom = !key || key === 'height' || key === 'weight' ? 1 : key === 'legs' ? 0.8 : ZONE_ZOOM;
     const from = { yaw, ...cameraPose() };
     // Si venía girando hacia una vista (tocó "Perfil" y enseguida un control), el giro llega igual a su destino: si
     // no, la figura quedaba de frente o a medio girar con "Perfil" marcado.
     const to = anim ? { ...anim.to, zoom } : { ...from, zoom };
+    const turn = key ? ZONE_TURN[key] : undefined;
+    const angle =
+      turn && !turn.keep.includes(props.view)
+        ? turn.angle
+        : prevKey && ZONE_TURN[prevKey]
+          ? VIEW_ANGLE[props.view]
+          : null;
+    if (angle !== null) {
+      const target = (-angle * Math.PI) / 180;
+      to.yaw = from.yaw + Math.atan2(Math.sin(target - from.yaw), Math.cos(target - from.yaw));
+      to.theta = 0;
+    }
     anim = { t0: performance.now(), ms: reducedMotion.matches ? 0 : VIEW_MS, from, to };
+    zoneCenter = null;
     invalidate();
   }
 
@@ -594,14 +690,40 @@ export function createBodyScene(options: Options): BodyScene {
     if (disposed || contextLost) return;
     try {
       if (bodyDirty || compareDirty) {
-        // Armar la plantilla de un sexo lleva ~600 a 750 ms de cuentas en una PC (2 a 4 s en un celular lento): se arma en
-        // tandas cortas, fuera de este cuadro, para que la pantalla siga respondiendo mientras tanto.
-        if (!hasMannequinTemplate(props.sex)) {
+        // La plantilla de un sexo se baja (1,1 MB) y se arma (~150 ms de cuentas en una PC, 4 a 6 veces más en un celular)
+        // en tandas cortas, fuera de este cuadro, para que la pantalla siga respondiendo mientras tanto. El mapa de
+        // normales se baja a la par.
+        if (!hasMannequinTemplate(props.sex) || mapSex !== props.sex) {
+          if (shown && current.body?.sex !== props.sex) {
+            // Se eligió el otro sexo y su modelo todavía no está: no queda en pantalla la figura anterior con el
+            // rótulo nuevo (en la Admin, "Masculino" marcado y un cuerpo de mujer durante varios segundos).
+            shown = false;
+            current.group.visible = false;
+            initial.group.visible = false;
+            renderer.render(scene, camera);
+            tags.initial.hidden = true;
+            tags.current.hidden = true;
+            options.onLoading(null);
+          }
           if (!building) {
             building = true;
-            loadMannequinTemplate(props.sex).then(
-              () => {
+            const sex = props.sex;
+            const progress = (fraction: number) => {
+              if (!disposed && !shown && sex === props.sex) options.onLoading(fraction < 1 ? fraction : null);
+            };
+            Promise.all([loadMannequinTemplate(sex, progress), loadNormalMap(sex)]).then(
+              ([, map]) => {
                 building = false;
+                bodyDirty = true; // vuelve a pasar por el chequeo de arriba, aunque nada más haya cambiado
+                // Si mientras bajaba se eligió el otro sexo, el mapa de este no se pone: las UV de los dos cuerpos son
+                // distintas y la figura quedaba llena de relieve que no es suyo.
+                if (sex === props.sex) {
+                  // Un material para las dos figuras (siempre del mismo sexo): cambia el mapa, no el programa, salvo
+                  // la primera vez o si el mapa no llegó.
+                  if (!skin.normalMap !== !map) skin.needsUpdate = true;
+                  skin.normalMap = map;
+                  mapSex = sex;
+                }
                 invalidate();
               },
               (error: unknown) => {
@@ -620,6 +742,7 @@ export function createBodyScene(options: Options): BodyScene {
         bodyDirty = false;
         compareDirty = false;
         layoutDirty = true;
+        zoneCenter = null;
       }
       if (!current.body) return;
       if (layoutDirty) {
@@ -691,6 +814,7 @@ export function createBodyScene(options: Options): BodyScene {
       material.dispose();
     }
     blob.dispose();
+    skin.normalMap?.dispose();
   };
   const onLost = (event: Event) => {
     event.preventDefault(); // sin esto el navegador no devuelve el contexto
@@ -754,7 +878,7 @@ export function createBodyScene(options: Options): BodyScene {
       if (next.highlight !== prev.highlight) {
         paintDirty = true;
         layoutDirty = true; // aparece o se va la marca de estatura
-        if (!firstFrame) zoomToZone(next.highlight);
+        if (!firstFrame) zoomToZone(next.highlight, prev.highlight);
       }
       if (next.view !== prev.view && !firstFrame) goToView(next.view, true);
       if (bodyDirty || compareDirty || layoutDirty || paintDirty) invalidate();
@@ -783,6 +907,7 @@ export function createBodyScene(options: Options): BodyScene {
       canvas.removeEventListener('webglcontextrestored', onRestored);
       controls.dispose();
       releaseGpu();
+      for (const map of Object.values(normalMaps)) void map.then((texture) => texture?.dispose());
       // Primero dispose (three suelta sus oyentes del lienzo) y después se entrega el contexto: no queda ninguno vivo.
       renderer.dispose();
       // Con el contexto ya perdido no hay nada que entregar (y three avisaría en la consola que no puede).

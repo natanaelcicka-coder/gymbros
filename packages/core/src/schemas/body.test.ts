@@ -1,21 +1,28 @@
 import { describe, expect, it } from 'vitest';
 import {
   BODY_DEFAULTS,
+  BODY_EXTRAS,
+  BODY_EXTRA_LABELS,
   BODY_LABELS,
   BODY_LIMITS,
   BODY_SHAPE_NEUTRAL,
   BODY_ZONES,
   BODY_ZONE_LABELS,
+  bodyExtraLevel,
+  bodyExtrasFor,
   bodyMeasurementInputSchema,
   bodyMeasuresSchema,
   bodyReminderMonthsSchema,
   bodySexSchema,
+  bodyShapeFor,
   bodyShapeLevelLabel,
   bodyShapeSchema,
   decodeBodyPayload,
   encodeBodyPayload,
   isNeutralBodyShape,
+  sameBodyShape,
   type BodyShape,
+  type BodyShapeZones,
 } from './body';
 
 const male = BODY_DEFAULTS.male;
@@ -27,8 +34,12 @@ const shaped: BodyShape = {
   arms: { muscle: 1, fat: -2 },
   legs: { muscle: -2, fat: 1 },
 };
-// La que más ocupa en el JSON: los ocho niveles con signo.
-const widestShape = Object.fromEntries(BODY_ZONES.map((zone) => [zone, { muscle: -2, fat: -2 }])) as BodyShape;
+const extras = { glutes: 2, hips: -1, calves: 1, bust: -2 };
+// La que más ocupa en el JSON: los ocho niveles y las cuatro partes con signo.
+const widestShape: BodyShape = {
+  ...(Object.fromEntries(BODY_ZONES.map((zone) => [zone, { muscle: -2, fat: -2 }])) as BodyShapeZones),
+  extras: { glutes: -2, hips: -2, calves: -2, bust: -2 },
+};
 
 describe('bodyMeasuresSchema', () => {
   it('acepta las medidas por defecto de las dos figuras', () => {
@@ -140,7 +151,8 @@ describe('bodyMeasurementInputSchema', () => {
     });
     // El peor caso es la nota de 280 caracteres de 3 bytes: los de 4 bytes cuentan doble para el tope de 280.
     expect(Math.max(...lengths)).toBe(lengths[0]);
-    expect(lengths[0]).toBe(1556);
+    // Con los ocho ajustes y las cuatro partes de "Más partes" en -2 (sin las partes eran 1556).
+    expect(lengths[0]).toBe(1630);
     for (const length of lengths) expect(length).toBeLessThanOrEqual(2000);
   });
 
@@ -224,6 +236,58 @@ describe('encodeBodyPayload / decodeBodyPayload', () => {
   it('de la forma guarda solo las cuatro zonas y sus dos niveles', () => {
     const extra = { ...shaped, head: { muscle: 1, fat: 1 }, arms: { ...shaped.arms, bone: 2 } };
     expect(encodeBodyPayload(male, null, extra)).toBe(encodeBodyPayload(male, null, shaped));
+  });
+
+  it('"Más partes" va al final de la forma, con las cuatro partes en orden, y solo si alguna no es 0', () => {
+    const withExtras = { ...shaped, extras: { bust: -2, calves: 1, glutes: 2, hips: -1, waist: 2 } };
+    expect(encodeBodyPayload(male, null, withExtras)).toBe(
+      '{"v":1,"height":175,"weight":78,"neck":38,"chest":100,"arm":33,"waist":88,"back":118,' +
+        '"shape":{"chest":{"muscle":2,"fat":-1},"abdomen":{"muscle":-1,"fat":2},' +
+        '"arms":{"muscle":1,"fat":-2},"legs":{"muscle":-2,"fat":1},' +
+        '"extras":{"glutes":2,"hips":-1,"calves":1,"bust":-2}}}',
+    );
+    expect(decodeBodyPayload(encodeBodyPayload(male, null, withExtras))?.shape).toEqual({ ...shaped, extras });
+    // Las partes en 0 no se escriben: queda el mismo JSON que sin el bloque.
+    const zeros = { ...shaped, extras: { glutes: 0, hips: 0, calves: 0, bust: 0 } };
+    expect(encodeBodyPayload(male, null, zeros)).toBe(encodeBodyPayload(male, null, shaped));
+    expect(encodeBodyPayload(male, null, { ...neutral, extras: zeros.extras })).toBe(encodeBodyPayload(male));
+    // Con las zonas en 0 y una sola parte distinta, se guarda la forma con las zonas en 0 y las cuatro partes.
+    const one = { ...neutral, extras: { glutes: 0, hips: 0, calves: 1, bust: 0 } };
+    expect(encodeBodyPayload(male, null, one)).toContain('"extras":{"glutes":0,"hips":0,"calves":1,"bust":0}');
+    expect(decodeBodyPayload(encodeBodyPayload(male, null, one))?.shape).toEqual(one);
+  });
+
+  it('una medición sin "Más partes" (todas las de antes) se lee con las cuatro partes en 0', () => {
+    const decoded = decodeBodyPayload(JSON.stringify({ v: 1, ...male, shape: shaped }));
+    expect(decoded?.shape).toEqual(shaped);
+    for (const extra of BODY_EXTRAS) expect(bodyExtraLevel(decoded!.shape, extra)).toBe(0);
+  });
+
+  it.each([
+    ['un nivel de 3', { ...extras, glutes: 3 }],
+    ['un nivel con decimales', { ...extras, hips: 0.5 }],
+    ['un nivel como texto', { ...extras, calves: '1' }],
+    ['una parte faltante', { glutes: 1, hips: 1, calves: 1 }],
+    ['una parte de más', { ...extras, waist: 1 }],
+    ['null', null],
+    ['una lista', [1, 1, 1, 1]],
+    ['un texto', 'mucho'],
+  ])('con "Más partes" inválido (%s) las partes valen 0 y las zonas se leen igual', (_name, bad) => {
+    expect(bodyShapeSchema.safeParse({ ...shaped, extras: bad }).success).toBe(false);
+    expect(
+      decodeBodyPayload(JSON.stringify({ v: 1, ...male, note: 'sigue', shape: { ...shaped, extras: bad } })),
+    ).toEqual({ measures: male, note: 'sigue', shape: shaped });
+  });
+
+  it('con las zonas rotas y "Más partes" bien, las zonas son las neutras y las partes se leen', () => {
+    const shape = { ...shaped, arms: { muscle: 9, fat: 0 }, extras };
+    expect(decodeBodyPayload(JSON.stringify({ v: 1, ...male, shape }))?.shape).toEqual({ ...neutral, extras });
+  });
+
+  it('un "extras" que intenta tocar el prototipo se descarta y no contamina nada', () => {
+    const text = `{"v":1,"height":175,"weight":78,"neck":38,"chest":100,"arm":33,"waist":88,"back":118,"shape":{${'"chest":{"muscle":0,"fat":0},"abdomen":{"muscle":0,"fat":0},"arms":{"muscle":0,"fat":0},"legs":{"muscle":0,"fat":0},'}"extras":{"__proto__":{"polluted":true},"glutes":1,"hips":0,"calves":0,"bust":0}}}`;
+    expect(decodeBodyPayload(text)).toEqual({ measures: male, note: null, shape: neutral });
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
   });
 
   it('una medición guardada antes de que existiera la forma se sigue leyendo', () => {
@@ -334,6 +398,58 @@ describe('forma del maniquí', () => {
         expect(bodyShapeSchema.safeParse({ ...neutral, [zone]: { muscle: 0, fat: level } }).success).toBe(true);
       }
     }
+  });
+
+  it('"Más partes": glúteos, cadera, pantorrillas y busto; el busto solo en la figura femenina', () => {
+    expect(BODY_EXTRAS).toEqual(['glutes', 'hips', 'calves', 'bust']);
+    expect(BODY_EXTRAS.map((extra) => BODY_EXTRA_LABELS[extra].label)).toEqual([
+      'Glúteos',
+      'Cadera',
+      'Pantorrillas',
+      'Busto',
+    ]);
+    expect(bodyExtrasFor('female')).toEqual(['bust', 'glutes', 'hips', 'calves']);
+    expect(bodyExtrasFor('male')).toEqual(['glutes', 'hips', 'calves']);
+  });
+
+  it('las partes son opcionales: sin el bloque valen 0; con él se validan de -2 a 2', () => {
+    expect(bodyShapeSchema.parse(shaped)).toEqual(shaped);
+    expect(bodyShapeSchema.parse({ ...shaped, extras })).toEqual({ ...shaped, extras });
+    expect(bodyMeasurementInputSchema.parse({ ...male, shape: { ...neutral, extras } }).shape.extras).toEqual(extras);
+    for (const extra of BODY_EXTRAS) {
+      for (const level of [-2, -1, 0, 1, 2]) {
+        expect(bodyShapeSchema.safeParse({ ...neutral, extras: { ...extras, [extra]: level } }).success).toBe(true);
+      }
+      for (const level of [-3, 3, 1.5, '1', NaN, null]) {
+        const result = bodyShapeSchema.safeParse({ ...neutral, extras: { ...extras, [extra]: level } });
+        const name = BODY_EXTRA_LABELS[extra].name;
+        expect(result.error?.issues[0]?.message).toBe(
+          `Revisá el ${name.charAt(0).toLowerCase()}${name.slice(1)}: elegí entre "Mucho menos" y "Mucho más".`,
+        );
+      }
+    }
+    expect(bodyShapeSchema.safeParse({ ...neutral, extras: { ...extras, waist: 1 } }).success).toBe(false);
+  });
+
+  it('isNeutralBodyShape y sameBodyShape miran también las partes (una que falta vale 0)', () => {
+    expect(isNeutralBodyShape({ ...neutral, extras: { glutes: 0, hips: 0, calves: 0, bust: 0 } })).toBe(true);
+    for (const extra of BODY_EXTRAS) {
+      const one = { ...neutral, extras: { glutes: 0, hips: 0, calves: 0, bust: 0, [extra]: -1 } };
+      expect(isNeutralBodyShape(one)).toBe(false);
+      expect(sameBodyShape(one, neutral)).toBe(false);
+      expect(sameBodyShape(one, structuredClone(one))).toBe(true);
+    }
+    expect(sameBodyShape(neutral, { ...neutral, extras: { glutes: 0, hips: 0, calves: 0, bust: 0 } })).toBe(true);
+    expect(sameBodyShape(shaped, structuredClone(shaped))).toBe(true);
+    expect(sameBodyShape(shaped, { ...shaped, legs: { muscle: -2, fat: 2 } })).toBe(false);
+  });
+
+  it('en la figura masculina el busto cuenta como 0; en la femenina queda', () => {
+    const withBust = { ...shaped, extras };
+    expect(bodyShapeFor('male', withBust)).toEqual({ ...shaped, extras: { ...extras, bust: 0 } });
+    expect(bodyShapeFor('female', withBust)).toBe(withBust);
+    expect(bodyShapeFor('male', shaped)).toBe(shaped);
+    expect(withBust.extras.bust).toBe(-2); // no toca la original
   });
 
   it.each([-3, 3, 1.5, '1', NaN, null])('rechaza %s en cualquier posición y lo explica con voseo', (level) => {

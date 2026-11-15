@@ -1,21 +1,26 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import { useMemo, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import {
   BODY_DEFAULTS,
   BODY_SHAPE_NEUTRAL,
+  type BodyExtra,
   type BodyMeasures,
   type BodySex,
   type BodyShape,
   type BodyZone,
 } from '@gymbros/core';
+import { fetchMannequinModel } from '@gymbros/core/body-assets';
 import { BodyMeasureFields, BodyShapeFields, BodyStats, BodyViewerBoundary, Button, cn } from '@gymbros/ui';
 import type { BodyView } from '@gymbros/ui/body-viewer';
 import { Panel } from '@/components/admin-ui';
+import { envLabel } from '@/lib/env-label';
 
-// En escritorio la tarjeta queda fija al costado: con 50vh entra entera (figura + controles) desde 700 px de alto.
-const VIEWER_BOX = 'h-[55vh] min-h-72 w-full rounded-2xl lg:h-[50vh]';
+// En el celular la figura queda fija arriba (alto --fig) mientras se mueven las medidas y los ajustes, como en la app:
+// si no, al enfocar un ajuste la figura quedaba fuera de la pantalla y no se veía ni el resaltado ni el cambio. En
+// escritorio la tarjeta queda fija al costado: con 50vh entra entera (figura + controles) desde 700 px de alto.
+const VIEWER_BOX = 'h-[var(--fig)] w-full rounded-2xl lg:h-[50vh] lg:min-h-72';
 const PLACEHOLDER = cn(VIEWER_BOX, 'grid place-items-center bg-muted p-6 text-center text-sm text-muted-foreground');
 
 // Three.js pesa: el visor va en su propio bloque, solo en el navegador, y el resto de la Admin no lo carga.
@@ -109,9 +114,13 @@ export function BodyPreview() {
   const [compare, setCompare] = useState<Compare>('none');
   const [highlight, setHighlight] = useState<keyof BodyMeasures | null>(null);
   // El ajuste de forma enfocado resalta su zona, como las medidas.
-  const [shapeFocus, setShapeFocus] = useState<BodyZone | null>(null);
+  const [shapeFocus, setShapeFocus] = useState<BodyZone | BodyExtra | null>(null);
   // En el servidor no hay lienzo: se asume que sí y se corrige al hidratar.
   const canRender = useSyncExternalStore(subscribeNever, hasWebGL, () => true);
+  // El modelo de la figura elegida se pide ya, a la par del bloque de three (ver body-studio en apps/app).
+  useEffect(() => {
+    if (canRender) fetchMannequinModel(sex).catch(() => {});
+  }, [sex, canRender]);
 
   const example = BODY_DEFAULTS[sex];
   // Mismo objeto mientras no cambien: el visor no tiene que rearmar la comparación con cada tecla o foco.
@@ -129,8 +138,10 @@ export function BodyPreview() {
   );
 
   return (
-    <div className="grid gap-6 lg:grid-cols-2 lg:items-start">
-      <Panel title="Figura" className="lg:sticky lg:top-8">
+    // En el celular es una columna flex y la tarjeta "Figura" se disuelve en ella (contents): la figura fija solo se
+    // queda arriba mientras pasa su contenedor, y adentro de la tarjeta se iba con ella.
+    <div className="flex flex-col gap-6 [--fig:max(34vh,14rem)] lg:grid lg:grid-cols-2 lg:items-start">
+      <Panel title="Figura" className="max-lg:contents lg:sticky lg:top-8">
         <Segmented
           label="Tipo de figura"
           options={SEXES}
@@ -142,26 +153,36 @@ export function BodyPreview() {
             setShape(BODY_SHAPE_NEUTRAL);
           }}
         />
-        {/* El límite de error cubre el bloque que no baja y el visor que lanza: el resto de la página sigue andando. */}
-        {canRender ? (
-          <BodyViewerBoundary fallback={noViewer}>
-            <BodyViewer
-              sex={sex}
-              measures={measures}
-              // El inicial (los valores de ejemplo) va sin ajustes: la comparación muestra qué cambia la forma.
-              shape={shape}
-              compare={comparing}
-              view={view}
-              highlight={shapeFocus ?? highlight}
-              label={`Figura 3D ${spokenSex} con medidas de ejemplo, vista ${spokenView}${
-                comparing ? ', comparada con los valores de ejemplo' : ''
-              }. Los números están en la tarjeta Números.`}
-              className={VIEWER_BOX}
-            />
-          </BodyViewerBoundary>
-        ) : (
-          noViewer
-        )}
+        {/* Debajo de la barra de arriba (y de la franja de ambiente, si está); el fondo tapa lo que pasa por detrás. */}
+        <div
+          className={cn(
+            'sticky z-10 -mx-4 bg-background px-4 py-2 lg:static lg:mx-0 lg:bg-transparent lg:p-0',
+            envLabel()
+              ? 'top-[calc(5.25rem+1px+env(safe-area-inset-top))]'
+              : 'top-[calc(3.5rem+1px+env(safe-area-inset-top))]',
+          )}
+        >
+          {/* El límite de error cubre el bloque que no baja y el visor que lanza: el resto de la página sigue andando. */}
+          {canRender ? (
+            <BodyViewerBoundary fallback={noViewer}>
+              <BodyViewer
+                sex={sex}
+                measures={measures}
+                // El inicial (los valores de ejemplo) va sin ajustes: la comparación muestra qué cambia la forma.
+                shape={shape}
+                compare={comparing}
+                view={view}
+                highlight={shapeFocus ?? highlight}
+                label={`Figura 3D ${spokenSex} con medidas de ejemplo, vista ${spokenView}${
+                  comparing ? ', comparada con los valores de ejemplo' : ''
+                }. Los números están en la tarjeta Números.`}
+                className={VIEWER_BOX}
+              />
+            </BodyViewerBoundary>
+          ) : (
+            noViewer
+          )}
+        </div>
         <Segmented label="Vista de la figura" options={VIEWS} value={view} onChange={setView} />
         <Segmented
           label="Comparar con los valores de ejemplo"
@@ -198,7 +219,8 @@ export function BodyPreview() {
         >
           <BodyMeasureFields value={measures} onChange={setMeasures} onFocusField={setHighlight} />
           <div className="border-t pt-4">
-            <BodyShapeFields value={shape} onChange={setShape} onFocusZone={setShapeFocus} />
+            {/* El busto aparece con la figura femenina. */}
+            <BodyShapeFields sex={sex} value={shape} onChange={setShape} onFocusZone={setShapeFocus} />
           </div>
         </Panel>
       </div>

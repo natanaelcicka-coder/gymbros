@@ -96,37 +96,103 @@ export const BODY_ZONE_LABELS: Record<BodyZone, string> = {
   legs: 'Piernas',
 };
 
+// "Más partes" (decisión del dueño del 15/11/2026): un solo control por parte, que no tiene medida propia. Glúteos,
+// cadera y pantorrillas cambian el volumen; el busto (solo en la figura femenina) cambia su tamaño en la figura: la
+// mitad del cambio la compensa el tórax y la otra mitad agranda o achica el contorno de la figura (el número de pecho
+// guardado no cambia). Cintura, hombros y cuello no tienen control: los manejan las medidas.
+// El orden de este arreglo es el de los datos (no se cambia); el de la pantalla, el de bodyExtrasFor.
+export const BODY_EXTRAS = ['glutes', 'hips', 'calves', 'bust'] as const;
+export type BodyExtra = (typeof BODY_EXTRAS)[number];
+/** label: lo que se ve; name: el nombre del control para el lector de pantalla y el error del servidor. */
+export const BODY_EXTRA_LABELS: Record<BodyExtra, { label: string; name: string }> = {
+  glutes: { label: 'Glúteos', name: 'Tamaño de los glúteos' },
+  hips: { label: 'Cadera', name: 'Ancho de la cadera' },
+  calves: { label: 'Pantorrillas', name: 'Tamaño de las pantorrillas' },
+  bust: { label: 'Busto', name: 'Tamaño del busto' },
+};
+/**
+ * Las partes que se ofrecen para cada figura, en el orden de la pantalla: en la femenina el busto va primero (es lo
+ * que más se pide y quedaba último, detrás de glúteos, cadera y pantorrillas); la masculina no tiene busto.
+ */
+const FEMALE_EXTRAS: readonly BodyExtra[] = ['bust', 'glutes', 'hips', 'calves'];
+const MALE_EXTRAS: readonly BodyExtra[] = ['glutes', 'hips', 'calves'];
+export const bodyExtrasFor = (sex: BodySex): readonly BodyExtra[] => (sex === 'female' ? FEMALE_EXTRAS : MALE_EXTRAS);
+
 export const BODY_SHAPE_MIN = -2;
 export const BODY_SHAPE_MAX = 2;
-/** Por zona, dos niveles enteros de -2 a 2. 0 = lo que el modelo deduce solo de las medidas. */
-export type BodyShape = Record<BodyZone, { muscle: number; fat: number }>;
+/**
+ * Por zona, dos niveles enteros de -2 a 2; por cada parte de "Más partes", uno. 0 = lo que el modelo deduce solo de
+ * las medidas. Sin `extras` (las mediciones de antes) todas las partes valen 0.
+ */
+export type BodyShape = BodyShapeZones & { extras?: Record<BodyExtra, number> };
+/** Las cuatro zonas solas, sin "Más partes". */
+export type BodyShapeZones = Record<BodyZone, { muscle: number; fat: number }>;
 
 // Congelada entera: es el valor por defecto de todas las mediciones y nadie la puede mutar.
-export const BODY_SHAPE_NEUTRAL = Object.freeze(
-  Object.fromEntries(BODY_ZONES.map((zone) => [zone, Object.freeze({ muscle: 0, fat: 0 })])),
-) as BodyShape;
+export const BODY_SHAPE_NEUTRAL: BodyShape = Object.freeze(
+  Object.fromEntries(BODY_ZONES.map((zone) => [zone, Object.freeze({ muscle: 0, fat: 0 })])) as BodyShapeZones,
+);
+
+/** El nivel de una parte de "Más partes" (sin el bloque, 0). */
+export const bodyExtraLevel = (shape: BodyShape, extra: BodyExtra) => shape.extras?.[extra] ?? 0;
 
 const SHAPE_LEVEL_LABELS = ['Mucho menos', 'Menos', 'Normal', 'Más', 'Mucho más'];
 /** El nombre del nivel; un valor fuera de rango se lee como "Normal". */
 export const bodyShapeLevelLabel = (n: number) => SHAPE_LEVEL_LABELS[n - BODY_SHAPE_MIN] ?? 'Normal';
 
-function shapeZone(zone: BodyZone) {
-  // z.int() ya rechaza 1.5, NaN y strings.
-  const level = (what: string) => {
-    const message = `Revisá ${what} de ${BODY_ZONE_LABELS[zone].toLowerCase()}: elegí entre "Mucho menos" y "Mucho más".`;
-    return z.int(message).min(BODY_SHAPE_MIN, message).max(BODY_SHAPE_MAX, message);
-  };
-  // Estricto: una clave de más (o "__proto__") invalida la forma en vez de ignorarse.
-  return z.strictObject({ muscle: level('el músculo'), fat: level('la grasa') }, 'Revisá los ajustes de forma.');
+// z.int() ya rechaza 1.5, NaN y strings.
+function shapeLevel(what: string) {
+  const message = `Revisá ${what}: elegí entre "Mucho menos" y "Mucho más".`;
+  return z.int(message).min(BODY_SHAPE_MIN, message).max(BODY_SHAPE_MAX, message);
 }
 
+function shapeZone(zone: BodyZone) {
+  const name = BODY_ZONE_LABELS[zone].toLowerCase();
+  // Estricto: una clave de más (o "__proto__") invalida la forma en vez de ignorarse.
+  return z.strictObject(
+    { muscle: shapeLevel(`el músculo de ${name}`), fat: shapeLevel(`la grasa de ${name}`) },
+    'Revisá los ajustes de forma.',
+  );
+}
+
+const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
+// "Revisá el tamaño de los glúteos": los cuatro nombres empiezan con "Tamaño" o "Ancho".
+export const bodyShapeExtrasSchema = z.strictObject(
+  Object.fromEntries(
+    BODY_EXTRAS.map((extra) => [extra, shapeLevel(`el ${lowerFirst(BODY_EXTRA_LABELS[extra].name)}`)]),
+  ) as Record<BodyExtra, ReturnType<typeof shapeLevel>>,
+  'Revisá los ajustes de forma.',
+);
+
+const ZONE_SCHEMAS = {
+  chest: shapeZone('chest'),
+  abdomen: shapeZone('abdomen'),
+  arms: shapeZone('arms'),
+  legs: shapeZone('legs'),
+};
+// Las cuatro zonas solas: al leer una medición se validan aparte de "Más partes" (ver readShape).
+const shapeZonesSchema = z.strictObject(ZONE_SCHEMAS, 'Revisá los ajustes de forma.');
+
 export const bodyShapeSchema = z.strictObject(
-  { chest: shapeZone('chest'), abdomen: shapeZone('abdomen'), arms: shapeZone('arms'), legs: shapeZone('legs') },
+  { ...ZONE_SCHEMAS, extras: bodyShapeExtrasSchema.optional() },
   'Revisá los ajustes de forma.',
 ) satisfies z.ZodType<BodyShape>;
 
 export const isNeutralBodyShape = (shape: BodyShape) =>
-  BODY_ZONES.every((zone) => shape[zone].muscle === 0 && shape[zone].fat === 0);
+  BODY_ZONES.every((zone) => shape[zone].muscle === 0 && shape[zone].fat === 0) &&
+  BODY_EXTRAS.every((extra) => bodyExtraLevel(shape, extra) === 0);
+
+/** Mismos niveles en las ocho posiciones y en las cuatro partes (una parte que falta vale 0). */
+export const sameBodyShape = (a: BodyShape, b: BodyShape) =>
+  a === b ||
+  (BODY_ZONES.every((zone) => a[zone].muscle === b[zone].muscle && a[zone].fat === b[zone].fat) &&
+    BODY_EXTRAS.every((extra) => bodyExtraLevel(a, extra) === bodyExtraLevel(b, extra)));
+
+/** La forma que vale para esa figura: en la masculina no hay busto, así que cuenta como 0. */
+export function bodyShapeFor(sex: BodySex, shape: BodyShape): BodyShape {
+  if (sex === 'female' || !bodyExtraLevel(shape, 'bust')) return shape;
+  return { ...shape, extras: { ...shape.extras!, bust: 0 } };
+}
 
 const NOTE_MAX = 280;
 // Texto normal, con saltos de línea y tabulaciones. Los caracteres de control y los medios pares sueltos (surrogates)
@@ -160,7 +226,8 @@ const MEASURE_KEYS = Object.keys(BODY_LIMITS) as (keyof BodyMeasures)[];
 
 /**
  * El texto en claro que el servidor cifra: {"v":1,"height":175,...,"note":"opcional","shape":{...}}.
- * "shape" va solo si algún ajuste no es 0: las mediciones sin ajustes quedan igual que antes.
+ * "shape" va solo si algún ajuste no es 0: las mediciones sin ajustes quedan igual que antes. Adentro, "extras" (las
+ * partes de "Más partes") va solo si alguna no es 0.
  */
 export function encodeBodyPayload(m: BodyMeasures, note?: string | null, shape?: BodyShape | null): string {
   // Se copian solo las siete medidas: `m` puede traer de más (la fecha del formulario, por ejemplo).
@@ -169,17 +236,36 @@ export function encodeBodyPayload(m: BodyMeasures, note?: string | null, shape?:
   const trimmed = note?.trim();
   if (trimmed) payload.note = trimmed;
   if (shape && !isNeutralBodyShape(shape)) {
-    // Igual que con las medidas: solo las cuatro zonas y sus dos niveles, en orden fijo.
-    payload.shape = Object.fromEntries(
+    // Igual que con las medidas: solo las cuatro zonas y sus dos niveles, y las cuatro partes, en orden fijo.
+    const out: BodyShape = Object.fromEntries(
       BODY_ZONES.map((zone) => [zone, { muscle: shape[zone].muscle, fat: shape[zone].fat }]),
-    ) as BodyShape;
+    ) as BodyShapeZones;
+    if (BODY_EXTRAS.some((extra) => bodyExtraLevel(shape, extra) !== 0)) {
+      out.extras = Object.fromEntries(BODY_EXTRAS.map((extra) => [extra, bodyExtraLevel(shape, extra)])) as Record<
+        BodyExtra,
+        number
+      >;
+    }
+    payload.shape = out;
   }
   return JSON.stringify(payload);
 }
 
+/** La forma guardada: las zonas y "Más partes" se validan cada una por su lado, y la que no valida vale 0. */
+function readShape(raw: unknown): BodyShape {
+  if (typeof raw !== 'object' || raw === null) return BODY_SHAPE_NEUTRAL;
+  // El resto copia también una clave propia "__proto__" (sin tocar el prototipo): el esquema estricto la rechaza.
+  const { extras, ...rest } = raw as Record<string, unknown>;
+  const zones = shapeZonesSchema.safeParse(rest);
+  const more = bodyShapeExtrasSchema.safeParse(extras);
+  const base = zones.success ? zones.data : BODY_SHAPE_NEUTRAL;
+  return more.success && BODY_EXTRAS.some((extra) => more.data[extra] !== 0) ? { ...base, extras: more.data } : base;
+}
+
 /**
  * Lo inverso, sobre el texto ya descifrado. Devuelve null si no se puede leer: nunca lanza.
- * Sin "shape" (las mediciones viejas) o con un "shape" inválido, la forma es la neutra y la medición se lee igual.
+ * Sin "shape" (las mediciones viejas) o con un "shape" inválido, la forma es la neutra y la medición se lee igual. Lo
+ * mismo con "extras": sin el bloque, o con uno inválido, las cuatro partes valen 0 y las zonas se leen igual.
  */
 export function decodeBodyPayload(
   text: string,
@@ -193,6 +279,5 @@ export function decodeBodyPayload(
   const parsed = payloadSchema.safeParse(raw);
   if (!parsed.success) return null;
   const { v: _v, note, shape: rawShape, ...measures } = parsed.data;
-  const shape = bodyShapeSchema.safeParse(rawShape);
-  return { measures, note: note || null, shape: shape.success ? shape.data : BODY_SHAPE_NEUTRAL };
+  return { measures, note: note || null, shape: readShape(rawShape) };
 }

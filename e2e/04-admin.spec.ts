@@ -163,17 +163,26 @@ test('superadmin prueba el modelo 3D con datos de ejemplo', async ({ browser }) 
   await expect(normal).toBeDisabled();
   await fat.press('ArrowLeft');
   await expect(fat).toHaveAttribute('aria-valuetext', 'Menos');
+  // "Más partes": con la figura femenina está el busto; moverlo no cambia los números.
+  const bust = page.getByRole('slider', { name: 'Tamaño del busto', exact: true });
+  await bust.press('ArrowRight');
+  await expect(bust).toHaveAttribute('aria-valuetext', 'Más');
+  await expect(bmi).toHaveText('30,5');
   await expectAccessible(page, 'admin: modelo 3D');
 
   await page.getByRole('button', { name: 'Volver a los valores de ejemplo' }).click();
   await expect(bmi).toHaveText('22,9');
   await expect(fat).toHaveAttribute('aria-valuetext', 'Normal');
+  await expect(bust).toHaveAttribute('aria-valuetext', 'Normal');
 
   // Cambiar de figura también arranca de cero: la de ejemplo no lleva ajustes de forma.
   await fat.press('ArrowRight');
   await page.getByRole('button', { name: 'Masculino' }).click();
   await expect(fat).toHaveValue('0');
   await expect(normal).toBeDisabled();
+  // La figura masculina no tiene busto: el control se va y quedan glúteos, cadera y pantorrillas.
+  await expect(bust).toHaveCount(0);
+  await expect(page.getByRole('slider', { name: 'Tamaño de los glúteos', exact: true })).toHaveValue('0');
   await context.close();
 });
 

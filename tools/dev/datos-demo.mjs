@@ -170,8 +170,9 @@ await rpc('add_own_gym_to_chain', { p_chain_id: chainId, p_gym_id: caballito });
 await rpc('set_my_body_sex', { p_sex: 'male' });
 await rpc('give_my_body_consent', { p_version: 1 });
 // "shape" son los ajustes de forma del maniquí: las cuatro zonas con sus dos niveles enteros de -2 a 2, o nada
-// (si falta una zona o un nivel, la app la toma como neutra). La primera y la última la llevan: la comparación
-// inicial contra actual muestra cada medición con su forma.
+// (si falta una zona o un nivel, la app la toma como neutra), y adentro "extras" ("Más partes": glúteos, cadera,
+// pantorrillas y busto, un entero de -2 a 2 cada uno; sin el bloque valen 0, y en la figura masculina el busto va en
+// 0). La primera y la última la llevan: la comparación inicial contra actual muestra cada medición con su forma.
 const shape = (changes) => ({
   chest: { muscle: 0, fat: 0 },
   abdomen: { muscle: 0, fat: 0 },
@@ -188,7 +189,12 @@ const progress = [
     waist: 90,
     chest: 103,
     arm: 34.5,
-    shape: shape({ chest: { muscle: 1, fat: 0 }, abdomen: { muscle: 0, fat: 1 }, arms: { muscle: 2, fat: -1 } }),
+    shape: shape({
+      chest: { muscle: 1, fat: 0 },
+      abdomen: { muscle: 0, fat: 1 },
+      arms: { muscle: 2, fat: -1 },
+      extras: { glutes: 1, hips: 0, calves: 1, bust: 0 },
+    }),
   },
 ];
 for (const [i, measures] of progress.entries()) {

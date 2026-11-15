@@ -6,11 +6,13 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import {
   BODY_CONSENT_VERSION,
+  BODY_EXTRAS,
   BODY_LIMITS,
   BODY_ZONES,
   bodyMeasurementInputSchema,
   bodyReminderMonthsSchema,
   bodySexSchema,
+  bodyShapeFor,
   encodeBodyPayload,
   type BodyMeasures,
 } from '@gymbros/core';
@@ -59,16 +61,19 @@ export async function saveBodyMeasurementAction(_prev: BodyState, formData: Form
     // El navegador cuenta cada salto de línea como 1 (maxLength) pero lo manda como \r\n: sin esto, 280 no entran.
     note: field(formData, 'note').replace(/\r\n/g, '\n') || undefined,
     measuredOn: field(formData, 'measuredOn') || undefined,
-    // Ocho campos del formulario: shape_<zona>_<muscle|fat>.
-    shape: Object.fromEntries(
-      BODY_ZONES.map((zone) => [
-        zone,
-        {
-          muscle: toLevel(field(formData, `shape_${zone}_muscle`).trim()),
-          fat: toLevel(field(formData, `shape_${zone}_fat`).trim()),
-        },
-      ]),
-    ),
+    // Ocho campos del formulario, shape_<zona>_<muscle|fat>, y los de "Más partes", shape_<parte>.
+    shape: {
+      ...Object.fromEntries(
+        BODY_ZONES.map((zone) => [
+          zone,
+          {
+            muscle: toLevel(field(formData, `shape_${zone}_muscle`).trim()),
+            fat: toLevel(field(formData, `shape_${zone}_fat`).trim()),
+          },
+        ]),
+      ),
+      extras: Object.fromEntries(BODY_EXTRAS.map((part) => [part, toLevel(field(formData, `shape_${part}`).trim())])),
+    },
   });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? 'Revisá las medidas.' };
   // La tolerancia de "un solo decimal" deja pasar 78.5000000001: se guarda 78.5.
@@ -82,16 +87,18 @@ export async function saveBodyMeasurementAction(_prev: BodyState, formData: Form
 
   const supabase = await createClient();
   // La base acepta cualquier consentimiento no nulo: que sea el del texto vigente se controla acá (03 §5.14).
-  const profile = await supabase.from('body_profiles').select('consent_version').maybeSingle();
+  const profile = await supabase.from('body_profiles').select('consent_version, sex').maybeSingle();
   if (profile.error) return { error: toUserError(profile.error).message };
   if (profile.data?.consent_version !== BODY_CONSENT_VERSION) {
     return { error: toUserError({ code: 'P0001', message: 'BODY_CONSENT_REQUIRED' }).message };
   }
+  // En la figura masculina no hay busto: aunque llegue un valor, se guarda en 0.
+  const shape = profile.data.sex === 'female' ? parsed.data.shape : bodyShapeFor('male', parsed.data.shape);
 
   const { error } = await supabase.rpc('log_my_body_measurement', {
     // En la base queda solo el cifrado. Sin claves lanza CryptoConfigError: es nuestro, no un dato mal cargado.
     p_payload_encrypted: encryptField(
-      sealBodyPayload(claims.sub, encodeBodyPayload(measures, parsed.data.note, parsed.data.shape)),
+      sealBodyPayload(claims.sub, encodeBodyPayload(measures, parsed.data.note, shape)),
       'body_measurement',
     ),
     p_measured_on: parsed.data.measuredOn,
