@@ -23,9 +23,11 @@ import { activitySince, weekStreak, weeklyCounts } from '@/lib/activity';
 import { createClient } from '@/lib/supabase/server';
 import { ROLE_LABEL } from '@/app/(business)/panel/[slug]/nav';
 import { getActiveGym } from '@/server/active-gym';
+import { getMyChains } from '@/server/chains';
 import { nextInvoice, openInvoices } from '@/server/athlete';
 import { getMyMemberCard } from '@/server/member-card';
 import { getWorkspaces } from '@/server/workspaces';
+import { TransferOffer, type TransferOfferRow } from './transfer-offer';
 
 export const metadata: Metadata = { title: 'Inicio' };
 
@@ -40,12 +42,13 @@ const QUICK = [
 ];
 
 export default async function InicioPage() {
-  const [{ gyms, active }, workspace] = await Promise.all([getActiveGym(), getWorkspaces()]);
+  const [{ gyms, active }, workspace, chains] = await Promise.all([getActiveGym(), getWorkspaces(), getMyChains()]);
   const staff = workspace?.staff ?? [];
 
   if (!active) {
-    // La PWA abre en /inicio (start_url): el staff sin membresía tiene que caer en su panel.
-    if (staff.length > 0) redirect('/panel');
+    // La PWA abre en /inicio (start_url): el staff sin membresía tiene que caer en su panel. También quien solo es
+    // de una cadena (un supervisor de zona): /panel le lista sus cadenas.
+    if (staff.length > 0 || chains.length > 0) redirect('/panel');
     return (
       <main className="mx-auto flex w-full max-w-md flex-col gap-5 px-5 py-8">
         <h1 className="text-2xl font-semibold">Tu gimnasio</h1>
@@ -66,7 +69,7 @@ export default async function InicioPage() {
   const supabase = await createClient();
   // Ocho semanas de check-ins para el gráfico; el último aparte, por si vino hace más tiempo. La RLS limita a los suyos.
   const since = activitySince(gymToday());
-  const [card, { data: recent }, { data: lastRow }] = await Promise.all([
+  const [card, { data: recent }, { data: lastRow }, { data: transferRows }] = await Promise.all([
     getMyMemberCard(active.gym_id),
     supabase.from('checkins').select('created_at').eq('gym_member_id', active.gym_member_id).gte('created_at', since),
     supabase
@@ -75,7 +78,10 @@ export default async function InicioPage() {
       .eq('gym_member_id', active.gym_member_id)
       .order('created_at', { ascending: false })
       .limit(1),
+    // Pases a otro gimnasio de la cadena que esperan su respuesta (de cualquiera de sus gimnasios).
+    supabase.rpc('my_member_transfers'),
   ]);
+  const transfers = (transferRows ?? []) as unknown as TransferOfferRow[];
   const today = card?.today ?? gymToday();
   const stamps = (recent ?? []).map((row) => row.created_at);
   const weeks = weeklyCounts(stamps, today);
@@ -94,14 +100,18 @@ export default async function InicioPage() {
   const freePass = card?.free_pass ?? null;
 
   const staffLink =
-    staff.length > 0 ? (
+    staff.length > 0 || chains.length > 0 ? (
       <Link href={panelGym ? `/panel/${panelGym.slug}` : '/panel'} className={ACTION}>
         <span aria-hidden className={ICON_BOX}>
           <LayoutDashboard className="size-5" />
         </span>
         <span className="grid min-w-0 flex-1">
           <span className="break-words font-semibold">
-            {panelGym ? `Ir al panel de ${panelGym.gym_name}` : 'Ir al panel de tus gimnasios'}
+            {panelGym
+              ? `Ir al panel de ${panelGym.gym_name}`
+              : staff.length > 0
+                ? 'Ir al panel de tus gimnasios'
+                : 'Ir al panel de tus cadenas'}
           </span>
           <span className="text-xs text-muted-foreground">
             {panelGym
@@ -129,6 +139,10 @@ export default async function InicioPage() {
             </p>
           </div>
         </div>
+
+        {transfers.map((offer) => (
+          <TransferOffer key={offer.transfer_id} offer={offer} />
+        ))}
 
         <div className="contents lg:sticky lg:top-24 lg:flex lg:flex-col lg:gap-5">
           <section
