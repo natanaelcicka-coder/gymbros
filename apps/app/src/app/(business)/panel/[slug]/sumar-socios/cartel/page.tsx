@@ -5,7 +5,7 @@ import { createClient } from '@/lib/supabase/server';
 import { gymLogoUrl } from '@/lib/gym-logo';
 import { qrDataUrl } from '@/server/qr';
 import { getWorkspaces } from '@/server/workspaces';
-import { PrintButton } from '../print-button';
+import { PrintButton } from '@/components/print-button';
 
 export const metadata: Metadata = { title: 'Cartel para imprimir' };
 
