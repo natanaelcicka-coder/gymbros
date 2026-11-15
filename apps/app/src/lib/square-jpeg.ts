@@ -19,8 +19,9 @@ export function frameSquare(w: number, h: number, view: number, zoom: number, ox
 }
 
 /**
- * Solo en el navegador. Recorta al centro y re-codifica una imagen con <canvas>: el JPEG que sale no trae
- * EXIF (ni la ubicación GPS) y pesa poco. Lo usan la foto de perfil y el logo; el servidor lo vuelve a revisar.
+ * Solo en el navegador. Recorta al centro y re-codifica una imagen con <canvas>: se pierde el EXIF de la foto
+ * original (y la ubicación GPS) y pesa poco. Safari igual le agrega un EXIF chico propio (tamaño y espacio de
+ * color), que el servidor saca con stripJpegMetadata. Lo usan la foto de perfil y el logo.
  */
 export async function toSquareJpeg(file: File, side = 512, area?: SquareArea): Promise<Blob> {
   const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
