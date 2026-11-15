@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./body-model": "./src/body/mannequin.ts",
     "./notifications": "./src/notifications/index.ts",
     "./sentry": "./src/sentry.ts"
   },
