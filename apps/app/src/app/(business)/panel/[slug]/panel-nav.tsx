@@ -7,10 +7,9 @@ import { SIDE_ITEM } from './nav';
 
 export type PanelNavItem = { href: string; label: string; group?: string; icon: ReactNode; count?: number };
 
-/** Menú del panel en la barra lateral (desde md; en el celular manda la barra de abajo). Agrupado y con la sección actual marcada. */
-export function PanelNav({ slug, items }: { slug: string; items: PanelNavItem[] }) {
+/** Menú del panel (del gimnasio o de la cadena) en la barra lateral (desde md; en el celular manda la barra de abajo). Agrupado y con la sección actual marcada. */
+export function PanelNav({ base, items }: { base: string; items: PanelNavItem[] }) {
   const pathname = usePathname();
-  const base = `/panel/${slug}`;
   // Los grupos salen en el orden de NAV; un ítem de función de plan sin grupo va al final.
   const groups = new Map<string, PanelNavItem[]>();
   for (const item of items) {
