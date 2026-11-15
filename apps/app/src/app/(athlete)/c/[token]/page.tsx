@@ -1,12 +1,14 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { AlertTriangle, CheckCircle2, XCircle } from 'lucide-react';
+import { BadgeCelebration } from '@/components/badge-celebration';
 import { toUserError } from '@/lib/errors';
 import { createClient } from '@/lib/supabase/server';
+import { parseEarned } from '@/lib/badges';
 
 export const metadata: Metadata = { title: 'Check-in' };
 
-type Result = { status?: string; repeated?: boolean; message?: string };
+type Result = { status?: string; repeated?: boolean; message?: string; gym_id?: string; badges?: unknown };
 
 const VIEW = {
   green: { Icon: CheckCircle2, title: '¡Bienvenido!', detail: 'Al día', className: 'text-success' },
@@ -49,6 +51,8 @@ export default async function CheckinPage({ params }: { params: Promise<{ token:
 
   const view = VIEW[(result.status as keyof typeof VIEW) ?? 'red'] ?? VIEW.red;
   const { Icon } = view;
+  // Insignias que se ganaron con este ingreso: se festejan acá mismo, encima del semáforo.
+  const earned = parseEarned(result.badges);
 
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center gap-3 p-6 text-center">
@@ -66,6 +70,7 @@ export default async function CheckinPage({ params }: { params: Promise<{ token:
       <Link className="inline-flex min-h-11 items-center text-sm underline" href="/inicio">
         Ir a mi inicio
       </Link>
+      {result.gym_id && earned.length > 0 && <BadgeCelebration gymId={result.gym_id} earned={earned} />}
     </main>
   );
 }

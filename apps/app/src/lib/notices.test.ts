@@ -22,6 +22,13 @@ describe('avisos', () => {
     expect(notice.href).toBe('/panel/grafica-cervus/solicitudes');
   });
 
+  it('la insignia nueva dice cuál y lleva a las insignias de Inicio', () => {
+    const notice = describeNotice(row('badge_earned.v1', { badge: 'early', level: 5, gym_name: 'Iron' }), slugOf);
+    expect(notice.detail).toBe('En Iron: Madrugador: 5 entrenamientos antes de las 8.');
+    expect(notice.href).toBe('/inicio#insignias');
+    expect(describeNotice(row('badge_earned.v1', { badge: 'x' }), slugOf).detail).toBe('Nueva insignia.');
+  });
+
   it('sin gimnasio conocido no inventa la ruta', () => {
     const notice = describeNotice(row('gym_join_request.v1', {}, 'otro'), slugOf);
     expect(notice.href).toBeNull();

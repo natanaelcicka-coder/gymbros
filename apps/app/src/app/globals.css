@@ -44,3 +44,33 @@
     display: none;
   }
 }
+
+/* Festejo de insignia nueva (badge-celebration.tsx). Se usan con motion-safe: con "reducir movimiento" no corren. */
+@keyframes badge-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.3) rotate(-12deg);
+  }
+  60% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0);
+  }
+}
+@keyframes badge-spark {
+  0% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--spark-x)), calc(-50% + var(--spark-y))) scale(0.2);
+  }
+}
+@keyframes badge-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}

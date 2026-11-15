@@ -9,6 +9,7 @@ export * from './schemas/roadmap';
 export { homeFor, mfaDaysLeft, needsMfa, type Workspace } from './workspaces';
 export { safeNextPath } from './url';
 export { slugify } from './slug';
+export * from './badges';
 export * from './format';
 export * from './landing';
 export { activeTab, type NavMatch } from './nav';

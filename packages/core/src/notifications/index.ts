@@ -3,6 +3,7 @@
 // Reglas: sin datos de salud, sin teléfonos, sin montos de deuda en el asunto.
 // Todo el texto en español rioplatense (voseo).
 
+import { BADGE_NAME, badgeLevelLabel, isBadge } from '../badges';
 import { formatDate, formatMoney } from '../format';
 
 type Payload = Record<string, unknown>;
@@ -140,6 +141,22 @@ const templates: Record<string, (p: Payload) => EmailMessage> = {
       subject: 'Hay un patrón para revisar',
       text: lines.join('\n'),
       html: layout('Hay un patrón para revisar', lines, { label: 'Ver alertas', path }),
+    };
+  },
+  // Insignia nueva del socio. Sin datos de salud ni plata: solo el nombre y el nivel.
+  'badge_earned.v1': (p) => {
+    const level = Number(p.level);
+    const what = isBadge(p.badge)
+      ? `${BADGE_NAME[p.badge]}: ${Number.isInteger(level) && level > 0 ? badgeLevelLabel(p.badge, level) : 'nivel nuevo'}`
+      : 'una insignia nueva';
+    const lines = [
+      `${p.gym_name ? `En ${p.gym_name} ganaste` : 'Ganaste'} la insignia ${what}.`,
+      '¡Seguí así! Mirá todas tus insignias y cuánto te falta para la próxima.',
+    ];
+    return {
+      subject: '¡Ganaste una insignia nueva!',
+      text: lines.join('\n'),
+      html: layout('¡Insignia nueva!', lines, { label: 'Ver mis insignias', path: '/inicio#insignias' }),
     };
   },
   // Avisos automáticos (P6): el cuerpo es el texto del dueño, ya con {nombre} y {dias} reemplazados en la base

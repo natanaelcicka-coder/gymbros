@@ -1,4 +1,4 @@
-import { formatDate, formatMoney } from '@gymbros/core';
+import { BADGE_NAME, badgeLevelLabel, formatDate, formatMoney, isBadge } from '@gymbros/core';
 
 /** Lo que llega de la tabla notifications (la RLS ya limita a los propios). */
 export type NoticeRow = {
@@ -49,6 +49,19 @@ export function describeNotice(row: NoticeRow, slugOf: (gymId: string | null) =>
   const plan = text(p.plan_name);
 
   switch (row.template) {
+    case 'badge_earned.v1': {
+      const level = typeof p.level === 'number' && Number.isInteger(p.level) && p.level > 0 ? p.level : null;
+      const what = isBadge(p.badge)
+        ? `${BADGE_NAME[p.badge]}${level ? `: ${badgeLevelLabel(p.badge, level)}` : ''}`
+        : 'Nueva insignia';
+      return {
+        title: '¡Ganaste una insignia!',
+        detail: `${gym ? `En ${gym}: ` : ''}${what}.`,
+        href: '/inicio#insignias',
+        cta: 'Ver mis insignias',
+        kind: 'gift',
+      };
+    }
     case 'invoice_due_soon.v1':
       return {
         title: 'Tu cuota está por vencer',
