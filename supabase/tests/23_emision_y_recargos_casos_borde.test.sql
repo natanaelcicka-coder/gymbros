@@ -97,13 +97,14 @@ select private.job_apply_late_fees();
 select is(pg_temp.late_fees(:'m_late'), 1, 'pasada la gracia desde que se creó, el recargo se aplica');
 select is(pg_temp.late_fees(:'m_owes'), 1, 'la cuota emitida a tiempo sigue contando la gracia desde el vencimiento');
 
--- 19.1: la app crea el plan con el primer precio 31 días atrás, lo máximo que acepta un alta.
+-- 19.1: la app crea el plan con el primer precio 3 meses atrás, lo máximo que acepta un alta (15/11/2026: antes, 31 días).
+select (:'today'::date - interval '3 months')::date as three \gset
 set local role authenticated;
-select public.create_gym_plan(:'gym', 'Plan nuevo', null, 'month', 1, 'start_date', null, 15000, :'today'::date - 31) as fresh \gset
-select lives_ok(format($$ select public.create_membership(%L, %L, %L, %L) $$, :'gym', :'m_imp', :'fresh', :'today'::date - 31),
-  'un plan creado hoy acepta el alta más atrasada que admite create_membership');
-select throws_ok(format($$ select public.create_membership(%L, %L, %L, %L) $$, :'gym', :'m_owes', :'fresh', :'today'::date - 32),
-  'P0001', 'INVALID_INPUT', 'más de 31 días atrás no se acepta: el precio no necesita ir más lejos');
+select public.create_gym_plan(:'gym', 'Plan nuevo', null, 'month', 1, 'start_date', null, 15000, :'three'::date) as fresh \gset
+select lives_ok(format($$ select public.create_membership(%L, %L, %L, %L) $$, :'gym', :'m_imp', :'fresh', :'three'::date),
+  'un plan creado hoy acepta el alta más atrasada que admite create_membership (3 meses)');
+select throws_ok(format($$ select public.create_membership(%L, %L, %L, %L) $$, :'gym', :'m_owes', :'fresh', :'three'::date - 1),
+  'P0001', 'INVALID_INPUT', 'más de 3 meses atrás no se acepta: el precio no necesita ir más lejos');
 reset role;
 
 select * from finish();
