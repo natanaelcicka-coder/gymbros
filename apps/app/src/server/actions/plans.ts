@@ -224,3 +224,91 @@ export async function movePlanMembersAction(_prev: MoveState, formData: FormData
   revalidatePath(`/panel/${parsed.data.slug}/planes`);
   return { message, allMoved: r.moved > 0 && skipped === 0 };
 }
+
+const editSchema = z.object({
+  gymId: z.uuid({ error: 'Revisá los datos.' }),
+  planId: z.uuid({ error: 'Revisá los datos.' }),
+  slug: z.string(),
+  name: z.string().trim().min(1, 'Poné un nombre.').max(80, 'El nombre va hasta 80 letras.'),
+  description: z.string().max(500, 'La descripción va hasta 500 letras.'),
+  periodUnit: z.enum(['month', 'week', 'day'], { error: 'Elegí el período.' }),
+  periodCount: z.coerce
+    .number({ error: 'Escribí cada cuánto se cobra.' })
+    .int('Escribí un número entero.')
+    .min(1, 'La cantidad va de 1 a 365.')
+    .max(365, 'La cantidad va de 1 a 365.'),
+});
+
+/** Nombre, descripción y duración de un plan (la duración solo si nunca tuvo socios: lo controla la base). */
+export async function editPlanAction(_prev: PlanState, formData: FormData): Promise<PlanState> {
+  const parsed = editSchema.safeParse({
+    gymId: field(formData, 'gymId'),
+    planId: field(formData, 'planId'),
+    slug: field(formData, 'slug'),
+    name: field(formData, 'name'),
+    description: field(formData, 'description') ?? '',
+    periodUnit: field(formData, 'periodUnit'),
+    periodCount: field(formData, 'periodCount'),
+  });
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? 'Revisá los datos.' };
+  const { gymId, planId, slug, name, description, periodUnit, periodCount } = parsed.data;
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc('edit_gym_plan', {
+    p_gym_id: gymId,
+    p_plan_id: planId,
+    p_name: name,
+    p_description: description,
+    p_period_unit: periodUnit,
+    p_period_count: periodCount,
+  });
+  if (error) return { error: toUserError(error).message };
+
+  revalidatePath(`/panel/${slug}/planes`);
+  return { ok: true };
+}
+
+const priceSchema = z.object({
+  gymId: z.uuid({ error: 'Revisá los datos.' }),
+  planId: z.uuid({ error: 'Revisá los datos.' }),
+  slug: z.string(),
+  amount: z.string().trim().min(1, 'Escribí el precio nuevo.'),
+});
+
+/** Precio nuevo desde hoy, para cualquier plan del gimnasio. Los precios no se editan: se agrega uno con fecha. */
+export async function setPlanPriceAction(_prev: PlanState, formData: FormData): Promise<PlanState> {
+  const parsed = priceSchema.safeParse({
+    gymId: field(formData, 'gymId'),
+    planId: field(formData, 'planId'),
+    slug: field(formData, 'slug'),
+    amount: field(formData, 'amount'),
+  });
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? 'Revisá los datos.' };
+
+  let amount: string;
+  try {
+    amount = toAmountString(parsed.data.amount);
+  } catch {
+    return { error: 'Revisá el precio: por ejemplo 15000 o 15.000,50.' };
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc('set_plan_price', {
+    p_gym_id: parsed.data.gymId,
+    p_plan_id: parsed.data.planId,
+    p_amount: amount as unknown as number,
+    p_valid_from: gymToday(),
+  });
+  if (error) {
+    const userError = toUserError(error);
+    // Un precio por día: el historial de precios no se edita.
+    if (userError.code === 'ALREADY_EXISTS')
+      return {
+        error: 'Ya cambiaste el precio de este plan hoy. Si te equivocaste, el cambio nuevo se puede hacer mañana.',
+      };
+    return { error: userError.message };
+  }
+
+  revalidatePath(`/panel/${parsed.data.slug}/planes`);
+  return { ok: true };
+}
