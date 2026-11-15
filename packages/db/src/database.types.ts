@@ -1221,6 +1221,39 @@ export type Database = {
         };
         Relationships: [];
       };
+      member_badges: {
+        Row: {
+        id: string;
+        gym_id: string;
+        gym_member_id: string;
+        badge: string;
+        level: number;
+        period: string;
+        earned_at: string;
+        seen_at: string | null;
+        };
+        Insert: {
+        id?: string;
+        gym_id?: string;
+        gym_member_id?: string;
+        badge?: string;
+        level?: number;
+        period?: string;
+        earned_at?: string;
+        seen_at?: string | null;
+        };
+        Update: {
+        id?: string;
+        gym_id?: string;
+        gym_member_id?: string;
+        badge?: string;
+        level?: number;
+        period?: string;
+        earned_at?: string;
+        seen_at?: string | null;
+        };
+        Relationships: [];
+      };
       member_imports: {
         Row: {
         id: string;
@@ -2997,6 +3030,13 @@ export type Database = {
         };
         Returns: string;
       };
+      mark_badges_seen: {
+        Args: {
+          p_gym_id: string;
+          p_ids: string[];
+        };
+        Returns: Json;
+      };
       mark_notifications_read: {
         Args: {
           p_ids?: string[];
@@ -3015,6 +3055,12 @@ export type Database = {
           p_gym_id: string;
           p_from_plan_id: string;
           p_to_plan_id: string;
+        };
+        Returns: Json;
+      };
+      my_badges: {
+        Args: {
+          p_gym_id: string;
         };
         Returns: Json;
       };

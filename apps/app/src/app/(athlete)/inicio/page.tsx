@@ -19,6 +19,7 @@ import { formatDate, formatDateTime, formatMoney, gymToday, memberTenure } from 
 import { Avatar } from '@/components/avatar';
 import { DaysRing } from '@/components/days-ring';
 import { GymBar } from '@/components/gym-bar';
+import { BadgeCelebration } from '@/components/badge-celebration';
 import { MedalsCard } from '@/components/medals-card';
 import { STATUS_STYLE } from '@/components/member-card';
 import { RenewInfo } from '@/components/renew-info';
@@ -30,6 +31,7 @@ import { ROLE_LABEL } from '@/app/(business)/panel/[slug]/nav';
 import { getActiveGym } from '@/server/active-gym';
 import { getMyChains } from '@/server/chains';
 import { nextInvoice, openInvoices } from '@/server/athlete';
+import { getMyBadges } from '@/server/badges';
 import { getMyMemberCard } from '@/server/member-card';
 import { getWorkspaces } from '@/server/workspaces';
 import { TransferOffer, type TransferOfferRow } from './transfer-offer';
@@ -75,7 +77,7 @@ export default async function InicioPage() {
   const supabase = await createClient();
   // Ocho semanas de check-ins para el gráfico; el último aparte, por si vino hace más tiempo. La RLS limita a los suyos.
   const since = activitySince(gymToday());
-  const [card, { data: recent }, { data: lastRow }, { data: transferRows }, { count: visits }] = await Promise.all([
+  const [card, { data: recent }, { data: lastRow }, { data: transferRows }, badges] = await Promise.all([
     getMyMemberCard(active.gym_id),
     supabase.from('checkins').select('created_at').eq('gym_member_id', active.gym_member_id).gte('created_at', since),
     supabase
@@ -86,8 +88,7 @@ export default async function InicioPage() {
       .limit(1),
     // Pases a otro gimnasio de la cadena que esperan su respuesta (de cualquiera de sus gimnasios).
     supabase.rpc('my_member_transfers'),
-    // Ingresos de toda la historia para las medallas: solo el número.
-    supabase.from('checkins').select('id', { count: 'exact', head: true }).eq('gym_member_id', active.gym_member_id),
+    getMyBadges(active.gym_id),
   ]);
   const transfers = (transferRows ?? []) as unknown as TransferOfferRow[];
   const today = card?.today ?? gymToday();
@@ -308,15 +309,7 @@ export default async function InicioPage() {
             )}
           </section>
 
-          {card && (
-            <MedalsCard
-              visits={visits ?? 0}
-              memberSince={card.member_since}
-              today={today}
-              streak={streak}
-              thisMonth={thisMonth}
-            />
-          )}
+          {badges && badges.badges.length > 0 && <MedalsCard badges={badges.badges} />}
 
           {/* Cuatro accesos: 2 × 2 en el celular y en la columna de escritorio; en una fila de 4 a 375 px no entran. */}
           <nav aria-label="Accesos rápidos" className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-2">
@@ -349,6 +342,8 @@ export default async function InicioPage() {
           {staffLink && <div className="lg:hidden">{staffLink}</div>}
         </div>
       </main>
+      {/* Insignias ganadas que todavía no festejó (por ejemplo, con un check-in de la recepción). */}
+      {badges && badges.unseen.length > 0 && <BadgeCelebration gymId={active.gym_id} earned={badges.unseen} />}
     </>
   );
 }
