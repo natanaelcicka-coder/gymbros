@@ -1,6 +1,7 @@
 export * from './schemas/auth';
 export * from './schemas/auto-rules';
 export * from './schemas/cash-alerts';
+export * from './schemas/chains';
 export * from './schemas/gym';
 export * from './schemas/profile';
 export * from './schemas/owner-report';

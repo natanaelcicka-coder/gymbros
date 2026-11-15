@@ -1710,7 +1710,8 @@ const detailNewKeys = ['city', 'currency', 'listed', 'join_from_search', 'has_lo
   'members_linked', 'members_new_30d', 'checkins_7d', 'checkins_30d', 'last_checkin_at', 'join_requests_pending', 'active_plans',
   'staff_by_role', 'last_activity_at',
   'discount_percent', 'discount_until', 'over_limit_since', 'write_block', 'promos', 'early_access',
-  'courtesy_from', 'courtesy_until', 'courtesy_active', 'effective_plan_name', 'effective_max_active_members'];
+  'courtesy_from', 'courtesy_until', 'courtesy_active', 'effective_plan_name', 'effective_max_active_members',
+  'chain'];
 // Lista cerrada: una clave nueva (un monto o un dato de socios) hace fallar este escenario.
 ok(JSON.stringify(Object.keys(fullDetail).sort()) === JSON.stringify([...detailOldKeys, ...detailNewKeys].sort()),
   'la ficha del gimnasio trae las claves de siempre más las nuevas, y ninguna otra: ' + Object.keys(fullDetail).join(','));

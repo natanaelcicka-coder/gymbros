@@ -147,6 +147,195 @@ export type Database = {
         };
         Relationships: [];
       };
+      chain_gym_invites: {
+        Row: {
+        id: string;
+        chain_id: string;
+        gym_id: string;
+        share_level: string | null;
+        status: string;
+        invited_by: string;
+        resolved_by: string | null;
+        created_at: string;
+        resolved_at: string | null;
+        };
+        Insert: {
+        id?: string;
+        chain_id?: string;
+        gym_id?: string;
+        share_level?: string | null;
+        status?: string;
+        invited_by?: string;
+        resolved_by?: string | null;
+        created_at?: string;
+        resolved_at?: string | null;
+        };
+        Update: {
+        id?: string;
+        chain_id?: string;
+        gym_id?: string;
+        share_level?: string | null;
+        status?: string;
+        invited_by?: string;
+        resolved_by?: string | null;
+        created_at?: string;
+        resolved_at?: string | null;
+        };
+        Relationships: [];
+      };
+      chain_gyms: {
+        Row: {
+        chain_id: string;
+        gym_id: string;
+        share_level: string;
+        added_by: string;
+        joined_at: string;
+        };
+        Insert: {
+        chain_id?: string;
+        gym_id?: string;
+        share_level?: string;
+        added_by?: string;
+        joined_at?: string;
+        };
+        Update: {
+        chain_id?: string;
+        gym_id?: string;
+        share_level?: string;
+        added_by?: string;
+        joined_at?: string;
+        };
+        Relationships: [];
+      };
+      chain_staff: {
+        Row: {
+        id: string;
+        chain_id: string;
+        user_id: string;
+        role: string;
+        all_gyms: boolean;
+        status: string;
+        created_at: string;
+        revoked_at: string | null;
+        };
+        Insert: {
+        id?: string;
+        chain_id?: string;
+        user_id?: string;
+        role?: string;
+        all_gyms?: boolean;
+        status?: string;
+        created_at?: string;
+        revoked_at?: string | null;
+        };
+        Update: {
+        id?: string;
+        chain_id?: string;
+        user_id?: string;
+        role?: string;
+        all_gyms?: boolean;
+        status?: string;
+        created_at?: string;
+        revoked_at?: string | null;
+        };
+        Relationships: [];
+      };
+      chain_staff_gyms: {
+        Row: {
+        chain_staff_id: string;
+        gym_id: string;
+        };
+        Insert: {
+        chain_staff_id?: string;
+        gym_id?: string;
+        };
+        Update: {
+        chain_staff_id?: string;
+        gym_id?: string;
+        };
+        Relationships: [];
+      };
+      chain_staff_invites: {
+        Row: {
+        id: string;
+        chain_id: string;
+        role: string;
+        all_gyms: boolean;
+        gym_ids: string[];
+        email_sha256: string;
+        email_hint: string;
+        token_sha256: string;
+        expires_at: string;
+        accepted_at: string | null;
+        accepted_by: string | null;
+        revoked_at: string | null;
+        created_by: string;
+        created_at: string;
+        };
+        Insert: {
+        id?: string;
+        chain_id?: string;
+        role?: string;
+        all_gyms?: boolean;
+        gym_ids?: string[];
+        email_sha256?: string;
+        email_hint?: string;
+        token_sha256?: string;
+        expires_at?: string;
+        accepted_at?: string | null;
+        accepted_by?: string | null;
+        revoked_at?: string | null;
+        created_by?: string;
+        created_at?: string;
+        };
+        Update: {
+        id?: string;
+        chain_id?: string;
+        role?: string;
+        all_gyms?: boolean;
+        gym_ids?: string[];
+        email_sha256?: string;
+        email_hint?: string;
+        token_sha256?: string;
+        expires_at?: string;
+        accepted_at?: string | null;
+        accepted_by?: string | null;
+        revoked_at?: string | null;
+        created_by?: string;
+        created_at?: string;
+        };
+        Relationships: [];
+      };
+      chains: {
+        Row: {
+        id: string;
+        name: string;
+        home_gym_id: string;
+        status: string;
+        created_by: string;
+        created_at: string;
+        closed_at: string | null;
+        };
+        Insert: {
+        id?: string;
+        name?: string;
+        home_gym_id?: string;
+        status?: string;
+        created_by?: string;
+        created_at?: string;
+        closed_at?: string | null;
+        };
+        Update: {
+        id?: string;
+        name?: string;
+        home_gym_id?: string;
+        status?: string;
+        created_by?: string;
+        created_at?: string;
+        closed_at?: string | null;
+        };
+        Relationships: [];
+      };
       checkin_tokens: {
         Row: {
         id: string;
@@ -1014,6 +1203,48 @@ export type Database = {
         limit_reached_count?: number;
         result?: Json | null;
         created_at?: string;
+        };
+        Relationships: [];
+      };
+      member_transfers: {
+        Row: {
+        id: string;
+        chain_id: string;
+        from_gym_id: string;
+        from_member_id: string;
+        to_gym_id: string;
+        to_member_id: string | null;
+        status: string;
+        consent: string;
+        requested_by: string;
+        created_at: string;
+        resolved_at: string | null;
+        };
+        Insert: {
+        id?: string;
+        chain_id?: string;
+        from_gym_id?: string;
+        from_member_id?: string;
+        to_gym_id?: string;
+        to_member_id?: string | null;
+        status?: string;
+        consent?: string;
+        requested_by?: string;
+        created_at?: string;
+        resolved_at?: string | null;
+        };
+        Update: {
+        id?: string;
+        chain_id?: string;
+        from_gym_id?: string;
+        from_member_id?: string;
+        to_gym_id?: string;
+        to_member_id?: string | null;
+        status?: string;
+        consent?: string;
+        requested_by?: string;
+        created_at?: string;
+        resolved_at?: string | null;
         };
         Relationships: [];
       };
@@ -2017,6 +2248,12 @@ export type Database = {
       };
     };
     Functions: {
+      accept_chain_staff_invite: {
+        Args: {
+          p_token: string;
+        };
+        Returns: Json;
+      };
       accept_member_invite: {
         Args: {
           p_token: string;
@@ -2036,6 +2273,13 @@ export type Database = {
           p_kind: string;
           p_amount: number;
           p_reason: string;
+        };
+        Returns: Json;
+      };
+      add_own_gym_to_chain: {
+        Args: {
+          p_chain_id: string;
+          p_gym_id: string;
         };
         Returns: Json;
       };
@@ -2096,6 +2340,12 @@ export type Database = {
         };
         Returns: Json;
       };
+      admin_get_chain: {
+        Args: {
+          p_chain_id: string;
+        };
+        Returns: Json;
+      };
       admin_growth: {
         Args: {
           p_gym_id?: string;
@@ -2139,6 +2389,14 @@ export type Database = {
       admin_list_access_grants: {
         Args: never;
         Returns: Json;
+      };
+      admin_list_chains: {
+        Args: {
+          p_search?: string;
+          p_limit?: number;
+          p_offset?: number;
+        };
+        Returns: (Json)[];
       };
       admin_list_gyms: {
         Args: {
@@ -2336,6 +2594,18 @@ export type Database = {
         };
         Returns: Json;
       };
+      cancel_chain_gym_invite: {
+        Args: {
+          p_invite_id: string;
+        };
+        Returns: Json;
+      };
+      cancel_member_transfer: {
+        Args: {
+          p_transfer_id: string;
+        };
+        Returns: Json;
+      };
       cancel_membership: {
         Args: {
           p_gym_id: string;
@@ -2358,6 +2628,14 @@ export type Database = {
           p_option_id: string;
         };
         Returns: number;
+      };
+      chain_report: {
+        Args: {
+          p_chain_id: string;
+          p_from: string;
+          p_to: string;
+        };
+        Returns: Json;
       };
       change_staff_role: {
         Args: {
@@ -2412,11 +2690,24 @@ export type Database = {
         Args: never;
         Returns: string;
       };
+      close_chain: {
+        Args: {
+          p_chain_id: string;
+        };
+        Returns: Json;
+      };
       create_branch: {
         Args: {
           p_gym_id: string;
           p_name: string;
           p_address: string;
+        };
+        Returns: string;
+      };
+      create_chain: {
+        Args: {
+          p_gym_id: string;
+          p_name: string;
         };
         Returns: string;
       };
@@ -2507,6 +2798,12 @@ export type Database = {
         };
         Returns: Json;
       };
+      get_chain: {
+        Args: {
+          p_chain_id: string;
+        };
+        Returns: Json;
+      };
       get_gym_member: {
         Args: {
           p_gym_id: string;
@@ -2564,6 +2861,24 @@ export type Database = {
         };
         Returns: Json;
       };
+      invite_chain_staff: {
+        Args: {
+          p_chain_id: string;
+          p_email_sha256: string;
+          p_email_hint: string;
+          p_role: string;
+          p_all_gyms: boolean;
+          p_gym_ids?: string[];
+        };
+        Returns: string;
+      };
+      invite_gym_to_chain: {
+        Args: {
+          p_chain_id: string;
+          p_slug: string;
+        };
+        Returns: Json;
+      };
       invite_staff: {
         Args: {
           p_gym_id: string;
@@ -2576,6 +2891,12 @@ export type Database = {
       issue_checkin_token: {
         Args: {
           p_branch_id: string;
+        };
+        Returns: Json;
+      };
+      leave_chain: {
+        Args: {
+          p_gym_id: string;
         };
         Returns: Json;
       };
@@ -2598,6 +2919,13 @@ export type Database = {
         };
         Returns: number;
       };
+      member_pending_transfer: {
+        Args: {
+          p_gym_id: string;
+          p_member_id: string;
+        };
+        Returns: Json;
+      };
       move_plan_members: {
         Args: {
           p_gym_id: string;
@@ -2606,7 +2934,23 @@ export type Database = {
         };
         Returns: Json;
       };
+      my_chain_gym_invites: {
+        Args: {
+          p_gym_id: string;
+        };
+        Returns: Json;
+      };
+      my_chains: {
+        Args: never;
+        Returns: Json;
+      };
       my_gym_access: {
+        Args: {
+          p_gym_id: string;
+        };
+        Returns: Json;
+      };
+      my_gym_chain: {
         Args: {
           p_gym_id: string;
         };
@@ -2616,6 +2960,10 @@ export type Database = {
         Args: {
           p_gym_id: string;
         };
+        Returns: Json;
+      };
+      my_member_transfers: {
+        Args: never;
         Returns: Json;
       };
       my_workspaces: {
@@ -2690,6 +3038,20 @@ export type Database = {
         };
         Returns: string;
       };
+      remove_gym_from_chain: {
+        Args: {
+          p_chain_id: string;
+          p_gym_id: string;
+        };
+        Returns: Json;
+      };
+      rename_chain: {
+        Args: {
+          p_chain_id: string;
+          p_name: string;
+        };
+        Returns: Json;
+      };
       report_summary: {
         Args: {
           p_gym_id: string;
@@ -2712,6 +3074,23 @@ export type Database = {
         };
         Returns: Json;
       };
+      request_member_transfer: {
+        Args: {
+          p_from_gym_id: string;
+          p_member_id: string;
+          p_to_gym_id: string;
+          p_staff_declared: boolean;
+        };
+        Returns: Json;
+      };
+      resolve_chain_gym_invite: {
+        Args: {
+          p_invite_id: string;
+          p_accept: boolean;
+          p_share_level?: string;
+        };
+        Returns: Json;
+      };
       resolve_gym_slug: {
         Args: {
           p_slug: string;
@@ -2727,6 +3106,13 @@ export type Database = {
         };
         Returns: Json;
       };
+      resolve_member_transfer: {
+        Args: {
+          p_transfer_id: string;
+          p_accept: boolean;
+        };
+        Returns: Json;
+      };
       reveal_member_contact: {
         Args: {
           p_gym_id: string;
@@ -2738,6 +3124,19 @@ export type Database = {
       revenue_projection: {
         Args: {
           p_gym_id: string;
+        };
+        Returns: Json;
+      };
+      revoke_chain_staff: {
+        Args: {
+          p_chain_id: string;
+          p_user_id: string;
+        };
+        Returns: Json;
+      };
+      revoke_chain_staff_invite: {
+        Args: {
+          p_invite_id: string;
         };
         Returns: Json;
       };
@@ -2809,6 +3208,23 @@ export type Database = {
           p_void_days: number;
           p_discount_percent: number;
           p_late_days: number;
+        };
+        Returns: Json;
+      };
+      set_chain_share_level: {
+        Args: {
+          p_gym_id: string;
+          p_share_level: string;
+        };
+        Returns: Json;
+      };
+      set_chain_staff_access: {
+        Args: {
+          p_chain_id: string;
+          p_user_id: string;
+          p_role: string;
+          p_all_gyms: boolean;
+          p_gym_ids?: string[];
         };
         Returns: Json;
       };

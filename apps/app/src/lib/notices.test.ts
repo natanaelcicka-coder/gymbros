@@ -49,6 +49,20 @@ describe('avisos', () => {
     expect(describeNotice(row('passkey_added.v1', {}), slugOf)).toMatchObject({ href: '/perfil', kind: 'alert' });
   });
 
+  it('el pase a otro gimnasio de la cadena lleva al inicio, donde se acepta', () => {
+    const notice = describeNotice(
+      row('member_transfer.v1', { from_gym_name: 'Iron Sur', to_gym_name: 'Iron Centro' }),
+      slugOf,
+    );
+    expect(notice).toMatchObject({ title: 'Iron Sur quiere pasarte a Iron Centro', href: '/inicio' });
+  });
+
+  it('la invitación a una cadena lleva a Cadena, en el panel del gimnasio invitado', () => {
+    const notice = describeNotice(row('chain_gym_invite.v1', { chain_name: 'Iron Fit', gym_name: 'Norte' }), slugOf);
+    expect(notice).toMatchObject({ title: 'Te invitaron a la cadena Iron Fit' });
+    expect(notice.href).toBe('/panel/grafica-cervus/cadena');
+  });
+
   it('una plantilla desconocida no rompe', () => {
     expect(describeNotice(row('nuevo.v9', {}), slugOf)).toMatchObject({ title: 'Aviso', href: null });
   });

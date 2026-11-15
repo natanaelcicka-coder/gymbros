@@ -24,6 +24,13 @@ const MESSAGES: Record<string, string> = {
   // Proyectos con "secure password change": Auth pide una sesión reciente.
   reauthentication_needed: 'Por seguridad, cerrá sesión, volvé a entrar y probá de nuevo.',
   over_request_rate_limit: 'Demasiados intentos. Esperá un momento y probá de nuevo.',
+  // Cadenas: la Admin solo las lee, pero los códigos se traducen igual.
+  GYM_IN_OTHER_CHAIN: 'Ese gimnasio ya está en otra cadena.',
+  CHAIN_PLAN_FREE: 'Un gimnasio en el plan Gratis no puede estar en una cadena.',
+  CHAIN_NOT_IN_PLAN: 'La cadena está en solo lectura: el gimnasio del titular no tiene el plan Max.',
+  CHAIN_HOME_GYM: 'El gimnasio del titular no puede salir de la cadena.',
+  NOT_SAME_CHAIN: 'Los dos gimnasios tienen que estar en la misma cadena.',
+  CONSENT_REQUIRED: 'Falta confirmar que el socio pidió el pase.',
 };
 
 /** Mensaje para la UI. `overrides` cambia el texto de un código para una acción puntual. */

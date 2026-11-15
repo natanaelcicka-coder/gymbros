@@ -209,6 +209,22 @@ export function describeNotice(row: NoticeRow, slugOf: (gymId: string | null) =>
         cta: 'Ver mis llaves de acceso',
         kind: 'alert',
       };
+    case 'member_transfer.v1':
+      return {
+        title: `${text(p.from_gym_name) ?? 'Tu gimnasio'} quiere pasarte a ${text(p.to_gym_name) ?? 'otro gimnasio de la cadena'}`,
+        detail: 'Aceptalo o rechazalo desde el inicio. Tus cuotas y tu plan quedan en el gimnasio de antes.',
+        href: '/inicio',
+        cta: 'Ver el pedido',
+        kind: 'people',
+      };
+    case 'chain_gym_invite.v1':
+      return {
+        title: `Te invitaron a la cadena ${text(p.chain_name) ?? 'de otro dueño'}`,
+        detail: `Aceptala eligiendo qué compartís${gym ? ` de ${gym}` : ''}, o rechazala. Sin aceptar, la cadena no ve nada.`,
+        href: panel('/cadena'),
+        cta: 'Ver la invitación',
+        kind: 'people',
+      };
     case 'auto_inactive.v1':
       return { title: 'Te esperamos en el gimnasio', detail: text(p.text), href: null, cta: null, kind: 'people' };
     case 'auto_welcome.v1':

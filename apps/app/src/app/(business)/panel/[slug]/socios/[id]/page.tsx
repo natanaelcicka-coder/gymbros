@@ -35,6 +35,8 @@ import { MemberInvite } from './member-invite';
 import { ManualCheckin } from './manual-checkin';
 import { MedicalForm } from './medical-form';
 import { MemberNumber } from './member-number';
+import { TransferMember } from './transfer-member';
+import { pendingTransferOf, transferTargets } from './transfer-targets';
 import { AssignPlanForm, InvoiceActions, MembershipActions, PaymentVoidForm } from './membership-forms';
 import { VerifyPhone } from './verify-phone';
 import { RevealPhone } from './reveal-phone';
@@ -149,6 +151,10 @@ export default async function MemberPage({ params }: { params: Promise<{ slug: s
           .limit(10)
       ).data ?? [])
     : [];
+  // Cadenas: el pase a otro gimnasio es de dueño o recepción de acá que además sea titular o dueño de la cadena.
+  const targets = canEdit ? await transferTargets(supabase, gym.gym_id) : [];
+  // El pase que espera respuesta: se ve (y se cancela) aunque la cadena esté en solo lectura.
+  const pendingTransfer = canEdit ? await pendingTransferOf(supabase, gym.gym_id, member.gym_member_id) : null;
   // T61: la foto ayuda a la recepción a reconocer al socio. Si no subió ninguna, van las iniciales.
   const avatarUrl = member.linked ? ((await memberAvatarUrls(supabase, gym.gym_id, [id])).get(id) ?? null) : null;
 
@@ -573,6 +579,20 @@ export default async function MemberPage({ params }: { params: Promise<{ slug: s
             ))}
           </CardContent>
         </Card>
+      )}
+
+      {(targets.length > 0 || pendingTransfer) && (
+        <TransferMember
+          gymId={gym.gym_id}
+          slug={slug}
+          memberId={member.gym_member_id}
+          memberName={member.display_name}
+          linked={member.linked}
+          active={member.status === 'active'}
+          hasActivePlan={!!activeMembership}
+          targets={targets}
+          pending={pendingTransfer}
+        />
       )}
 
       {canEdit && (

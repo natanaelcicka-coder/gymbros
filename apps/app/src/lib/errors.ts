@@ -75,6 +75,15 @@ export const ERROR_MESSAGES: Record<string, string> = {
   PASSKEY_ALREADY_REGISTERED: 'Este dispositivo ya tiene una llave de acceso de tu cuenta.',
   PASSKEY_NOT_RECOGNIZED:
     'No reconocimos esa llave de acceso. Puede que la hayan quitado de tu cuenta: entrá con tu contraseña.',
+  // Cadenas y franquicias.
+  GYM_IN_OTHER_CHAIN: 'Ese gimnasio ya está en una cadena. Tiene que salir de esa antes de sumarse a otra.',
+  CHAIN_PLAN_FREE: 'Un gimnasio en el plan Gratis no puede estar en una cadena. Tiene que elegir un plan pago.',
+  CHAIN_NOT_IN_PLAN:
+    'La cadena está en solo lectura: el gimnasio del titular no tiene el plan Max. Podés ver los números, pero no hacer cambios.',
+  CHAIN_HOME_GYM:
+    'El gimnasio del titular no puede salir solo: hay que cerrar la cadena (en Cadena, en el panel de ese gimnasio).',
+  NOT_SAME_CHAIN: 'Los dos gimnasios tienen que estar en la misma cadena.',
+  CONSENT_REQUIRED: 'El socio no tiene la App: confirmá que él pidió el pase.',
 };
 
 const FALLBACK = 'Algo salió mal. Probá de nuevo en un momento.';
