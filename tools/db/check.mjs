@@ -2058,6 +2058,25 @@ ok((await db.query(`select $1::numeric - $2::numeric = (select monthly_price fro
 await db.query(`update public.gym_saas_subscriptions set plan_code = 'free' where gym_id=$1`, [clGym]);
 ok(!!(await as(clOwner, 'aal2', `select public.create_gym('Gym Vuelve','gym-vuelve','Central') id`)).rows[0].id,
   'con su gimnasio Gratis cerrado, el dueño empieza otro');
+// Auditoría 3 #7 · Un dueño sacado (o bajado de rol) no vuelve con la invitación que dejó pendiente.
+const dsX = '00000000-0000-0000-0000-000000000701', dsY = '00000000-0000-0000-0000-000000000702',
+  dsX2 = '00000000-0000-0000-0000-000000000703', dsW = '00000000-0000-0000-0000-000000000704';
+for (const [id, email] of [[dsX, 'ds-x@x.com'], [dsY, 'ds-y@x.com'], [dsX2, 'ds-x2@x.com'], [dsW, 'ds-w@x.com']]) {
+  await db.query(`insert into auth.users(id,email,email_confirmed_at) values ($1,$2,now())`, [id, email]);
+  await as(id, 'aal1', `select public.upsert_my_profile('P',true,'t1','p1')`);
+}
+const dsGym = (await as(dsX, 'aal2', `select public.create_gym('Dueño sacado','ds-gym','Central') g`)).rows[0].g;
+await db.query(`update public.gym_saas_subscriptions set plan_code='estandar' where gym_id=$1`, [dsGym]);
+await db.query(`insert into public.gym_staff (gym_id,user_id,role) values ($1,$2,'owner')`, [dsGym, dsY]);
+const dsInvite = `select public.invite_staff($1,$2,'d•••@x.com',$3) t`;
+const dsTokX = (await as(dsX, 'aal2', dsInvite, [dsGym, sha256('ds-x2@x.com'), 'owner'])).rows[0].t;
+const dsTokY = (await as(dsY, 'aal2', dsInvite, [dsGym, sha256('ds-w@x.com'), 'trainer'])).rows[0].t;
+const dsXRow = (await db.query(`select id from public.gym_staff where gym_id=$1 and user_id=$2`, [dsGym, dsX])).rows[0].id;
+await as(dsY, 'aal2', `select public.change_staff_role($1,$2,'trainer')`, [dsGym, dsXRow]);
+ok((await err(() => as(dsX2, 'aal1', `select public.accept_staff_invite($1)`, [dsTokX])))?.includes('TOKEN_INVALID'), 'la invitación de un dueño bajado de rol no sirve');
+await as(dsY, 'aal2', `select public.revoke_staff($1,$2)`, [dsGym, dsXRow]);
+ok((await err(() => as(dsX2, 'aal1', `select public.accept_staff_invite($1)`, [dsTokX])))?.includes('TOKEN_INVALID'), 'la invitación de un dueño sacado no sirve');
+ok(!!(await as(dsW, 'aal1', `select public.accept_staff_invite($1) r`, [dsTokY])).rows[0].r.gym_id, 'la invitación del dueño que sigue anda');
 
 console.log(`\n${pass} OK, ${fail} fallas`);
 process.exit(fail ? 1 : 0);
