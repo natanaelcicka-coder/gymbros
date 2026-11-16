@@ -1943,7 +1943,11 @@ await db.query(`update public.promo_codes set expires_on = null where code='PF-2
 const pfDisc = (await as(pfOwner, 'aal2', `select public.redeem_promo_code($1,'PF-20OFF') r`, [pfGym])).rows[0].r;
 ok(pfDisc.discount_percent === 20 && !!pfDisc.discount_until, 'descuento: 20 % por 3 meses');
 
-const pfInv = (await as(finUser, 'aal2', `select public.admin_issue_saas_invoice($1, current_date, current_date + 30, current_date + 10) r`, [pfGym])).rows[0].r.invoice_id;
+const pfInvSql = `select public.admin_issue_saas_invoice($1, current_date, current_date + 30, current_date + 10) r`;
+ok((await err(() => as(finUser, 'aal2', pfInvSql, [pfGym])))?.includes('PLAN_CHANGED_IN_PERIOD'), 'en prueba la factura sin monto pide escribirlo');
+// Para medir el descuento, por un rato es un Max pago (la tarea de abajo necesita la prueba de vuelta).
+await db.query(`update public.gym_saas_subscriptions set status = 'active' where gym_id=$1`, [pfGym]);
+const pfInv = (await as(finUser, 'aal2', pfInvSql, [pfGym])).rows[0].r.invoice_id;
 const pfAmounts = (await db.query(`select i.amount = round(p.monthly_price * 0.8, 2) ok from public.saas_invoices i join public.saas_plans p on p.code = 'max' where i.id=$1`, [pfInv])).rows[0].ok;
 ok(pfAmounts === true, 'la factura por defecto descuenta el 20 %');
 const pfDay = (await db.query(`select private.gym_today($1)::text d`, [pfGym])).rows[0].d;
@@ -1951,6 +1955,7 @@ const pfAfter = (await as(finUser, 'aal2', `select public.admin_issue_saas_invoi
   ($2::date + interval '4 months')::date, $2::date + 100) r`, [pfGym, pfDay])).rows[0].r.invoice_id;
 ok((await db.query(`select i.amount = p.monthly_price ok from public.saas_invoices i join public.saas_plans p on p.code = 'max' where i.id=$1`, [pfAfter])).rows[0].ok === true,
   '3 meses de descuento: la factura del aniversario ya va a precio de lista');
+await db.query(`update public.gym_saas_subscriptions set status = 'trialing' where gym_id=$1`, [pfGym]);
 
 // Tarea diaria: prueba vencida → Gratis; exceso → aviso y, a los 7 días, solo lectura.
 await db.query(`update public.gym_saas_subscriptions set trial_ends_on = current_date - 1 where gym_id=$1`, [pfGym]);

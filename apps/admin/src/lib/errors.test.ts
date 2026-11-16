@@ -16,6 +16,12 @@ describe('toUserError', () => {
     );
   });
 
+  it('pide el monto a mano si el plan cambió en el período', () => {
+    expect(toUserError({ code: 'P0001', message: 'PLAN_CHANGED_IN_PERIOD' }, 'x')).toContain(
+      'Escribí el monto a mano.',
+    );
+  });
+
   it('nunca devuelve el código crudo ni traduce errores que no son de private.fail', () => {
     expect(toUserError({ code: 'P0001', message: 'RARO' }, 'Genérico')).toBe('Genérico');
     expect(toUserError({ code: 'P0001', message: 'toString' }, 'Genérico')).toBe('Genérico');

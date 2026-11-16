@@ -138,6 +138,10 @@ select is((select count(*)::int from public.promo_redemptions where gym_id = :'g
 select is((select count(*)::int from public.promo_codes), 0, 'los códigos no se leen desde la app');
 
 -- Facturación con descuento: el monto por defecto descuenta el % mientras dure.
+-- En prueba la factura sin monto frena (PLAN_CHANGED_IN_PERIOD, test 37): por un rato es un Max pago de hace un mes.
+reset role;
+update public.gym_saas_subscriptions set status = 'active', current_period_start = :'today'::date - 30 where gym_id = :'gym';
+set local role authenticated;
 select set_config('request.jwt.claims', :'fin', true);
 select (public.admin_issue_saas_invoice(:'gym', :'today', :'today'::date + 30, :'today'::date + 10)) ->> 'invoice_id' as inv1 \gset
 select (public.admin_issue_saas_invoice(:'gym', :'today'::date + 200, :'today'::date + 230, :'today'::date + 210)) ->> 'invoice_id' as inv2 \gset
@@ -148,6 +152,7 @@ select (public.admin_issue_saas_invoice(:'gym', (:'today'::date + interval '3 mo
           (:'today'::date + interval '4 months')::date, :'today'::date + 100)) ->> 'invoice_id' as inv_after \gset
 select (public.admin_issue_saas_invoice(:'gym', :'today'::date - 30, :'today'::date, :'today'::date + 5)) ->> 'invoice_id' as inv_before \gset
 reset role;
+update public.gym_saas_subscriptions set status = 'trialing', current_period_start = :'today' where gym_id = :'gym';
 select is((select array_agg(i.amount = round(p.monthly_price * 0.8, 2) order by i.period_start)
              from public.saas_invoices i join public.saas_plans p on p.code = 'max'
             where i.id in (:'inv_before', :'inv_last', :'inv_after')),

@@ -36,7 +36,8 @@ select public.upsert_my_profile('Dueño Max', true, 't1', 'p1');
 select public.create_gym('Tap Cortesia Max', 'tap-cortesia-max', 'Central') as gym3 \gset
 reset role;
 select private.gym_today(:'gym') as today \gset
-update public.gym_saas_subscriptions set plan_code = 'estandar' where gym_id = :'gym';
+-- Eligió Estándar hace dos meses: las facturas de días anteriores a hoy salen con su precio (test 37).
+update public.gym_saas_subscriptions set plan_code = 'estandar', current_period_start = :'today'::date - 60 where gym_id = :'gym';
 update public.gym_saas_subscriptions set plan_code = 'max', status = 'trialing', trial_ends_on = :'today'::date + 10
  where gym_id = :'gym2';
 update public.gym_saas_subscriptions set plan_code = 'max' where gym_id = :'gym3';

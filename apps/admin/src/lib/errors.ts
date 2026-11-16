@@ -11,6 +11,8 @@ const MESSAGES: Record<string, string> = {
   GYM_IN_TRIAL: 'Ese gimnasio está en prueba. La cortesía es para cuando ya eligió su plan.',
   GYM_IN_COURTESY:
     'Ese período toca una cortesía y no se cobra. Si igual querés emitir la factura, escribí el monto a mano (puede ser 0).',
+  PLAN_CHANGED_IN_PERIOD:
+    'El plan del gimnasio cambió desde que empezó ese período (o está en prueba), así que no sabemos qué precio cobrar. Escribí el monto a mano.',
   ROADMAP_FULL: 'Ya hay 8 opciones activas. Desactivá una antes de sumar otra.',
   // Cadenas: la Admin solo las lee, pero los códigos se traducen igual.
   GYM_IN_OTHER_CHAIN: 'Ese gimnasio ya está en otra cadena.',
