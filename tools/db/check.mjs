@@ -2155,6 +2155,19 @@ ok((await err(() => as(cs.nuevo, 'aal1', `select public.accept_member_invite($1)
 await csStatus(csS, 'active');
 ok((await as(cs.nuevo, 'aal1', `select public.accept_member_invite($1) r`, [csTok])).rows[0].r.gym_member_id === csUnlinked,
   'con el gimnasio activo, el mismo link vincula');
+// Auditoría 3, hallazgo 19: la limpieza diaria borra a los 180 días la bandeja y los envíos fallidos; la cola queda.
+await db.query(`insert into public.notifications (user_id, template, dedupe_key, created_at) values
+  ($1, 'test.v1', 'limpieza:vieja', now() - interval '181 days'), ($1, 'test.v1', 'limpieza:nueva', now() - interval '179 days')`, [U.athlete]);
+await db.query(`insert into public.notification_deliveries (user_id, channel, template, status, dedupe_key, created_at) values
+  ($1, 'email', 'test.v1', 'failed', 'limpieza:fallida-vieja', now() - interval '181 days'),
+  ($1, 'email', 'test.v1', 'failed', 'limpieza:fallida-nueva', now() - interval '179 days'),
+  ($1, 'email', 'test.v1', 'pending', 'limpieza:pendiente-vieja', now() - interval '181 days')`, [U.athlete]);
+await db.query(`select private.job_cleanup()`);
+const lpLeft = (await db.query(`select array_agg(dedupe_key order by dedupe_key) k from (
+  select dedupe_key from public.notifications union all select dedupe_key from public.notification_deliveries) x
+  where dedupe_key like 'limpieza:%'`)).rows[0].k;
+ok(JSON.stringify(lpLeft) === JSON.stringify(['limpieza:fallida-nueva', 'limpieza:nueva', 'limpieza:pendiente-vieja']),
+  'la limpieza borra la bandeja y los fallidos de más de 180 días y deja la cola: ' + JSON.stringify(lpLeft));
 
 console.log(`\n${pass} OK, ${fail} fallas`);
 process.exit(fail ? 1 : 0);
