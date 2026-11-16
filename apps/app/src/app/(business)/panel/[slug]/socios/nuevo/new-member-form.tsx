@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useActionState } from 'react';
+import { startTransition, useActionState } from 'react';
 import { Button, Input, Label } from '@gymbros/ui';
 import { createMemberAction, type MemberFormState } from '@/server/actions/members';
 
@@ -11,7 +11,17 @@ export function NewMemberForm({ gymId, slug }: { gymId: string; slug: string }) 
   const [state, action, pending] = useActionState(createMemberAction, initial);
 
   return (
-    <form action={action} className="grid max-w-md gap-3">
+    <form
+      action={action}
+      // React resetea un <form action> al terminar: con el aviso de duplicado se borraba todo y «Crear igual» no andaba.
+      onSubmit={(event) => {
+        event.preventDefault();
+        // El submitter manda allowDuplicate=on cuando se toca «Crear igual».
+        const formData = new FormData(event.currentTarget, (event.nativeEvent as SubmitEvent).submitter);
+        startTransition(() => action(formData));
+      }}
+      className="grid max-w-md gap-3"
+    >
       <input type="hidden" name="gymId" value={gymId} />
       <input type="hidden" name="slug" value={slug} />
 
@@ -34,6 +44,11 @@ export function NewMemberForm({ gymId, slug }: { gymId: string; slug: string }) 
           {state.error}
         </p>
       )}
+
+      {/* Va antes que «Crear igual»: Enter usa el primer botón del formulario y no tiene que saltear el aviso. */}
+      <Button type="submit" disabled={pending}>
+        {pending ? 'Guardando…' : 'Cargar socio'}
+      </Button>
 
       {state.duplicate && state.duplicate.length > 0 && (
         <div className="grid gap-2 rounded-lg border p-3">
@@ -58,10 +73,6 @@ export function NewMemberForm({ gymId, slug }: { gymId: string; slug: string }) 
           </Button>
         </div>
       )}
-
-      <Button type="submit" disabled={pending}>
-        {pending ? 'Guardando…' : 'Cargar socio'}
-      </Button>
     </form>
   );
 }

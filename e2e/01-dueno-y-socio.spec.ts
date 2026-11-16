@@ -121,6 +121,25 @@ test('dueño de punta a punta y socio con check-in por QR', async ({ browser }: 
   await tablet.getByRole('button', { name: 'Confirmar cobro' }).click();
   await expect(tablet.getByText(/Comprobante interno de Martina Gómez/)).toBeVisible();
 
+  // Hermanos con el mismo teléfono: el aviso de duplicado no borra lo cargado y «Crear igual» abre la ficha nueva.
+  await tablet.goto(`${APP}/panel/${slug}/socios/nuevo`);
+  await tablet.getByLabel('Nombre y apellido').fill('Lucía Gómez');
+  await tablet.getByLabel('Teléfono').fill('11 4444 0001');
+  await tablet.getByRole('button', { name: 'Cargar socio' }).click();
+  await expect(tablet.getByText('Ya hay una ficha con ese contacto:')).toBeVisible();
+  await expect(tablet.getByLabel('Nombre y apellido')).toHaveValue('Lucía Gómez');
+  await expect(tablet.getByLabel('Teléfono')).toHaveValue('11 4444 0001');
+  // Enter usa el primer botón: tiene que volver a avisar, no crear la ficha salteando el aviso.
+  await Promise.all([
+    tablet.waitForResponse((res) => res.request().method() === 'POST'),
+    tablet.getByLabel('Nombre y apellido').press('Enter'),
+  ]);
+  await expect(tablet).toHaveURL(/\/socios\/nuevo$/);
+  await expect(tablet.getByText('Ya hay una ficha con ese contacto:')).toBeVisible();
+  await tablet.getByRole('button', { name: 'Crear igual' }).click();
+  await tablet.waitForURL((url) => /\/socios\/[0-9a-f-]{36}$/.test(url.pathname) && url.href !== memberUrl);
+  await expect(tablet.getByRole('heading', { level: 1, name: 'Lucía Gómez' })).toBeVisible();
+
   // Primeros pasos: plan y socio ya tildados.
   await tablet.goto(`${APP}/panel/${slug}`);
   await expect(steps.getByText('2 de 5 listos')).toBeVisible();
