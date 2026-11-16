@@ -16,7 +16,7 @@
     "@gymbros/db": "workspace:*",
     "@gymbros/ui": "workspace:*",
     "@react-pdf/renderer": "^4.9.0",
-    "@sentry/nextjs": "11.11.0",
+    "@sentry/nextjs": "11.12.0",
     "@supabase/ssr": "^0.12.0",
     "@supabase/supabase-js": "^2.119.0",
     "lucide-react": "^0.552.0",
