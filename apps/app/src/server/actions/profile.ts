@@ -15,6 +15,11 @@ import { getWorkspaces } from '@/server/workspaces';
 export type OnboardingState = { error?: string; field?: 'displayName' | 'phone' };
 
 export async function completeOnboarding(_prev: OnboardingState, formData: FormData): Promise<OnboardingState> {
+  // Con la cuenta completa, el teléfono se cambia en /perfil, que pide la contraseña.
+  const workspace = await getWorkspaces();
+  if (workspace?.has_profile && workspace.has_phone)
+    redirect(safeNextPath(field(formData, 'next'), '') || homeFor(workspace));
+
   const parsed = onboardingSchema.safeParse({
     displayName: field(formData, 'displayName'),
     phone: field(formData, 'phone'),
