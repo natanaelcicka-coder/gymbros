@@ -12,6 +12,8 @@ export type StaffState = { error?: string; ok?: boolean };
 const DETAILS: Record<string, string> = {
   self: 'No podés quitarte tu propio acceso de superadmin.',
   last_superadmin: 'Tiene que quedar al menos un superadmin activo.',
+  no_mfa:
+    'Esa persona todavía no activó el segundo factor. Pedile que lo active en la app GymBrOS (Seguridad) y probá de nuevo.',
 };
 
 export async function setPlatformStaffAction(_prev: StaffState, formData: FormData): Promise<StaffState> {

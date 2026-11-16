@@ -1834,6 +1834,17 @@ ok((await err(() => as(U.admin, 'aal2', `select public.admin_set_platform_staff(
 ok((await err(() => as(U.admin, 'aal2', `select public.admin_set_platform_staff($1,'owner',true)`, [covStaff])))?.includes('INVALID_INPUT'), 'rechaza un rol que no existe');
 ok((await err(() => as(U.admin, 'aal2', `select public.admin_set_platform_staff($1,'readonly',null)`, [covStaff])))?.includes('INVALID_INPUT'), 'el alta de equipo pide el estado');
 ok((await db.query(`select count(*)::int n from public.platform_staff where user_id=$1`, [covStaff])).rows[0].n === 0, 'los rechazos no dejan ninguna fila');
+// Sin factor verificado no se da acceso (con la contraseña sola alguien activaría el suyo); desactivar sí anda.
+const covNoMfa = '00000000-0000-0000-0000-0000000000a4';
+await db.query(`insert into auth.users(id,email,email_confirmed_at) values ($1,'cov-sin-2fa@x.com',now())`, [covNoMfa]);
+const covDetail = async (sql) => { try { await as(U.admin, 'aal2', sql, [covNoMfa]); return null; } catch (e) { return `${e.message}:${e.detail}`; } };
+ok((await covDetail(`select public.admin_set_platform_staff($1,'superadmin',true)`)) === 'INVALID_INPUT:no_mfa', 'sin factor verificado no se da acceso a la Admin');
+await db.query(`insert into auth.mfa_factors(user_id,status) values ($1,'unverified')`, [covNoMfa]);
+ok((await covDetail(`select public.admin_set_platform_staff($1,'readonly',true)`)) === 'INVALID_INPUT:no_mfa', 'un factor sin verificar tampoco alcanza');
+ok((await db.query(`select count(*)::int n from public.platform_staff where user_id=$1`, [covNoMfa])).rows[0].n === 0, 'sin factor no queda ninguna fila');
+ok((await covDetail(`select public.admin_set_platform_staff($1,'readonly',false)`)) === null
+  && (await db.query(`select active from public.platform_staff where user_id=$1`, [covNoMfa])).rows[0]?.active === false, 'desactivar anda aunque no tenga factor');
+await db.query(`insert into auth.mfa_factors(user_id,status) values ($1,'verified'),($2,'verified'),($3,'verified')`, [covStaff, adminTwo, U.admin]);
 await as(U.admin, 'aal2', `select public.admin_set_platform_staff($1,'readonly',true)`, [covStaff]);
 await as(U.admin, 'aal2', `select public.admin_set_platform_staff($1,'support',false)`, [covStaff]);
 const covStaffRows = (await db.query(`select role, active from public.platform_staff where user_id=$1`, [covStaff])).rows;

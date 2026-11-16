@@ -45,4 +45,10 @@ describe('setPlatformStaffAction: reautenticación con TOTP', () => {
       p_active: true,
     });
   });
+
+  it('a una cuenta sin segundo factor le explica qué falta', async () => {
+    client.auth.mfa.challengeAndVerify.mockResolvedValue({ error: null });
+    client.rpc.mockResolvedValue({ data: null, error: { code: 'P0001', message: 'INVALID_INPUT', details: 'no_mfa' } });
+    expect((await setPlatformStaffAction({}, form())).error).toMatch(/no activó el segundo factor/);
+  });
 });
