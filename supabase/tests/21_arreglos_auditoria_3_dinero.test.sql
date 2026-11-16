@@ -44,11 +44,13 @@ select throws_ok(format($$ select public.pause_membership(%L, %L, %L, %L) $$, :'
   'P0001', 'INVOICE_HAS_PAYMENTS', 'no se pausa un período cuya cuota ya tiene pagos');
 
 -- #14: como en 04: alta hace 20 días, paga 100000 (tres cuotas y parte de la de +1) y se da de baja
--- desde +1. La cuota de +1 queda viva por el pago parcial; la simulamos vencida.
+-- desde +1. Desde 20261208000001 esa baja se frena; las de antes dejaron viva la cuota de +1 por el pago
+-- parcial: se arma a mano lo que escribía cancel_membership y la simulamos vencida.
 select public.create_membership(:'gym', :'mc', :'weekly', :'today'::date - 20) as ms_c \gset
 select public.register_payment(:'gym', :'mc', 100000, 'cash', now(), gen_random_uuid());
-select public.cancel_membership(:'gym', :'ms_c', :'today'::date + 1, 'Se muda de barrio');
 reset role;
+update public.memberships set cancel_effective_date = :'today'::date + 1, cancel_reason = 'Se muda de barrio'
+ where id = :'ms_c';
 alter table public.invoices disable trigger invoices_guard;
 update public.invoices set due_date = :'today'::date - 5 where membership_id = :'ms_c' and period_start > :'today'::date;
 alter table public.invoices enable trigger invoices_guard;

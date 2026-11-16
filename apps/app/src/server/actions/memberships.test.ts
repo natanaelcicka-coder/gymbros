@@ -6,7 +6,7 @@ vi.mock('@/lib/errors', () => import('../../lib/errors'));
 vi.mock('@/lib/form', () => import('../../lib/form'));
 vi.mock('@/lib/supabase/server', () => ({ createClient: async () => ({ rpc }) }));
 
-const { grantFreePassAction } = await import('./memberships');
+const { cancelMembershipAction, grantFreePassAction } = await import('./memberships');
 
 const [GYM, MEMBER, MS] = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()];
 const form = (fields: Record<string, string>) => {
@@ -37,5 +37,21 @@ describe('pase libre', () => {
 
     rpc.mockResolvedValue({ data: null, error: { code: 'P0001', message: 'INVOICE_HAS_PAYMENTS' } });
     expect((await grantFreePassAction({}, form({ from: '2026-12-01', months: '6' }))).error).toMatch(/arranque después/);
+  });
+});
+
+describe('baja', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it('si ya pagó una cuota desde esa fecha, explica que la baja va después', async () => {
+    rpc.mockResolvedValue({ data: null, error: { code: 'P0001', message: 'INVOICE_HAS_PAYMENTS' } });
+    const state = await cancelMembershipAction({}, form({ effectiveDate: '2026-12-01', reason: 'Se muda' }));
+    expect(state.error).toMatch(/baja posterior/);
+    expect(rpc).toHaveBeenCalledWith('cancel_membership', {
+      p_gym_id: GYM,
+      p_membership_id: MS,
+      p_effective_date: '2026-12-01',
+      p_reason: 'Se muda',
+    });
   });
 });

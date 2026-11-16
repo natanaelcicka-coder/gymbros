@@ -1063,13 +1063,25 @@ ok((await db.query(`select paused_from = current_date + 30 as ok from public.mem
 await as(U.recA, 'aal2', `select public.clear_membership_pause($1,$2)`, [gA, msImported]);
 ok((await db.query(`select paused_from from public.memberships where id=$1`, [msImported])).rows[0].paused_from === null, 'reanuda la membresía');
 
-const beforeCancel = (await db.query(`select count(*)::int n from public.invoices where membership_id=$1`, [msImported])).rows[0].n;
-ok((await err(() => as(U.recA, 'aal2', `select public.cancel_membership($1,$2,current_date,'no')`, [gA, msImported])))?.includes('INVALID_INPUT'), 'la baja pide un motivo');
-await as(U.recA, 'aal2', `select public.cancel_membership($1,$2,current_date,'se mudó')`, [gA, msImported]);
-ok((await db.query(`select status from public.memberships where id=$1`, [msImported])).rows[0].status === 'ended', 'la baja con fecha de hoy termina la membresía');
-ok((await db.query(`select count(*)::int n from public.invoices where membership_id=$1`, [msImported])).rows[0].n === beforeCancel, 'las cuotas ya emitidas no se borran');
+const msCancel = (await db.query(`select ms.id from public.memberships ms where ms.gym_id=$1 and ms.status='active'
+  and not exists (select 1 from public.payment_allocations pa join public.invoices i on i.id = pa.invoice_id where i.membership_id = ms.id) limit 1`, [gA])).rows[0].id;
+const beforeCancel = (await db.query(`select count(*)::int n from public.invoices where membership_id=$1`, [msCancel])).rows[0].n;
+ok((await err(() => as(U.recA, 'aal2', `select public.cancel_membership($1,$2,current_date,'no')`, [gA, msCancel])))?.includes('INVALID_INPUT'), 'la baja pide un motivo');
+await as(U.recA, 'aal2', `select public.cancel_membership($1,$2,current_date,'se mudó')`, [gA, msCancel]);
+ok((await db.query(`select status from public.memberships where id=$1`, [msCancel])).rows[0].status === 'ended', 'la baja con fecha de hoy termina la membresía');
+ok((await db.query(`select count(*)::int n from public.invoices where membership_id=$1`, [msCancel])).rows[0].n === beforeCancel, 'las cuotas ya emitidas no se borran');
+// Una cuota desde la fecha de baja con pagos vivos frena la baja: si no, queda abierta para siempre y se lleva los pagos siguientes.
+const msPaid = (await db.query(`select i.membership_id as id from public.invoices i join public.memberships ms on ms.id = i.membership_id
+  where ms.gym_id=$1 and ms.status='active' and i.voided_at is null and i.period_start >= current_date
+    and exists (select 1 from public.payment_allocations pa where pa.invoice_id = i.id
+                  and not exists (select 1 from public.payment_voids v where v.payment_id = pa.payment_id)) limit 1`, [gA])).rows[0];
+if (msPaid) {
+  ok((await err(() => as(U.recA, 'aal2', `select public.cancel_membership($1,$2,current_date,'se mudó')`, [gA, msPaid.id])))?.includes('INVOICE_HAS_PAYMENTS'), 'la baja no deja viva una cuota posterior con pagos');
+  // Después de esa cuota sí (y el aviso de abajo le llega: tiene cuenta).
+  await as(U.recA, 'aal2', `select public.cancel_membership($1,$2,current_date + 1,'se mudó')`, [gA, msPaid.id]);
+} else { ok(false, 'falta una cuota de hoy en adelante con pagos para probar la baja'); }
 ok((await db.query(`select count(*)::int n from public.notification_deliveries where template='membership_cancelled.v1'`)).rows[0].n >= 1, 'avisa al socio de la baja');
-ok((await err(() => as(U.ownerB, 'aal2', `select public.cancel_membership($1,$2,current_date,'x')`, [gA, msImported])))?.includes('FORBIDDEN'), 'B no da de baja membresías ajenas');
+ok((await err(() => as(U.ownerB, 'aal2', `select public.cancel_membership($1,$2,current_date,'x')`, [gA, msCancel])))?.includes('FORBIDDEN'), 'B no da de baja membresías ajenas');
 
 // T32 · Cuotas: descuento, corrección y anulación
 const invRow = (await db.query(`select invoice_id from public.invoice_balances where gym_id=$1 and status in ('open','partial') order by due_date limit 1`, [gA])).rows[0];
@@ -1117,7 +1129,7 @@ ok((await db.query(`select count(*)::int n from public.audit_logs where action='
 // T37 · Morosos y socios en riesgo
 const owedMember = (await db.query(`select m.id, ms.id as membership_id from public.gym_members m
   join public.memberships ms on ms.gym_member_id = m.id and ms.gym_id = m.gym_id
- where m.gym_id = $1 and ms.status = 'active' limit 1`, [gA])).rows[0];
+ where m.gym_id = $1 and ms.status = 'active' and ms.cancel_effective_date is null limit 1`, [gA])).rows[0];
 const anyPrice = (await db.query(`select id from public.gym_plan_prices where gym_id=$1 order by created_at limit 1`, [gA])).rows[0].id;
 await db.query(`insert into public.invoices
   (gym_id, gym_member_id, membership_id, period_index, period_start, period_end, due_date, amount, currency, plan_price_id)

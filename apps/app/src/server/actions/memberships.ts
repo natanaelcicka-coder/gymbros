@@ -178,7 +178,16 @@ export async function cancelMembershipAction(_prev: ActionState, formData: FormD
     p_effective_date: parsed.data.effectiveDate,
     p_reason: parsed.data.reason,
   });
-  if (error) return { error: toUserError(error).message };
+  if (error) {
+    const userError = toUserError(error);
+    // El genérico ("Anulá los pagos primero") empuja a anular un pago que vale: casi siempre va una fecha posterior.
+    if (userError.code === 'INVOICE_HAS_PAYMENTS') {
+      return {
+        error: 'Hay una cuota con pagos desde esa fecha. Elegí una baja posterior a ese período o anulá esos pagos primero.',
+      };
+    }
+    return { error: userError.message };
+  }
 
   revalidate(parsed.data.slug, parsed.data.memberId);
   return { ok: true };
