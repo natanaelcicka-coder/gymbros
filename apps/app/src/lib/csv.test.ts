@@ -8,6 +8,12 @@ describe('toCsv', () => {
     for (const line of lines) expect(line.replace(/^"/, '').startsWith("'")).toBe(true);
   });
 
+  it('también con un salto de línea en el medio o al final', () => {
+    const csv = toCsv(['Nombre'], [['=HYPERLINK("http://x",\n"clic")'], ['=1+1\n']]);
+    expect(csv).toContain(`"'=HYPERLINK(""http://x"",\n""clic"")"`);
+    expect(csv).toContain(`"'=1+1\n"`);
+  });
+
   it('usa BOM y punto y coma para Excel en español', () => {
     const csv = toCsv(['A', 'B'], [['1', 'Juan; Pérez']]);
     expect(csv.startsWith('\uFEFFA;B')).toBe(true);

@@ -59,7 +59,8 @@ export async function GET(request: Request) {
 
   const fields = ['Gimnasio', 'Período desde', 'Período hasta', 'Vence', 'Monto', 'Pagado', 'Saldo', 'Estado', 'CAE'];
   // escapeFormulae: el nombre del gimnasio lo escribe su dueño; "=HYPERLINK(...)" no se ejecuta en Excel.
-  const csv = `\uFEFF${Papa.unparse({ fields, data: rows }, { delimiter: ';', escapeFormulae: true })}`;
+  // Regex propia: la de `true` no ve la fórmula si el nombre tiene un salto de línea.
+  const csv = `\uFEFF${Papa.unparse({ fields, data: rows }, { delimiter: ';', escapeFormulae: /^[=+\-@\t\r]/ })}`;
 
   return new Response(csv, {
     headers: {
