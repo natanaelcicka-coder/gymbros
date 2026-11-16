@@ -1690,10 +1690,25 @@ await db.query(`insert into public.invoices (gym_id,gym_member_id,membership_id,
     from public.invoices i, generate_series(1,30) n where i.id=$1`, [debtInvoices[0].id]);
 const debtMany = await debtFicha();
 const debtManySums = await debtSums();
-ok(debtMany.invoices.length === 24 && debtMany.balance_due === debtManySums.live && Number(debtManySums.live) === Number(debtOne.live) + 3000,
-  'con más de 24 cuotas abiertas la deuda las suma todas: ' + debtMany.balance_due);
+// 20261208000009 · La ficha trae todas las abiertas (la pantalla las cuenta y desde ahí se anulan), ordenadas.
+const debtOpenIds = async () =>
+  (await db.query(`select invoice_id from public.invoice_balances where gym_member_id=$1 and status in ('open','partial')`, [debtMember])).rows.map((r) => r.invoice_id).sort();
+const fichaOpenIds = (f) => f.invoices.filter((i) => i.status === 'open' || i.status === 'partial').map((i) => i.invoice_id).sort();
+const byDueDesc = (f) => f.invoices.every((i, k, a) => k === 0 || a[k - 1].due_date >= i.due_date);
+const debtManyOpen = await debtOpenIds();
+ok(debtManyOpen.length > 24 && JSON.stringify(fichaOpenIds(debtMany)) === JSON.stringify(debtManyOpen) && byDueDesc(debtMany)
+   && debtMany.balance_due === debtManySums.live && Number(debtManySums.live) === Number(debtOne.live) + 3000,
+  'con más de 24 cuotas abiertas la ficha las trae todas y la deuda las suma: ' + fichaOpenIds(debtMany).length + ' de ' + debtManyOpen.length);
 const debtInList = (await as(U.recA, 'aal2', `select public.search_gym_members($1,'Debe muchas cuotas',null) r`, [gA])).rows[0].r[0];
 ok(Number(debtInList.balance_due) === Number(debtMany.balance_due), 'la deuda de la ficha coincide con la de la lista');
+// Con las 25 más nuevas anuladas, las abiertas viejas no quedan tapadas por el tope de 24 (antes: «0 por pagar»).
+for (const { id } of (await db.query(`select invoice_id id from public.invoice_balances where gym_member_id=$1 and status='open' order by due_date desc limit 25`, [debtMember])).rows)
+  await as(U.ownerA, 'aal2', `select public.void_invoice($1,$2,'cargada por error')`, [gA, id]);
+const debtVoided = await debtFicha();
+const debtVoidedOpen = await debtOpenIds();
+ok(debtVoidedOpen.length === debtManyOpen.length - 25 && JSON.stringify(fichaOpenIds(debtVoided)) === JSON.stringify(debtVoidedOpen)
+   && debtVoided.invoices.length === debtVoidedOpen.length + 24 && byDueDesc(debtVoided),
+  'con las últimas cuotas anuladas, la ficha sigue trayendo las abiertas viejas: ' + fichaOpenIds(debtVoided).length + ' de ' + debtVoidedOpen.length);
 
 // P2-13 · Push: solo los servicios de push reales.
 for (const badEndpoint of ['https://ejemplo.com/push/abc', 'https://fcm.googleapis.com.evil.com/fcm/send/abc', 'https://evil.com/@fcm.googleapis.com/abc'])
