@@ -36,6 +36,7 @@ import { ManualCheckin } from './manual-checkin';
 import { MedicalForm } from './medical-form';
 import { MemberNumber } from './member-number';
 import { TransferMember } from './transfer-member';
+import { UnlinkMember } from './unlink-member';
 import { pendingTransferOf, transferTargets } from './transfer-targets';
 import { AssignPlanForm, InvoiceActions, MembershipActions, PaymentVoidForm } from './membership-forms';
 import { VerifyPhone } from './verify-phone';
@@ -600,13 +601,17 @@ export default async function MemberPage({ params }: { params: Promise<{ slug: s
           <CardHeader>
             <CardTitle>Ficha</CardTitle>
           </CardHeader>
-          <CardContent>
+          <CardContent className="grid gap-4">
             <ArchiveMember
               gymId={gym.gym_id}
               slug={slug}
               memberId={member.gym_member_id}
               archived={member.status === 'archived'}
             />
+            {/* Deshace un vínculo que no era del socio: solo el dueño, también con la ficha archivada. */}
+            {isOwner && (
+              <UnlinkMember gymId={gym.gym_id} slug={slug} memberId={member.gym_member_id} linked={member.linked} />
+            )}
           </CardContent>
         </Card>
       )}

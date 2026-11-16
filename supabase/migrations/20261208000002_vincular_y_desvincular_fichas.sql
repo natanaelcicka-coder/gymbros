@@ -1,5 +1,6 @@
 -- Auditoría 3 (16/11) · vincular y desvincular fichas.
 -- #6: un socio dado de baja (ficha archivada) que vuelve puede pedir el ingreso, y aprobarlo reactiva su ficha.
+-- #2: el dueño puede desvincular la cuenta de una ficha (por ejemplo, si alguien se la quedó con un teléfono ajeno).
 
 -- Copia de 20261112000001: ALREADY_LINKED solo con una ficha activa (la archivada no se ve en la app ni en el carnet).
 create or replace function private.create_join_request(p_gym_id uuid, p_share_phone boolean)
@@ -129,6 +130,38 @@ begin
                         jsonb_build_object('action', 'approve', 'linked', coalesce(v_member = p_link_member_id, false),
                                            'reactivated', v_reactivated));
   return jsonb_build_object('status', 'approved', 'gym_member_id', v_member);
+end $$;
+
+-- Desvincular: la ficha queda sin cuenta, con su historia (pagos, cuotas, ingresos), y se puede volver a invitar.
+-- Solo el dueño: deshace lo que recepción aprobó. Anda con la ficha archivada (la RLS deja leerla igual a la cuenta)
+-- y en solo lectura por exceso (no suma socios).
+create or replace function public.unlink_gym_member(p_gym_id uuid, p_member_id uuid, p_reason text)
+returns void language plpgsql security definer set search_path = '' as $$
+declare
+  v_user      uuid;
+  v_cancelled integer;
+begin
+  perform private.assert_gym_role(p_gym_id, array['owner']);
+  perform private.assert_gym_not_suspended(p_gym_id);
+  if p_member_id is null then perform private.fail('INVALID_INPUT', 'member_id'); end if;
+  if char_length(btrim(coalesce(p_reason, ''))) > 300 then perform private.fail('INVALID_INPUT', 'reason'); end if;
+
+  -- El gimnasio primero, como request/resolve_member_transfer: no se cruza con aceptar un pase al mismo tiempo.
+  perform 1 from public.gyms g where g.id = p_gym_id for update;
+  select m.user_id into v_user from public.gym_members m
+   where m.id = p_member_id and m.gym_id = p_gym_id
+   for update;
+  if v_user is null then perform private.fail('NOT_FOUND', 'gym_member_linked'); end if;
+
+  update public.gym_members set user_id = null where id = p_member_id;
+
+  -- Un pase pendiente espera que lo acepte esa cuenta desde la app: ya no es de ella.
+  update public.member_transfers set status = 'cancelled', resolved_at = now()
+   where from_gym_id = p_gym_id and from_member_id = p_member_id and status = 'pending';
+  get diagnostics v_cancelled = row_count;
+
+  perform private.audit('member.unlink', p_gym_id, 'gym_member', p_member_id, nullif(btrim(coalesce(p_reason, '')), ''),
+                        jsonb_build_object('user_id', v_user, 'cancelled_transfers', v_cancelled));
 end $$;
 
 call private.apply_grants();

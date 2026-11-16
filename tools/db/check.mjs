@@ -941,6 +941,17 @@ const req3 = (await db.query(`select id from public.gym_join_requests where gym_
 await as(U.recA, 'aal2', `select public.resolve_join_request($1,$2,'reject')`, [gA, req3]);
 ok((await db.query(`select status from public.gym_join_requests where id=$1`, [req3])).rows[0].status === 'rejected', 'la recepción rechaza la solicitud');
 ok((await err(() => as(U.ownerB, 'aal2', `select public.resolve_join_request($1,$2,'approve')`, [gA, req3])))?.includes('FORBIDDEN'), 'B no resuelve solicitudes de A');
+// Auditoría 3 #2: el dueño desvincula la cuenta de una ficha, también archivada; recepción no puede.
+await as(joiner3, 'aal1', `select public.request_join($1,false)`, [second]);
+const req3b = (await db.query(`select id from public.gym_join_requests where gym_id=$1 and user_id=$2 and status='pending'`, [gA, joiner3])).rows[0].id;
+const taken = (await as(U.recA, 'aal2', `select public.resolve_join_request($1,$2,'approve') r`, [gA, req3b])).rows[0].r.gym_member_id;
+await as(U.recA, 'aal2', `select public.archive_gym_member($1,$2,'reclamo')`, [gA, taken]);
+const seesTaken = async () => (await as(joiner3, 'aal1', `select count(*)::int n from public.gym_members where id=$1`, [taken])).rows[0].n;
+ok((await seesTaken()) === 1, 'archivada, la cuenta vinculada la sigue viendo');
+ok((await err(() => as(U.recA, 'aal2', `select public.unlink_gym_member($1,$2,null)`, [gA, taken])))?.includes('FORBIDDEN'), 'recepción no desvincula');
+ok((await err(() => as(U.ownerB, 'aal2', `select public.unlink_gym_member($1,$2,null)`, [gA, taken])))?.includes('FORBIDDEN'), 'el dueño de otro gimnasio no desvincula');
+await as(U.ownerA, 'aal2', `select public.unlink_gym_member($1,$2,'no es su cuenta')`, [gA, taken]);
+ok((await seesTaken()) === 0, 'desvinculada, la cuenta ya no la ve');
 
 // T18 · Importación de planilla
 const previewRows = JSON.stringify([

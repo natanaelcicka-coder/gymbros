@@ -3397,6 +3397,14 @@ export type Database = {
         };
         Returns: Json;
       };
+      unlink_gym_member: {
+        Args: {
+          p_gym_id: string;
+          p_member_id: string;
+          p_reason: string;
+        };
+        Returns: Json;
+      };
       update_branch: {
         Args: {
           p_branch_id: string;

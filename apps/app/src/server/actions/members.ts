@@ -140,6 +140,31 @@ export async function unarchiveMemberAction(_prev: MemberFormState, formData: Fo
   return { ok: true };
 }
 
+/** El dueño le saca la cuenta de la app a la ficha (por ejemplo, si la vinculó alguien que no era el socio). */
+export async function unlinkMemberAction(_prev: MemberFormState, formData: FormData): Promise<MemberFormState> {
+  const parsed = z
+    .object({ gymId: z.uuid(), slug: z.string(), memberId: z.uuid(), reason: z.string().trim().max(300) })
+    .safeParse({
+      gymId: field(formData, 'gymId'),
+      slug: field(formData, 'slug'),
+      memberId: field(formData, 'memberId'),
+      reason: field(formData, 'reason'),
+    });
+  if (!parsed.success) return { error: 'Revisá los datos.' };
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc('unlink_gym_member', {
+    p_gym_id: parsed.data.gymId,
+    p_member_id: parsed.data.memberId,
+    p_reason: parsed.data.reason,
+  });
+  if (error) return { error: toUserError(error).message };
+
+  revalidatePath(`/panel/${parsed.data.slug}/socios`);
+  revalidatePath(`/panel/${parsed.data.slug}/socios/${parsed.data.memberId}`);
+  return { ok: true };
+}
+
 /** T19: la recepción verifica el teléfono con el socio presente. */
 export async function verifyPhoneAction(_prev: MemberFormState, formData: FormData): Promise<MemberFormState> {
   const parsed = z.object({ gymId: z.uuid(), memberId: z.uuid(), slug: z.string().optional() }).safeParse({
