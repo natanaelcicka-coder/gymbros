@@ -6,6 +6,7 @@ const auth = {
   signInWithPassword: vi.fn(),
   signUp: vi.fn(),
   resetPasswordForEmail: vi.fn(),
+  signOut: vi.fn(),
 };
 const redirect = vi.fn((to: string) => {
   throw new Error(`redirect:${to}`);
@@ -21,7 +22,7 @@ vi.mock('@/lib/legal', () => import('../../lib/legal'));
 vi.mock('@/lib/supabase/server', () => ({ createClient: async () => ({ auth }) }));
 vi.mock('@/server/workspaces', () => ({ getWorkspaces: async () => [] }));
 
-const { forgotPassword, resetPassword, signIn, signUp } = await import('./auth');
+const { forgotPassword, resetPassword, signIn, signOut, signOutEverywhere, signUp } = await import('./auth');
 
 const now = () => Math.floor(Date.now() / 1000);
 const form = (fields: Record<string, string>) => {
@@ -173,5 +174,20 @@ describe('signUp', () => {
   it('si el email ya tiene cuenta (422) muestra el mismo aviso que un alta nueva', async () => {
     auth.signUp.mockResolvedValue({ error: { status: 422, code: 'user_already_exists' } });
     expect(await create()).toEqual({ notice: 'Si el email es nuevo, te mandamos un link para confirmar la cuenta.' });
+  });
+});
+
+describe('cerrar sesión', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    auth.signOut.mockResolvedValue({ error: null });
+  });
+
+  it('el botón de siempre cierra solo este dispositivo; el de /perfil, todos', async () => {
+    await expect(signOut()).rejects.toThrow('redirect:/login');
+    expect(auth.signOut).toHaveBeenLastCalledWith({ scope: 'local' });
+
+    await expect(signOutEverywhere()).rejects.toThrow('redirect:/login');
+    expect(auth.signOut).toHaveBeenLastCalledWith({ scope: 'global' });
   });
 });

@@ -155,7 +155,8 @@ export async function resetPassword(_prev: AuthState, formData: FormData): Promi
 
 export async function signOut(): Promise<void> {
   const supabase = await createClient();
-  await supabase.auth.signOut();
+  // local: borra la cookie antes de llamar a Auth (si Auth falla igual se cierra) y no corta los otros dispositivos.
+  await supabase.auth.signOut({ scope: 'local' });
   redirect('/login');
 }
 
