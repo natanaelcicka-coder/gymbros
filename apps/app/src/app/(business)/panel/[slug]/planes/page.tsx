@@ -21,25 +21,33 @@ export default async function PlansPage({ params }: { params: Promise<{ slug: st
   if (!gym || gym.role !== 'owner') notFound();
 
   const supabase = await createClient();
-  const [plans, prices, used, gymPlan] = await Promise.all([
+  const [plans, prices, gymPlan] = await Promise.all([
     supabase
       .from('gym_plans')
       .select('id, name, description, period_unit, period_count, active')
       .eq('gym_id', gym.gym_id)
       .order('name'),
     supabase.from('gym_plan_prices').select('plan_id, amount, valid_from').eq('gym_id', gym.gym_id).order('valid_from'),
-    // Solo para mostrar "Borrar" y cuántos socios se pasarían de plan; la base lo vuelve a controlar.
-    // atajo: PostgREST trae hasta 1000 filas; con más, los números de la pantalla pueden quedar cortos y la base decide.
-    supabase.from('memberships').select('plan_id, status, cancel_effective_date').eq('gym_id', gym.gym_id),
     getGymPlan(gym.gym_id),
   ]);
-  const usedPlans = new Set((used.data ?? []).map((m) => m.plan_id));
-  // Las que ya tienen baja programada (incluidas las que se pasaron de plan) no se vuelven a mover.
-  const activeByPlan = new Map<string, number>();
-  for (const m of used.data ?? []) {
-    if (m.status === 'active' && !m.cancel_effective_date)
-      activeByPlan.set(m.plan_id, (activeByPlan.get(m.plan_id) ?? 0) + 1);
-  }
+  // Solo para mostrar "Borrar" y cuántos socios se pasarían de plan; la base lo vuelve a controlar.
+  // Se cuenta en la base: traer las filas corta en 1000 y el número quedaba mal en los gimnasios grandes.
+  const counted = await Promise.all(
+    (plans.data ?? []).map(async (plan) => {
+      const count = () =>
+        supabase
+          .from('memberships')
+          .select('id', { count: 'exact', head: true })
+          .eq('gym_id', gym.gym_id)
+          .eq('plan_id', plan.id);
+      const [used, active] = await Promise.all([
+        count(),
+        // Las que ya tienen baja programada (incluidas las que se pasaron de plan) no se vuelven a mover.
+        count().eq('status', 'active').is('cancel_effective_date', null),
+      ]);
+      return { ...plan, inUse: (used.count ?? 0) > 0, activeMembers: active.count ?? 0 };
+    }),
+  );
 
   const today = gymToday();
   const byPlan = new Map<string, Price[]>();
@@ -49,7 +57,7 @@ export default async function PlansPage({ params }: { params: Promise<{ slug: st
     byPlan.set(price.plan_id, list);
   }
 
-  const rows = (plans.data ?? []).map((plan) => {
+  const rows = counted.map((plan) => {
     const list = byPlan.get(plan.id) ?? [];
     const current = [...list].reverse().find((p) => p.valid_from <= today);
     const next = list.find((p) => p.valid_from > today);
@@ -149,8 +157,8 @@ export default async function PlansPage({ params }: { params: Promise<{ slug: st
                           gymId={gym.gym_id}
                           slug={slug}
                           plan={{ id: plan.id, name: plan.name, description: plan.description, active: plan.active }}
-                          inUse={usedPlans.has(plan.id)}
-                          activeMembers={activeByPlan.get(plan.id) ?? 0}
+                          inUse={plan.inUse}
+                          activeMembers={plan.activeMembers}
                           targets={targets.filter((t) => t.id !== plan.id)}
                         />
                       </div>
