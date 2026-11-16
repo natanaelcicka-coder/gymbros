@@ -1814,6 +1814,18 @@ await db.query(`update public.gyms set status='suspended' where id=$1`, [gA]);
 ok((await err(() => as(U.recA, 'aal2', `select public.checkin_manual($1,$2,$3)`, [gA, covMember, branchA])))?.includes('GYM_NOT_WRITABLE'), 'un gimnasio suspendido no registra ingresos');
 await db.query(`update public.gyms set status=$2 where id=$1`, [gA, covGymStatus]);
 
+// Insignias: tocar veinte veces el ingreso en recepción el mismo día es un solo entrenamiento (un nivel, un aviso).
+const bdgUser = '00000000-0000-0000-0000-0000000000b8';
+await db.query(`insert into auth.users(id,email,email_confirmed_at) values ($1,'insignias@x.com',now())`, [bdgUser]);
+const bdgMember = (await db.query(`insert into public.gym_members (gym_id, user_id, display_name, source, status) values ($1,$2,'Insignias','manual','active') returning id`, [gA, bdgUser])).rows[0].id;
+for (let i = 0; i < 20; i++) await as(U.recA, 'aal2', `select public.checkin_manual($1,$2,$3)`, [gA, bdgMember, branchA]);
+const bdgValues = Object.fromEntries((await db.query(`select badge, value from private.badge_values($1)`, [bdgMember])).rows.map((r) => [r.badge, r.value]));
+const bdgEarned = (await db.query(`select badge, level from public.member_badges where gym_member_id=$1`, [bdgMember])).rows;
+ok(bdgValues.visits === 1 && bdgValues.month === 1 && bdgEarned.length === 1 && bdgEarned[0].badge === 'visits',
+  'veinte ingresos el mismo día son un solo entrenamiento: ' + JSON.stringify({ bdgValues, bdgEarned }));
+ok((await db.query(`select count(*)::int n from public.notifications where user_id=$1 and template='badge_earned.v1'`, [bdgUser])).rows[0].n === 1,
+  'y un solo aviso de insignia');
+
 // my_workspaces: lo que la app usa para decidir a dónde manda a cada uno. Solo lo propio y lo activo.
 const covWsOwner = (await as(U.ownerA, 'aal2', `select public.my_workspaces() w`)).rows[0].w;
 ok(covWsOwner.user_id === U.ownerA && covWsOwner.aal === 'aal2' && covWsOwner.has_profile === true && covWsOwner.platform_role === null

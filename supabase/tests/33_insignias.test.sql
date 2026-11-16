@@ -1,8 +1,8 @@
 -- Insignias (20261207000001): valores, premio al check-in con aviso una sola vez, carga silenciosa, ¡Volviste!,
--- pago puntual, preferencia de motivación, my_badges y mark_badges_seen.
+-- pago puntual, preferencia de motivación, my_badges y mark_badges_seen. Dos ingresos el mismo día cuentan uno (20261208000011).
 begin;
 set timezone = 'America/Argentina/Buenos_Aires';
-select plan(24);
+select plan(30);
 
 insert into auth.users (id, email, email_confirmed_at, aud, role) values
   ('f3300000-0000-4000-8000-000000000001', 'duena-insignias@tap.test', now(), 'authenticated', 'authenticated'),
@@ -61,6 +61,23 @@ select is((select count(*)::int from public.notifications
   'y deja el aviso en la app (un aviso por insignia nueva)');
 select is(private.award_badges(:'socia'), '[]'::jsonb, 'otra vez no gana nada');
 select is((select count(*)::int from public.notification_deliveries where gym_member_id = :'socia'), 2, 'ni avisa de nuevo');
+
+-- Dos ingresos el mismo día son un solo entrenamiento (20261208000011): otro hoy a las 22:30 y otro a las 7:30 del día
+-- del primero. No suman en ninguna insignia de entrenamientos ni ganan niveles.
+select max(value) filter (where badge = 'month') as month_before,
+       max(value) filter (where badge = 'weekend') as weekend_before
+  from private.badge_values(:'socia') \gset
+insert into public.checkins (gym_id, branch_id, gym_member_id, method, access_status, created_at) values
+  (:'gym', :'branch', :'socia', 'manual', 'green', (:'today'::date + time '22:30') at time zone 'America/Argentina/Buenos_Aires'),
+  (:'gym', :'branch', :'socia', 'manual', 'green',
+   ((date_trunc('week', :'today'::date) - 6 * interval '1 day')::date + time '07:30') at time zone 'America/Argentina/Buenos_Aires');
+select is((select value from private.badge_values(:'socia') where badge = 'visits'), 10,
+  'dos ingresos el mismo día cuentan como un entrenamiento');
+select is((select value from private.badge_values(:'socia') where badge = 'early'), 9, 'también antes de las 8');
+select is((select value from private.badge_values(:'socia') where badge = 'late'), 1, 'y después de las 21');
+select is((select value from private.badge_values(:'socia') where badge = 'month'), :month_before, 'ni en el mes');
+select is((select value from private.badge_values(:'socia') where badge = 'weekend'), :weekend_before, 'ni el fin de semana');
+select is(private.award_badges(:'socia'), '[]'::jsonb, 'así que no gana niveles ni avisos');
 
 -- ¡Volviste!: un check-in después de 40 días sin venir.
 insert into public.checkins (gym_id, branch_id, gym_member_id, method, access_status, created_at) values

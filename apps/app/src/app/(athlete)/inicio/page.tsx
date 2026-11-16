@@ -90,7 +90,8 @@ export default async function InicioPage() {
   ]);
   const transfers = (transferRows ?? []) as unknown as TransferOfferRow[];
   const today = card?.today ?? gymToday();
-  const stamps = (recent ?? []).map((row) => row.created_at);
+  // Un entreno por día, como las insignias: dos check-ins el mismo día no suman dos.
+  const stamps = [...new Map((recent ?? []).map((row) => [gymToday(new Date(row.created_at)), row.created_at])).values()];
   const weeks = weeklyCounts(stamps, today);
   const thisMonth = stamps.filter((at) => gymToday(new Date(at)).slice(0, 7) === today.slice(0, 7)).length;
   const streak = weekStreak(weeks);
