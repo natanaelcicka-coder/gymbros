@@ -920,6 +920,12 @@ const approved = (await as(U.recA, 'aal2', `select public.resolve_join_request($
 ok(approved.status === 'approved' && !!approved.gym_member_id, 'la recepción aprueba y crea la ficha');
 ok((await db.query(`select source, user_id from public.gym_members where id=$1`, [approved.gym_member_id])).rows[0].source === 'join_request', 'la ficha queda con source join_request');
 ok((await err(() => as(joiner, 'aal1', `select public.request_join($1,false)`, [second])))?.includes('ALREADY_LINKED'), 'ya vinculado no puede volver a pedir');
+// Auditoría 3 #6: dado de baja (ficha archivada), vuelve a pedir; aprobarlo reactiva su ficha en vez de crear otra.
+await as(U.recA, 'aal2', `select public.archive_gym_member($1,$2,'se fue')`, [gA, approved.gym_member_id]);
+ok((await as(joiner, 'aal1', `select public.request_join($1,false) r`, [second])).rows[0].r.status === 'pending', 'con la ficha archivada puede volver a pedir');
+const backReq = (await db.query(`select id from public.gym_join_requests where gym_id=$1 and user_id=$2 and status='pending'`, [gA, joiner])).rows[0].id;
+ok((await as(U.recA, 'aal2', `select public.resolve_join_request($1,$2,'approve') r`, [gA, backReq])).rows[0].r.gym_member_id === approved.gym_member_id, 'aprobarlo devuelve su ficha de antes');
+ok((await db.query(`select status from public.gym_members where id=$1`, [approved.gym_member_id])).rows[0].status === 'active', 'y la reactiva');
 
 await as(joiner2, 'aal1', `select public.request_join($1,false)`, [second]);
 const req2 = (await db.query(`select id from public.gym_join_requests where gym_id=$1 and user_id=$2`, [gA, joiner2])).rows[0].id;
