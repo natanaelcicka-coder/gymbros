@@ -20,6 +20,7 @@ const TARGETS: { table: string; column: string; purpose: Purpose }[] = [
   // Copia del cifrado de user_contacts; al aprobar el pedido pasa tal cual a gym_members.
   { table: 'gym_join_requests', column: 'phone_encrypted', purpose: 'phone' },
   { table: 'support_notes', column: 'body_encrypted', purpose: 'support_note' },
+  { table: 'body_measurements', column: 'payload_encrypted', purpose: 'body_measurement' },
 ];
 
 const BATCH = 200;
