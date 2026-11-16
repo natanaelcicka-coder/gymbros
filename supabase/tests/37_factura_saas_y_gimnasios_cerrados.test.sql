@@ -1,8 +1,8 @@
--- Auditoría 3 (20261208000004): la factura de GymBrOS sin monto no cruza un cambio de plan ni una prueba.
--- Los gimnasios del final se usan en los casos de gimnasios cerrados.
+-- Auditoría 3 (20261208000004 y 20261208000005): la factura de GymBrOS sin monto no cruza un cambio de plan ni una
+-- prueba, y un gimnasio cerrado deja de sumar al ingreso mensual, a "al límite", a "en cortesía" y al lugar Gratis.
 begin;
 set timezone = 'America/Argentina/Buenos_Aires';
-select plan(13);
+select plan(21);
 
 insert into auth.users (id, email, email_confirmed_at, aud, role) values
   ('f3700000-0000-4000-8000-000000000001', 'saas-max@tap.test', now(), 'authenticated', 'authenticated'),
@@ -91,7 +91,52 @@ select throws_ok(format('select public.admin_issue_saas_invoice(%L, %L, %L, %L)'
   'P0001', 'PLAN_CHANGED_IN_PERIOD', 'en prueba tampoco se factura sin monto el mes que corre');
 select lives_ok(format('select public.admin_issue_saas_invoice(%L, %L, %L, %L, 0)', :'g_free', :'today'::date - 30, :'today'::date - 1, :'today'::date + 5),
   'con el monto escrito (acá 0) sí se emite');
+
+-- #15. Suspender no cambia el ingreso mensual; cerrar lo baja justo el precio del gimnasio.
+select set_config('request.jwt.claims', :'sup', true);
+select public.admin_overview() ->> 'mrr' as mrr0 \gset
+select public.admin_set_gym_status(:'g_cie', 'suspended', 'deuda con GymBrOS');
+select is(public.admin_overview() ->> 'mrr', :'mrr0', 'un suspendido sigue sumando al ingreso mensual');
+select public.admin_set_gym_status(:'g_cie', 'closed', 'el gimnasio cerró');
+select is(:'mrr0'::numeric - (public.admin_overview() ->> 'mrr')::numeric, :'p_max'::numeric,
+  'cerrar un Max baja el ingreso mensual justo su precio');
+
+-- #15. En cortesía: cerrarlo lo saca del contador.
+select is(public.admin_set_gym_courtesy(:'g_ct', :'today'::date + 10) ->> 'plan_name', 'Max', 'le da la cortesía');
+select public.admin_overview() ->> 'gyms_in_courtesy' as ct0 \gset
+select public.admin_set_gym_status(:'g_ct', 'closed', 'el gimnasio cerró');
+select is((public.admin_overview() ->> 'gyms_in_courtesy')::int, :'ct0'::int - 1, 'cerrado ya no cuenta en cortesía');
 reset role;
+
+-- #15. Al límite: con Estándar bajado a 1 socio, el gimnasio del caso #4 queda al límite; cerrado ya no cuenta.
+update public.saas_plans set max_active_members = 1 where code = 'estandar';
+insert into public.gym_plans (gym_id, name, period_unit, period_count) values (:'g_max', 'Mensual', 'month', 1)
+returning id as plan \gset
+insert into public.gym_members (gym_id, display_name, source) values (:'g_max', 'Uno', 'manual') returning id as m1 \gset
+insert into public.memberships (gym_id, gym_member_id, plan_id, start_date, anchor_date)
+values (:'g_max', :'m1', :'plan', :'today', :'today');
+set local role authenticated;
+select set_config('request.jwt.claims', :'sup', true);
+select public.admin_overview() ->> 'gyms_at_limit' as at0 \gset
+select public.admin_set_gym_status(:'g_max', 'closed', 'el gimnasio cerró');
+select is((public.admin_overview() ->> 'gyms_at_limit')::int, :'at0'::int - 1, 'cerrado ya no cuenta como al límite');
+reset role;
+
+-- #15. El lugar Gratis: el gimnasio en prueba lo ocupa aunque esté suspendido; cerrado, lo libera.
+set local role authenticated;
+select set_config('request.jwt.claims', :'sup', true);
+select public.admin_set_gym_status(:'g_free', 'suspended', 'deuda con GymBrOS');
+select set_config('request.jwt.claims', :'o_free', true);
+select throws_ok($$ select public.create_gym('Tap Saas Free B', 'tap-saas-free-b', 'Central') $$,
+  'P0001', 'FREE_PLAN_ALREADY_USED', 'con el gimnasio suspendido no crea otro en Gratis');
+select set_config('request.jwt.claims', :'sup', true);
+select public.admin_set_gym_status(:'g_free', 'closed', 'el gimnasio cerró');
+select set_config('request.jwt.claims', :'o_free', true);
+select lives_ok($$ select public.create_gym('Tap Saas Free B', 'tap-saas-free-b', 'Central') $$,
+  'con el gimnasio cerrado vuelve a empezar en Gratis');
+reset role;
+select is((select s.plan_code || ':' || s.status from public.gyms g join public.gym_saas_subscriptions s on s.gym_id = g.id
+            where g.slug = 'tap-saas-free-b'), 'free:active', 'el gimnasio nuevo arranca en Gratis');
 
 select * from finish();
 rollback;

@@ -2044,6 +2044,21 @@ ok((await as(pfOwner, 'aal2', `select public.redeem_promo_code($1,'PF-20OFF') r`
 ok((await as(U.admin, 'aal2', `select public.admin_set_gym_courtesy($1, null) r`, [pfGym])).rows[0].r.courtesy_until === null
   && (await as(pfOwner, 'aal2', `select public.my_gym_plan($1) p`, [pfGym])).rows[0].p.plan_code === 'estandar', 'al quitarla vuelve en el acto a su plan');
 
+// Cerrar un gimnasio: deja de sumar al ingreso mensual y libera el lugar Gratis del dueño (auditoría 3, #15).
+const clOwner = '00000000-0000-0000-0000-0000000000b9';
+await db.query(`insert into auth.users(id,email,email_confirmed_at) values ($1,'cierre@x.com',now())`, [clOwner]);
+await as(clOwner, 'aal1', `select public.upsert_my_profile('Nombre', true, 't1', 'p1')`);
+const clGym = (await as(clOwner, 'aal2', `select public.create_gym('Gym Cierre','gym-cierre','Central') id`)).rows[0].id;
+await db.query(`update public.gym_saas_subscriptions set plan_code = 'max' where gym_id=$1`, [clGym]);
+const clMrr = async () => (await as(U.admin, 'aal2', `select public.admin_overview() o`)).rows[0].o.mrr;
+const clBefore = await clMrr();
+await as(U.admin, 'aal2', `select public.admin_set_gym_status($1,'closed','el gimnasio cerró')`, [clGym]);
+ok((await db.query(`select $1::numeric - $2::numeric = (select monthly_price from public.saas_plans where code = 'max') x`,
+  [clBefore, await clMrr()])).rows[0].x === true, 'cerrar un Max baja el ingreso mensual justo su precio');
+await db.query(`update public.gym_saas_subscriptions set plan_code = 'free' where gym_id=$1`, [clGym]);
+ok(!!(await as(clOwner, 'aal2', `select public.create_gym('Gym Vuelve','gym-vuelve','Central') id`)).rows[0].id,
+  'con su gimnasio Gratis cerrado, el dueño empieza otro');
+
 console.log(`\n${pass} OK, ${fail} fallas`);
 process.exit(fail ? 1 : 0);
 
