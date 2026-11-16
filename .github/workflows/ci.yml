@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   pull_request:
+    # ready_for_review: al sacar un PR de borrador corre el CI completo.
+    types: [opened, synchronize, reopened, ready_for_review]
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -35,6 +37,8 @@ jobs:
 
   database:
     name: Base de datos (migraciones + pgTAP)
+    # Los jobs caros no corren en borradores: ahorra minutos de Actions.
+    if: github.event_name == 'push' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -53,6 +57,7 @@ jobs:
 
   e2e:
     name: E2E (Playwright + axe)
+    if: github.event_name == 'push' || !github.event.pull_request.draft
     # Fijo en 24.04: esa imagen ya trae las librerías que necesita Chromium (ver el paso del navegador)
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -127,6 +132,7 @@ jobs:
 
   build:
     name: Build
+    if: github.event_name == 'push' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
