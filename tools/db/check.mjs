@@ -1208,6 +1208,16 @@ const overdueSql = (await db.query(`select coalesce(sum(balance),0)::numeric(12,
 const activeSql = (await db.query(`select private.gym_active_member_count($1)::text n`, [gA])).rows[0].n;
 ok(report.pending_total === pendingSql, 'pendiente = suma de saldos abiertos');
 ok(report.overdue_total === overdueSql, 'vencido = suma de saldos vencidos');
+// Auditoría 3 #14: la deuda de una ficha archivada no suma en Reportes, igual que en Morosos (se deshace al final).
+await db.transaction(async (tx) => {
+  await tx.query(`update public.gym_members set status='archived' where id=$1`, [owedMember.id]);
+  await tx.query(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify({ sub: U.ownerA, aal: 'aal2', role: 'authenticated' })]);
+  await tx.query(`set local role authenticated`);
+  const r = (await tx.query(`select public.report_summary($1,'2000-03-01','2000-03-31') ->> 'overdue_total' r`, [gA])).rows[0].r;
+  const d = (await tx.query(`select public.list_debtors($1) ->> 'overdue_total' r`, [gA])).rows[0].r;
+  ok(r === d && r !== report.overdue_total, `con el moroso archivado, el vencido de Reportes es el de Morosos: ${r} / ${d}`);
+  await tx.rollback();
+});
 ok(String(report.active_members) === activeSql, 'socios activos = los que tienen membresía activa');
 ok((await err(() => as(U.ownerA, 'aal2', `select public.report_summary($1,'2000-01-01','2002-12-31')`, [gA])))?.includes('INVALID_INPUT'), 'el rango del reporte tiene tope');
 ok((await err(() => as(U.recA, 'aal2', `select public.report_summary($1,'2000-03-01','2000-03-31')`, [gA])))?.includes('FORBIDDEN'), 'la recepción no ve reportes');
