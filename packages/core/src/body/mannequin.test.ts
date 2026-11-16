@@ -547,13 +547,14 @@ describe('peso: solo mueve lo que no se mide', () => {
         prev = r;
       }
       expect(broken).toEqual([]);
-      // El muslo sigue a ANSUR (altura y peso: elasticidad 0,57 en los dos sexos) con el peso de la figura, que la banda
-      // de ANSUR a 3,5 desvíos tiene cerca del que dan los contornos: el plan pedía ≤ 1,12 (hombre) / 1,17 (mujer) con
-      // 250 kg y ≥ 0,85 con 35. Los vecinos de la curva (entrepierna, rodilla) lo suavizan un poco, nunca de más.
+      // El muslo sigue a ANSUR (altura y peso: elasticidad 0,57 en los dos sexos) con el peso de la figura. La banda de
+      // peso es la ancha que eligió el dueño (×0,75–1,32 / ×0,78–1,40 del que dan los contornos): con 250 kg el muslo
+      // engorda hasta ×1,17 / ×1,21 (la primera versión llegaba a ×1,8). Los vecinos de la curva (entrepierna, rodilla)
+      // lo suavizan un poco, nunca de más.
       const b = ANSUR[sex].unmeasured.thigh.simple.b.weight;
       for (const [kg, r, lo, hi] of [
-        [35, first, 0.85, 1],
-        [250, prev, 1, sex === 'male' ? 1.12 : 1.17],
+        [35, first, 0.82, 1],
+        [250, prev, 1, sex === 'male' ? 1.2 : 1.25],
       ] as const) {
         const model = Math.log(plausibleBody(sex, { ...base, weight: kg }).shapeWeight / base.weight) * b;
         const got = Math.log(r.thigh / ref.thigh);
@@ -567,16 +568,17 @@ describe('peso: solo mueve lo que no se mide', () => {
   );
 
   // Un cuerpo real pesa de 0,95 a 1,07 kg por litro: el peso de la figura contra el volumen de la malla. La malla no es
-  // exacta (la cabeza y las manos son de la plantilla, la panza y la cadera se dibujan con nudos), así que se acepta de
-  // 0,85 a 1,2; con la banda de peso de antes daba de 0,75 a 1,22, y en staging, de 0,46 a 2,3.
+  // exacta (la cabeza y las manos son de la plantilla, la panza y la cadera se dibujan con nudos), y con la banda de peso
+  // ancha el peso de la figura puede quedar un 30 % lejos del que dan los contornos, así que se acepta de 0,8 a 1,3; en
+  // staging daba de 0,46 a 2,3.
   it.each([...Object.entries(PRESETS).map(([n, [s, m]]) => [n, s, m] as const), ...TYPICAL, ...OWNER_CASES])(
     '%s: la figura tiene una densidad creíble',
     (_name, sex, measures) => {
       const body = createMannequin(sex, measures);
       const litres = signedVolume(body.positions, body.template.tri) * 1000;
       const density = plausibleBody(sex, measures).shapeWeight / litres;
-      expect(density).toBeGreaterThan(0.85);
-      expect(density).toBeLessThan(1.2);
+      expect(density).toBeGreaterThan(0.8);
+      expect(density).toBeLessThan(1.3);
     },
   );
 });

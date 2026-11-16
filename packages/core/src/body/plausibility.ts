@@ -26,10 +26,10 @@ export type BodyNotice = { key: Key; kind: BodyNoticeKind; related: Key[]; value
  */
 export const BACK_FIGURE_BAND: Record<BodySex, Band> = { male: [1, 1.4], female: [0.94, 1.32] };
 
-// Peso / peso esperable por las medidas: ANSUR a ±3,5 desvíos del civil (×0,874–1,144 en hombre, ×0,822–1,217 en mujer).
-// Más ancha, el peso solo inflaba o afinaba las piernas con el torso quieto. La base del dueño (180 cm, 65,7 kg, pecho
-// 100, panza 88) da 0,80 y ve el aviso: sus contornos están unos 3 desvíos arriba de lo que da su peso.
-const WEIGHT_BAND = (sex: BodySex): Band => around(1, ANSUR[sex].weightSdCivil);
+// Peso / peso esperable por las medidas. Más ancha que ANSUR a ±3,5 desvíos (×0,874–1,144 / ×0,822–1,217) por decisión
+// del dueño (15/11/2026): menos avisos, y quien tiene grasa en las piernas las ve más gruesas (muslo hasta ×1,17 / ×1,21
+// en el tope, contra ×1,8 de la primera versión). La base del dueño (180 cm, 65,7 kg, pecho 100, panza 88) da 0,80.
+const WEIGHT_BAND: Record<BodySex, Band> = { male: [0.75, 1.32], female: [0.78, 1.4] };
 // Pecho y panza: bandas del plan. ANSUR no tiene un modelo de pecho con solo la altura (en sus datos, pecho/altura va de
 // 0,44 a 0,80), y la panza a ±3,5 desvíos (0,72 a 1,08 del pecho) marca a los atletas y queda corta en obesidad. El techo
 // de panza/altura es 1,1 y no 0,9: ANSUR extrapolado a IMC 60 da panzas de 1,12 × la altura (LEEME §5), y 1,1 deja
@@ -133,7 +133,7 @@ export function plausibleBody(
   // h) Peso: el esperable por los contornos ya fijos, con la banda de arriba. El IMC de 15 a 50 es el tope de la figura
   // (LEEME, "Dominio y guardas"), no de lo posible: un IMC de 52 con contornos que cierran avisa 'figure', no "Revisá".
   const wpred = contourWeight(sex, d);
-  const [c0, c1] = WEIGHT_BAND(sex);
+  const [c0, c1] = WEIGHT_BAND[sex];
   fit(
     'weight',
     ['height', 'chest', 'waist', 'neck', 'back'],
