@@ -86,7 +86,12 @@ export async function acceptMemberInviteAction(_prev: InviteState, formData: For
 
   const supabase = await createClient();
   const { error } = await supabase.rpc('accept_member_invite', { p_token: token });
-  if (error) return { error: toUserError(error).message };
+  if (error) {
+    const userError = toUserError(error);
+    // El texto genérico es para el staff («Podés ver los datos…»); el socio solo necesita saber a quién preguntar.
+    if (userError.code === 'GYM_NOT_WRITABLE') return { error: 'Ese gimnasio no está tomando cambios en este momento. Consultá en recepción.' };
+    return { error: userError.message };
+  }
 
   redirect('/inicio');
 }

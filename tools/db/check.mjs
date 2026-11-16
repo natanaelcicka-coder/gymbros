@@ -2077,6 +2077,47 @@ ok((await err(() => as(dsX2, 'aal1', `select public.accept_staff_invite($1)`, [d
 await as(dsY, 'aal2', `select public.revoke_staff($1,$2)`, [dsGym, dsXRow]);
 ok((await err(() => as(dsX2, 'aal1', `select public.accept_staff_invite($1)`, [dsTokX])))?.includes('TOKEN_INVALID'), 'la invitación de un dueño sacado no sirve');
 ok(!!(await as(dsW, 'aal1', `select public.accept_staff_invite($1) r`, [dsTokY])).rows[0].r.gym_id, 'la invitación del dueño que sigue anda');
+// Auditoría 3 #12 (20261208000008): suspender un gimnasio frena su cadena, sus links personales y los pases que salen de él.
+const cs = { holder: '00000000-0000-0000-0000-0000000c4a01', ownS: '00000000-0000-0000-0000-0000000c4a02',
+  ownO: '00000000-0000-0000-0000-0000000c4a03', socio: '00000000-0000-0000-0000-0000000c4a04', nuevo: '00000000-0000-0000-0000-0000000c4a05' };
+for (const [k, id] of Object.entries(cs)) {
+  await db.query(`insert into auth.users(id,email,email_confirmed_at) values ($1,$2,now())`, [id, 'cs-' + k + '@x.com']);
+  await as(id, 'aal1', `select public.upsert_my_profile('Nombre', true, 't1', 'p1')`);
+}
+const csGym = async (u, name, slug) => (await as(u, 'aal2', `select public.create_gym($1,$2,'Central') id`, [name, slug])).rows[0].id;
+const csH = await csGym(cs.holder, 'Cad Casa', 'cad-casa');
+const csS = await csGym(cs.ownS, 'Cad Sede', 'cad-sede');
+const csO = await csGym(cs.ownO, 'Cad Otro', 'cad-otro');
+for (const [g, plan] of [[csH, 'max'], [csS, 'estandar'], [csO, 'plus']])
+  await db.query(`update public.gym_saas_subscriptions set plan_code=$2 where gym_id=$1`, [g, plan]);
+await db.query(`insert into public.gym_staff (gym_id, user_id, role) values ($1,$2,'owner')`, [csS, cs.holder]);
+const csChain = (await as(cs.holder, 'aal2', `select public.create_chain($1,'Cadena Tap') id`, [csH])).rows[0].id;
+await as(cs.holder, 'aal2', `select public.add_own_gym_to_chain($1,$2)`, [csChain, csS]);
+const csInv = (await as(cs.holder, 'aal2', `select public.invite_gym_to_chain($1,'cad-otro') r`, [csChain])).rows[0].r.invite_id;
+const csMember = (await db.query(`insert into public.gym_members (gym_id, display_name, source, user_id) values ($1,'Socio App','manual',$2) returning id`, [csS, cs.socio])).rows[0].id;
+const csUnlinked = (await db.query(`insert into public.gym_members (gym_id, display_name, source) values ($1,'Sin cuenta','manual') returning id`, [csS])).rows[0].id;
+const csTr = (await as(cs.holder, 'aal2', `select public.request_member_transfer($1,$2,$3,false) r`, [csS, csMember, csH])).rows[0].r.transfer_id;
+const csTok = (await as(cs.holder, 'aal2', `select public.create_member_invite($1,$2) t`, [csS, csUnlinked])).rows[0].t;
+const csStatus = (g, s) => db.query(`update public.gyms set status=$2 where id=$1`, [g, s]);
+
+await csStatus(csH, 'suspended');
+ok((await as(cs.holder, 'aal2', `select public.get_chain($1) c`, [csChain])).rows[0].c.writable === false,
+  'con el gimnasio del titular suspendido, la cadena queda en solo lectura aunque tenga Max');
+ok((await err(() => as(cs.holder, 'aal2', `select public.rename_chain($1,'Otro nombre')`, [csChain])))?.includes('CHAIN_NOT_IN_PLAN'), 'no se renombra');
+ok((await err(() => as(cs.ownO, 'aal2', `select public.resolve_chain_gym_invite($1,true,'members_money')`, [csInv])))?.includes('CHAIN_NOT_IN_PLAN'),
+  'ni otro gimnasio acepta compartirle sus cobros');
+await csStatus(csH, 'active');
+await csStatus(csS, 'suspended');
+ok((await err(() => as(cs.socio, 'aal1', `select public.resolve_member_transfer($1,true)`, [csTr])))?.includes('GYM_NOT_WRITABLE')
+  && (await db.query(`select status from public.gym_members where id=$1`, [csMember])).rows[0].status === 'active',
+  'con el gimnasio de origen suspendido, el pase no se acepta y la ficha no se archiva');
+ok((await err(() => as(cs.nuevo, 'aal1', `select public.accept_member_invite($1)`, [csTok])))?.includes('GYM_NOT_WRITABLE'),
+  'el link personal de un gimnasio suspendido no vincula la cuenta');
+await csStatus(csS, 'closed');
+ok((await err(() => as(cs.nuevo, 'aal1', `select public.accept_member_invite($1)`, [csTok])))?.includes('GYM_NOT_WRITABLE'), 'ni el de uno cerrado');
+await csStatus(csS, 'active');
+ok((await as(cs.nuevo, 'aal1', `select public.accept_member_invite($1) r`, [csTok])).rows[0].r.gym_member_id === csUnlinked,
+  'con el gimnasio activo, el mismo link vincula');
 
 console.log(`\n${pass} OK, ${fail} fallas`);
 process.exit(fail ? 1 : 0);

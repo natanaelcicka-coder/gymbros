@@ -3,9 +3,10 @@
 -- transferencias (con App queda pendiente; sin App, declarada por el staff) sin deudas, y la Admin sin plata.
 -- Revisión: el titular que deja de ser dueño de su gimnasio pierde la cadena y otro dueño la cierra; el pase no revela
 -- si alguien ya es socio del destino; archivar cancela el pase; los totales no se cortan; un pase no es un alta.
+-- Auditoría 3 (#12): un gimnasio suspendido o cerrado frena su cadena, sus links personales y los pases que salen de él.
 begin;
 set timezone = 'America/Argentina/Buenos_Aires';
-select plan(106);
+select plan(114);
 
 insert into auth.users (id, email, email_confirmed_at, aud, role)
 select ('d0000000-0000-4000-8000-000000000' || n)::uuid, 'cad-' || n || '@tap.test', now(), 'authenticated', 'authenticated'
@@ -330,6 +331,47 @@ select set_config('request.jwt.claims', :'ownerB', true);
 select lives_ok(format('select public.leave_chain(%L)', :'b'), 'B sale de la cadena');
 select set_config('request.jwt.claims', :'holder', true);
 select is(jsonb_array_length(public.get_chain(:'chain_a') -> 'gyms'), 2, 'y la cadena deja de verlo');
+
+-- 8b. Suspendido o cerrado un gimnasio, no se escribe a través de él (20261208000008): con el del titular suspendido la
+-- cadena queda en solo lectura aunque tenga Max; con el de origen suspendido no se acepta el pase; el link personal no vincula.
+reset role;
+select id as m_app_a2 from public.gym_members where gym_id = :'a2' and user_id = 'd0000000-0000-4000-8000-000000000318' \gset
+select id as m_pag_a2 from public.gym_members where gym_id = :'a2' and display_name = 'Pagador A2' \gset
+set local role authenticated;
+select set_config('request.jwt.claims', :'holder', true);
+select public.invite_gym_to_chain(:'chain_a', 'tap-cad-b') ->> 'invite_id' as inv_b2 \gset
+select public.request_member_transfer(:'a2', :'m_app_a2', :'a1', false) ->> 'transfer_id' as tr_back \gset
+select public.create_member_invite(:'a2', :'m_pag_a2') as tok_pag \gset
+reset role;
+update public.gyms set status = 'suspended' where id = :'a1';
+set local role authenticated;
+select is((public.get_chain(:'chain_a') ->> 'writable')::boolean, false,
+  'con el gimnasio del titular suspendido, la cadena queda en solo lectura');
+select throws_ok(format('select public.rename_chain(%L, %L)', :'chain_a', 'Iron Max'), 'P0001', 'CHAIN_NOT_IN_PLAN', 'no se renombra');
+select throws_ok(format('select public.request_member_transfer(%L, %L, %L, true)', :'a2', :'m_pag_a2', :'a1'), 'P0001', 'CHAIN_NOT_IN_PLAN',
+  'ni se pasan socios');
+select set_config('request.jwt.claims', :'ownerB', true);
+select throws_ok(format('select public.resolve_chain_gym_invite(%L, true, %L)', :'inv_b2', 'members_money'), 'P0001', 'CHAIN_NOT_IN_PLAN',
+  'ni otro gimnasio acepta compartirle sus cobros');
+reset role;
+update public.gyms set status = 'active' where id = :'a1';
+update public.gyms set status = 'suspended' where id = :'a2';
+set local role authenticated;
+select set_config('request.jwt.claims', :'socio', true);
+select throws_ok(format('select public.resolve_member_transfer(%L, true)', :'tr_back'), 'P0001', 'GYM_NOT_WRITABLE',
+  'con el gimnasio de origen suspendido, el socio no acepta el pase');
+select set_config('request.jwt.claims', :'sup', true);
+select throws_ok(format('select public.accept_member_invite(%L)', :'tok_pag'), 'P0001', 'GYM_NOT_WRITABLE',
+  'ni el link personal de un gimnasio suspendido vincula la cuenta');
+reset role;
+update public.gyms set status = 'closed' where id = :'a2';
+set local role authenticated;
+select throws_ok(format('select public.accept_member_invite(%L)', :'tok_pag'), 'P0001', 'GYM_NOT_WRITABLE', 'ni el de uno cerrado');
+reset role;
+update public.gyms set status = 'active' where id = :'a2';
+select is((select status from public.gym_members where id = :'m_app_a2'), 'active', 'y la ficha del origen no se archivó');
+set local role authenticated;
+select set_config('request.jwt.claims', :'holder', true);
 
 -- 9. MFA: quien activó un factor necesita aal2 también en la cadena.
 reset role;

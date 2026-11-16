@@ -94,4 +94,11 @@ describe('pase de socios entre gimnasios de la cadena', () => {
     expect(await resolveTransferAction({}, form({ transferId: TRANSFER, accept: 'true' }))).toEqual({});
     expect(redirect).not.toHaveBeenCalled();
   });
+
+  it('con un gimnasio suspendido, el socio ve un texto para él y no el del staff', async () => {
+    rpc.mockResolvedValue(fail('GYM_NOT_WRITABLE'));
+    const { error } = await resolveTransferAction({}, form({ transferId: TRANSFER, accept: 'true' }));
+    expect(error).toMatch(/Consultá en recepción/);
+    expect(error).not.toMatch(/Podés ver los datos/);
+  });
 });

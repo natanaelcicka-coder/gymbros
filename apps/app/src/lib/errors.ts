@@ -70,7 +70,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
   GYM_IN_OTHER_CHAIN: 'Ese gimnasio ya está en una cadena. Tiene que salir de esa antes de sumarse a otra.',
   CHAIN_PLAN_FREE: 'Un gimnasio en el plan Gratis no puede estar en una cadena. Tiene que elegir un plan pago.',
   CHAIN_NOT_IN_PLAN:
-    'La cadena está en solo lectura: el gimnasio del titular no tiene el plan Max. Podés ver los números, pero no hacer cambios.',
+    'La cadena está en solo lectura: el gimnasio del titular no tiene el plan Max, está suspendido o el titular ya no es su dueño. Podés ver los números, pero no hacer cambios.',
   CHAIN_HOME_GYM:
     'El gimnasio del titular no puede salir solo: hay que cerrar la cadena (en Cadena, en el panel de ese gimnasio).',
   NOT_SAME_CHAIN: 'Los dos gimnasios tienen que estar en la misma cadena.',
