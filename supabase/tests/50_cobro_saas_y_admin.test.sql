@@ -1,7 +1,7 @@
 -- Auditoría 4, grupo 4 (20261209040001 en adelante): lo que GymBrOS le cobra a cada gimnasio y la Admin en la base.
 begin;
 set timezone = 'America/Argentina/Buenos_Aires';
-select plan(25);
+select plan(28);
 
 insert into auth.users (id, email, email_confirmed_at, aud, role) values
   ('f5000000-0000-4000-8000-000000000001', 'g4-uno@tap.test', now(), 'authenticated', 'authenticated'),
@@ -160,6 +160,20 @@ set local role authenticated;
 select set_config('request.jwt.claims', :'sup', true);
 select lives_ok(format('select public.admin_set_gym_status(%L, %L, %L)', :'g3', 'active', 'el gimnasio vuelve'),
   'con un plan pago se reabre igual');
+reset role;
+
+-- B16. Nada pone la suscripción en past_due: la lista de gimnasios lo calcula con las facturas vencidas sin pagar.
+set local role authenticated;
+select set_config('request.jwt.claims', :'sup', true);
+select is((select l.saas_status from public.admin_list_gyms('tap-g4-dos', 50, 0) l where l.gym_id = :'g2'), 'active',
+  'con facturas abiertas que todavía no vencieron sigue en "Pagando"');
+select set_config('request.jwt.claims', :'fin', true);
+select (public.admin_issue_saas_invoice(:'g2', :'today'::date - 120, :'today'::date - 91, :'today'::date - 80, 1000)) ->> 'invoice_id' as inv_old \gset
+select is((select l.saas_status from public.admin_list_gyms('tap-g4-dos', 50, 0) l where l.gym_id = :'g2'), 'past_due',
+  'con una factura vencida sin pagar pasa a "con deuda"');
+select public.admin_register_saas_payment(:'inv_old', 1000, 'transfer', now(), null, gen_random_uuid());
+select is((select l.saas_status from public.admin_list_gyms('tap-g4-dos', 50, 0) l where l.gym_id = :'g2'), 'active',
+  'al pagarla vuelve a "Pagando"');
 reset role;
 
 select * from finish();

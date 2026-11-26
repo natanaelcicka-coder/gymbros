@@ -1352,6 +1352,12 @@ ok((await err(() => as(finUser, 'aal2', `select public.admin_set_arca_cae($1,'12
 const overdueInvoice = (await as(finUser, 'aal2', `select public.admin_issue_saas_invoice($1,'2001-02-01','2001-02-28','2001-03-10',10000) r`, [gA])).rows[0].r.invoice_id;
 const overdueList = (await as(U.admin, 'aal2', `select public.admin_list_saas_invoices(null, true) r`)).rows[0].r;
 ok(overdueList.some((row) => row.invoice_id === overdueInvoice), 'la lista marca las facturas vencidas');
+// Auditoría 4, B16: nada pone la suscripción en past_due; la lista de gimnasios lo calcula con las facturas vencidas.
+const boardStatus = async (g) => (await as(U.admin, 'aal2', `select saas_status from public.admin_list_gyms() where gym_id=$1`, [g])).rows[0].saas_status;
+ok((await boardStatus(gA)) === 'past_due' && (await db.query(`select status from public.gym_saas_subscriptions where gym_id=$1`, [gA])).rows[0].status === 'active',
+  'con una factura vencida el tablero dice "con deuda" aunque la suscripción siga active');
+ok((await boardStatus(gB)) === (await db.query(`select status from public.gym_saas_subscriptions where gym_id=$1`, [gB])).rows[0].status,
+  'sin facturas vencidas, el tablero muestra el estado de la suscripción');
 const partialList = (await as(U.admin, 'aal2', `select public.admin_list_saas_invoices('partial', null) r`)).rows[0].r;
 ok(partialList.some((row) => row.invoice_id === invoiceId), 'la lista filtra por estado');
 

@@ -117,6 +117,7 @@ export function GymRows({
 }
 
 // Los cinco valores del check de gym_saas_subscriptions.status, en cuatro columnas.
+// past_due no lo guarda nadie: admin_list_gyms lo calcula cuando un gimnasio activo tiene una factura de GymBrOS vencida.
 const COLUMNS = [
   {
     title: 'En prueba',
@@ -127,7 +128,7 @@ const COLUMNS = [
   { title: 'Pagando', hint: 'Suscripción al día', statuses: ['active'], dot: 'bg-success' },
   {
     title: 'Con problemas de pago',
-    hint: 'Con deuda o suspendidos: conviene llamar',
+    hint: 'Con una factura vencida o suspendidos: conviene llamar',
     statuses: ['past_due', 'suspended'],
     dot: 'bg-warning',
   },
