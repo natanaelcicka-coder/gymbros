@@ -1621,6 +1621,11 @@ ok((await liveInvoices(cancelMs)) === 1, 'la baja anula la cuota sin pagos del p
 const pauseMs = (await as(U.recA, 'aal2', `select public.create_membership($1,$2,$3,current_date - 25) id`, [gA, await newMember('Se pausa'), monthly])).rows[0].id;
 await as(U.recA, 'aal2', `select public.pause_membership($1,$2,current_date + 1,current_date + 40)`, [gA, pauseMs]);
 ok((await liveInvoices(pauseMs)) === 1, 'la pausa anula la cuota ya emitida de un período que cae adentro');
+// Auditoría 4, A5: reanudar devuelve la cuota; pausar y reanudar ya no la borra.
+await as(U.recA, 'aal2', `select public.clear_membership_pause($1,$2)`, [gA, pauseMs]);
+ok((await liveInvoices(pauseMs)) === 2, 'reanudar devuelve la cuota que anuló la pausa');
+ok((await db.query(`select metadata->>'invoices_revived' n from public.audit_logs where action='membership.pause_clear' and target_id=$1`, [pauseMs])).rows[0].n === '1', 'y la auditoría dice cuántas volvieron');
+await as(U.recA, 'aal2', `select public.pause_membership($1,$2,current_date + 1,current_date + 40)`, [gA, pauseMs]);
 
 ok((await err(() => as(U.ownerA, 'aal2', `select public.schedule_price_increase($1,array[$2]::uuid[],10,current_date + 3,1,false)`, [gA, monthly])))?.includes('PRICE_IN_LEAD_WINDOW'), 'un aumento dentro de la ventana de emisión se rechaza');
 ok((await err(() => as(U.ownerA, 'aal2', `select public.preview_price_increase($1,array[$2]::uuid[],10,current_date + 3,1)`, [gA, monthly])))?.includes('PRICE_IN_LEAD_WINDOW'), 'la vista previa también lo avisa');
