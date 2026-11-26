@@ -11,7 +11,9 @@ import { createClient } from '@/lib/supabase/server';
 // cache(): el layout y la página la llaman en el mismo pedido; así my_workspaces corre una sola vez.
 export const requirePlatformStaff = cache(async () => {
   const supabase = await createClient();
-  const { data } = await supabase.rpc('my_workspaces');
+  const { data, error } = await supabase.rpc('my_workspaces');
+  // Una base caída no es "no sos del equipo": cae en error.tsx (y Sentry) en vez de un 404 que confunde.
+  if (error) throw new Error(`my_workspaces failed: ${error.code}`);
   const workspace = data as unknown as Workspace | null;
 
   if (!workspace?.platform_role) notFound();
