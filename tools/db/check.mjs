@@ -1321,6 +1321,23 @@ await db.query(`select private.job_due_reminders()`);
 await db.query(`select private.job_due_reminders()`);
 ok((await db.query(`select count(*)::int n from public.notifications where dedupe_key=$1`, [`overdue:${lateInvoice}`])).rows[0].n === 1, 'un atraso de 2 días avisa aunque se haya salteado un día, sin repetir');
 ok((await db.query(`select count(*)::int n from public.notification_deliveries where payload ?| array['phone','email','phone_hint','medical','health']`)).rows[0].n === 0, 'los avisos no llevan teléfonos ni datos de salud');
+// Auditoría 4: con un plan por día vence una cuota y otra está por vencer todos los días: un solo aviso por socio y por corrida.
+await db.transaction(async (tx) => {
+  const daily = (await tx.query(`insert into public.gym_plans (gym_id, name, period_unit, period_count) values ($1,'Pase diario','day',1) returning id`, [gA])).rows[0].id;
+  await tx.query(`insert into public.gym_plan_prices (gym_id, plan_id, amount, valid_from) values ($1,$2,1000,current_date - 30)`, [gA, daily]);
+  const dm = (await tx.query(`insert into public.gym_members (gym_id, display_name, source, status, email_encrypted, email_hmac, email_hint)
+    values ($1,'Diario','manual','active','v1:k:n:c:t',$2,'d@x') returning id`, [gA, H('d')])).rows[0].id;
+  await tx.query(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify({ sub: U.ownerA, aal: 'aal2', role: 'authenticated' })]);
+  await tx.query(`set local role authenticated`);
+  await tx.query(`select public.create_membership($1,$2,$3,current_date - 2)`, [gA, dm, daily]);
+  await tx.query(`reset role`);
+  const open = (await tx.query(`select count(*)::int n from public.invoice_balances where gym_member_id=$1 and status='open'`, [dm])).rows[0].n;
+  await tx.query(`select private.job_due_reminders()`);
+  await tx.query(`select private.job_due_reminders()`);
+  const sent = (await tx.query(`select count(*)::int n from public.notification_deliveries where gym_member_id=$1`, [dm])).rows[0].n;
+  ok(open >= 3 && sent === 1, `plan por día con ${open} cuotas abiertas: un solo aviso por corrida (${sent})`);
+  await tx.rollback();
+});
 
 // T40 · Plan GymBrOS: banner y bloqueos usan el mismo estado que la RPC
 const planIdA = (await db.query(`select id from public.gym_plans where gym_id=$1 and active limit 1`, [gA])).rows[0].id;
