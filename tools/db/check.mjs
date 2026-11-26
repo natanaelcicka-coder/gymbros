@@ -693,6 +693,22 @@ ok(
   ).rows[0].n === 2,
   "resumen semanal a 2 dueños",
 );
+// Baja programada: la tarea la cierra cuando llega la fecha, no antes (se deshace al final).
+await db.transaction(async (tx) => {
+  const estado = async () => (await tx.query(`select status, ended_at from public.memberships where id=$1`, [ms2])).rows[0];
+  await tx.query(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify({ sub: U.recA, aal: 'aal2', role: 'authenticated' })]);
+  await tx.query(`set local role authenticated`);
+  await tx.query(`select public.cancel_membership($1,$2,current_date + 5,'Se muda de barrio')`, [gA, ms2]);
+  await tx.query(`reset role`);
+  await tx.query(`select private.job_end_memberships()`);
+  ok((await estado()).status === 'active', 'la baja programada no se cierra antes de su fecha');
+  // El reloj no se puede adelantar: se corre la fecha de baja a hoy, que es lo que ve la tarea esa noche.
+  await tx.query(`update public.memberships set cancel_effective_date = current_date where id=$1`, [ms2]);
+  await tx.query(`select private.job_end_memberships()`);
+  const fin = await estado();
+  ok(fin.status === 'ended' && fin.ended_at !== null, 'la baja programada se cierra cuando llega la fecha: ' + fin.status);
+  await tx.rollback();
+});
 
 // Worker de avisos como service_role
 const claimed = await db.transaction(async (tx) => {
