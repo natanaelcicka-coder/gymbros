@@ -1181,11 +1181,14 @@ ok((await as(U.ownerA, 'aal2', `select public.list_debtors($1) r`, [gA])).rows[0
 ok((await err(() => as(invited, 'aal2', `select public.list_debtors($1)`, [gA])))?.includes('FORBIDDEN'), 'el entrenador no ve morosos');
 ok((await err(() => as(U.ownerB, 'aal2', `select public.list_debtors($1)`, [gA])))?.includes('FORBIDDEN'), 'B no ve los morosos de A');
 
-const riskMember = (await db.query(`select m.id from public.gym_members m
+// Auditoría 4 B9: en riesgo = plan al día (no en rojo) y ficha con más de N días; la de prueba se antedata (se restaura al final).
+const riskRow = (await db.query(`select m.id, m.created_at::text as created_at, ms.id as membership_id from public.gym_members m
   join public.memberships ms on ms.gym_member_id = m.id and ms.gym_id = m.gym_id
- where m.gym_id=$1 and ms.status='active'
+ where m.gym_id=$1 and ms.status='active' and private.member_access_status(m.id) <> 'red'
    and not exists (select 1 from public.checkins k where k.gym_member_id = m.id and k.created_at > now() - interval '10 days')
- limit 1`, [gA])).rows[0].id;
+ limit 1`, [gA])).rows[0];
+const riskMember = riskRow.id;
+await db.query(`update public.gym_members set created_at = now() - interval '90 days' where id=$1`, [riskMember]);
 const anyBranch = (await db.query(`select id from public.gym_branches where gym_id=$1 limit 1`, [gA])).rows[0].id;
 await db.query(`insert into public.checkins (gym_id, branch_id, gym_member_id, method, access_status, created_at)
   values ($1,$2,$3,'manual','green', now() - interval '40 days')`, [gA, anyBranch, riskMember]);
@@ -1194,11 +1197,30 @@ const riskRows = (await as(U.recA, 'aal2', `select public.list_at_risk($1,10) r`
 const risky = riskRows.find((row) => row.gym_member_id === riskMember);
 ok(!!risky && !!risky.last_checkin_at, 'el socio sin venir aparece en riesgo con su última visita');
 ok((await as(U.recA, 'aal2', `select public.list_at_risk($1,60) r`, [gA])).rows[0].r.every((row) => row.gym_member_id !== riskMember), 'con 60 días ya no está en riesgo');
+const atRisk10 = async (tx) => {
+  await tx.query(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify({ sub: U.recA, aal: 'aal2', role: 'authenticated' })]);
+  await tx.query(`set local role authenticated`);
+  return (await tx.query(`select public.list_at_risk($1,10) r`, [gA])).rows[0].r.some((row) => row.gym_member_id === riskMember);
+};
+await db.transaction(async (tx) => {
+  await tx.query(`update public.gym_members set created_at = now() - interval '9 days' where id=$1`, [riskMember]);
+  ok(!(await atRisk10(tx)), 'una ficha cargada hace menos de 10 días todavía no está en riesgo');
+  await tx.rollback();
+});
+await db.transaction(async (tx) => {
+  await tx.query(`insert into public.invoices
+    (gym_id, gym_member_id, membership_id, period_index, period_start, period_end, due_date, amount, currency, plan_price_id)
+    values ($1,$2,$3,97,current_date - 100,current_date - 70,current_date - 70,5000,'ARS',$4)`,
+    [gA, riskMember, riskRow.membership_id, anyPrice]);
+  ok(!(await atRisk10(tx)), 'un moroso (semáforo en rojo) no se repite en riesgo');
+  await tx.rollback();
+});
 const riskSetting = (await db.query(`select inactivity_alert_days d from public.gym_settings where gym_id=$1`, [gA])).rows[0].d;
 const riskDefault = (await as(U.recA, 'aal2', `select public.list_at_risk($1) r`, [gA])).rows[0].r;
 const riskExplicit = (await as(U.recA, 'aal2', `select public.list_at_risk($1,$2) r`, [gA, riskSetting])).rows[0].r;
 ok(JSON.stringify(riskDefault) === JSON.stringify(riskExplicit), 'sin p_days usa el ajuste del gimnasio');
 ok((await err(() => as(U.recA, 'aal2', `select public.list_at_risk($1,0)`, [gA])))?.includes('INVALID_INPUT'), 'los días de riesgo tienen rango');
+await db.query(`update public.gym_members set created_at = $2 where id=$1`, [riskMember, riskRow.created_at]);
 
 // T38 · Reportes y exportaciones (datos fijos en marzo de 2000)
 await db.query(`insert into public.payments
