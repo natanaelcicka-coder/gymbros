@@ -1,8 +1,12 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const rpc = vi.fn();
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
-vi.mock('@gymbros/core', () => ({ toAmountString: (v: string) => v }));
+// gymToday es el real: la fecha del cobro se compara con el día de hoy en la zona del gimnasio.
+vi.mock('@gymbros/core', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  toAmountString: (v: string) => v,
+}));
 vi.mock('@/lib/errors', () => import('../../lib/errors'));
 vi.mock('@/lib/form', () => import('../../lib/form'));
 vi.mock('@/lib/supabase/server', () => ({ createClient: async () => ({ rpc }) }));
@@ -22,8 +26,39 @@ function form(paidAt: string) {
 }
 
 describe('registrar pago', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    rpc.mockResolvedValue({ data: '44444444-4444-4444-8444-444444444444', error: null });
+  });
+  afterEach(() => vi.useRealTimers());
+
+  const at = (now: string) => vi.useFakeTimers({ now: new Date(now), toFake: ['Date'] });
+  const paidAt = () => (rpc.mock.lastCall?.[1] as { p_paid_at: string }).p_paid_at;
+
   it.each(['hoy', '2026-02-30', '2026-11-12T10:00'])('rechaza la fecha %s sin llamar a la base', async (paidAt) => {
     await expect(registerPaymentAction({}, form(paidAt))).resolves.toEqual({ error: 'Elegí la fecha del cobro.' });
     expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it('un día anterior se guarda al mediodía de Argentina de ese día', async () => {
+    at('2026-11-20T18:00:00Z');
+    await expect(registerPaymentAction({}, form('2026-11-10'))).resolves.toMatchObject({ ok: true });
+    expect(paidAt()).toBe('2026-11-10T15:00:00.000Z');
+  });
+
+  it('hoy antes del mediodía se guarda con la hora actual, nunca en el futuro', async () => {
+    // 12:00 UTC son las 9 en Buenos Aires.
+    at('2026-11-20T12:00:00Z');
+    await registerPaymentAction({}, form('2026-11-20'));
+    expect(paidAt()).toBe('2026-11-20T12:00:00.000Z');
+  });
+
+  it('una fecha futura se rechaza en vez de guardarse con la fecha de hoy', async () => {
+    // 21/11 01:00 UTC todavía es 20/11 en Buenos Aires: el 20 vale y el 21 ya es futuro.
+    at('2026-11-21T01:00:00Z');
+    expect((await registerPaymentAction({}, form('2026-11-21'))).error).toMatch(/no puede ser futura/);
+    expect(rpc).not.toHaveBeenCalled();
+    await expect(registerPaymentAction({}, form('2026-11-20'))).resolves.toMatchObject({ ok: true });
+    expect(paidAt()).toBe('2026-11-20T15:00:00.000Z');
   });
 });

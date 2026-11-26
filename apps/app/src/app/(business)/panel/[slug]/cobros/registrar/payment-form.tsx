@@ -146,6 +146,7 @@ export function PaymentForm({
           type="date"
           name="paidAt"
           defaultValue={today}
+          max={today}
           required
           className="h-11 rounded-md border px-3 text-base md:h-9"
         />
