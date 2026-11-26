@@ -3,6 +3,7 @@
 // política de Storage vuelve a validarlo al descargar con la sesión del usuario.
 import 'server-only';
 import { decryptFile } from '@gymbros/crypto';
+import { z } from 'zod';
 import { FILE_MIME, sniffFileKind } from '@/lib/file-type';
 import { createClient } from '@/lib/supabase/server';
 import { getWorkspaces } from '@/server/workspaces';
@@ -14,6 +15,7 @@ const notFound = () => new Response('No encontramos el archivo.', { status: 404 
 
 export async function GET(_request: Request, { params }: { params: Promise<{ slug: string; id: string }> }) {
   const { slug, id } = await params;
+  if (!z.uuid().safeParse(id).success) return notFound();
   const workspace = await getWorkspaces();
   const gym = workspace?.staff.find((s) => s.slug === slug);
   if (!gym) return notFound();
