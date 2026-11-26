@@ -53,7 +53,15 @@ export async function recordMedicalAction(_prev: MedicalState, formData: FormDat
     const { error: uploadError } = await supabase.storage
       .from('medical')
       .upload(filePath, encryptFile(bytes), { contentType: 'application/octet-stream', upsert: false });
-    if (uploadError) return { error: 'No pudimos guardar el archivo. Probá de nuevo.' };
+    if (uploadError) {
+      // El tope diario por gimnasio lo corta un trigger de Storage (20261209010002): "probá de nuevo" no sirve.
+      // atajo: sin Docker no se probó cómo devuelve Storage ese error; si llega distinto, sale el texto genérico.
+      return {
+        error: uploadError.message.includes('RATE_LIMITED')
+          ? 'Hoy ya se subieron muchos archivos de aptos en este gimnasio. Probá mañana, o registrá el apto sin el archivo.'
+          : 'No pudimos guardar el archivo. Probá de nuevo.',
+      };
+    }
   }
 
   const { error } = await supabase.rpc('record_medical_clearance', {

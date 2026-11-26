@@ -47,6 +47,9 @@ export async function uploadAvatarAction(_prev: AvatarState, formData: FormData)
 
   const { data: previous, error } = await supabase.rpc('set_my_avatar', { p_path: path });
   if (error) {
+    // A propósito distinto del apto, que no borra si la respuesta se perdió: acá un archivo suelto cuenta para el
+    // tope de 3 de la carpeta y nada lo limpia. En el peor caso la foto no se ve hasta que la vuelve a subir.
+    // atajo: si la base llegó a guardar, la foto anterior queda suelta; dos veces así llenan la carpeta. Limpiarla al subir si pasa.
     await supabase.storage.from('avatars').remove([path]);
     return { error: toUserError(error).message };
   }

@@ -1527,6 +1527,12 @@ ok((await err(() => as(U.ownerB, 'aal2', `select public.gym_member_avatars($1,$2
 ok((await as(U.recA, 'aal2', `select private.can_view_avatar($1) v`, [joiner])).rows[0].v === true, 'el staff de su gimnasio puede ver la foto');
 ok((await as(U.ownerB, 'aal2', `select private.can_view_avatar($1) v`, [joiner])).rows[0].v === false, 'el staff de otro gimnasio no');
 ok((await as(U.stranger, 'aal1', `select private.can_view_avatar($1) v`, [joiner])).rows[0].v === false, 'un desconocido no');
+// Auditoría 4: con la ficha archivada ya no es socio, y la foto es la de hoy (se pone directo: archivar da de baja el plan).
+await db.query(`update public.gym_members set status='archived' where id=$1`, [approved.gym_member_id]);
+ok((await as(U.recA, 'aal2', `select private.can_view_avatar($1) v`, [joiner])).rows[0].v === false, 'con la ficha archivada, el staff ya no ve la foto');
+ok((await as(joiner, 'aal1', `select private.can_view_avatar($1) v`, [joiner])).rows[0].v === true, 'el propio socio la sigue viendo');
+await db.query(`update public.gym_members set status='active' where id=$1`, [approved.gym_member_id]);
+ok((await as(U.recA, 'aal2', `select private.can_view_avatar($1) v`, [joiner])).rows[0].v === true, 'al reactivar la ficha vuelve a verla');
 ok((await as(joiner, 'aal1', `select public.clear_my_avatar() old`)).rows[0].old === avatarPath, 'quitar la foto devuelve la ruta para borrarla de Storage');
 ok((await db.query(`select avatar_path from public.profiles where user_id=$1`, [joiner])).rows[0].avatar_path === null, 'la foto queda quitada');
 

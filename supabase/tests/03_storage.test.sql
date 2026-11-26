@@ -1,12 +1,14 @@
 -- P2-02 · Acceso cruzado en Storage: buckets privados medical (aptos) y avatars (fotos de perfil).
 -- Auditoría 3, hallazgo 20 (20261208000014): topes de archivos por carpeta en medical, avatars y gym-logos.
+-- Auditoría 4, A1 (20261209010001): el dueño lee sus logos, que es lo que le deja borrar el anterior.
+-- Auditoría 4, B17 (20261209010002): tope diario de archivos de aptos por gimnasio.
 -- El tope es un trigger: también se prueba como postgres, que es como guarda la API de Storage una subida
 -- con URL firmada o TUS (sin RLS).
 -- Las filas de storage.objects se siembran como postgres; lo que se prueba son las políticas RLS,
 -- que es lo que consulta la API de Storage con el JWT del usuario. No se sube ningún archivo.
 begin;
 set timezone = 'America/Argentina/Buenos_Aires';
-select plan(44);
+select plan(56);
 
 create schema tap;
 grant usage on schema tap to authenticated, anon;
@@ -135,7 +137,27 @@ reset role;
 select throws_ok(format('insert into storage.objects (bucket_id, name) values (''medical'', %L)', :'dir_other' || 'gratis.bin'),
   '42501', null, 'como superusuario (URL firmada) tampoco se sube un apto sin la función en el plan');
 update public.gym_saas_subscriptions set plan_code = 'estandar' where gym_id = :'gym_a';
+
+-- medical · tope diario por gimnasio (auditoría 4, B17, 20261209010002): un apto registrado deja de contar para
+-- la carpeta y las fichas no tienen límite, así que el freno de verdad es este. Hasta acá entraron 5 archivos
+-- (2 de la siembra, rec.bin, tope_3 y tope_4); los rechazados vuelven atrás con su contador.
+select is((select hits from public.rate_limits where bucket = 'medical_upload:' || :'gym_a'), 5,
+  'cada archivo de apto que entra suma uno al tope diario del gimnasio; los rechazados, no');
+update public.rate_limits set hits = 100 where bucket = 'medical_upload:' || :'gym_a';
+select throws_ok(format('insert into storage.objects (bucket_id, name) values (''medical'', %L)', :'dir_other' || 'rec.bin'),
+  'P0001', 'RATE_LIMITED', 'como superusuario (URL firmada) tampoco entra el archivo 101 del día');
 set local role authenticated;
+select tap.act('e0000000-0000-4000-8000-000000000003', 'aal2');
+select throws_ok(format('insert into storage.objects (bucket_id, name) values (''medical'', %L)', :'dir_other' || 'rec.bin'),
+  'P0001', 'RATE_LIMITED', 'con 100 archivos subidos hoy, el gimnasio no sube más aptos hasta mañana');
+reset role;
+update public.rate_limits set hits = 99 where bucket = 'medical_upload:' || :'gym_a';
+-- Como postgres: los usuarios no leen storage.buckets.
+select is((select file_size_limit from storage.buckets where id = 'medical'), 4195328::bigint,
+  'el bucket medical acepta 4 MiB (el corte de la app) más el encabezado del cifrado');
+set local role authenticated;
+select lives_ok(format('insert into storage.objects (bucket_id, name) values (''medical'', %L)', :'dir_other' || 'rec.bin'),
+  'el archivo 100 del día todavía entra');
 
 -- medical · sin políticas de update ni delete: un apto no se pisa ni se borra, ni siquiera el dueño.
 -- storage.protect_delete corta cualquier delete directo; se habilita para llegar a probar la política.
@@ -159,6 +181,17 @@ select tap.act('f0000000-0000-4000-8000-000000000003', 'aal1');
 select is(tap.seen('avatars'), '{}'::text[], 'sin MFA el staff no ve fotos de socios');
 select tap.act('b0000000-0000-4000-8000-000000000003', 'aal2');
 select is(tap.seen('avatars'), '{}'::text[], 'el dueño de B no ve fotos de socios de A');
+-- Auditoría 4 (20261209010003): con la ficha archivada ya no es socio de ese gimnasio.
+reset role;
+update public.gym_members set status = 'archived' where id = :'own_a';
+set local role authenticated;
+select tap.act('f0000000-0000-4000-8000-000000000003', 'aal2');
+select is(tap.seen('avatars'), '{}'::text[], 'con la ficha archivada, el staff ya no ve la foto');
+select tap.act('c0000000-0000-4000-8000-000000000003', 'aal1');
+select is(tap.seen('avatars'), '{c0000000-0000-4000-8000-000000000003/foto.jpg}'::text[], 'el socio archivado sigue viendo su foto');
+reset role;
+update public.gym_members set status = 'active' where id = :'own_a';
+set local role authenticated;
 
 -- avatars · subir: solo a la carpeta propia.
 select tap.act('c0000000-0000-4000-8000-000000000003', 'aal1');
@@ -221,9 +254,27 @@ reset role;
 select throws_ok(format('insert into storage.objects (bucket_id, name) values (''gym-logos'', %L)', :'gym_a' || '/5.jpg'),
   '42501', null, 'como superusuario (URL firmada) tampoco entra el cuarto logo');
 
--- anon: ninguna política lo alcanza.
+-- gym-logos · borrar (auditoría 4, A1): Postgres solo borra lo que la sesión puede leer. Sin la política de
+-- lectura del dueño (20261209010001) el borrado devolvía 0 filas sin error y el cuarto logo no entraba nunca.
+set local role authenticated;
+select tap.act('b0000000-0000-4000-8000-000000000003', 'aal2');
+select is(tap.seen('gym-logos'), '{}'::text[], 'el dueño de B no lista los logos de A');
+with d as (delete from storage.objects where bucket_id = 'gym-logos' returning 1)
+select is((select count(*)::int from d), 0, 'el dueño de B no borra los logos de A');
+select tap.act('e0000000-0000-4000-8000-000000000003', 'aal2');
+with d as (delete from storage.objects where bucket_id = 'gym-logos' returning 1)
+select is((select count(*)::int from d), 0, 'recepción no borra el logo de su gimnasio');
+select tap.act('a0000000-0000-4000-8000-000000000003', 'aal2');
+with d as (delete from storage.objects where bucket_id = 'gym-logos' and name = :'gym_a' || '/1.jpg' returning 1)
+select is((select count(*)::int from d), 1, 'el dueño borra su logo anterior');
+select lives_ok(format('insert into storage.objects (bucket_id, name) values (''gym-logos'', %L)', :'gym_a' || '/4.jpg'),
+  'después de borrar el anterior, el logo nuevo entra');
+reset role;
+
+-- anon: ninguna política lo alcanza (el logo se ve por su URL pública, que no pasa por las políticas).
 set local role anon;
-select is(tap.seen('medical') || tap.seen('avatars'), '{}'::text[], 'anon no ve nada en medical ni en avatars');
+select is(tap.seen('medical') || tap.seen('avatars') || tap.seen('gym-logos'), '{}'::text[],
+  'anon no ve nada en medical ni en avatars, ni lista logos');
 reset role;
 
 -- Control final: lo que nadie debía tocar sigue ahí (solo lo de este test: la base local puede tener más).

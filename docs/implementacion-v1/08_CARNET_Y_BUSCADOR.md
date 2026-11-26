@@ -44,7 +44,7 @@
 **Almacenamiento**
 - Bucket **privado** `avatars`, ruta `{user_id}/{uuid}.jpg`, `file_size_limit` 300 KB, `allowed_mime_types` `image/jpeg`.
 - Política de escritura: solo en la carpeta propia (`(storage.foldername(name))[1] = auth.uid()::text`). Sin `update`: cambiar la foto es subir una nueva y borrar la anterior.
-- Lectura: el propio usuario, o staff (`private.has_gym_role`, cualquier rol) de un gimnasio donde ese usuario tenga ficha. Se sirve con **URL firmada de 10 minutos** generada en el servidor. Nunca una URL pública.
+- Lectura: el propio usuario, o staff (`private.has_gym_role`, cualquier rol) de un gimnasio donde ese usuario tenga una ficha **activa** (`20261209010003`: con la ficha archivada se ven las iniciales). Se sirve con **URL firmada de 10 minutos** generada en el servidor. Nunca una URL pública.
 - `profiles.avatar_path text` + `set_my_avatar(p_path)` (valida que la ruta empiece con `auth.uid()`) y `clear_my_avatar()`. Al borrar la cuenta se borra el archivo.
 
 **Privacidad (no negociable)**
@@ -64,7 +64,7 @@
 
 **Base**
 - `gyms.city text` (2–60), `gyms.logo_path text`, `gyms.listed boolean not null default true`, `gyms.join_from_search boolean not null default true`, `gyms.slug_changed_at timestamptz`.
-- Logo: bucket **público** `gym-logos` (es información del negocio), ruta `{gym_id}/{uuid}.jpg`, 300 KB, misma validación de imagen que T61. Escribe solo el dueño.
+- Logo: bucket **público** `gym-logos` (es información del negocio), ruta `{gym_id}/{uuid}.jpg`, 300 KB, misma validación de imagen que T61. Sube, lista y borra solo el dueño, hasta 3 archivos por carpeta (`20261208000014`); la política de lectura (`20261209010001`) es la que le deja borrar el logo anterior, porque Postgres solo borra lo que la sesión puede leer.
 - `set_gym_handle(p_gym_id, p_handle)`: solo dueño, `assert_gym_writable`, mismo regex, **lista de reservados** (`admin`, `gymbros`, `soporte`, `api`, `panel`, `login`, `legal`, `buscar`, `g`, `c`, `i`, `j`…), como mucho **una vez cada 30 días**, auditado.
 - `gym_slug_aliases (slug unique, gym_id, created_at)`: el @ viejo redirige 90 días y nadie más lo puede tomar en ese tiempo (evita que otro se haga pasar por el gimnasio). `/panel/[slug]` y `/g/[slug]` resuelven el alias y redirigen.
 - `update_gym_public_profile(p_gym_id, p_city, p_listed, p_join_from_search)`: solo dueño.
