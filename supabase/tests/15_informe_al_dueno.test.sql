@@ -2,7 +2,7 @@
 -- aislamiento, baja por dueño, sin datos personales en el payload y sin doble email los lunes.
 begin;
 set timezone = 'America/Argentina/Buenos_Aires';
-select plan(45);
+select plan(48);
 
 insert into auth.users (id, email, email_confirmed_at, aud, role) values
   ('d0000000-0000-4000-8000-000000000161', 'ida-dueno-a@tap.test', now(), 'authenticated', 'authenticated'),
@@ -118,7 +118,7 @@ select is((select figures #>> '{change,collected}' from public.owner_report_runs
   'cobrado contra la semana anterior: +100 %');
 select is((select figures #> '{change,active_members}' from public.owner_report_runs where gym_id = :'gym_a'), 'null'::jsonb,
   'sin informe anterior, lo que es foto de hoy no tiene variación');
-select is(private.owner_report_for(:'gym_a', '2027-05-04'), 0, 'semanal un martes: nada');
+select is(private.owner_report_for(:'gym_a', '2027-05-04'), 0, 'semanal un martes, con el del lunes ya enviado: nada');
 
 -- 4. Sin duplicados.
 select is(private.owner_report_for(:'gym_a', '2027-05-03'), 0, 'el reintento del mismo día no encola nada');
@@ -145,6 +145,12 @@ reset role;
 select is(private.owner_report_for(:'gym_b', '2027-05-10'), 1, 'B, segunda semana');
 select is((select figures #>> '{change,active_members}' from public.owner_report_runs
             where gym_id = :'gym_b' and period_start = '2027-05-03'), '0', 'socios activos contra el informe anterior: 0 %');
+
+-- Cuarta auditoría: la tarea no corrió el lunes 17; el miércoles 19 sale igual el informe de esa semana.
+select is(private.owner_report_for(:'gym_b', '2027-05-19'), 1, 'un miércoles sin el informe del lunes: sale el de la semana pasada');
+select is((select max(period_end) from public.owner_report_runs where gym_id = :'gym_b'), '2027-05-16'::date,
+  'y cubre de lunes a domingo, no los últimos 7 días');
+select is(private.owner_report_for(:'gym_b', '2027-05-20'), 0, 'al día siguiente no se repite');
 
 -- 6. Privacidad del payload.
 select is((select count(*)::int from public.notification_deliveries

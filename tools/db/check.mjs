@@ -633,6 +633,21 @@ const ms2 = (
 await db.query(`alter table public.invoices disable trigger invoices_guard`);
 await db.query(`update public.invoices set created_at = now() - interval '30 days' where membership_id=$1`, [ms2]);
 await db.query(`alter table public.invoices enable trigger invoices_guard`);
+// Auditoría 4 B23: bloqueado no hay recargo, y al destrabarse la gracia (acá 0 días) corre desde la última noche bloqueada.
+await db.transaction(async (tx) => {
+  const fees = async () =>
+    (await tx.query(`select count(*)::int n from public.invoice_adjustments where kind='late_fee' and invoice_id in (select id from public.invoices where membership_id=$1)`, [ms2])).rows[0].n;
+  await tx.query(`update public.gyms set status='suspended' where id=$1`, [gA]);
+  await tx.query(`select private.job_apply_late_fees()`);
+  const from = (await tx.query(`select (late_fees_from = current_date) hoy from public.gym_settings where gym_id=$1`, [gA])).rows[0].hoy;
+  await tx.query(`update public.gyms set status='active' where id=$1`, [gA]);
+  await tx.query(`select private.job_apply_late_fees()`);
+  ok(from === true && (await fees()) === 0, "recién destrabado no caen los recargos de golpe");
+  await tx.query(`update public.gym_settings set late_fees_from = current_date - 1 where gym_id=$1`, [gA]);
+  await tx.query(`select private.job_apply_late_fees()`);
+  ok((await fees()) === 1, "la noche siguiente a destrabarse el recargo sale");
+  await tx.rollback();
+});
 await db.query(`select private.job_apply_late_fees()`);
 await db.query(`select private.job_apply_late_fees()`);
 const lf = (
@@ -658,6 +673,15 @@ await db.query(`select private.job_usage_snapshots()`);
 // A es Max: con el informe al dueño prendido no recibe el resumen viejo (P3). Se apaga para que lo reciba.
 await db.query(`insert into public.owner_report_settings (gym_id, frequency) values ($1,'off')`, [gA]);
 await db.query(`select private.job_weekly_owner_summary()`);
+// Auditoría 4: si la tarea no corrió el lunes, el informe al dueño sale en la corrida siguiente, una sola vez (2027-05-19 es miércoles).
+await db.transaction(async (tx) => {
+  await tx.query(`update public.owner_report_settings set frequency='weekly' where gym_id=$1`, [gA]);
+  const first = (await tx.query(`select private.owner_report_for($1,'2027-05-19') n`, [gA])).rows[0].n;
+  const run = (await tx.query(`select period_start::text s, period_end::text e from public.owner_report_runs where gym_id=$1`, [gA])).rows[0];
+  const again = (await tx.query(`select private.owner_report_for($1,'2027-05-20') n`, [gA])).rows[0].n;
+  ok(first >= 1 && run?.s === "2027-05-10" && run?.e === "2027-05-16" && again === 0, "informe al dueño fuera del lunes: " + JSON.stringify({ first, run, again }));
+  await tx.rollback();
+});
 await db.query(`select private.job_owner_reports()`);
 await db.query(`select private.job_cash_alerts()`);
 await db.query(`select private.job_auto_notices()`);
@@ -1209,11 +1233,14 @@ ok((await as(U.ownerA, 'aal2', `select public.list_debtors($1) r`, [gA])).rows[0
 ok((await err(() => as(invited, 'aal2', `select public.list_debtors($1)`, [gA])))?.includes('FORBIDDEN'), 'el entrenador no ve morosos');
 ok((await err(() => as(U.ownerB, 'aal2', `select public.list_debtors($1)`, [gA])))?.includes('FORBIDDEN'), 'B no ve los morosos de A');
 
-const riskMember = (await db.query(`select m.id from public.gym_members m
+// Auditoría 4 B9: en riesgo = plan al día (no en rojo) y ficha con más de N días; la de prueba se antedata (se restaura al final).
+const riskRow = (await db.query(`select m.id, m.created_at::text as created_at, ms.id as membership_id from public.gym_members m
   join public.memberships ms on ms.gym_member_id = m.id and ms.gym_id = m.gym_id
- where m.gym_id=$1 and ms.status='active'
+ where m.gym_id=$1 and ms.status='active' and private.member_access_status(m.id) <> 'red'
    and not exists (select 1 from public.checkins k where k.gym_member_id = m.id and k.created_at > now() - interval '10 days')
- limit 1`, [gA])).rows[0].id;
+ limit 1`, [gA])).rows[0];
+const riskMember = riskRow.id;
+await db.query(`update public.gym_members set created_at = now() - interval '90 days' where id=$1`, [riskMember]);
 const anyBranch = (await db.query(`select id from public.gym_branches where gym_id=$1 limit 1`, [gA])).rows[0].id;
 await db.query(`insert into public.checkins (gym_id, branch_id, gym_member_id, method, access_status, created_at)
   values ($1,$2,$3,'manual','green', now() - interval '40 days')`, [gA, anyBranch, riskMember]);
@@ -1222,11 +1249,30 @@ const riskRows = (await as(U.recA, 'aal2', `select public.list_at_risk($1,10) r`
 const risky = riskRows.find((row) => row.gym_member_id === riskMember);
 ok(!!risky && !!risky.last_checkin_at, 'el socio sin venir aparece en riesgo con su última visita');
 ok((await as(U.recA, 'aal2', `select public.list_at_risk($1,60) r`, [gA])).rows[0].r.every((row) => row.gym_member_id !== riskMember), 'con 60 días ya no está en riesgo');
+const atRisk10 = async (tx) => {
+  await tx.query(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify({ sub: U.recA, aal: 'aal2', role: 'authenticated' })]);
+  await tx.query(`set local role authenticated`);
+  return (await tx.query(`select public.list_at_risk($1,10) r`, [gA])).rows[0].r.some((row) => row.gym_member_id === riskMember);
+};
+await db.transaction(async (tx) => {
+  await tx.query(`update public.gym_members set created_at = now() - interval '9 days' where id=$1`, [riskMember]);
+  ok(!(await atRisk10(tx)), 'una ficha cargada hace menos de 10 días todavía no está en riesgo');
+  await tx.rollback();
+});
+await db.transaction(async (tx) => {
+  await tx.query(`insert into public.invoices
+    (gym_id, gym_member_id, membership_id, period_index, period_start, period_end, due_date, amount, currency, plan_price_id)
+    values ($1,$2,$3,97,current_date - 100,current_date - 70,current_date - 70,5000,'ARS',$4)`,
+    [gA, riskMember, riskRow.membership_id, anyPrice]);
+  ok(!(await atRisk10(tx)), 'un moroso (semáforo en rojo) no se repite en riesgo');
+  await tx.rollback();
+});
 const riskSetting = (await db.query(`select inactivity_alert_days d from public.gym_settings where gym_id=$1`, [gA])).rows[0].d;
 const riskDefault = (await as(U.recA, 'aal2', `select public.list_at_risk($1) r`, [gA])).rows[0].r;
 const riskExplicit = (await as(U.recA, 'aal2', `select public.list_at_risk($1,$2) r`, [gA, riskSetting])).rows[0].r;
 ok(JSON.stringify(riskDefault) === JSON.stringify(riskExplicit), 'sin p_days usa el ajuste del gimnasio');
 ok((await err(() => as(U.recA, 'aal2', `select public.list_at_risk($1,0)`, [gA])))?.includes('INVALID_INPUT'), 'los días de riesgo tienen rango');
+await db.query(`update public.gym_members set created_at = $2 where id=$1`, [riskMember, riskRow.created_at]);
 
 // T38 · Reportes y exportaciones (datos fijos en marzo de 2000)
 await db.query(`insert into public.payments
@@ -1254,11 +1300,17 @@ ok(report.overdue_total === overdueSql, 'vencido = suma de saldos vencidos');
 // Auditoría 3 #14: la deuda de una ficha archivada no suma en Reportes, igual que en Morosos (se deshace al final).
 await db.transaction(async (tx) => {
   await tx.query(`update public.gym_members set status='archived' where id=$1`, [owedMember.id]);
+  // Auditoría 4 B24: el resumen semanal cuenta morosos igual que Morosos (se borra el de esta semana para que se vuelva a armar).
+  await tx.query(`delete from public.notification_deliveries where template='owner_weekly_summary.v1' and gym_id=$1`, [gA]);
+  await tx.query(`select private.job_weekly_owner_summary()`);
+  const weekly = (await tx.query(`select payload ->> 'members_overdue' n from public.notification_deliveries where template='owner_weekly_summary.v1' and gym_id=$1`, [gA])).rows[0]?.n;
   await tx.query(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify({ sub: U.ownerA, aal: 'aal2', role: 'authenticated' })]);
   await tx.query(`set local role authenticated`);
   const r = (await tx.query(`select public.report_summary($1,'2000-03-01','2000-03-31') ->> 'overdue_total' r`, [gA])).rows[0].r;
   const d = (await tx.query(`select public.list_debtors($1) ->> 'overdue_total' r`, [gA])).rows[0].r;
   ok(r === d && r !== report.overdue_total, `con el moroso archivado, el vencido de Reportes es el de Morosos: ${r} / ${d}`);
+  const dn = (await tx.query(`select public.list_debtors($1) ->> 'members' n`, [gA])).rows[0].n;
+  ok(weekly === dn && Number(dn) + 1 === debt.members, `el resumen semanal cuenta los mismos morosos que Morosos: ${weekly} / ${dn}`);
   await tx.rollback();
 });
 ok(String(report.active_members) === activeSql, 'socios activos = los que tienen membresía activa');
@@ -1312,6 +1364,41 @@ await db.query(`select private.job_due_reminders()`);
 await db.query(`select private.job_due_reminders()`);
 ok((await db.query(`select count(*)::int n from public.notifications where dedupe_key=$1`, [`overdue:${lateInvoice}`])).rows[0].n === 1, 'un atraso de 2 días avisa aunque se haya salteado un día, sin repetir');
 ok((await db.query(`select count(*)::int n from public.notification_deliveries where payload ?| array['phone','email','phone_hint','medical','health']`)).rows[0].n === 0, 'los avisos no llevan teléfonos ni datos de salud');
+// Auditoría 4: con un plan por día vence una cuota y otra está por vencer todos los días: un solo aviso por socio y por corrida.
+await db.transaction(async (tx) => {
+  const daily = (await tx.query(`insert into public.gym_plans (gym_id, name, period_unit, period_count) values ($1,'Pase diario','day',1) returning id`, [gA])).rows[0].id;
+  await tx.query(`insert into public.gym_plan_prices (gym_id, plan_id, amount, valid_from) values ($1,$2,1000,current_date - 30)`, [gA, daily]);
+  const dm = (await tx.query(`insert into public.gym_members (gym_id, display_name, source, status, email_encrypted, email_hmac, email_hint)
+    values ($1,'Diario','manual','active','v1:k:n:c:t',$2,'d@x') returning id`, [gA, H('d')])).rows[0].id;
+  await tx.query(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify({ sub: U.ownerA, aal: 'aal2', role: 'authenticated' })]);
+  await tx.query(`set local role authenticated`);
+  await tx.query(`select public.create_membership($1,$2,$3,current_date - 2)`, [gA, dm, daily]);
+  await tx.query(`reset role`);
+  const open = (await tx.query(`select count(*)::int n from public.invoice_balances where gym_member_id=$1 and status='open'`, [dm])).rows[0].n;
+  await tx.query(`select private.job_due_reminders()`);
+  await tx.query(`select private.job_due_reminders()`);
+  const sent = (await tx.query(`select count(*)::int n from public.notification_deliveries where gym_member_id=$1`, [dm])).rows[0].n;
+  ok(open >= 3 && sent === 1, `plan por día con ${open} cuotas abiertas: un solo aviso por corrida (${sent})`);
+  // Auditoría 4: a una ficha archivada no le llegan recordatorios ni se le suman recargos; al reactivarla, sí.
+  await tx.query(`update public.gym_settings set late_fee_type='fixed', late_fee_value=1000, late_fee_after_days=0 where gym_id=$1`, [gA]);
+  await tx.query(`alter table public.invoices disable trigger invoices_guard`);
+  await tx.query(`update public.invoices set created_at = now() - interval '30 days' where gym_member_id=$1`, [dm]);
+  await tx.query(`alter table public.invoices enable trigger invoices_guard`);
+  await tx.query(`delete from public.notification_deliveries where gym_member_id=$1`, [dm]);
+  await tx.query(`update public.memberships set status='ended', ended_at=now() where gym_member_id=$1`, [dm]);
+  await tx.query(`update public.gym_members set status='archived' where id=$1`, [dm]);
+  const tally = async () => {
+    await tx.query(`select private.job_due_reminders()`);
+    await tx.query(`select private.job_apply_late_fees()`);
+    return (await tx.query(`select (select count(*)::int from public.notification_deliveries where gym_member_id=$1) avisos,
+      (select count(*)::int from public.invoice_adjustments a join public.invoices i on i.id=a.invoice_id where i.gym_member_id=$1 and a.kind='late_fee') recargos`, [dm])).rows[0];
+  };
+  const gone = await tally();
+  await tx.query(`update public.gym_members set status='active' where id=$1`, [dm]);
+  const back = await tally();
+  ok(gone.avisos === 0 && gone.recargos === 0 && back.avisos === 1 && back.recargos >= 1, `ficha archivada sin avisos ni recargos: ${JSON.stringify({ gone, back })}`);
+  await tx.rollback();
+});
 
 // T40 · Plan GymBrOS: banner y bloqueos usan el mismo estado que la RPC
 const planIdA = (await db.query(`select id from public.gym_plans where gym_id=$1 and active limit 1`, [gA])).rows[0].id;

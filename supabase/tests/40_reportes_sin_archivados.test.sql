@@ -2,7 +2,7 @@
 -- Inicio, el informe al dueño o la cadena, que salen de private.gym_report), igual que en Morosos.
 begin;
 set timezone = 'America/Argentina/Buenos_Aires';
-select plan(6);
+select plan(7);
 
 insert into auth.users (id, email, email_confirmed_at, aud, role)
 values ('d0000000-0000-4000-8000-000000000401', 'reportes-archivados@tap.test', now(), 'authenticated', 'authenticated');
@@ -35,6 +35,14 @@ reset role;
 select is((select coalesce(sum(b.balance), 0)::numeric(12,2)::text from public.invoice_balances b
             where b.gym_member_id = :'mf' and b.status in ('open', 'partial') and b.due_date < :'today'::date),
           '40000.00', 'la ficha archivada tiene una cuota vencida sin pagar');
+
+-- Cuarta auditoría B24: el resumen semanal por mail cuenta morosos con la misma regla. Con el informe
+-- al dueño apagado, el gimnasio recibe el resumen cualquiera sea su plan.
+insert into public.owner_report_settings (gym_id, frequency) values (:'gym', 'off');
+select private.job_weekly_owner_summary();
+select is((select payload ->> 'members_overdue' from public.notification_deliveries
+            where gym_id = :'gym' and template = 'owner_weekly_summary.v1'),
+          '0', 'el resumen semanal tampoco cuenta como morosa a la ficha archivada');
 
 set local role authenticated;
 select is(public.list_debtors(:'gym') ->> 'overdue_total', '0.00', 'Morosos no cuenta la ficha archivada');
