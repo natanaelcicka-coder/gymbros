@@ -1174,6 +1174,28 @@ const aptoPath = `${gA}/${m1id}/11111111-1111-1111-1111-111111111111.bin`;
 await as(U.recA, 'aal2', `select public.record_medical_clearance($1,$2,current_date,current_date + 60,$3)`, [gA, m1id, aptoPath]);
 ok((await as(U.ownerA, 'aal2', `select public.get_medical_file_path($1,$2) r`, [gA, m1id])).rows[0].r === aptoPath, 'el dueño obtiene la ruta del archivo del apto');
 ok((await db.query(`select count(*)::int n from public.audit_logs where action='medical.file_open'`)).rows[0].n === 1, 'abrir el archivo queda auditado');
+// Auditoría 4 (B18 · 20261209050006): vale el último apto cargado, como en el kiosco. Uno viejo con la fecha mal
+// (vence en 10 años) y después el bueno, ya vencido: ficha, lista y filtro dicen lo mismo que el kiosco.
+const aptoM = (await db.query(`insert into public.gym_members (gym_id, display_name, source) values ($1,'Dos Aptos','manual') returning id`, [gA])).rows[0].id;
+await db.query(`insert into public.medical_clearances (gym_id, gym_member_id, expires_on, uploaded_by, created_at) values
+  ($1,$2,current_date + 3650,$3,now() - interval '2 days'), ($1,$2,current_date - 1,$3,now() - interval '1 day')`, [gA, aptoM, U.recA]);
+const aptoState = async () => {
+  const ficha = (await as(U.ownerA, 'aal2', `select public.get_gym_member($1,$2) r`, [gA, aptoM])).rows[0].r;
+  const list = async (user, filter) => (await as(user, 'aal2', `select public.search_gym_members($1,'Dos Aptos',null,'active',30,0,$2) r`, [gA, filter])).rows[0].r;
+  const kiosk = (await db.query(`select private.medical_valid($1) v, (current_date - 1)::text ayer, (current_date + 20)::text pronto`, [aptoM])).rows[0];
+  return { ficha, kiosk, row: (await list(U.recA, null))[0], owner: (await list(U.ownerA, 'apto')).length, rec: (await list(U.recA, 'apto')).length };
+};
+let aptoS = await aptoState();
+ok(aptoS.kiosk.v === false && aptoS.ficha.medical_valid === false && aptoS.row.medical_valid === false,
+  'con un apto viejo de fecha lejana y uno nuevo vencido, ficha y lista dicen vencido como el kiosco');
+ok(aptoS.ficha.medical_expires_on === aptoS.kiosk.ayer, 'el dueño ve el vencimiento del último apto, no el más lejano: ' + aptoS.ficha.medical_expires_on);
+ok(aptoS.owner === 1 && aptoS.rec === 1, 'y el filtro «apto» lo trae');
+// Se corrige cargando otro: vence en 20 días (recepción ya no lo ve en el filtro; el dueño sí, por los 30 días).
+await db.query(`insert into public.medical_clearances (gym_id, gym_member_id, expires_on, uploaded_by) values ($1,$2,current_date + 20,$3)`, [gA, aptoM, U.recA]);
+aptoS = await aptoState();
+ok(aptoS.kiosk.v === true && aptoS.ficha.medical_valid === true && aptoS.row.medical_valid === true && aptoS.ficha.medical_expires_on === aptoS.kiosk.pronto,
+  'cargando uno nuevo vigente, todos pasan a vigente con su fecha');
+ok(aptoS.owner === 1 && aptoS.rec === 0, 'el filtro «apto» conserva los 30 días de aviso del dueño');
 
 // T37 · Morosos y socios en riesgo
 const owedMember = (await db.query(`select m.id, ms.id as membership_id from public.gym_members m
@@ -1478,8 +1500,8 @@ ok(debtSql < 2 || (onePerPage.length === 1 && Number(onePerPage[0].balance_due) 
 ok((await err(() => as(invited, 'aal2', `select public.search_gym_members($1,null,null,'active',30,0,'deuda')`, [gA])))?.includes('FORBIDDEN'), 'el entrenador no filtra por deuda');
 const aptoRows = (await as(U.ownerA, 'aal2', `select public.search_gym_members($1,null,null,'active',100,0,'apto') r`, [gA])).rows[0].r;
 const aptoSql = (await db.query(`select count(*)::int n from public.gym_members m where m.gym_id=$1 and m.status='active'
-  and not exists (select 1 from public.medical_clearances c where c.gym_member_id=m.id
-    and c.expires_on >= private.gym_today($1) + 31)`, [gA])).rows[0].n;
+  and coalesce((select c.expires_on from public.medical_clearances c where c.gym_member_id=m.id
+    order by c.created_at desc limit 1) < private.gym_today($1) + 31, true)`, [gA])).rows[0].n;
 ok(aptoRows.length === aptoSql, 'el filtro de apto incluye vencidos y por vencer en 30 días');
 ok((await err(() => as(U.ownerA, 'aal2', `select public.search_gym_members($1,null,null,'active',30,0,'otro')`, [gA])))?.includes('INVALID_INPUT'), 'rechaza filtros desconocidos');
 
