@@ -1336,6 +1336,10 @@ const invoiceId = issued.invoice_id;
 ok(!!invoiceId, 'emite una factura SaaS');
 ok((await err(() => as(finUser, 'aal2', `select public.admin_issue_saas_invoice($1,'2001-01-01','2001-01-31','2001-02-10',45000)`, [gA])))?.includes('ALREADY_EXISTS'), 'no duplica la factura del mismo período');
 ok((await err(() => as(sopUser, 'aal2', `select public.admin_issue_saas_invoice($1,'2001-03-01','2001-03-31','2001-04-10',1)`, [gA])))?.includes('FORBIDDEN'), 'soporte no emite facturas');
+// Auditoría 4 (menor): un año mal escrito en el vencimiento no entra (más de un año antes o después del período).
+ok((await err(() => as(finUser, 'aal2', `select public.admin_issue_saas_invoice($1,'2001-03-01','2001-03-31','2011-04-10',1)`, [gA])))?.includes('INVALID_INPUT')
+  && (await err(() => as(finUser, 'aal2', `select public.admin_issue_saas_invoice($1,'2001-03-01','2001-03-31','1991-04-10',1)`, [gA])))?.includes('INVALID_INPUT'),
+  'el vencimiento tiene que estar a un año del período como mucho');
 
 const payKey = '99999999-9999-4999-8999-999999999999';
 const payOne = (await as(finUser, 'aal2', `select public.admin_register_saas_payment($1,20000,'transfer',now(),null,$2) r`, [invoiceId, payKey])).rows[0].r;

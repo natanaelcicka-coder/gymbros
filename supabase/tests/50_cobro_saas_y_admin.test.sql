@@ -1,7 +1,7 @@
 -- Auditoría 4, grupo 4 (20261209040001 en adelante): lo que GymBrOS le cobra a cada gimnasio y la Admin en la base.
 begin;
 set timezone = 'America/Argentina/Buenos_Aires';
-select plan(32);
+select plan(34);
 
 insert into auth.users (id, email, email_confirmed_at, aud, role) values
   ('f5000000-0000-4000-8000-000000000001', 'g4-uno@tap.test', now(), 'authenticated', 'authenticated'),
@@ -130,6 +130,15 @@ select public.choose_saas_plan(:'g1', 'max');
 reset role;
 select is((select plan_code || ':' || current_period_start from public.gym_saas_subscriptions where gym_id = :'g1'),
   'max:' || :'today', 'cambiar de plan sí lo arranca');
+
+-- Menor. El vencimiento va a un año del período como mucho (un año mal escrito no entra).
+set local role authenticated;
+select set_config('request.jwt.claims', :'fin', true);
+select throws_ok(format('select public.admin_issue_saas_invoice(%L, %L, %L, %L, 1000)', :'g2', :'today'::date + 100, :'today'::date + 130, :'today'::date + 130 + 367),
+  'P0001', 'INVALID_INPUT', 'un vencimiento más de un año después del período no entra');
+select throws_ok(format('select public.admin_issue_saas_invoice(%L, %L, %L, %L, 1000)', :'g2', :'today'::date + 100, :'today'::date + 130, :'today'::date + 100 - 367),
+  'P0001', 'INVALID_INPUT', 'ni uno de más de un año antes');
+reset role;
 
 -- B14. Una factura con pagos no se anula (los pagos no se borran); una sin pagos, sí.
 set local role authenticated;
