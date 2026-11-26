@@ -777,6 +777,13 @@ const noRls = (
   )
 ).rows;
 ok(noRls.length === 0, "RLS en todas las tablas: " + JSON.stringify(noRls));
+// Ninguna vista de public sin security_invoker: correría como su dueño y saltearía el RLS de sus tablas (auditoría 4, B21).
+const noInvoker = (
+  await db.query(
+    `select c.relname from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind='v' and not exists (select 1 from unnest(coalesce(c.reloptions,'{}')) o where o ~* '^security_invoker=(true|on|1|yes)$')`,
+  )
+).rows;
+ok(noInvoker.length === 0, "security_invoker en todas las vistas: " + JSON.stringify(noInvoker));
 // Ninguna función security definer sin search_path fijo
 const noPath = (
   await db.query(

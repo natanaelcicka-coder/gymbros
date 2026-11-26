@@ -3,7 +3,7 @@
 -- se portan a pgTAP cuando haya Docker (H-02) y `supabase test db` pueda correr.
 begin;
 set timezone = 'America/Argentina/Buenos_Aires';
-select plan(22);
+select plan(23);
 
 -- 9. Toda tabla de public tiene RLS activa.
 select is(
@@ -11,6 +11,16 @@ select is(
    join pg_namespace n on n.oid = c.relnamespace
    where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity),
   0, 'todas las tablas de public tienen RLS');
+
+-- 9b. Toda vista de public lleva security_invoker: sin eso corre como su dueño y saltea el RLS de sus tablas
+-- (recrear una vista sin la opción la pierde sin aviso; auditoría 4, B21).
+select is(
+  (select array_agg(c.relname::text order by 1) from pg_class c
+   join pg_namespace n on n.oid = c.relnamespace
+   where n.nspname = 'public' and c.relkind = 'v'
+     and not exists (select 1 from unnest(coalesce(c.reloptions, '{}')) o
+                      where o ~* '^security_invoker=(true|on|1|yes)$')),
+  null, 'toda vista de public lleva security_invoker');
 
 -- 1. Toda política de lectura de una tabla con gym_id filtra por pertenencia: staff o socio de ese gimnasio,
 -- ficha propia o fila propia. No depende de datos: frena un `using (true)` aunque la tabla esté vacía.
