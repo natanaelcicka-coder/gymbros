@@ -2118,9 +2118,17 @@ const dsTokY = (await as(dsY, 'aal2', dsInvite, [dsGym, sha256('ds-w@x.com'), 't
 const dsXRow = (await db.query(`select id from public.gym_staff where gym_id=$1 and user_id=$2`, [dsGym, dsX])).rows[0].id;
 await as(dsY, 'aal2', `select public.change_staff_role($1,$2,'trainer')`, [dsGym, dsXRow]);
 ok((await err(() => as(dsX2, 'aal1', `select public.accept_staff_invite($1)`, [dsTokX])))?.includes('TOKEN_INVALID'), 'la invitación de un dueño bajado de rol no sirve');
+// Revisión 21/11 (20261209050002): además queda anulada, así no ocupa un lugar del equipo hasta que venza.
+const dsPending = async (by) => (await db.query(`select count(*)::int n from public.gym_staff_invites
+  where gym_id=$1 and created_by=$2 and accepted_at is null and revoked_at is null`, [dsGym, by])).rows[0].n;
+ok((await dsPending(dsX)) === 0 && (await dsPending(dsY)) === 1, 'bajar de rol a un dueño anula sus invitaciones pendientes y no las de otros');
 await as(dsY, 'aal2', `select public.revoke_staff($1,$2)`, [dsGym, dsXRow]);
 ok((await err(() => as(dsX2, 'aal1', `select public.accept_staff_invite($1)`, [dsTokX])))?.includes('TOKEN_INVALID'), 'la invitación de un dueño sacado no sirve');
 ok(!!(await as(dsW, 'aal1', `select public.accept_staff_invite($1) r`, [dsTokY])).rows[0].r.gym_id, 'la invitación del dueño que sigue anda');
+await db.query(`insert into public.gym_staff (gym_id,user_id,role) values ($1,$2,'owner')`, [dsGym, dsX2]);
+await as(dsX2, 'aal2', dsInvite, [dsGym, sha256('ds-z@x.com'), 'reception']);
+await as(dsY, 'aal2', `select public.revoke_staff($1,(select id from public.gym_staff where gym_id=$1 and user_id=$2))`, [dsGym, dsX2]);
+ok((await dsPending(dsX2)) === 0, 'sacar a un dueño anula sus invitaciones pendientes');
 // Auditoría 3 #12 (20261208000008): suspender un gimnasio frena su cadena, sus links personales y los pases que salen de él.
 const cs = { holder: '00000000-0000-0000-0000-0000000c4a01', ownS: '00000000-0000-0000-0000-0000000c4a02',
   ownO: '00000000-0000-0000-0000-0000000c4a03', socio: '00000000-0000-0000-0000-0000000c4a04', nuevo: '00000000-0000-0000-0000-0000000c4a05' };

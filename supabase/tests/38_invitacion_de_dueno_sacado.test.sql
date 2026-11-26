@@ -2,7 +2,7 @@
 -- dueño activo. Antes, X dejaba una invitación de dueño a otro email suyo, Y lo sacaba, X volvía y sacaba a Y.
 begin;
 set timezone = 'America/Argentina/Buenos_Aires';
-select plan(8);
+select plan(11);
 
 insert into auth.users (id, email, email_confirmed_at, aud, role) values
   ('d0000000-0000-4000-8000-000000000381', 'sacado-x@tap.test', now(), 'authenticated', 'authenticated'),
@@ -68,6 +68,13 @@ select is((select status || ':' || role from public.gym_staff where id = :'y_sta
   'Y sigue siendo dueño');
 select is((select count(*)::int from public.gym_staff_invites
             where gym_id = :'gym' and accepted_at is not null), 0, 'ninguna invitación quedó aceptada');
+-- Revisión 21/11 (20261209050002): además queda anulada, así no ocupa un lugar del equipo hasta que venza.
+select is((select count(*)::int from public.gym_staff_invites
+            where gym_id = :'gym' and created_by = 'd0000000-0000-4000-8000-000000000381'
+              and accepted_at is null and revoked_at is null), 0, 'sacar a X anula su invitación pendiente');
+select is((select count(*)::int from public.gym_staff_invites
+            where gym_id = :'gym' and created_by = 'd0000000-0000-4000-8000-000000000384'
+              and accepted_at is null and revoked_at is null), 1, 'y no toca la de Z, que sigue siendo dueño');
 
 -- 2. Bajar de rol también la anula: Y pasa a Z a entrenador.
 set local role authenticated;
@@ -76,6 +83,11 @@ select public.change_staff_role(:'gym', :'z_staff', 'trainer');
 select set_config('request.jwt.claims', :'z_otro', true);
 select throws_ok(format('select public.accept_staff_invite(%L)', :'tok_z'), 'P0001', 'TOKEN_INVALID',
   'la invitación de un dueño bajado a entrenador no sirve');
+reset role;
+select is((select count(*)::int from public.gym_staff_invites
+            where gym_id = :'gym' and created_by = 'd0000000-0000-4000-8000-000000000384'
+              and accepted_at is null and revoked_at is null), 0, 'bajar de rol a Z anula su invitación pendiente');
+set local role authenticated;
 
 -- 3. La invitación de un dueño que sigue en el equipo anda como siempre.
 select set_config('request.jwt.claims', :'y', true);
