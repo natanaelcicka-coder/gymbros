@@ -1068,6 +1068,11 @@ ok(!!future, 'guarda el precio futuro');
 await as(U.ownerA, 'aal2', `select public.cancel_scheduled_price($1,$2)`, [gA, future.id]);
 ok((await db.query(`select count(*)::int n from public.gym_plan_prices where id=$1`, [future.id])).rows[0].n === 0, 'cancela un precio futuro que nadie usó');
 ok((await err(() => as(U.ownerB, 'aal2', `select public.set_plan_price($1,$2,999,current_date)`, [gA, plan2])))?.includes('FORBIDDEN'), 'B no toca los planes de A');
+// Auditoría 4, B25: el precio de hoy borra el aumento programado; si no, las cuotas bajan de precio al llegar esa fecha.
+await as(U.ownerA, 'aal2', `select public.schedule_price_increase($1,array[$2]::uuid[],8,current_date + 30,100,false)`, [gA, plan2]);
+const todayPrice = (await as(U.ownerA, 'aal2', `select public.set_plan_price($1,$2,35000,current_date) id`, [gA, plan2])).rows[0].id;
+ok((await db.query(`select count(*)::int n from public.gym_plan_prices where plan_id=$1 and valid_from > current_date`, [plan2])).rows[0].n === 0, 'el precio de hoy borra el aumento programado de ese plan');
+ok((await db.query(`select metadata->>'scheduled_cancelled' n from public.audit_logs where action='plan.price_set' and target_id=$1`, [todayPrice])).rows[0].n === '1', 'y la auditoría dice cuántos borró');
 
 // T31 · Membresías: pausa y baja
 const msImported = (await db.query(`select id from public.memberships where gym_id=$1 and status='active' limit 1`, [gA])).rows[0].id;
