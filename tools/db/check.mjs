@@ -1336,6 +1336,24 @@ await db.transaction(async (tx) => {
   await tx.query(`select private.job_due_reminders()`);
   const sent = (await tx.query(`select count(*)::int n from public.notification_deliveries where gym_member_id=$1`, [dm])).rows[0].n;
   ok(open >= 3 && sent === 1, `plan por día con ${open} cuotas abiertas: un solo aviso por corrida (${sent})`);
+  // Auditoría 4: a una ficha archivada no le llegan recordatorios ni se le suman recargos; al reactivarla, sí.
+  await tx.query(`update public.gym_settings set late_fee_type='fixed', late_fee_value=1000, late_fee_after_days=0 where gym_id=$1`, [gA]);
+  await tx.query(`alter table public.invoices disable trigger invoices_guard`);
+  await tx.query(`update public.invoices set created_at = now() - interval '30 days' where gym_member_id=$1`, [dm]);
+  await tx.query(`alter table public.invoices enable trigger invoices_guard`);
+  await tx.query(`delete from public.notification_deliveries where gym_member_id=$1`, [dm]);
+  await tx.query(`update public.memberships set status='ended', ended_at=now() where gym_member_id=$1`, [dm]);
+  await tx.query(`update public.gym_members set status='archived' where id=$1`, [dm]);
+  const tally = async () => {
+    await tx.query(`select private.job_due_reminders()`);
+    await tx.query(`select private.job_apply_late_fees()`);
+    return (await tx.query(`select (select count(*)::int from public.notification_deliveries where gym_member_id=$1) avisos,
+      (select count(*)::int from public.invoice_adjustments a join public.invoices i on i.id=a.invoice_id where i.gym_member_id=$1 and a.kind='late_fee') recargos`, [dm])).rows[0];
+  };
+  const gone = await tally();
+  await tx.query(`update public.gym_members set status='active' where id=$1`, [dm]);
+  const back = await tally();
+  ok(gone.avisos === 0 && gone.recargos === 0 && back.avisos === 1 && back.recargos >= 1, `ficha archivada sin avisos ni recargos: ${JSON.stringify({ gone, back })}`);
   await tx.rollback();
 });
 
