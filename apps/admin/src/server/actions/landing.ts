@@ -5,7 +5,7 @@ import { revalidatePath } from 'next/cache';
 import { landingSchema, sniffImage } from '@gymbros/core';
 import { createClient } from '@/lib/supabase/server';
 import { requirePlatformStaff } from '@/server/guard';
-import { publishLanding } from '@/server/landing';
+import { imagesOf, publishLanding } from '@/server/landing';
 
 export type LandingState = { error?: string; ok?: string };
 
@@ -40,6 +40,15 @@ export async function saveLandingAction(_prev: LandingState, formData: FormData)
   }
 
   const supabase = await createClient();
+  // Otra publicación borra las fotos sin usar de más de un día: un editor que quedó abierto con una foto sin guardar
+  // publicaría una imagen rota. Si no se puede listar, se sigue (no se frena una publicación por las dudas).
+  const { data: files } = await supabase.storage.from('landing').list('img', { limit: 1000 });
+  if (files && imagesOf(parsed.data).some((path) => !files.some((file) => `img/${file.name}` === path))) {
+    return {
+      error:
+        'Una de las fotos ya no está guardada (pasó más de un día sin publicarse). Volvé a subirla y publicá de nuevo.',
+    };
+  }
   try {
     await publishLanding(supabase, parsed.data);
   } catch (e) {
