@@ -356,7 +356,7 @@ export function InvoiceActions({
           <div className="grid grid-cols-2 gap-2">
             <div className="grid gap-1.5">
               <Label htmlFor={id('kind')}>Ajuste</Label>
-              <select id={id('kind')} name="kind" className={SELECT}>
+              <select id={id('kind')} name="kind" aria-describedby={id('kind-hint')} className={SELECT}>
                 <option value="discount">Descuento</option>
                 <option value="correction">Corrección</option>
               </select>
@@ -366,6 +366,10 @@ export function InvoiceActions({
               <Input id={id('amount')} name="amount" required inputMode="decimal" placeholder="1.000" />
             </div>
           </div>
+          {/* El monto se escribe sin signo: el tipo de ajuste decide si resta o suma. */}
+          <p id={id('kind-hint')} className="text-xs text-muted-foreground">
+            El descuento le resta a la cuota. La corrección le suma (por ejemplo, un extra que faltó cobrar).
+          </p>
           <div className="grid gap-1.5">
             <Label htmlFor={id('reason')}>Motivo</Label>
             <Input id={id('reason')} name="reason" required minLength={3} maxLength={300} />
