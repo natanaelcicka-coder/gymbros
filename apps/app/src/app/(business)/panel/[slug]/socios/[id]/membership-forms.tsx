@@ -231,7 +231,8 @@ export function MembershipActions({
                 <Input id={id('pause-from')} type="date" name="from" defaultValue={today} min={today} required />
               </div>
               <div className="grid gap-1.5">
-                <Label htmlFor={id('pause-until')}>Hasta</Label>
+                {/* El fin es exclusivo: ese día el socio ya entra. */}
+                <Label htmlFor={id('pause-until')}>Vuelve el</Label>
                 <Input id={id('pause-until')} type="date" name="until" min={today} required />
               </div>
             </div>

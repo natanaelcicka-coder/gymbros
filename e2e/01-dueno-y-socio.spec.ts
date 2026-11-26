@@ -264,17 +264,17 @@ test('el dueño pausa y reanuda el plan y anula un pago desde la ficha', async (
   await pause.locator('summary').click();
   // 20 días: una pausa sobre la renovación más corta que medio período se rechaza antes (PAUSE_TOO_SHORT).
   const until = new Date(Date.now() + 20 * 864e5).toISOString().slice(0, 10);
-  await pause.getByLabel('Hasta', { exact: true }).fill(until);
+  await pause.getByLabel('Vuelve el', { exact: true }).fill(until);
   await pause.getByRole('button', { name: 'Pausar', exact: true }).click();
   await expect(page.getByText('La cuota tiene pagos. Anulá los pagos primero.')).toBeVisible();
   // Una pausa que empieza mañana no toca esa cuota: queda programada y se quita con "Reanudar".
   await pause.getByLabel('Desde', { exact: true }).fill(new Date(Date.now() + 864e5).toISOString().slice(0, 10));
-  await pause.getByLabel('Hasta', { exact: true }).fill(until);
+  await pause.getByLabel('Vuelve el', { exact: true }).fill(until);
   await pause.getByRole('button', { name: 'Pausar', exact: true }).click();
-  await expect(page.getByText(/Pausado del \d{2}\/\d{2}\/\d{4} al \d{2}\/\d{2}\/\d{4}/)).toBeVisible();
+  await expect(page.getByText(/Pausado desde el \d{2}\/\d{2}\/\d{4} · vuelve el \d{2}\/\d{2}\/\d{4}/)).toBeVisible();
   await page.getByRole('button', { name: 'Reanudar' }).click();
   await expect(page.getByText('Pausar el plan')).toBeVisible();
-  await expect(page.getByText(/Pausado del/)).toHaveCount(0);
+  await expect(page.getByText(/Pausado desde/)).toHaveCount(0);
 
   // Anular el pago: pide confirmación y motivo; la cuota vuelve a quedar abierta.
   page.on('dialog', (dialog) => dialog.accept());
