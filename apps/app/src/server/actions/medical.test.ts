@@ -44,6 +44,14 @@ describe('recordMedicalAction', () => {
     expect(client.rpc).not.toHaveBeenCalled();
   });
 
+  it('si Storage rechaza la subida, no registra el apto; con el tope diario del gimnasio lo dice', async () => {
+    upload.mockResolvedValue({ error: { message: 'new row violates row-level security policy' } });
+    expect((await recordMedicalAction({}, form(true))).error).toBe('No pudimos guardar el archivo. Probá de nuevo.');
+    upload.mockResolvedValue({ error: { message: 'RATE_LIMITED' } });
+    expect((await recordMedicalAction({}, form(true))).error).toMatch(/Probá mañana/);
+    expect(client.rpc).not.toHaveBeenCalled();
+  });
+
   it('si la RPC falla después de subir, borra el archivo recién subido', async () => {
     client.rpc.mockResolvedValue({ error: { code: 'P0001', message: 'FORBIDDEN' } });
     const state = await recordMedicalAction({}, form(true));

@@ -1,13 +1,14 @@
 -- P2-02 · Acceso cruzado en Storage: buckets privados medical (aptos) y avatars (fotos de perfil).
 -- Auditoría 3, hallazgo 20 (20261208000014): topes de archivos por carpeta en medical, avatars y gym-logos.
 -- Auditoría 4, A1 (20261209010001): el dueño lee sus logos, que es lo que le deja borrar el anterior.
+-- Auditoría 4, B17 (20261209010002): tope diario de archivos de aptos por gimnasio.
 -- El tope es un trigger: también se prueba como postgres, que es como guarda la API de Storage una subida
 -- con URL firmada o TUS (sin RLS).
 -- Las filas de storage.objects se siembran como postgres; lo que se prueba son las políticas RLS,
 -- que es lo que consulta la API de Storage con el JWT del usuario. No se sube ningún archivo.
 begin;
 set timezone = 'America/Argentina/Buenos_Aires';
-select plan(49);
+select plan(54);
 
 create schema tap;
 grant usage on schema tap to authenticated, anon;
@@ -136,7 +137,26 @@ reset role;
 select throws_ok(format('insert into storage.objects (bucket_id, name) values (''medical'', %L)', :'dir_other' || 'gratis.bin'),
   '42501', null, 'como superusuario (URL firmada) tampoco se sube un apto sin la función en el plan');
 update public.gym_saas_subscriptions set plan_code = 'estandar' where gym_id = :'gym_a';
+
+-- medical · tope diario por gimnasio (auditoría 4, B17, 20261209010002): un apto registrado deja de contar para
+-- la carpeta y las fichas no tienen límite, así que el freno de verdad es este. Hasta acá entraron 5 archivos
+-- (2 de la siembra, rec.bin, tope_3 y tope_4); los rechazados vuelven atrás con su contador.
+select is((select hits from public.rate_limits where bucket = 'medical_upload:' || :'gym_a'), 5,
+  'cada archivo de apto que entra suma uno al tope diario del gimnasio; los rechazados, no');
+update public.rate_limits set hits = 100 where bucket = 'medical_upload:' || :'gym_a';
+select throws_ok(format('insert into storage.objects (bucket_id, name) values (''medical'', %L)', :'dir_other' || 'rec.bin'),
+  'P0001', 'RATE_LIMITED', 'como superusuario (URL firmada) tampoco entra el archivo 101 del día');
 set local role authenticated;
+select tap.act('e0000000-0000-4000-8000-000000000003', 'aal2');
+select throws_ok(format('insert into storage.objects (bucket_id, name) values (''medical'', %L)', :'dir_other' || 'rec.bin'),
+  'P0001', 'RATE_LIMITED', 'con 100 archivos subidos hoy, el gimnasio no sube más aptos hasta mañana');
+reset role;
+update public.rate_limits set hits = 99 where bucket = 'medical_upload:' || :'gym_a';
+set local role authenticated;
+select lives_ok(format('insert into storage.objects (bucket_id, name) values (''medical'', %L)', :'dir_other' || 'rec.bin'),
+  'el archivo 100 del día todavía entra');
+select is((select file_size_limit from storage.buckets where id = 'medical'), 4195328::bigint,
+  'el bucket medical acepta 4 MiB (el corte de la app) más el encabezado del cifrado');
 
 -- medical · sin políticas de update ni delete: un apto no se pisa ni se borra, ni siquiera el dueño.
 -- storage.protect_delete corta cualquier delete directo; se habilita para llegar a probar la política.
