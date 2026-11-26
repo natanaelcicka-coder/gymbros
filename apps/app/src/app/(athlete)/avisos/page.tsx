@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { AlertTriangle, BellOff, ChevronRight, Gift, Info, Users, Wallet } from 'lucide-react';
 import { Button, cn } from '@gymbros/ui';
 import { formatDateTime } from '@gymbros/core';
+import { unreadCount } from '@/components/notification-bell';
 import { describeNotice, type NoticeKind, type NoticeRow } from '@/lib/notices';
 import { createClient } from '@/lib/supabase/server';
 import { markAllRead, openNotice } from '@/server/actions/notifications';
@@ -21,16 +22,17 @@ const KIND: Record<NoticeKind, { Icon: typeof Info; box: string }> = {
 
 export default async function NotificationsPage() {
   const supabase = await createClient();
-  const [{ data, error }, workspace] = await Promise.all([
+  const [{ data, error }, workspace, unread] = await Promise.all([
     supabase
       .from('notifications')
       .select('id, gym_id, template, payload, read_at, created_at')
       .order('created_at', { ascending: false })
       .limit(50),
     getWorkspaces(),
+    // El mismo número que la campanita: contar sobre los 50 de la lista dejaba avisos viejos sin leer para siempre.
+    unreadCount(),
   ]);
   const rows = (data ?? []) as NoticeRow[];
-  const unread = rows.filter((row) => !row.read_at).length;
   // El gimnasio del aviso a su slug, de los gimnasios de la persona (como staff o como socio).
   const slugs = new Map(
     [...(workspace?.memberships ?? []), ...(workspace?.staff ?? [])].map((g) => [g.gym_id, g.slug] as const),
