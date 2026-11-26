@@ -4,27 +4,11 @@ import { Ban, CheckCircle2, CircleDashed, Clock, Receipt, XCircle } from 'lucide
 import { formatDate, formatMoney, gymToday } from '@gymbros/core';
 import { cn } from '@gymbros/ui';
 import { GymBar } from '@/components/gym-bar';
-import { adjustmentNote } from '@/lib/invoice-text';
+import { adjustmentNote, invoiceTitle } from '@/lib/invoice-text';
 import { getActiveGym } from '@/server/active-gym';
 import type { AthleteInvoice } from '@/server/athlete';
 
 export const metadata: Metadata = { title: 'Mis cuotas' };
-
-const MONTHS = [
-  'enero',
-  'febrero',
-  'marzo',
-  'abril',
-  'mayo',
-  'junio',
-  'julio',
-  'agosto',
-  'septiembre',
-  'octubre',
-  'noviembre',
-  'diciembre',
-];
-const monthOf = (iso: string) => `${MONTHS[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`;
 
 // Nunca solo color: ícono + texto (AGENTS.md §3).
 const STATE = {
@@ -74,6 +58,8 @@ export default async function InvoicesPage() {
         ) : (
           ordered.map((gym) => {
             const invoices = [...gym.invoices].sort((a, b) => (a.due_date < b.due_date ? 1 : -1));
+            // Las anuladas no cuentan: una cuota rehecha en el mes no cambia el título de la que vale.
+            const periods = invoices.filter((i) => i.status !== 'void').map((i) => i.period_start);
             const states = invoices.map((invoice) => stateOf(invoice, today));
             const pending = states.filter((s) => s === 'overdue' || s === 'open' || s === 'partial').length;
             const overdue = states.filter((s) => s === 'overdue').length;
@@ -177,7 +163,7 @@ export default async function InvoicesPage() {
                               <div className="flex items-start justify-between gap-3">
                                 <div className="grid min-w-0 gap-0.5">
                                   <p className="font-semibold first-letter:uppercase">
-                                    Cuota de {monthOf(invoice.period_start)}
+                                    {invoiceTitle(invoice.period_start, periods)}
                                   </p>
                                   <p className="text-sm text-muted-foreground">
                                     {states[i] === 'overdue'
