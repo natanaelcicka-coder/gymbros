@@ -2040,6 +2040,7 @@ export type Database = {
         active: boolean;
         sort_order: number;
         max_csv_exports_per_day: number | null;
+        price_since: string | null;
         };
         Insert: {
         code?: string;
@@ -2052,6 +2053,7 @@ export type Database = {
         active?: boolean;
         sort_order?: number;
         max_csv_exports_per_day?: number | null;
+        price_since?: string | null;
         };
         Update: {
         code?: string;
@@ -2064,6 +2066,7 @@ export type Database = {
         active?: boolean;
         sort_order?: number;
         max_csv_exports_per_day?: number | null;
+        price_since?: string | null;
         };
         Relationships: [];
       };
