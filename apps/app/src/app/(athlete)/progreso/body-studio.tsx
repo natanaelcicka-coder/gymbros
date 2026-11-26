@@ -20,6 +20,7 @@ import {
 } from '@gymbros/core';
 import { fetchMannequinModel } from '@gymbros/core/body-assets';
 import {
+  BodyEstimateNotice,
   BodyMeasureFields,
   BodyShapeFields,
   BodyStats,
@@ -263,6 +264,9 @@ export function BodyStudio({
         </div>
 
         <div className="grid gap-3">
+          {/* En el celular el IMC y la grasa van sobre la figura y "Tus números", con su aviso, queda más abajo: el
+              aviso también va acá, pegado a la figura. Es el mismo texto: el lector de pantalla lo lee una vez, allá. */}
+          <BodyEstimateNotice aria-hidden className="lg:hidden" />
           <Segmented label="Vista de la figura" options={VIEWS} value={view} onChange={setView} />
           <Segmented
             label="Comparar con tu estado inicial"

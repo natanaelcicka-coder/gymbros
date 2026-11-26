@@ -2,8 +2,8 @@
 
 import { useActionState, useRef, useState } from 'react';
 import { AlertTriangle, ArrowDown, ArrowUp, Minus, Trash2 } from 'lucide-react';
-import { BODY_ESTIMATE_NOTICE, estimateBodyComposition, formatDate, type BodySex } from '@gymbros/core';
-import { Button, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@gymbros/ui';
+import { estimateBodyComposition, formatDate, type BodySex } from '@gymbros/core';
+import { BodyEstimateNotice, Button, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@gymbros/ui';
 import { deleteBodyMeasurementAction, type BodyState } from '@/server/actions/body';
 import type { BodyEntry, MyBody } from '@/server/body';
 import { initial, useTwoStep } from './body-forms';
@@ -255,6 +255,8 @@ export function BodyHistory({
         broken.length === 0 && <p className="text-sm text-muted-foreground">Todavía no guardaste ninguna medición.</p>
       ) : (
         <>
+          {/* Arriba y no al final: debajo de una tabla larga quedaba lejos del IMC, la grasa y el músculo que acompaña. */}
+          <BodyEstimateNotice />
           {/* El gráfico no se estira a todo el ancho del escritorio: la tabla, que es ancha, va abajo. */}
           <div className="grid gap-3 lg:max-w-xl">
             <div role="group" aria-label="Qué mirar en el gráfico" className="flex flex-wrap gap-2">
@@ -333,7 +335,6 @@ export function BodyHistory({
             {/* Hasta lg la pantalla es una columna angosta (max-w-md) y la tabla no entra. */}
             <span className="lg:hidden"> Deslizá la tabla hacia el costado para ver todas las columnas.</span>
           </p>
-          <p className="text-sm text-muted-foreground">{BODY_ESTIMATE_NOTICE}</p>
         </>
       )}
     </section>

@@ -8,5 +8,5 @@ export { cn } from './lib/utils';
 // "Mi progreso": los campos y los números. El visor 3D no va acá: se importa de '@gymbros/ui/body-viewer' con next/dynamic.
 export { BodyMeasureFields } from './body3d/body-measure-fields';
 export { BodyShapeFields } from './body3d/body-shape-fields';
-export { BodyStats } from './body3d/body-stats';
+export { BodyEstimateNotice, BodyStats } from './body3d/body-stats';
 export { BodyViewerBoundary } from './body3d/body-viewer-boundary';

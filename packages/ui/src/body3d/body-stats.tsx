@@ -126,11 +126,20 @@ export function BodyStats({
           Tu peso sin la grasa
         </Tile>
       </dl>
-      {/* Siempre visible y legible (no letra chica gris): nadie tiene que tomar estos números por un estudio clínico. */}
-      <p className="flex items-start gap-2 rounded-2xl bg-muted p-3 text-sm">
-        <Icon name="warning" className="mt-0.5" />
-        {BODY_ESTIMATE_NOTICE}
-      </p>
+      <BodyEstimateNotice />
     </div>
+  );
+}
+
+/**
+ * El aviso que va junto a IMC, grasa y músculo en cada vista que los muestra (regla del dueño del 14/11/2026).
+ * Siempre visible y legible (no letra chica gris): nadie tiene que tomar estos números por un estudio clínico.
+ */
+export function BodyEstimateNotice({ className, ...props }: React.ComponentProps<'p'>) {
+  return (
+    <p {...props} className={cn('flex items-start gap-2 rounded-2xl bg-muted p-3 text-sm', className)}>
+      <Icon name="warning" className="mt-0.5" />
+      {BODY_ESTIMATE_NOTICE}
+    </p>
   );
 }
