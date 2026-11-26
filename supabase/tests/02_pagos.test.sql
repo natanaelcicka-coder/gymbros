@@ -1,10 +1,11 @@
 -- Test obligatorio 6 de 03 §6 sobre Postgres real: idempotencia, FIFO, anulación, saldo a favor e inmutabilidad.
 begin;
 set timezone = 'America/Argentina/Buenos_Aires';
-select plan(10);
+select plan(12);
 
 insert into auth.users (id, email, email_confirmed_at, aud, role)
-values ('d0000000-0000-4000-8000-000000000001', 'pagos@tap.test', now(), 'authenticated', 'authenticated');
+values ('d0000000-0000-4000-8000-000000000001', 'pagos@tap.test', now(), 'authenticated', 'authenticated'),
+       ('d0000000-0000-4000-8000-000000000002', 'pagos-entrenador@tap.test', now(), 'authenticated', 'authenticated');
 
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"d0000000-0000-4000-8000-000000000001","aal":"aal1","role":"authenticated"}', true);
@@ -18,6 +19,7 @@ returning id as plan \gset
 insert into public.gym_plan_prices (gym_id, plan_id, amount, valid_from) values (:'gym', :'plan', 30000, current_date - 90);
 insert into public.gym_members (gym_id, display_name, source, status) values (:'gym', 'Moroso', 'manual', 'active')
 returning id as member \gset
+insert into public.gym_staff (gym_id, user_id, role) values (:'gym', 'd0000000-0000-4000-8000-000000000002', 'trainer');
 
 set local role authenticated;
 -- Alta hace 10 días: salen al menos dos cuotas (más la siguiente si cae en la ventana de emisión).
@@ -50,6 +52,13 @@ select is((select coalesce(sum(credit), 0)::numeric from public.member_credits w
           'y se lleva el saldo a favor');
 select throws_like(format($$ select public.void_payment(%L, %L, 'otra vez') $$, :'gym', :'p2'),
                    '%ALREADY_VOIDED%', 'no se anula dos veces');
+
+-- El entrenador no toca la plata: ni cobra ni anula un pago vivo.
+select set_config('request.jwt.claims', '{"sub":"d0000000-0000-4000-8000-000000000002","aal":"aal2","role":"authenticated"}', true);
+select throws_ok(format($$ select public.register_payment(%L, %L, 30000, 'cash', now(), gen_random_uuid()) $$, :'gym', :'member'),
+                 'P0001', 'FORBIDDEN', 'el entrenador no registra cobros');
+select throws_ok(format($$ select public.void_payment(%L, %L, 'no corresponde') $$, :'gym', :'p1'),
+                 'P0001', 'FORBIDDEN', 'el entrenador no anula pagos');
 reset role;
 
 -- Inmutabilidad: ni postgres cambia un pago o una cuota.

@@ -902,6 +902,8 @@ ok(forTrainer.length === 1 && forTrainer[0].balance_due === null, 'el entrenador
 ok(forTrainer[0].phone_hint === null && forTrainer[0].email_hint === null, 'el entrenador no recibe pistas de contacto en la lista');
 ok((await err(() => as(invited, 'aal2', `select public.search_gym_members($1,null,$2)`, [gA, H('a')])))?.includes('FORBIDDEN'), 'el entrenador no busca por teléfono');
 ok((await err(() => as(invited, 'aal2', `select phone_encrypted, phone_hmac from public.gym_members where gym_id=$1`, [gA])))?.includes('permission denied'), 'el entrenador no lee el teléfono cifrado ni su índice por select directo');
+ok((await err(() => as(invited, 'aal2', `select public.register_payment($1,$2,1000,'cash',now(),gen_random_uuid())`, [gA, m1id])))?.includes('FORBIDDEN'), 'el entrenador no registra cobros');
+ok((await err(() => as(invited, 'aal2', `select public.void_payment($1,$2,'no corresponde')`, [gA, p1])))?.includes('FORBIDDEN'), 'el entrenador no anula pagos');
 
 const memberOwner = (await as(U.ownerA, 'aal2', `select public.get_gym_member($1,$2) r`, [gA, m1id])).rows[0].r;
 ok(memberOwner.payments.length >= 1 && memberOwner.invoices.length >= 1, 'la ficha trae cuotas y pagos');
