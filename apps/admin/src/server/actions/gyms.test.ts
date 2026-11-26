@@ -96,7 +96,10 @@ describe('gymAction: grupo beta', () => {
       p_reason: 'Pidió la baja',
     });
     expect((await gymAction({}, betaForm(false))).ok).toMatch(/salió del grupo beta/);
-    expect(client.rpc).toHaveBeenLastCalledWith('admin_set_early_access', expect.objectContaining({ p_enabled: false }));
+    expect(client.rpc).toHaveBeenLastCalledWith(
+      'admin_set_early_access',
+      expect.objectContaining({ p_enabled: false }),
+    );
   });
 });
 
