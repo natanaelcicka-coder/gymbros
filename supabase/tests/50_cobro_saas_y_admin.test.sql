@@ -1,7 +1,7 @@
 -- Auditoría 4, grupo 4 (20261209040001 en adelante): lo que GymBrOS le cobra a cada gimnasio y la Admin en la base.
 begin;
 set timezone = 'America/Argentina/Buenos_Aires';
-select plan(37);
+select plan(39);
 
 insert into auth.users (id, email, email_confirmed_at, aud, role) values
   ('f5000000-0000-4000-8000-000000000001', 'g4-uno@tap.test', now(), 'authenticated', 'authenticated'),
@@ -152,10 +152,21 @@ reset role;
 select is((select string_agg(status, ',' order by status) from public.saas_invoice_balances where invoice_id in (:'inv_new', :'inv_hand')),
   'partial,void', 'la que tiene pagos sigue vigente y la otra queda anulada');
 
--- Hallazgo del 21/11. Cerrado libera el lugar Gratis; reabrirlo no puede dejar al dueño con dos gimnasios Gratis.
+-- Menor. Cerrar un gimnasio saltea los avisos que tenía en cola; el aviso del cierre a los dueños sale igual.
+insert into public.notification_deliveries (gym_id, user_id, channel, template, dedupe_key)
+values (:'g3', 'f5000000-0000-4000-8000-000000000003', 'email', 'test.v1', 'g4:en-cola');
 set local role authenticated;
 select set_config('request.jwt.claims', :'sup', true);
 select public.admin_set_gym_status(:'g3', 'closed', 'el gimnasio cerró');
+reset role;
+select is((select status from public.notification_deliveries where dedupe_key = 'g4:en-cola'), 'skipped',
+  'cerrar saltea los avisos que el gimnasio tenía en cola');
+select is((select string_agg(distinct status, ',') from public.notification_deliveries
+            where gym_id = :'g3' and template = 'gym_status_changed.v1'), 'pending',
+  'y el aviso del cierre a los dueños queda para enviar');
+
+-- Hallazgo del 21/11. Cerrado libera el lugar Gratis; reabrirlo no puede dejar al dueño con dos gimnasios Gratis.
+set local role authenticated;
 select set_config('request.jwt.claims', :'o3', true);
 select public.create_gym('Tap G4 Tres B', 'tap-g4-tres-b', 'Central');
 select set_config('request.jwt.claims', :'sup', true);
