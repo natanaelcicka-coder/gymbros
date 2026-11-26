@@ -2143,6 +2143,13 @@ ok((await db.query(`select $1::numeric - $2::numeric = (select monthly_price fro
 await db.query(`update public.gym_saas_subscriptions set plan_code = 'free' where gym_id=$1`, [clGym]);
 ok(!!(await as(clOwner, 'aal2', `select public.create_gym('Gym Vuelve','gym-vuelve','Central') id`)).rows[0].id,
   'con su gimnasio Gratis cerrado, el dueño empieza otro');
+// Auditoría 4 (hallazgo del 21/11): reabrir el cerrado dejaría al dueño con dos gimnasios Gratis.
+const clReopen = (to) => err(() => as(U.admin, 'aal2', `select public.admin_set_gym_status($1,$2,'el gimnasio vuelve')`, [clGym, to]));
+ok((await clReopen('active'))?.includes('FREE_PLAN_ALREADY_USED') && (await clReopen('suspended'))?.includes('FREE_PLAN_ALREADY_USED'),
+  'un cerrado en Gratis no se reabre si el dueño ya usa su lugar Gratis en otro gimnasio');
+await db.query(`update public.gym_saas_subscriptions set plan_code = 'estandar' where gym_id=$1`, [clGym]);
+ok((await clReopen('active')) === null && (await db.query(`select status from public.gyms where id=$1`, [clGym])).rows[0].status === 'active',
+  'con un plan pago se reabre igual');
 // Auditoría 3 #7 · Un dueño sacado (o bajado de rol) no vuelve con la invitación que dejó pendiente.
 const dsX = '00000000-0000-0000-0000-000000000701', dsY = '00000000-0000-0000-0000-000000000702',
   dsX2 = '00000000-0000-0000-0000-000000000703', dsW = '00000000-0000-0000-0000-000000000704';

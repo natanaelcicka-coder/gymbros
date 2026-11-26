@@ -9,6 +9,8 @@ const MESSAGES: Record<string, string> = {
   INVOICE_HAS_PAYMENTS: 'Esa factura ya tiene pagos registrados y no se puede anular.',
   PAYMENT_EXCEEDS_BALANCE: 'El pago supera el saldo de la factura.',
   NOT_IN_TRIAL: 'Ese gimnasio no está en prueba.',
+  FREE_PLAN_ALREADY_USED:
+    'Quien creó ese gimnasio ya tiene otro en el plan Gratis o en prueba. Cambiale el plan a uno de los dos antes de reabrirlo.',
   GYM_IN_TRIAL: 'Ese gimnasio está en prueba. La cortesía es para cuando ya eligió su plan.',
   GYM_IN_COURTESY:
     'Ese período toca una cortesía y no se cobra. Si igual querés emitir la factura, escribí el monto a mano (puede ser 0).',

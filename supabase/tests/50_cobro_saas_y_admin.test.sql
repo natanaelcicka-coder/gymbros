@@ -1,11 +1,12 @@
 -- Auditoría 4, grupo 4 (20261209040001 en adelante): lo que GymBrOS le cobra a cada gimnasio y la Admin en la base.
 begin;
 set timezone = 'America/Argentina/Buenos_Aires';
-select plan(22);
+select plan(25);
 
 insert into auth.users (id, email, email_confirmed_at, aud, role) values
   ('f5000000-0000-4000-8000-000000000001', 'g4-uno@tap.test', now(), 'authenticated', 'authenticated'),
   ('f5000000-0000-4000-8000-000000000002', 'g4-dos@tap.test', now(), 'authenticated', 'authenticated'),
+  ('f5000000-0000-4000-8000-000000000003', 'g4-tres@tap.test', now(), 'authenticated', 'authenticated'),
   ('f5000000-0000-4000-8000-000000000008', 'g4-finanzas@tap.test', now(), 'authenticated', 'authenticated'),
   ('f5000000-0000-4000-8000-000000000009', 'g4-super@tap.test', now(), 'authenticated', 'authenticated');
 insert into public.platform_staff (user_id, role) values
@@ -14,6 +15,7 @@ insert into public.platform_staff (user_id, role) values
 
 \set o1  '{"sub":"f5000000-0000-4000-8000-000000000001","aal":"aal2","role":"authenticated"}'
 \set o2  '{"sub":"f5000000-0000-4000-8000-000000000002","aal":"aal2","role":"authenticated"}'
+\set o3  '{"sub":"f5000000-0000-4000-8000-000000000003","aal":"aal2","role":"authenticated"}'
 \set fin '{"sub":"f5000000-0000-4000-8000-000000000008","aal":"aal2","role":"authenticated"}'
 \set sup '{"sub":"f5000000-0000-4000-8000-000000000009","aal":"aal2","role":"authenticated"}'
 
@@ -24,6 +26,9 @@ select public.create_gym('Tap G4 Uno', 'tap-g4-uno', 'Central') as g1 \gset
 select set_config('request.jwt.claims', :'o2', true);
 select public.upsert_my_profile('Dueño Dos', true, 't1', 'p1');
 select public.create_gym('Tap G4 Dos', 'tap-g4-dos', 'Central') as g2 \gset
+select set_config('request.jwt.claims', :'o3', true);
+select public.upsert_my_profile('Dueña Tres', true, 't1', 'p1');
+select public.create_gym('Tap G4 Tres', 'tap-g4-tres', 'Central') as g3 \gset
 reset role;
 select private.gym_today(:'g1') as today \gset
 
@@ -137,6 +142,25 @@ select lives_ok(format('select public.admin_void_saas_invoice(%L, %L)', :'inv_ha
 reset role;
 select is((select string_agg(status, ',' order by status) from public.saas_invoice_balances where invoice_id in (:'inv_new', :'inv_hand')),
   'partial,void', 'la que tiene pagos sigue vigente y la otra queda anulada');
+
+-- Hallazgo del 21/11. Cerrado libera el lugar Gratis; reabrirlo no puede dejar al dueño con dos gimnasios Gratis.
+set local role authenticated;
+select set_config('request.jwt.claims', :'sup', true);
+select public.admin_set_gym_status(:'g3', 'closed', 'el gimnasio cerró');
+select set_config('request.jwt.claims', :'o3', true);
+select public.create_gym('Tap G4 Tres B', 'tap-g4-tres-b', 'Central');
+select set_config('request.jwt.claims', :'sup', true);
+select throws_ok(format('select public.admin_set_gym_status(%L, %L, %L)', :'g3', 'active', 'el gimnasio vuelve'),
+  'P0001', 'FREE_PLAN_ALREADY_USED', 'un cerrado en Gratis no se reabre si el dueño ya abrió otro Gratis');
+select throws_ok(format('select public.admin_set_gym_status(%L, %L, %L)', :'g3', 'suspended', 'el gimnasio vuelve'),
+  'P0001', 'FREE_PLAN_ALREADY_USED', 'tampoco pasándolo a suspendido');
+reset role;
+update public.gym_saas_subscriptions set plan_code = 'plus' where gym_id = :'g3';
+set local role authenticated;
+select set_config('request.jwt.claims', :'sup', true);
+select lives_ok(format('select public.admin_set_gym_status(%L, %L, %L)', :'g3', 'active', 'el gimnasio vuelve'),
+  'con un plan pago se reabre igual');
+reset role;
 
 select * from finish();
 rollback;
