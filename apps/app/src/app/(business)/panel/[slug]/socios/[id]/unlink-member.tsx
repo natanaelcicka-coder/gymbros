@@ -50,7 +50,8 @@ export function UnlinkMember({
           <input type="hidden" name="memberId" value={memberId} />
           <p id={id} className="text-sm">
             <strong>Esa cuenta deja de ver esta ficha</strong> (pagos, cuotas e ingresos) y ya no la usa para entrar. La
-            ficha queda con toda su historia, sin cuenta.
+            ficha queda con toda su historia, sin cuenta. Si el teléfono de la ficha es el de esa cuenta, también se
+            borra: después cargá el del socio.
           </p>
           <div className="grid gap-1.5">
             <Label htmlFor={`${id}-reason`}>Motivo (opcional)</Label>

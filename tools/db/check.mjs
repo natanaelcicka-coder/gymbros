@@ -952,6 +952,22 @@ ok((await err(() => as(U.recA, 'aal2', `select public.unlink_gym_member($1,$2,nu
 ok((await err(() => as(U.ownerB, 'aal2', `select public.unlink_gym_member($1,$2,null)`, [gA, taken])))?.includes('FORBIDDEN'), 'el dueño de otro gimnasio no desvincula');
 await as(U.ownerA, 'aal2', `select public.unlink_gym_member($1,$2,'no es su cuenta')`, [gA, taken]);
 ok((await seesTaken()) === 0, 'desvinculada, la cuenta ya no la ve');
+// Revisión 21/11 (20261209050004): el teléfono que la ficha tenía de esa cuenta se va con el vínculo; otro distinto queda.
+const ulUser = '00000000-0000-0000-0000-000000005002';
+await db.query(`insert into auth.users(id,email,email_confirmed_at) values ($1,'g5-ul@x.com',now())`, [ulUser]);
+await db.query(`insert into public.user_contacts (user_id, kind, value_encrypted, value_hmac, value_hint) values ($1,'phone','v1:k:n:c:t',$2,'4321')`, [ulUser, sha256('g5-tel-cuenta')]);
+const ulPhones = [];
+for (const hmac of [sha256('g5-tel-cuenta'), sha256('g5-tel-recepcion')]) {
+  const ficha = (await db.query(`insert into public.gym_members (gym_id, user_id, display_name, phone_encrypted, phone_hmac, phone_hint, source)
+    values ($1,$2,'Con teléfono','v1:k:n:c:t',$3,'4321','invite') returning id`, [gA, ulUser, hmac])).rows[0].id;
+  await as(U.ownerA, 'aal2', `select public.unlink_gym_member($1,$2,null)`, [gA, ficha]);
+  ulPhones.push((await db.query(`select user_id, phone_encrypted, phone_hmac, phone_hint from public.gym_members where id=$1`, [ficha])).rows[0]);
+}
+ok(Object.values(ulPhones[0]).every((v) => v === null), 'desvincular borra de la ficha el teléfono de la cuenta que se sacó');
+ok(ulPhones[1].user_id === null && ulPhones[1].phone_hmac === sha256('g5-tel-recepcion') && ulPhones[1].phone_hint === '4321',
+  'y deja el teléfono de la ficha si es otro número');
+ok((await db.query(`select metadata->'phone_cleared' c from public.audit_logs where action='member.unlink' order by occurred_at desc, id desc limit 2`)).rows
+  .map((r) => r.c).sort().join() === 'false,true', 'la auditoría dice si se borró el teléfono');
 
 // T18 · Importación de planilla
 const previewRows = JSON.stringify([
