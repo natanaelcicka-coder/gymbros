@@ -3,6 +3,7 @@
 import { useActionState, useId } from 'react';
 import { Button, Input } from '@gymbros/ui';
 import { Notice } from '@/components/admin-ui';
+import { useFormAction } from '@/lib/use-form-action';
 import { closeGrantAction, openGrantAction, revealPhoneAction, type GrantState } from '@/server/actions/emergency';
 
 const initial: GrantState = {};
@@ -14,10 +15,10 @@ const helper = 'text-xs font-normal text-muted-foreground';
 
 /** Con gymId (ficha del gimnasio) el email es opcional; sin gymId el acceso es por persona. */
 export function OpenGrant({ gymId }: { gymId?: string }) {
-  const [state, action, pending] = useActionState(openGrantAction, initial);
+  const [state, form, pending] = useFormAction(openGrantAction, initial);
   const helpId = useId();
   return (
-    <form action={action} className="grid gap-4 md:grid-cols-4">
+    <form {...form} className="grid gap-4 md:grid-cols-4">
       {gymId && <input type="hidden" name="gymId" value={gymId} />}
       <label className={`${label} md:col-span-4`}>
         {gymId ? 'Email del usuario (opcional, si el acceso es también por persona)' : 'Email del usuario'}
@@ -92,9 +93,10 @@ export function CloseGrant({ grantId }: { grantId: string }) {
 }
 
 export function RevealPhone({ grants }: { grants: { id: string; gym_name: string | null }[] }) {
-  const [state, action, pending] = useActionState(revealPhoneAction, initial);
+  // Sin reset: si el email no existe, el acceso elegido y el email quedan como estaban.
+  const [state, form, pending] = useFormAction(revealPhoneAction, initial);
   return (
-    <form action={action} className="grid gap-4 md:grid-cols-[1fr_1fr_auto] md:items-end">
+    <form {...form} className="grid gap-4 md:grid-cols-[1fr_1fr_auto] md:items-end">
       <label className={label}>
         Acceso vigente
         <select name="grantId" required className={select}>
