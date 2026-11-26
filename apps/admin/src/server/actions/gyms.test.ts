@@ -54,6 +54,30 @@ describe('gymAction: reautenticación con TOTP', () => {
   });
 });
 
+describe('gymAction: cambio de plan', () => {
+  const planForm = () => {
+    const data = form();
+    data.set('tipo', 'plan');
+    data.delete('estado');
+    data.set('plan', 'estandar');
+    return data;
+  };
+
+  it('avisa si se quitó el precio especial y si quedó pasado del límite', async () => {
+    client.auth.mfa.challengeAndVerify.mockResolvedValue({ error: null });
+    client.rpc.mockResolvedValue({ data: { over_limit: false, price_override_cleared: false }, error: null });
+    expect((await gymAction({}, planForm())).ok).toBe('Listo.');
+    client.rpc.mockResolvedValue({ data: { over_limit: false, price_override_cleared: true }, error: null });
+    expect((await gymAction({}, planForm())).ok).toBe(
+      'Plan cambiado. Se quitó el precio especial: ahora rige el precio de lista del plan nuevo.',
+    );
+    client.rpc.mockResolvedValue({ data: { over_limit: true, price_override_cleared: true }, error: null });
+    expect((await gymAction({}, planForm())).ok).toBe(
+      'Plan cambiado. Se quitó el precio especial: ahora rige el precio de lista del plan nuevo. Ojo: el gimnasio tiene más socios activos que el límite nuevo.',
+    );
+  });
+});
+
 describe('gymAction: grupo beta', () => {
   const betaForm = (checked: boolean) => {
     const data = form();

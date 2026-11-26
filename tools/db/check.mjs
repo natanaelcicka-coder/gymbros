@@ -1313,6 +1313,15 @@ ok((await err(() => as(sopUser, 'aal2', `select public.admin_set_price_override(
 await as(finUser, 'aal2', `select public.admin_set_price_override($1, 30000, 'precio especial del piloto')`, [gA]);
 ok((await db.query(`select price_override from public.gym_saas_subscriptions where gym_id=$1`, [gA])).rows[0].price_override === '30000.00', 'finanzas fija un precio especial');
 ok((await err(() => as(finUser, 'aal2', `select public.admin_set_price_override($1, -5, 'precio negativo no vale')`, [gA])))?.includes('INVALID_INPUT'), 'el precio especial no es negativo');
+// Auditoría 4, B13: el precio especial es del plan para el que se negoció. Con el mismo plan queda; con otro, se borra.
+const samePlan = (await as(finUser, 'aal2', `select public.admin_change_gym_plan($1,'plus','termina la prueba en su plan') r`, [gA])).rows[0].r;
+ok(samePlan.price_override_cleared === false && (await db.query(`select price_override from public.gym_saas_subscriptions where gym_id=$1`, [gA])).rows[0].price_override === '30000.00',
+  'confirmar el mismo plan desde la Admin no toca el precio especial');
+const otherPlan = (await as(finUser, 'aal2', `select public.admin_change_gym_plan($1,'estandar','baja de plan acordada') r`, [gA])).rows[0].r;
+ok(otherPlan.price_override_cleared === true && (await db.query(`select price_override from public.gym_saas_subscriptions where gym_id=$1`, [gA])).rows[0].price_override === null,
+  'cambiar el plan desde la Admin borra el precio especial del plan anterior y lo avisa');
+ok((await db.query(`select metadata from public.audit_logs where action='admin.gym_plan' and gym_id=$1 order by id desc limit 1`, [gA])).rows[0].metadata.price_override_cleared === 30000,
+  'el precio especial que se borró queda en la auditoría');
 await as(finUser, 'aal2', `select public.admin_set_price_override($1, null, 'vuelve al precio de lista')`, [gA]);
 
 ok((await db.query(`select count(*)::int n from public.audit_logs where action='admin.gym_plan' and actor_kind='platform'`)).rows[0].n >= 1, 'las acciones de la Admin se auditan como plataforma');
