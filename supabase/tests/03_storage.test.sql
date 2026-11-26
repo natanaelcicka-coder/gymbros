@@ -8,7 +8,7 @@
 -- que es lo que consulta la API de Storage con el JWT del usuario. No se sube ningún archivo.
 begin;
 set timezone = 'America/Argentina/Buenos_Aires';
-select plan(54);
+select plan(56);
 
 create schema tap;
 grant usage on schema tap to authenticated, anon;
@@ -180,6 +180,17 @@ select tap.act('f0000000-0000-4000-8000-000000000003', 'aal1');
 select is(tap.seen('avatars'), '{}'::text[], 'sin MFA el staff no ve fotos de socios');
 select tap.act('b0000000-0000-4000-8000-000000000003', 'aal2');
 select is(tap.seen('avatars'), '{}'::text[], 'el dueño de B no ve fotos de socios de A');
+-- Auditoría 4 (20261209010003): con la ficha archivada ya no es socio de ese gimnasio.
+reset role;
+update public.gym_members set status = 'archived' where id = :'own_a';
+set local role authenticated;
+select tap.act('f0000000-0000-4000-8000-000000000003', 'aal2');
+select is(tap.seen('avatars'), '{}'::text[], 'con la ficha archivada, el staff ya no ve la foto');
+select tap.act('c0000000-0000-4000-8000-000000000003', 'aal1');
+select is(tap.seen('avatars'), '{c0000000-0000-4000-8000-000000000003/foto.jpg}'::text[], 'el socio archivado sigue viendo su foto');
+reset role;
+update public.gym_members set status = 'active' where id = :'own_a';
+set local role authenticated;
 
 -- avatars · subir: solo a la carpeta propia.
 select tap.act('c0000000-0000-4000-8000-000000000003', 'aal1');

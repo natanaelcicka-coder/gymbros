@@ -44,7 +44,7 @@
 **Almacenamiento**
 - Bucket **privado** `avatars`, ruta `{user_id}/{uuid}.jpg`, `file_size_limit` 300 KB, `allowed_mime_types` `image/jpeg`.
 - Política de escritura: solo en la carpeta propia (`(storage.foldername(name))[1] = auth.uid()::text`). Sin `update`: cambiar la foto es subir una nueva y borrar la anterior.
-- Lectura: el propio usuario, o staff (`private.has_gym_role`, cualquier rol) de un gimnasio donde ese usuario tenga ficha. Se sirve con **URL firmada de 10 minutos** generada en el servidor. Nunca una URL pública.
+- Lectura: el propio usuario, o staff (`private.has_gym_role`, cualquier rol) de un gimnasio donde ese usuario tenga una ficha **activa** (`20261209010003`: con la ficha archivada se ven las iniciales). Se sirve con **URL firmada de 10 minutos** generada en el servidor. Nunca una URL pública.
 - `profiles.avatar_path text` + `set_my_avatar(p_path)` (valida que la ruta empiece con `auth.uid()`) y `clear_my_avatar()`. Al borrar la cuenta se borra el archivo.
 
 **Privacidad (no negociable)**
