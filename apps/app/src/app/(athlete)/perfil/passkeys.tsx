@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { formatDate, gymToday } from '@gymbros/core';
 import { Button, Input, Label } from '@gymbros/ui';
 import { passkeyError, toUserError } from '@/lib/errors';
+import { registerPasskey } from '@/lib/passkey';
 import { createClient } from '@/lib/supabase/client';
 
 type Passkey = { id: string; friendly_name?: string; created_at: string; last_used_at?: string };
@@ -50,9 +51,9 @@ export function Passkeys({ passkeys }: { passkeys: Passkey[] }) {
     if (!window.PublicKeyCredential) return setFailure(toUserError({ code: 'P0001', message: 'PASSKEY_UNSUPPORTED' }));
     void run(async () => {
       const supabase = createClient();
-      const { data, error } = await supabase.auth.registerPasskey();
-      if (error) return { error };
-      // registerPasskey no acepta nombre: se pone después. Si esto falla, la llave igual quedó agregada.
+      const { data, error } = await registerPasskey(supabase.auth.passkey);
+      if (error || !data) return { error: error ?? {} };
+      // La ceremonia no acepta nombre: se pone después. Si esto falla, la llave igual quedó agregada.
       await supabase.auth.passkey.update({ passkeyId: data.id, friendlyName: parsed.data || DEFAULT_NAME });
       setName('');
       return { error: null };

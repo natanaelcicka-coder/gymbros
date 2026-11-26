@@ -86,6 +86,7 @@ const PASSKEY_CODES: Record<string, string> = {
   too_many_passkeys: 'PASSKEY_LIMIT_REACHED',
   insufficient_aal: 'PASSKEY_MFA_REQUIRED',
   passkey_disabled: 'PASSKEY_DISABLED',
+  passkey_unsupported: 'PASSKEY_UNSUPPORTED',
   webauthn_credential_exists: 'PASSKEY_ALREADY_REGISTERED',
   ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED: 'PASSKEY_ALREADY_REGISTERED',
   webauthn_credential_not_found: 'PASSKEY_NOT_RECOGNIZED',
@@ -99,7 +100,8 @@ const PASSKEY_CODES: Record<string, string> = {
  */
 export function passkeyError(error: { code?: string; name?: string } | null | undefined) {
   if (error?.name === 'NotAllowedError' || error?.code === 'ERROR_CEREMONY_ABORTED') return null;
-  const code = error?.code ?? '';
+  // InvalidStateError: el dispositivo ya guarda una llave de esta cuenta (Auth la manda en excludeCredentials).
+  const code = error?.name === 'InvalidStateError' ? 'webauthn_credential_exists' : (error?.code ?? '');
   return toUserError({
     code: 'P0001',
     message: Object.hasOwn(PASSKEY_CODES, code) ? PASSKEY_CODES[code] : 'PASSKEY_FAILED',

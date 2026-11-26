@@ -32,6 +32,7 @@ describe('passkeyError', () => {
     ['too_many_passkeys', 'PASSKEY_LIMIT_REACHED'],
     ['insufficient_aal', 'PASSKEY_MFA_REQUIRED'],
     ['passkey_disabled', 'PASSKEY_DISABLED'],
+    ['passkey_unsupported', 'PASSKEY_UNSUPPORTED'],
     ['webauthn_credential_exists', 'PASSKEY_ALREADY_REGISTERED'],
     ['ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED', 'PASSKEY_ALREADY_REGISTERED'],
     ['webauthn_credential_not_found', 'PASSKEY_NOT_RECOGNIZED'],
@@ -40,6 +41,10 @@ describe('passkeyError', () => {
     const result = passkeyError({ code: authCode });
     expect(result?.code).toBe(code);
     expect(result?.message).not.toBe(FALLBACK);
+  });
+
+  it('el dispositivo que ya tiene una llave de la cuenta lo dice, aunque el navegador no mande código', () => {
+    expect(passkeyError({ name: 'InvalidStateError' })?.code).toBe('PASSKEY_ALREADY_REGISTERED');
   });
 
   it('cerrar el cartel del navegador no es un error', () => {

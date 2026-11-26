@@ -7,6 +7,7 @@ import { KeyRound } from 'lucide-react';
 import { Button, Input, Label } from '@gymbros/ui';
 import { PasswordInput } from '@/components/password-input';
 import { passkeyError } from '@/lib/errors';
+import { signInWithPasskey as passkeySignIn } from '@/lib/passkey';
 import { createClient } from '@/lib/supabase/client';
 import { signIn, signInWithGoogle, type AuthState } from '@/server/actions/auth';
 
@@ -30,9 +31,9 @@ export function LoginForm({ next }: { next: string }) {
   async function signInWithPasskey() {
     setPasskeyPending(true);
     setPasskeyFailure(null);
-    const { error: failure } = await createClient()
-      .auth.signInWithPasskey()
-      .catch((thrown: { code?: string; name?: string }) => ({ error: thrown }));
+    const { error: failure } = await passkeySignIn(createClient().auth.passkey).catch(
+      (thrown: { code?: string; name?: string }) => ({ error: thrown }),
+    );
     if (failure) {
       setPasskeyPending(false);
       // Cerrar el cartel del navegador no es un error: passkeyError devuelve null y no se muestra nada.
