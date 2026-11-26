@@ -64,7 +64,7 @@
 
 **Base**
 - `gyms.city text` (2–60), `gyms.logo_path text`, `gyms.listed boolean not null default true`, `gyms.join_from_search boolean not null default true`, `gyms.slug_changed_at timestamptz`.
-- Logo: bucket **público** `gym-logos` (es información del negocio), ruta `{gym_id}/{uuid}.jpg`, 300 KB, misma validación de imagen que T61. Escribe solo el dueño.
+- Logo: bucket **público** `gym-logos` (es información del negocio), ruta `{gym_id}/{uuid}.jpg`, 300 KB, misma validación de imagen que T61. Sube, lista y borra solo el dueño, hasta 3 archivos por carpeta (`20261208000014`); la política de lectura (`20261209010001`) es la que le deja borrar el logo anterior, porque Postgres solo borra lo que la sesión puede leer.
 - `set_gym_handle(p_gym_id, p_handle)`: solo dueño, `assert_gym_writable`, mismo regex, **lista de reservados** (`admin`, `gymbros`, `soporte`, `api`, `panel`, `login`, `legal`, `buscar`, `g`, `c`, `i`, `j`…), como mucho **una vez cada 30 días**, auditado.
 - `gym_slug_aliases (slug unique, gym_id, created_at)`: el @ viejo redirige 90 días y nadie más lo puede tomar en ese tiempo (evita que otro se haga pasar por el gimnasio). `/panel/[slug]` y `/g/[slug]` resuelven el alias y redirigen.
 - `update_gym_public_profile(p_gym_id, p_city, p_listed, p_join_from_search)`: solo dueño.
