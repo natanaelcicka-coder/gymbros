@@ -1129,6 +1129,16 @@ const creditAfter = (await db.query(`select (select status from public.invoice_b
   (select credit::text from public.member_credits where gym_member_id=$2) credit,
   (select count(*)::int from public.payment_allocations pa join public.invoices i on i.id = pa.invoice_id where pa.amount < 0 and i.voided_at is null) loose`, [creditMs, creditMember])).rows[0];
 ok(creditAfter.st === 'void' && creditAfter.credit === '50000.00' && creditAfter.loose === 0, 'la baja anula esa cuota y devuelve la plata a saldo a favor: ' + JSON.stringify(creditAfter));
+// Auditoría 4: adelantar una baja programada vuelve a avisar (la clave del aviso lleva la fecha); repetir la misma fecha no duplica.
+const noticeMember = (await db.query(`insert into public.gym_members (gym_id, display_name, email_encrypted, email_hmac, email_hint, source, status)
+  values ($1,'Baja adelantada','v1:x',$2,'b•••@mail.com','manual','active') returning id`, [gA, createHash('sha256').update('baja-adelantada').digest('hex')])).rows[0].id;
+const noticeMs = (await as(U.recA, 'aal2', `select public.create_membership($1,$2,$3,current_date) id`, [gA, noticeMember, plan])).rows[0].id;
+const cancelNotices = async () => (await db.query(`select count(*)::int n from public.notification_deliveries where gym_member_id=$1 and template='membership_cancelled.v1'`, [noticeMember])).rows[0].n;
+await as(U.recA, 'aal2', `select public.cancel_membership($1,$2,current_date + 40,'se muda en un mes')`, [gA, noticeMs]);
+await as(U.recA, 'aal2', `select public.cancel_membership($1,$2,current_date + 20,'se muda antes')`, [gA, noticeMs]);
+ok((await cancelNotices()) === 2, 'adelantar la baja le vuelve a avisar al socio');
+await as(U.recA, 'aal2', `select public.cancel_membership($1,$2,current_date + 20,'se muda antes')`, [gA, noticeMs]);
+ok((await cancelNotices()) === 2, 'repetir la misma fecha no duplica el aviso');
 
 // T32 · Cuotas: descuento, corrección y anulación
 const invRow = (await db.query(`select invoice_id from public.invoice_balances where gym_id=$1 and status in ('open','partial') order by due_date limit 1`, [gA])).rows[0];

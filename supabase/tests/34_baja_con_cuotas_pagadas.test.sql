@@ -2,7 +2,7 @@
 -- baja; si no, queda abierta para siempre y se lleva los pagos siguientes (auditoría 3, #1).
 begin;
 set timezone = 'America/Argentina/Buenos_Aires';
-select plan(12);
+select plan(14);
 
 insert into auth.users (id, email, email_confirmed_at, aud, role)
 values ('d0000000-0000-4000-8000-000000000341', 'baja-pagada@tap.test', now(), 'authenticated', 'authenticated');
@@ -87,6 +87,25 @@ select is((select sum(p.amount) from public.payments p where p.gym_member_id = :
 select is((select metadata -> 'credit_allocations_released' from public.audit_logs
             where action = 'membership.cancel' and target_id = :'ms_a'), '1'::jsonb,
   'la auditoría dice cuántas imputaciones devolvió, sin montos');
+
+-- Adelantar una baja programada vuelve a avisar (20261209020006): la clave del aviso lleva la fecha.
+-- Con email cargado el aviso queda encolado y se puede contar.
+insert into public.gym_members (gym_id, display_name, email_encrypted, email_hmac, email_hint, source, status)
+values (:'gym', 'Baja adelantada', 'v1:x', repeat('c', 64), 'b•••@mail.com', 'manual', 'active') returning id as mn \gset
+set local role authenticated;
+select public.create_membership(:'gym', :'mn', :'weekly', :'today'::date) as ms_n \gset
+select public.cancel_membership(:'gym', :'ms_n', :'today'::date + 30, 'Se muda en un mes');
+select public.cancel_membership(:'gym', :'ms_n', :'today'::date + 10, 'Se muda antes');
+reset role;
+select is((select count(*)::int from public.notification_deliveries
+            where gym_member_id = :'mn' and template = 'membership_cancelled.v1'), 2,
+  'adelantar la baja le vuelve a avisar al socio');
+set local role authenticated;
+select public.cancel_membership(:'gym', :'ms_n', :'today'::date + 10, 'Se muda antes');
+reset role;
+select is((select count(*)::int from public.notification_deliveries
+            where gym_member_id = :'mn' and template = 'membership_cancelled.v1'), 2,
+  'repetir la misma fecha no duplica el aviso');
 
 select * from finish();
 rollback;
