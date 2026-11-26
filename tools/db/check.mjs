@@ -1344,6 +1344,10 @@ ok(payOne.duplicate === false && payTwo.duplicate === true, 'el pago SaaS es ide
 ok((await db.query(`select count(*)::int n from public.saas_payments where saas_invoice_id=$1`, [invoiceId])).rows[0].n === 1, 'queda un solo pago registrado');
 const halfInvoice = (await db.query(`select status, balance from public.saas_invoice_balances where invoice_id=$1`, [invoiceId])).rows[0];
 ok(halfInvoice.status === 'partial' && halfInvoice.balance === '25000.00', 'la factura queda parcial');
+// Auditoría 4, B8: el panel del dueño muestra ese estado leyendo la vista con su sesión; otro gimnasio no la ve.
+const ownerSees = (u) => as(u, 'aal2', `select status from public.saas_invoice_balances where invoice_id=$1`, [invoiceId]);
+ok((await ownerSees(U.ownerA)).rows[0]?.status === 'partial' && (await ownerSees(U.ownerB)).rows.length === 0 && (await ownerSees(U.recA)).rows.length === 0,
+  'el dueño ve el estado de su factura de GymBrOS; recepción y otro gimnasio no');
 
 await as(finUser, 'aal2', `select public.admin_set_arca_cae($1,'12345678901234')`, [invoiceId]);
 ok((await db.query(`select arca_cae from public.saas_invoices where id=$1`, [invoiceId])).rows[0].arca_cae === '12345678901234', 'guarda el CAE');
