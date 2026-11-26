@@ -44,6 +44,13 @@ test('Max: alertas, informe, proyección y avisos automáticos', async ({ page }
   await inactive.getByLabel('Activada').check();
   await inactive.getByLabel('Avisar a los').fill('21');
   await expect(inactive.getByText('Hace 21 días que no te vemos', { exact: false })).toBeVisible();
+  // Un mensaje con un monto lo rechaza el servidor: la casilla recién tildada no puede volver a destildarse.
+  const message = await inactive.getByLabel('Mensaje').inputValue();
+  await inactive.getByLabel('Mensaje').fill('Volvé y pagá $5000 menos');
+  await inactive.getByRole('button', { name: 'Guardar' }).click();
+  await expect(inactive.getByRole('alert')).toBeVisible();
+  await expect(inactive.getByLabel('Activada')).toBeChecked();
+  await inactive.getByLabel('Mensaje').fill(message);
   await inactive.getByRole('button', { name: 'Guardar' }).click();
   await expect(inactive.getByRole('status')).toHaveText('Guardado.');
   await expectAccessible(page, 'avisos automáticos');

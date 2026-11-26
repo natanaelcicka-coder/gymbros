@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { TriangleAlert } from 'lucide-react';
 import { formatDate, formatMoney } from '@gymbros/core';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@gymbros/ui';
+import { initials } from '@/components/avatar';
 import { createClient } from '@/lib/supabase/server';
 import { getWorkspaces } from '@/server/workspaces';
 import { CopyNotice } from './copy-notice';
@@ -22,15 +23,6 @@ type Debtor = {
 type Debtors = { overdue_total: string; members: number; items: Debtor[] };
 
 const DEFAULT_INSTRUCTIONS = 'Podés pagar en la recepción.';
-
-function initials(name: string) {
-  return name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part.charAt(0).toUpperCase())
-    .join('');
-}
 
 export default async function DebtorsPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;

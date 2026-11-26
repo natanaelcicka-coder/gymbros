@@ -12,6 +12,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { formatDate, formatMoney, gymToday } from '@gymbros/core';
+import { initials } from '@/components/avatar';
 import { createClient } from '@/lib/supabase/server';
 
 // Lo que usa el tablero de report_summary (el tipo completo está en reportes/page.tsx).
@@ -40,7 +41,7 @@ export type Step = { label: string; href: string; done: boolean };
 // Accesos del escritorio para quien no ve el tablero de plata; las páginas vuelven a chequear el rol.
 const DESK_QUICK = [
   { href: '/cobros/registrar', label: 'Cobrar', hint: 'Registrá un pago', icon: Banknote, roles: ['reception'] },
-  { href: '/socios', label: 'Buscar socio', hint: 'Por nombre o DNI', icon: Search, roles: ['reception', 'trainer'] },
+  { href: '/socios', label: 'Buscar socio', hint: 'Por nombre o teléfono', icon: Search, roles: ['reception', 'trainer'] },
   { href: '/checkin', label: 'Check-in', hint: 'El QR de la recepción', icon: ScanLine, roles: ['reception'] },
 ];
 
@@ -68,15 +69,6 @@ function lastSixMonths(today: string) {
       name: MONTH_LONG.format(mid),
     };
   });
-}
-
-function initials(name: string) {
-  return name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part.charAt(0).toUpperCase())
-    .join('');
 }
 
 function Card({ className = '', children, ...rest }: React.ComponentProps<'section'>) {

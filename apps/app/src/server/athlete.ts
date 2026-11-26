@@ -1,4 +1,5 @@
 import 'server-only';
+import { gymToday, monthsBefore } from '@gymbros/core';
 import { gymLogoUrl } from '@/lib/gym-logo';
 import { createClient } from '@/lib/supabase/server';
 import { getWorkspaces } from '@/server/workspaces';
@@ -10,6 +11,7 @@ export type AthleteInvoice = {
   period_start: string;
   due_date: string;
   amount: string;
+  adjustments: string;
   balance: string;
   status: string;
 };
@@ -24,8 +26,8 @@ export type AthleteGym = {
   invoices: AthleteInvoice[];
 };
 
-/** Lo que ve el deportista: sus gimnasios y sus cuotas. El RLS ya limita a lo suyo. */
-export async function getMyGyms(): Promise<AthleteGym[]> {
+/** Lo que ve el deportista: sus gimnasios y sus cuotas. El RLS ya limita a lo suyo. `invoices: false` en las pantallas que no las muestran (Carnet). */
+export async function getMyGyms({ invoices: withInvoices = true } = {}): Promise<AthleteGym[]> {
   const workspace = await getWorkspaces();
   const memberships = workspace?.memberships ?? [];
   if (memberships.length === 0) return [];
@@ -39,14 +41,19 @@ export async function getMyGyms(): Promise<AthleteGym[]> {
         'id',
         memberships.map((m) => m.gym_id),
       ),
-    supabase
-      .from('invoice_balances')
-      .select('invoice_id, gym_id, gym_member_id, period_start, due_date, amount, balance, status')
-      .in(
-        'gym_member_id',
-        memberships.map((m) => m.gym_member_id),
-      )
-      .order('due_date'),
+    withInvoices
+      ? supabase
+          .from('invoice_balances')
+          .select('invoice_id, gym_id, gym_member_id, period_start, due_date, amount, adjustments, balance, status')
+          .in(
+            'gym_member_id',
+            memberships.map((m) => m.gym_member_id),
+          )
+          // La base corta en 1.000 filas y vienen de la más vieja: con años de historia se perdían las que debe.
+          // atajo: lo que debe y el último año; para ver más atrás, paginar el historial.
+          .or(`status.in.(open,partial),due_date.gte.${monthsBefore(gymToday(), 12)}`)
+          .order('due_date')
+      : { data: [], error: null },
   ]);
   // Una lectura fallida no puede verse como "sin cuotas pendientes": va a error.tsx. Solo el código, sin datos.
   const error = gymsError ?? invoicesError;

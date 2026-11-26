@@ -2,6 +2,7 @@
 
 import { useActionState } from 'react';
 import { Button, Label } from '@gymbros/ui';
+import { keepFormValues } from '@/components/keep-form-values';
 import { requestJoinAction, type InviteState } from '@/server/actions/invites';
 
 const initial: InviteState = {};
@@ -18,7 +19,7 @@ export function RequestJoinForm({ token }: { token: string }) {
   }
 
   return (
-    <form action={action} className="grid gap-3">
+    <form action={action} onSubmit={keepFormValues(action)} className="grid gap-3">
       <input type="hidden" name="token" value={token} />
       <div className="grid gap-1.5">
         <Label htmlFor="sharePhone" className="items-start">

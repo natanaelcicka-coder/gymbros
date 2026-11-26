@@ -8,7 +8,9 @@ import { createClient } from '@/lib/supabase/server';
 
 export async function markAllRead(): Promise<void> {
   const supabase = await createClient();
-  await supabase.rpc('mark_notifications_read', { p_ids: null as unknown as string[] });
+  const { error } = await supabase.rpc('mark_notifications_read', { p_ids: null as unknown as string[] });
+  // Sin esto el botón no hacía nada y nadie se enteraba: va a error.tsx, que ofrece reintentar. Solo el código.
+  if (error) throw new Error(`mark_notifications_read failed: ${error.code}`);
   revalidatePath('/avisos');
 }
 

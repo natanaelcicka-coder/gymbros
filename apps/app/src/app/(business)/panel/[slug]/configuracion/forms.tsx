@@ -2,6 +2,7 @@
 
 import { useActionState } from 'react';
 import { Button, Input, Label } from '@gymbros/ui';
+import { keepFormValues } from '@/components/keep-form-values';
 import {
   createBranchAction,
   updateBranchAction,
@@ -110,7 +111,7 @@ export function SettingsForm({
 }) {
   const [state, action, pending] = useActionState(updateGymSettingsAction, initial);
   return (
-    <form action={action} className="grid max-w-md gap-3">
+    <form action={action} onSubmit={keepFormValues(action)} className="grid max-w-md gap-3">
       <input type="hidden" name="gymId" value={gymId} />
       <input type="hidden" name="slug" value={slug} />
 
@@ -231,7 +232,7 @@ export function BranchForm({
 }) {
   const [state, action, pending] = useActionState(updateBranchAction, initial);
   return (
-    <form action={action} className="grid gap-2 rounded-lg border p-3">
+    <form action={action} onSubmit={keepFormValues(action)} className="grid gap-2 rounded-lg border p-3">
       <input type="hidden" name="branchId" value={branch.id} />
       <input type="hidden" name="slug" value={slug} />
       <div className="grid gap-2 sm:grid-cols-2">

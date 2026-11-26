@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useRef, useState } from 'react';
 import { Button, Input, Label } from '@gymbros/ui';
+import { keepFormValues } from '@/components/keep-form-values';
 import { toSquareJpeg } from '@/lib/square-jpeg';
 import {
   removeLogoAction,
@@ -62,7 +63,7 @@ export function PublicProfileForm({
 }) {
   const [state, action, pending] = useActionState(updatePublicProfileAction, initial);
   return (
-    <form action={action} className="grid gap-3">
+    <form action={action} onSubmit={keepFormValues(action)} className="grid gap-3">
       <input type="hidden" name="gymId" value={gymId} />
       <input type="hidden" name="slug" value={slug} />
       <div className="grid gap-1.5">

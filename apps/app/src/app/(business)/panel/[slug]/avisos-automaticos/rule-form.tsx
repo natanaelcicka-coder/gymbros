@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from 'react';
 import { Button, Input, Label } from '@gymbros/ui';
+import { keepFormValues } from '@/components/keep-form-values';
 import { saveAutoRuleAction, type AutoRuleState } from '@/server/actions/auto-rules';
 
 const initial: AutoRuleState = {};
@@ -28,7 +29,7 @@ export function RuleForm({ gymId, rule, enabled, days, message, before, after }:
     .trim();
 
   return (
-    <form action={action} className="grid gap-4">
+    <form action={action} onSubmit={keepFormValues(action)} className="grid gap-4">
       <input type="hidden" name="gymId" value={gymId} />
       <input type="hidden" name="rule" value={rule} />
       <label className="flex items-center gap-2 text-sm font-medium">

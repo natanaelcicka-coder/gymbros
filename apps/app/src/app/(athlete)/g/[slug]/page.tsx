@@ -5,6 +5,7 @@ import { notFound, redirect } from 'next/navigation';
 import { formatDate, formatMoney, invoiceStatusLabel } from '@gymbros/core';
 import { createClient } from '@/lib/supabase/server';
 import { ACTIVE_GYM_COOKIE } from '@/lib/active-gym';
+import { adjustmentNote } from '@/lib/invoice-text';
 import { GymBar } from '@/components/gym-bar';
 import { MemberCard } from '@/components/member-card';
 import { RememberActiveGym } from '@/components/remember-active-gym';
@@ -59,6 +60,10 @@ export default async function GymPage({ params }: { params: Promise<{ slug: stri
                     )}
                     <span className="ml-2 text-muted-foreground">{invoiceStatusLabel(invoice.status)}</span>
                   </span>
+                  {/* Renglón propio (w-full): explica por qué el saldo no coincide con el monto. */}
+                  {adjustmentNote(invoice.adjustments) && (
+                    <span className="w-full text-muted-foreground">{adjustmentNote(invoice.adjustments)}</span>
+                  )}
                 </li>
               ))}
             </ul>

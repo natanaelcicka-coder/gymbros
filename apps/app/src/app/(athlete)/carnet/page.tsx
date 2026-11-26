@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: 'Carnet' };
 export const viewport: Viewport = { themeColor: '#c8f032' };
 
 export default async function CarnetPage() {
-  const { gyms, active } = await getActiveGym();
+  const { gyms, active } = await getActiveGym({ invoices: false });
   if (!active) redirect('/inicio');
   const card = await getMyMemberCard(active.gym_id);
 
