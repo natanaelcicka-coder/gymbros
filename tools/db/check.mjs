@@ -633,6 +633,21 @@ const ms2 = (
 await db.query(`alter table public.invoices disable trigger invoices_guard`);
 await db.query(`update public.invoices set created_at = now() - interval '30 days' where membership_id=$1`, [ms2]);
 await db.query(`alter table public.invoices enable trigger invoices_guard`);
+// Auditoría 4 B23: bloqueado no hay recargo, y al destrabarse la gracia (acá 0 días) corre desde la última noche bloqueada.
+await db.transaction(async (tx) => {
+  const fees = async () =>
+    (await tx.query(`select count(*)::int n from public.invoice_adjustments where kind='late_fee' and invoice_id in (select id from public.invoices where membership_id=$1)`, [ms2])).rows[0].n;
+  await tx.query(`update public.gyms set status='suspended' where id=$1`, [gA]);
+  await tx.query(`select private.job_apply_late_fees()`);
+  const from = (await tx.query(`select (late_fees_from = current_date) hoy from public.gym_settings where gym_id=$1`, [gA])).rows[0].hoy;
+  await tx.query(`update public.gyms set status='active' where id=$1`, [gA]);
+  await tx.query(`select private.job_apply_late_fees()`);
+  ok(from === true && (await fees()) === 0, "recién destrabado no caen los recargos de golpe");
+  await tx.query(`update public.gym_settings set late_fees_from = current_date - 1 where gym_id=$1`, [gA]);
+  await tx.query(`select private.job_apply_late_fees()`);
+  ok((await fees()) === 1, "la noche siguiente a destrabarse el recargo sale");
+  await tx.rollback();
+});
 await db.query(`select private.job_apply_late_fees()`);
 await db.query(`select private.job_apply_late_fees()`);
 const lf = (

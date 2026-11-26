@@ -2,7 +2,7 @@
 -- deuda posterior a una baja en el semáforo y Reportes (#14) y recargos en solo lectura (#12).
 begin;
 set timezone = 'America/Argentina/Buenos_Aires';
-select plan(7);
+select plan(9);
 
 insert into auth.users (id, email, email_confirmed_at, aud, role)
 values ('d0000000-0000-4000-8000-000000000221', 'auditoria3@tap.test', now(), 'authenticated', 'authenticated');
@@ -77,12 +77,22 @@ select private.job_apply_late_fees();
 select is((select count(*)::int from public.invoice_adjustments a join public.invoices i on i.id = a.invoice_id
             where i.gym_member_id = :'ml' and a.kind = 'late_fee'),
           0, 'en solo lectura (no se pueden cargar pagos) no se suman recargos');
+select is((select late_fees_from from public.gym_settings where gym_id = :'gym'), :'today'::date,
+  'y la tarea anota el último día en que lo vio bloqueado');
 
+-- Cuarta auditoría B23: al destrabarse, la gracia del recargo corre desde ese día (acá, 0 días).
 update public.gym_saas_subscriptions set over_limit_since = null where gym_id = :'gym';
 select private.job_apply_late_fees();
 select is((select count(*)::int from public.invoice_adjustments a join public.invoices i on i.id = a.invoice_id
             where i.gym_member_id = :'ml' and a.kind = 'late_fee'),
-          2, 'al salir de solo lectura los recargos vuelven a correr');
+          0, 'al salir de solo lectura los recargos no caen todos esa misma noche');
+
+-- La noche siguiente (se simula corriendo un día atrás la fecha anotada) ya pasó la gracia.
+update public.gym_settings set late_fees_from = :'today'::date - 1 where gym_id = :'gym';
+select private.job_apply_late_fees();
+select is((select count(*)::int from public.invoice_adjustments a join public.invoices i on i.id = a.invoice_id
+            where i.gym_member_id = :'ml' and a.kind = 'late_fee'),
+          2, 'pasada la gracia desde que se destrabó, los recargos vuelven a correr');
 
 select * from finish();
 rollback;
