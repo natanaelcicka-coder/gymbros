@@ -1,7 +1,7 @@
 -- Auditoría 4, grupo 4 (20261209040001 en adelante): lo que GymBrOS le cobra a cada gimnasio y la Admin en la base.
 begin;
 set timezone = 'America/Argentina/Buenos_Aires';
-select plan(30);
+select plan(32);
 
 insert into auth.users (id, email, email_confirmed_at, aud, role) values
   ('f5000000-0000-4000-8000-000000000001', 'g4-uno@tap.test', now(), 'authenticated', 'authenticated'),
@@ -186,6 +186,17 @@ select public.admin_set_gym_status(:'g3', 'closed', 'el gimnasio cerró');
 select is(coalesce((public.admin_overview() -> 'gyms_by_plan' ->> 'plus')::int, 0), :'plus0'::int - 1,
   'un gimnasio cerrado deja de contarse en su plan');
 reset role;
+
+-- Menor. La tarea diaria termina la prueba vencida y limpia su fecha; el aviso sale una sola vez.
+update public.gym_saas_subscriptions set plan_code = 'max', status = 'trialing', trial_ends_on = :'today'::date - 1
+ where gym_id = :'g1';
+select private.job_saas_lifecycle();
+select private.job_saas_lifecycle();
+select is((select plan_code || ':' || status || ':' || coalesce(trial_ends_on::text, 'sin fecha')
+             from public.gym_saas_subscriptions where gym_id = :'g1'), 'free:active:sin fecha',
+  'la prueba vencida pasa a Gratis y no queda la fecha de la prueba');
+select is((select count(*)::int from public.notifications where gym_id = :'g1' and template = 'trial_ended.v1'), 1,
+  'el fin de la prueba se avisa una sola vez');
 
 select * from finish();
 rollback;

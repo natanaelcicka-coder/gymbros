@@ -2048,6 +2048,7 @@ await db.query(`update public.gym_saas_subscriptions set trial_ends_on = current
 await db.query(`select private.job_saas_lifecycle()`);
 pfS = await pfSub();
 ok(pfS.plan_code === 'free' && pfS.status === 'active', 'la prueba vencida pasa al plan Gratis');
+ok(pfS.trial_ends_on === null, 'y no queda la fecha de la prueba (la Admin mostraba "Prueba hasta" en un gimnasio Gratis)');
 ok((await db.query(`select count(*)::int n from public.notifications where gym_id=$1 and template='trial_ended.v1'`, [pfGym])).rows[0].n === 1, 'avisa el fin de la prueba');
 
 const pfPlan = (await db.query(`insert into public.gym_plans(gym_id,name,period_unit,period_count) values ($1,'Mensual','month',1) returning id`, [pfGym])).rows[0].id;
