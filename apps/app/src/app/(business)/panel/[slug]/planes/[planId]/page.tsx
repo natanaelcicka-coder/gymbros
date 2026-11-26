@@ -94,9 +94,9 @@ export default async function EditPlanPage({ params }: { params: Promise<{ slug:
             <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
             <span>
               Este plan tiene un aumento programado:{' '}
-              {scheduled.map((p) => `${formatMoney(p.amount)} desde el ${formatDate(p.valid_from)}`).join(' y ')}. Si cambiás
-              el precio hoy, ese aumento se borra y queda solo el precio nuevo (salvo que ya haya cuotas emitidas con
-              él). Si lo querés mantener, volvé a programarlo después desde Planes.
+              {scheduled.map((p) => `${formatMoney(p.amount)} desde el ${formatDate(p.valid_from)}`).join(' y ')}. Si
+              cambiás el precio hoy, ese aumento se borra y queda solo el precio nuevo (salvo que ya haya cuotas
+              emitidas con él). Si lo querés mantener, volvé a programarlo después desde Planes.
             </span>
           </p>
         )}

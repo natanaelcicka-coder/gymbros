@@ -435,7 +435,8 @@ export default async function MemberPage({ params }: { params: Promise<{ slug: s
                       {hasFreePass(ms, today) && (
                         <span className="inline-flex items-center gap-1.5 rounded-full bg-brand px-2.5 py-1 text-xs font-semibold text-brand-foreground">
                           <Gift aria-hidden className="size-3.5" />
-                          Pase libre desde el {formatDate(ms.free_from!)} · vuelve a pagar el {formatDate(ms.free_until!)}
+                          Pase libre desde el {formatDate(ms.free_from!)} · vuelve a pagar el{' '}
+                          {formatDate(ms.free_until!)}
                         </span>
                       )}
                     </div>

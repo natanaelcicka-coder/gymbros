@@ -122,7 +122,9 @@ export function PlanPriceForm({
           inputMode="decimal"
           placeholder="15.000"
           // El aviso del aumento programado (en la página) también se lee al entrar al campo.
-          aria-describedby={[hasScheduled && 'price-scheduled', changedToday && 'price-today'].filter(Boolean).join(' ') || undefined}
+          aria-describedby={
+            [hasScheduled && 'price-scheduled', changedToday && 'price-today'].filter(Boolean).join(' ') || undefined
+          }
           className="max-w-48"
         />
         {changedToday && (

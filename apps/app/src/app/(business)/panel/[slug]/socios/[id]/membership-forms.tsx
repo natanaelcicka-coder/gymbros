@@ -111,14 +111,23 @@ function QuickRow({
     <form action={action} className="grid gap-2 rounded-xl border bg-card px-3 py-2">
       <Hidden fields={hidden} />
       <div className="flex min-h-10 flex-wrap items-center gap-3">
-        <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-lg bg-accent text-accent-foreground">
+        <span
+          aria-hidden
+          className="grid size-9 shrink-0 place-items-center rounded-lg bg-accent text-accent-foreground"
+        >
           <Icon className="size-4" />
         </span>
         <span className="grid min-w-0 flex-1">
           <span className="font-medium">{title}</span>
           <span className="text-xs text-muted-foreground">{hint}</span>
         </span>
-        <Button type="submit" variant="outline" size="sm" className="max-md:w-full max-md:rounded-full" disabled={pending}>
+        <Button
+          type="submit"
+          variant="outline"
+          size="sm"
+          className="max-md:w-full max-md:rounded-full"
+          disabled={pending}
+        >
           {pending ? pendingLabel : label}
         </Button>
       </div>
@@ -222,7 +231,11 @@ export function MembershipActions({
           state={clearState}
         />
       ) : (
-        <ActionRow icon={CirclePause} title="Pausar el plan" hint="No entra esos días. No se cobra la cuota que empiece en la pausa.">
+        <ActionRow
+          icon={CirclePause}
+          title="Pausar el plan"
+          hint="No entra esos días. No se cobra la cuota que empiece en la pausa."
+        >
           <form action={pauseAction} className="grid gap-3">
             <Hidden fields={hidden} />
             <div className="grid gap-3 sm:grid-cols-2">
@@ -237,8 +250,8 @@ export function MembershipActions({
               </div>
             </div>
             <p className="text-xs text-muted-foreground">
-              Las cuotas que ya empezaron se cobran igual. Si adentro cae una renovación, esa cuota no se cobra y la pausa
-              tiene que durar al menos la mitad del período del plan.
+              Las cuotas que ya empezaron se cobran igual. Si adentro cae una renovación, esa cuota no se cobra y la
+              pausa tiene que durar al menos la mitad del período del plan.
             </p>
             <Button type="submit" variant="outline" className={SUBMIT} disabled={pausing}>
               {pausing ? 'Pausando…' : 'Pausar'}
@@ -294,16 +307,23 @@ export function MembershipActions({
       <ActionRow icon={UserX} title="Dar de baja" hint="Deja de cobrarse desde la fecha que elijas." danger>
         <form
           action={cancelAction}
-        onSubmit={(event) => {
-          if (!window.confirm('¿Dar de baja este plan? No se puede deshacer.')) event.preventDefault();
-        }}
+          onSubmit={(event) => {
+            if (!window.confirm('¿Dar de baja este plan? No se puede deshacer.')) event.preventDefault();
+          }}
           className="grid gap-3"
         >
           <Hidden fields={hidden} />
           <div className="grid gap-3 sm:grid-cols-[auto_1fr]">
             <div className="grid gap-1.5">
               <Label htmlFor={id('cancel-date')}>Desde</Label>
-              <Input id={id('cancel-date')} type="date" name="effectiveDate" defaultValue={today} min={today} required />
+              <Input
+                id={id('cancel-date')}
+                type="date"
+                name="effectiveDate"
+                defaultValue={today}
+                min={today}
+                required
+              />
             </div>
             <div className="grid gap-1.5">
               <Label htmlFor={id('cancel-reason')}>Motivo</Label>
@@ -311,8 +331,8 @@ export function MembershipActions({
             </div>
           </div>
           <p className="text-xs text-muted-foreground">
-            La cuota del período en curso queda; las siguientes que ya salieron y no tienen pagos se anulan. Si alguna se
-            había pagado sola con saldo a favor, esa plata vuelve a saldo a favor.
+            La cuota del período en curso queda; las siguientes que ya salieron y no tienen pagos se anulan. Si alguna
+            se había pagado sola con saldo a favor, esa plata vuelve a saldo a favor.
           </p>
           <Button type="submit" variant="destructive" className={SUBMIT} disabled={cancelling}>
             {cancelling ? 'Dando de baja…' : 'Dar de baja'}
@@ -382,9 +402,9 @@ export function InvoiceActions({
 
         <form
           action={voidAction}
-        onSubmit={(event) => {
-          if (!window.confirm('¿Anular esta cuota? No se puede deshacer.')) event.preventDefault();
-        }}
+          onSubmit={(event) => {
+            if (!window.confirm('¿Anular esta cuota? No se puede deshacer.')) event.preventDefault();
+          }}
           className="grid gap-2 border-t pt-3"
         >
           <Hidden fields={hidden} />
