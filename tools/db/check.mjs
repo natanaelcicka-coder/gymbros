@@ -1136,6 +1136,9 @@ await as(U.ownerA, 'aal2', `select public.add_invoice_adjustment($1,$2,'discount
 ok((await db.query(`select count(*)::int n from public.invoice_adjustments where invoice_id=$1 and kind='discount'`, [invRow.invoice_id])).rows[0].n === 1, 'aplica un descuento');
 ok((await err(() => as(U.ownerA, 'aal2', `select public.add_invoice_adjustment($1,$2,'discount',-999999,'error')`, [gA, invRow.invoice_id])))?.includes('DISCOUNT_EXCEEDS_BALANCE'), 'el descuento no puede superar el saldo');
 ok((await err(() => as(U.ownerA, 'aal2', `select public.add_invoice_adjustment($1,$2,'discount',100,'error')`, [gA, invRow.invoice_id])))?.includes('INVALID_INPUT'), 'un descuento positivo se rechaza');
+// Auditoría 4: menos de un centavo, más de dos decimales o un monto enorme daban el error crudo de Postgres (o se redondeaban).
+for (const bad of ['0.004', '-0.004', '100.005', '99999999999'])
+  ok((await err(() => as(U.ownerA, 'aal2', `select public.add_invoice_adjustment($1,$2,'correction',$3,'error')`, [gA, invRow.invoice_id, bad])))?.includes('INVALID_INPUT'), 'un ajuste de ' + bad + ' se rechaza con INVALID_INPUT');
 ok((await err(() => as(U.recA, 'aal2', `select public.add_invoice_adjustment($1,$2,'correction',100,'error')`, [gA, invRow.invoice_id])))?.includes('FORBIDDEN'), 'la recepción no ajusta cuotas');
 ok((await db.query(`select count(*)::int n from public.audit_logs where action='invoice.adjust' and metadata ? 'amount'`)).rows[0].n === 0, 'la auditoría no guarda montos');
 

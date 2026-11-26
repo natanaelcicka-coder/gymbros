@@ -158,7 +158,7 @@ Formato: **firma** · quién puede · validaciones · efecto · auditoría · er
 
 ### 5.6 Cuotas
 
-- **`add_invoice_adjustment(p_gym_id, p_invoice_id, p_kind text, p_amount numeric, p_reason text)`** · dueño · `kind` ∈ {`discount` (negativo), `correction` (cualquier signo, distinto de 0)} · el saldo resultante tiene que quedar ≥ 0 (`DISCOUNT_EXCEEDS_BALANCE`) · después, `apply_member_credit` · auditoría `invoice.adjust` sin montos.
+- **`add_invoice_adjustment(p_gym_id, p_invoice_id, p_kind text, p_amount numeric, p_reason text)`** · dueño · `kind` ∈ {`discount` (negativo), `correction` (cualquier signo, distinto de 0)} · el monto va con dos decimales como máximo y dentro de `numeric(12,2)`; si no, `INVALID_INPUT` (`20261209020005`) · el saldo resultante tiene que quedar ≥ 0 (`DISCOUNT_EXCEEDS_BALANCE`) · después, `apply_member_credit` · auditoría `invoice.adjust` sin montos.
 - **`void_invoice(p_gym_id, p_invoice_id, p_reason)`** · dueño · si tiene pagos imputados no anulados → `INVOICE_HAS_PAYMENTS` · auditoría `invoice.void`.
 
 ### 5.7 Apto físico
