@@ -1119,6 +1119,16 @@ if (msPaid) {
 } else { ok(false, 'falta una cuota de hoy en adelante con pagos para probar la baja'); }
 ok((await db.query(`select count(*)::int n from public.notification_deliveries where template='membership_cancelled.v1'`)).rows[0].n >= 1, 'avisa al socio de la baja');
 ok((await err(() => as(U.ownerB, 'aal2', `select public.cancel_membership($1,$2,current_date,'x')`, [gA, msCancel])))?.includes('FORBIDDEN'), 'B no da de baja membresías ajenas');
+// Revisión 21/11: una cuota que se pagó sola con saldo a favor no frena la baja; esa plata vuelve a saldo a favor.
+const creditMember = (await db.query(`insert into public.gym_members (gym_id, display_name, source, status) values ($1,'Saldo a favor','manual','active') returning id`, [gA])).rows[0].id;
+await as(U.recA, 'aal2', `select public.register_payment($1,$2,50000,'cash',now(),gen_random_uuid())`, [gA, creditMember]);
+const creditMs = (await as(U.recA, 'aal2', `select public.create_membership($1,$2,$3,current_date) id`, [gA, creditMember, plan])).rows[0].id;
+ok((await db.query(`select status from public.invoice_balances where membership_id=$1`, [creditMs])).rows[0].status === 'paid', 'el saldo a favor paga solo la cuota del alta');
+await as(U.recA, 'aal2', `select public.cancel_membership($1,$2,current_date,'se arrepintió')`, [gA, creditMs]);
+const creditAfter = (await db.query(`select (select status from public.invoice_balances where membership_id=$1) st,
+  (select credit::text from public.member_credits where gym_member_id=$2) credit,
+  (select count(*)::int from public.payment_allocations pa join public.invoices i on i.id = pa.invoice_id where pa.amount < 0 and i.voided_at is null) loose`, [creditMs, creditMember])).rows[0];
+ok(creditAfter.st === 'void' && creditAfter.credit === '50000.00' && creditAfter.loose === 0, 'la baja anula esa cuota y devuelve la plata a saldo a favor: ' + JSON.stringify(creditAfter));
 
 // T32 · Cuotas: descuento, corrección y anulación
 const invRow = (await db.query(`select invoice_id from public.invoice_balances where gym_id=$1 and status in ('open','partial') order by due_date limit 1`, [gA])).rows[0];

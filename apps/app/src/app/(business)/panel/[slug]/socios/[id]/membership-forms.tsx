@@ -310,7 +310,8 @@ export function MembershipActions({
             </div>
           </div>
           <p className="text-xs text-muted-foreground">
-            La cuota del período en curso queda; las siguientes que ya salieron y no tienen pagos se anulan.
+            La cuota del período en curso queda; las siguientes que ya salieron y no tienen pagos se anulan. Si alguna se
+            había pagado sola con saldo a favor, esa plata vuelve a saldo a favor.
           </p>
           <Button type="submit" variant="destructive" className={SUBMIT} disabled={cancelling}>
             {cancelling ? 'Dando de baja…' : 'Dar de baja'}
