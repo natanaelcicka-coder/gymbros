@@ -60,6 +60,7 @@ describe('bodyReminderIcs', () => {
         'BEGIN:VEVENT',
         'UID:body-check@gymbros',
         'DTSTAMP:20261114T153045Z',
+        'SEQUENCE:29911170',
         'DTSTART;VALUE=DATE:20261214',
         'RRULE:FREQ=MONTHLY;INTERVAL=1',
         'SUMMARY:Actualizar mis medidas en GymBrOS',
@@ -95,6 +96,21 @@ describe('bodyReminderIcs', () => {
     expect(uid(bodyReminderIcs({ months: 1, start: '2027-01-20', now: new Date('2026-12-20T00:00:00Z') }))).toBe(first);
     expect(uid(bodyReminderIcs({ months: 2, start: '2026-12-14', now }))).toBe(first);
     expect(bodyReminderIcs({ months: 1, start: '2026-12-14' })).toMatch(/\r\nDTSTAMP:\d{8}T\d{6}Z\r\n/);
+  });
+
+  it('SEQUENCE crece con cada descarga: el archivo nuevo le gana al que ya se importó', () => {
+    const sequence = (text: string) => Number(text.match(/\r\nSEQUENCE:(\d+)\r\n/)?.[1]);
+    const first = sequence(bodyReminderIcs({ months: 2, start: '2027-01-14', now }));
+    // Medición nueva un mes después: la fecha de inicio avanza.
+    const later = new Date('2026-12-20T00:00:00Z');
+    expect(sequence(bodyReminderIcs({ months: 2, start: '2027-02-20', now: later }))).toBeGreaterThan(first);
+    // De "cada 2 meses" a "cada mes" un minuto después: la fecha de inicio retrocede y el archivo nuevo igual gana.
+    const next = new Date(now.getTime() + 60_000);
+    expect(sequence(bodyReminderIcs({ months: 1, start: '2026-12-14', now: next }))).toBe(first + 1);
+    // RFC 5545 §3.8.7.4: un entero que entra en 32 bits (los minutos entran por miles de años).
+    expect(
+      sequence(bodyReminderIcs({ months: 1, start: '2126-12-14', now: new Date('2126-11-14T00:00:00Z') })),
+    ).toBeLessThan(2 ** 31);
   });
 
   it('del 29 al 31 agenda el 28, para que ningún mes se saltee', () => {

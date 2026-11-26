@@ -67,6 +67,9 @@ export function bodyReminderIcs({
     // el calendario reemplaza la serie anterior en vez de sumar otra que se repite para siempre.
     'UID:body-check@gymbros',
     `DTSTAMP:${now.toISOString().replace(/[-:]|\.\d{3}/g, '')}`,
+    // Con el mismo UID y sin SEQUENCE mayor, el calendario se queda con lo que ya importó (la fecha vieja). Son los
+    // minutos de la descarga y no la fecha de inicio: al pasar de "cada 2 meses" a "cada mes" la fecha retrocede.
+    `SEQUENCE:${Math.floor(now.getTime() / 60_000)}`,
     `DTSTART;VALUE=DATE:${date}`,
     `RRULE:FREQ=MONTHLY;INTERVAL=${months}`,
     `SUMMARY:${ICS_TITLE}`,
