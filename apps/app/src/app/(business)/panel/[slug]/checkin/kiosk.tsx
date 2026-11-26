@@ -11,7 +11,7 @@ import {
   type RecentCheckin as Checkin,
 } from '@/server/actions/checkin';
 import { KeepScreenOn } from '@/components/keep-screen-on';
-import { nextCheckin } from './next-checkin';
+import { nextCheckin, openingMark } from './next-checkin';
 
 const ICONS = { green: CheckCircle2, yellow: AlertTriangle, red: XCircle } as const;
 const COLORS = { green: 'text-success', yellow: 'text-warning', red: 'text-destructive' } as const;
@@ -22,7 +22,7 @@ export function CheckinKiosk({ branchId }: { branchId: string }) {
   const [error, setError] = useState<string | null>(null);
   const [last, setLast] = useState<Checkin | null>(null);
   const shownAt = useRef(0);
-  // El último ingreso visto, aparte de lo que está en pantalla: al borrarlo a los 6 s no se tiene que volver a mostrar.
+  // El último ingreso visto, aparte de lo que está en pantalla: al borrarlo a los 6 s no se tiene que volver a mostrar. null hasta el primer pedido.
   const seen = useRef<string | null>(null);
   const { slug } = useParams<{ slug: string }>();
   // En el iPhone no hay API de pantalla completa: sin esto el botón no hace nada. En el servidor, false.
@@ -58,10 +58,12 @@ export function CheckinKiosk({ branchId }: { branchId: string }) {
   }, [refreshToken]);
 
   useEffect(() => {
-    const timer = setInterval(async () => {
+    const poll = async () => {
       if (document.hidden) return;
       // Un corte de red se ignora: el próximo tick reintenta.
       const rows: Checkin[] = await recentCheckinsAction(branchId).catch(() => []);
+      // atajo: si el primer pedido falla se toma como "no había nadie" y el siguiente puede mostrar a alguien de hace 2 minutos.
+      seen.current ??= openingMark(rows);
       const next = nextCheckin(rows, seen.current);
       // Se muestra 6 s cada ingreso nuevo; el mismo no se repite.
       if (next && Date.now() - shownAt.current > 6_000) {
@@ -70,7 +72,10 @@ export function CheckinKiosk({ branchId }: { branchId: string }) {
         setLast(next);
         setTimeout(() => setLast(null), 6_000);
       }
-    }, 4_000); // Alcanza (cada ingreso se ve 6 s) y es la mitad de llamadas que cada 2 s.
+    };
+    // El primero va al abrir, sin esperar 4 s: solo marca desde dónde mirar, así quien entra enseguida sí se muestra.
+    queueMicrotask(() => void poll());
+    const timer = setInterval(poll, 4_000); // Alcanza (cada ingreso se ve 6 s) y es la mitad de llamadas que cada 2 s.
     return () => clearInterval(timer);
   }, [branchId]);
 
