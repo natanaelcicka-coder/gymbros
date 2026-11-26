@@ -1068,17 +1068,37 @@ ok(!!future, 'guarda el precio futuro');
 await as(U.ownerA, 'aal2', `select public.cancel_scheduled_price($1,$2)`, [gA, future.id]);
 ok((await db.query(`select count(*)::int n from public.gym_plan_prices where id=$1`, [future.id])).rows[0].n === 0, 'cancela un precio futuro que nadie usó');
 ok((await err(() => as(U.ownerB, 'aal2', `select public.set_plan_price($1,$2,999,current_date)`, [gA, plan2])))?.includes('FORBIDDEN'), 'B no toca los planes de A');
+// Auditoría 4, B25: el precio de hoy borra el aumento programado; si no, las cuotas bajan de precio al llegar esa fecha.
+await as(U.ownerA, 'aal2', `select public.schedule_price_increase($1,array[$2]::uuid[],8,current_date + 30,100,false)`, [gA, plan2]);
+const todayPrice = (await as(U.ownerA, 'aal2', `select public.set_plan_price($1,$2,35000,current_date) id`, [gA, plan2])).rows[0].id;
+ok((await db.query(`select count(*)::int n from public.gym_plan_prices where plan_id=$1 and valid_from > current_date`, [plan2])).rows[0].n === 0, 'el precio de hoy borra el aumento programado de ese plan');
+ok((await db.query(`select metadata->>'scheduled_cancelled' n from public.audit_logs where action='plan.price_set' and target_id=$1`, [todayPrice])).rows[0].n === '1', 'y la auditoría dice cuántos borró');
 
 // T31 · Membresías: pausa y baja
 const msImported = (await db.query(`select id from public.memberships where gym_id=$1 and status='active' limit 1`, [gA])).rows[0].id;
 ok((await err(() => as(U.recA, 'aal2', `select public.pause_membership($1,$2,current_date - 1,current_date + 10)`, [gA, msImported])))?.includes('INVALID_INPUT'), 'la pausa no puede empezar antes de hoy');
 ok((await err(() => as(U.recA, 'aal2', `select public.pause_membership($1,$2,current_date,current_date + 200)`, [gA, msImported])))?.includes('INVALID_INPUT'), 'la pausa no puede durar más de 180 días');
-await as(U.recA, 'aal2', `select public.pause_membership($1,$2,current_date + 10,current_date + 20)`, [gA, msImported]);
+// Pausas de 60 días: una más corta que la mitad del período se rechaza si adentro cae una renovación (A4, más abajo).
+await as(U.recA, 'aal2', `select public.pause_membership($1,$2,current_date + 10,current_date + 70)`, [gA, msImported]);
 ok((await db.query(`select paused_from from public.memberships where id=$1`, [msImported])).rows[0].paused_from !== null, 'programa la pausa');
-await as(U.recA, 'aal2', `select public.pause_membership($1,$2,current_date + 30,current_date + 40)`, [gA, msImported]);
+await as(U.recA, 'aal2', `select public.pause_membership($1,$2,current_date + 30,current_date + 90)`, [gA, msImported]);
 ok((await db.query(`select paused_from = current_date + 30 as ok from public.memberships where id=$1`, [msImported])).rows[0].ok === true, 'una pausa futura se puede reprogramar');
 await as(U.recA, 'aal2', `select public.clear_membership_pause($1,$2)`, [gA, msImported]);
 ok((await db.query(`select paused_from from public.memberships where id=$1`, [msImported])).rows[0].paused_from === null, 'reanuda la membresía');
+// Auditoría 4, A4: el período que empieza dentro de la pausa no se cobra, así que la pausa dura al menos la mitad de ese período.
+const pausable = async (name, planId) => {
+  const member = (await db.query(`insert into public.gym_members (gym_id, display_name, source, status) values ($1,$2,'manual','active') returning id`, [gA, name])).rows[0].id;
+  return (await as(U.recA, 'aal2', `select public.create_membership($1,$2,$3,current_date) id`, [gA, member, planId])).rows[0].id;
+};
+const msQuarter = await pausable('Pausa trimestral', plan2);
+const msMonth = await pausable('Pausa mensual', plan);
+ok((await err(() => as(U.recA, 'aal2', `select public.pause_membership($1,$2,current_date,current_date + 15)`, [gA, msQuarter])))?.includes('PAUSE_TOO_SHORT'), 'trimestral: 15 días de pausa sobre la renovación no regalan el trimestre');
+ok((await err(() => as(U.recA, 'aal2', `select public.pause_membership($1,$2,current_date,current_date + 1)`, [gA, msMonth])))?.includes('PAUSE_TOO_SHORT'), 'una pausa de un día sobre la renovación se rechaza');
+ok((await err(() => as(U.recA, 'aal2', `select public.pause_membership($1,$2,current_date + 3,current_date + 4)`, [gA, msMonth]))) === null, 'una pausa corta que no toca ninguna renovación pasa');
+ok((await err(() => as(U.recA, 'aal2', `select public.pause_membership($1,$2,current_date,current_date + 20)`, [gA, msMonth]))) === null, 'mensual: 20 días de pausa que contienen la renovación pasan');
+ok((await db.query(`select (metadata->>'from')::date = current_date and (metadata->>'until')::date = current_date + 20 as ok from public.audit_logs
+  where action='membership.pause' and target_id=$1 order by id desc limit 1`, [msMonth])).rows[0].ok === true, 'la auditoría de la pausa guarda desde y hasta');
+await as(U.recA, 'aal2', `select public.clear_membership_pause($1,$2)`, [gA, msMonth]);
 
 const msCancel = (await db.query(`select ms.id from public.memberships ms where ms.gym_id=$1 and ms.status='active'
   and not exists (select 1 from public.payment_allocations pa join public.invoices i on i.id = pa.invoice_id where i.membership_id = ms.id) limit 1`, [gA])).rows[0].id;
@@ -1099,6 +1119,26 @@ if (msPaid) {
 } else { ok(false, 'falta una cuota de hoy en adelante con pagos para probar la baja'); }
 ok((await db.query(`select count(*)::int n from public.notification_deliveries where template='membership_cancelled.v1'`)).rows[0].n >= 1, 'avisa al socio de la baja');
 ok((await err(() => as(U.ownerB, 'aal2', `select public.cancel_membership($1,$2,current_date,'x')`, [gA, msCancel])))?.includes('FORBIDDEN'), 'B no da de baja membresías ajenas');
+// Revisión 21/11: una cuota que se pagó sola con saldo a favor no frena la baja; esa plata vuelve a saldo a favor.
+const creditMember = (await db.query(`insert into public.gym_members (gym_id, display_name, source, status) values ($1,'Saldo a favor','manual','active') returning id`, [gA])).rows[0].id;
+await as(U.recA, 'aal2', `select public.register_payment($1,$2,50000,'cash',now(),gen_random_uuid())`, [gA, creditMember]);
+const creditMs = (await as(U.recA, 'aal2', `select public.create_membership($1,$2,$3,current_date) id`, [gA, creditMember, plan])).rows[0].id;
+ok((await db.query(`select status from public.invoice_balances where membership_id=$1`, [creditMs])).rows[0].status === 'paid', 'el saldo a favor paga solo la cuota del alta');
+await as(U.recA, 'aal2', `select public.cancel_membership($1,$2,current_date,'se arrepintió')`, [gA, creditMs]);
+const creditAfter = (await db.query(`select (select status from public.invoice_balances where membership_id=$1) st,
+  (select credit::text from public.member_credits where gym_member_id=$2) credit,
+  (select count(*)::int from public.payment_allocations pa join public.invoices i on i.id = pa.invoice_id where pa.amount < 0 and i.voided_at is null) loose`, [creditMs, creditMember])).rows[0];
+ok(creditAfter.st === 'void' && creditAfter.credit === '50000.00' && creditAfter.loose === 0, 'la baja anula esa cuota y devuelve la plata a saldo a favor: ' + JSON.stringify(creditAfter));
+// Auditoría 4: adelantar una baja programada vuelve a avisar (la clave del aviso lleva la fecha); repetir la misma fecha no duplica.
+const noticeMember = (await db.query(`insert into public.gym_members (gym_id, display_name, email_encrypted, email_hmac, email_hint, source, status)
+  values ($1,'Baja adelantada','v1:x',$2,'b•••@mail.com','manual','active') returning id`, [gA, createHash('sha256').update('baja-adelantada').digest('hex')])).rows[0].id;
+const noticeMs = (await as(U.recA, 'aal2', `select public.create_membership($1,$2,$3,current_date) id`, [gA, noticeMember, plan])).rows[0].id;
+const cancelNotices = async () => (await db.query(`select count(*)::int n from public.notification_deliveries where gym_member_id=$1 and template='membership_cancelled.v1'`, [noticeMember])).rows[0].n;
+await as(U.recA, 'aal2', `select public.cancel_membership($1,$2,current_date + 40,'se muda en un mes')`, [gA, noticeMs]);
+await as(U.recA, 'aal2', `select public.cancel_membership($1,$2,current_date + 20,'se muda antes')`, [gA, noticeMs]);
+ok((await cancelNotices()) === 2, 'adelantar la baja le vuelve a avisar al socio');
+await as(U.recA, 'aal2', `select public.cancel_membership($1,$2,current_date + 20,'se muda antes')`, [gA, noticeMs]);
+ok((await cancelNotices()) === 2, 'repetir la misma fecha no duplica el aviso');
 
 // T32 · Cuotas: descuento, corrección y anulación
 const invRow = (await db.query(`select invoice_id from public.invoice_balances where gym_id=$1 and status in ('open','partial') order by due_date limit 1`, [gA])).rows[0];
@@ -1106,6 +1146,9 @@ await as(U.ownerA, 'aal2', `select public.add_invoice_adjustment($1,$2,'discount
 ok((await db.query(`select count(*)::int n from public.invoice_adjustments where invoice_id=$1 and kind='discount'`, [invRow.invoice_id])).rows[0].n === 1, 'aplica un descuento');
 ok((await err(() => as(U.ownerA, 'aal2', `select public.add_invoice_adjustment($1,$2,'discount',-999999,'error')`, [gA, invRow.invoice_id])))?.includes('DISCOUNT_EXCEEDS_BALANCE'), 'el descuento no puede superar el saldo');
 ok((await err(() => as(U.ownerA, 'aal2', `select public.add_invoice_adjustment($1,$2,'discount',100,'error')`, [gA, invRow.invoice_id])))?.includes('INVALID_INPUT'), 'un descuento positivo se rechaza');
+// Auditoría 4: menos de un centavo, más de dos decimales o un monto enorme daban el error crudo de Postgres (o se redondeaban).
+for (const bad of ['0.004', '-0.004', '100.005', '99999999999'])
+  ok((await err(() => as(U.ownerA, 'aal2', `select public.add_invoice_adjustment($1,$2,'correction',$3,'error')`, [gA, invRow.invoice_id, bad])))?.includes('INVALID_INPUT'), 'un ajuste de ' + bad + ' se rechaza con INVALID_INPUT');
 ok((await err(() => as(U.recA, 'aal2', `select public.add_invoice_adjustment($1,$2,'correction',100,'error')`, [gA, invRow.invoice_id])))?.includes('FORBIDDEN'), 'la recepción no ajusta cuotas');
 ok((await db.query(`select count(*)::int n from public.audit_logs where action='invoice.adjust' and metadata ? 'amount'`)).rows[0].n === 0, 'la auditoría no guarda montos');
 
@@ -1627,6 +1670,11 @@ ok((await liveInvoices(cancelMs)) === 1, 'la baja anula la cuota sin pagos del p
 const pauseMs = (await as(U.recA, 'aal2', `select public.create_membership($1,$2,$3,current_date - 25) id`, [gA, await newMember('Se pausa'), monthly])).rows[0].id;
 await as(U.recA, 'aal2', `select public.pause_membership($1,$2,current_date + 1,current_date + 40)`, [gA, pauseMs]);
 ok((await liveInvoices(pauseMs)) === 1, 'la pausa anula la cuota ya emitida de un período que cae adentro');
+// Auditoría 4, A5: reanudar devuelve la cuota; pausar y reanudar ya no la borra.
+await as(U.recA, 'aal2', `select public.clear_membership_pause($1,$2)`, [gA, pauseMs]);
+ok((await liveInvoices(pauseMs)) === 2, 'reanudar devuelve la cuota que anuló la pausa');
+ok((await db.query(`select metadata->>'invoices_revived' n from public.audit_logs where action='membership.pause_clear' and target_id=$1`, [pauseMs])).rows[0].n === '1', 'y la auditoría dice cuántas volvieron');
+await as(U.recA, 'aal2', `select public.pause_membership($1,$2,current_date + 1,current_date + 40)`, [gA, pauseMs]);
 
 ok((await err(() => as(U.ownerA, 'aal2', `select public.schedule_price_increase($1,array[$2]::uuid[],10,current_date + 3,1,false)`, [gA, monthly])))?.includes('PRICE_IN_LEAD_WINDOW'), 'un aumento dentro de la ventana de emisión se rechaza');
 ok((await err(() => as(U.ownerA, 'aal2', `select public.preview_price_increase($1,array[$2]::uuid[],10,current_date + 3,1)`, [gA, monthly])))?.includes('PRICE_IN_LEAD_WINDOW'), 'la vista previa también lo avisa');

@@ -241,8 +241,8 @@ export default async function InicioPage() {
                 <Gift aria-hidden className="mt-0.5 size-4 shrink-0" />
                 <span>
                   <span className="font-semibold">
+                    {/* Sin "de N meses": la cuenta daba uno de menos en un pase dado un 29, 30 o 31. */}
                     Tenés un pase libre
-                    {freePass.months > 0 && ` de ${freePass.months} ${freePass.months === 1 ? 'mes' : 'meses'}`}
                     {freePass.from > card.today && ` desde el ${formatDate(freePass.from)}`}.
                   </span>{' '}
                   Volvés a pagar desde el {formatDate(freePass.until)}.

@@ -1,9 +1,9 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, TriangleAlert } from 'lucide-react';
 import { z } from 'zod';
-import { formatMoney, gymToday } from '@gymbros/core';
+import { formatDate, formatMoney, gymToday } from '@gymbros/core';
 import { createClient } from '@/lib/supabase/server';
 import { getWorkspaces } from '@/server/workspaces';
 import { EditPlanForm, PlanPriceForm } from './edit-forms';
@@ -38,6 +38,8 @@ export default async function EditPlanPage({ params }: { params: Promise<{ slug:
   const today = gymToday();
   const current = [...(prices ?? [])].reverse().find((p) => p.valid_from <= today);
   const changedToday = (prices ?? []).some((p) => p.valid_from === today);
+  // El precio de hoy borra el aumento programado (set_plan_price): se avisa antes de guardar.
+  const scheduled = (prices ?? []).filter((p) => p.valid_from > today);
   const inUse = (count ?? 0) > 0;
   const back = `/panel/${slug}/planes`;
 
@@ -87,7 +89,24 @@ export default async function EditPlanPage({ params }: { params: Promise<{ slug:
             un aumento con fecha más adelante usá “Aumento programado” en Planes.
           </p>
         </div>
-        <PlanPriceForm gymId={gym.gym_id} slug={slug} planId={plan.id} changedToday={changedToday} />
+        {scheduled.length > 0 && (
+          <p id="price-scheduled" className="flex gap-2 rounded-xl border bg-accent/50 p-3 text-sm">
+            <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+            <span>
+              Este plan tiene un aumento programado:{' '}
+              {scheduled.map((p) => `${formatMoney(p.amount)} desde el ${formatDate(p.valid_from)}`).join(' y ')}. Si
+              cambiás el precio hoy, ese aumento se borra y queda solo el precio nuevo (salvo que ya haya cuotas
+              emitidas con él). Si lo querés mantener, volvé a programarlo después desde Planes.
+            </span>
+          </p>
+        )}
+        <PlanPriceForm
+          gymId={gym.gym_id}
+          slug={slug}
+          planId={plan.id}
+          changedToday={changedToday}
+          hasScheduled={scheduled.length > 0}
+        />
       </section>
 
       <section aria-labelledby="borrar" className="grid gap-2 rounded-2xl border bg-card p-5">

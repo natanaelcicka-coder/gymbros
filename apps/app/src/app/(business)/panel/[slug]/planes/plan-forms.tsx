@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState } from 'react';
+import { startTransition, useActionState, type FormEvent } from 'react';
 import {
   createPlanAction,
   previewIncreaseAction,
@@ -9,6 +9,14 @@ import {
 } from '@/server/actions/plans';
 
 const initial: PlanState = {};
+
+// React resetea un <form action> al terminar, también con error: las casillas y los selects volvían a su valor inicial
+// y el reintento mandaba otra cosa. Mismo patrón que payment-form.tsx.
+const keepFields = (action: (formData: FormData) => void) => (event: FormEvent<HTMLFormElement>) => {
+  event.preventDefault();
+  const formData = new FormData(event.currentTarget);
+  startTransition(() => action(formData));
+};
 
 export function CreatePlanForm({ gymId, slug }: { gymId: string; slug: string }) {
   const [state, action, pending] = useActionState(createPlanAction, initial);
@@ -89,7 +97,7 @@ export function IncreaseForm({
 
   return (
     <div className="grid gap-4">
-      <form action={previewAction} className="grid max-w-md gap-3">
+      <form action={previewAction} onSubmit={keepFields(previewAction)} className="grid max-w-md gap-3">
         <input type="hidden" name="gymId" value={gymId} />
         <fieldset className="grid gap-1">
           <legend className="text-sm font-medium">Planes</legend>
@@ -143,7 +151,7 @@ export function IncreaseForm({
       </form>
 
       {previewState.preview && previewState.preview.length > 0 && (
-        <form action={saveAction} className="grid gap-2">
+        <form action={saveAction} onSubmit={keepFields(saveAction)} className="grid gap-2">
           <input type="hidden" name="gymId" value={gymId} />
           <input type="hidden" name="slug" value={slug} />
           {/* Se confirma lo mismo que se previsualizó, aunque después cambien los campos de arriba. */}

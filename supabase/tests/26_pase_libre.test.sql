@@ -122,8 +122,8 @@ insert into public.gym_members (gym_id, display_name, source, status) values (:'
 returning id as se_va \gset
 insert into public.gym_members (gym_id, display_name, source, status) values (:'gym', 'Con saldo', 'manual', 'active')
 returning id as con_saldo \gset
-insert into public.gym_members (gym_id, display_name, source, status) values (:'gym', 'Solo pausa', 'manual', 'active')
-returning id as solo_pausa \gset
+insert into public.gym_members (gym_id, display_name, source, status) values (:'gym', 'Solo baja', 'manual', 'active')
+returning id as solo_baja \gset
 insert into public.memberships (gym_id, gym_member_id, plan_id, start_date, anchor_date)
 values (:'gym', :'adelantada', :'semanal', :'today'::date - 2, :'today'::date - 2) returning id as ms_adel \gset
 insert into public.memberships (gym_id, gym_member_id, plan_id, start_date, anchor_date)
@@ -133,13 +133,13 @@ values (:'gym', :'se_va', :'semanal', :'today'::date - 2, :'today'::date - 2) re
 insert into public.memberships (gym_id, gym_member_id, plan_id, start_date, anchor_date)
 values (:'gym', :'con_saldo', :'semanal', :'today'::date - 2, :'today'::date - 2) returning id as ms_saldo \gset
 insert into public.memberships (gym_id, gym_member_id, plan_id, start_date, anchor_date)
-values (:'gym', :'solo_pausa', :'semanal', :'today'::date - 2, :'today'::date - 2) returning id as ms_solo_pausa \gset
+values (:'gym', :'solo_baja', :'semanal', :'today'::date - 2, :'today'::date - 2) returning id as ms_solo_baja \gset
 -- Un pase que arrancó hace 11 días: la emisión salteó los períodos 0, 1 y el 2 (empieza en 3 días).
 insert into public.memberships (gym_id, gym_member_id, plan_id, start_date, anchor_date, free_from, free_until)
 values (:'gym', :'salteada', :'semanal', :'today'::date - 11, :'today'::date - 11, :'today'::date - 11, :'today'::date + 60)
 returning id as ms_salt \gset
 select private.emit_invoices_for_membership(id) from public.memberships
- where id in (:'ms_adel', :'ms_pausada', :'ms_se_va', :'ms_saldo', :'ms_solo_pausa', :'ms_salt');
+ where id in (:'ms_adel', :'ms_pausada', :'ms_se_va', :'ms_saldo', :'ms_solo_baja', :'ms_salt');
 
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"f2600000-0000-4000-8000-000000000001","aal":"aal2","role":"authenticated"}', true);
@@ -148,7 +148,8 @@ select public.grant_free_pass(:'gym', id, :'today', 6) from public.memberships
 -- Una pausa y una baja que tapan la cuota de dentro de 5 días: esa no se cobra igual.
 select public.pause_membership(:'gym', :'ms_pausada', :'today'::date + 1, :'today'::date + 30);
 select public.cancel_membership(:'gym', :'ms_se_va', :'today'::date + 1, 'Se muda');
-select public.pause_membership(:'gym', :'ms_solo_pausa', :'today'::date + 1, :'today'::date + 30);
+-- Una baja sin pase: su cuota anulada no es de las que se pueden revivir (pase libre o pausa).
+select public.cancel_membership(:'gym', :'ms_solo_baja', :'today'::date + 1, 'Se muda');
 -- Paga la cuota en curso y le quedan 10000 de saldo a favor.
 select public.register_payment(:'gym', :'con_saldo', 20000, 'cash', now(), gen_random_uuid());
 select public.end_free_pass(:'gym', id) from public.memberships
@@ -169,7 +170,7 @@ select is((select b.status from public.invoice_balances b join public.invoices i
             where i.membership_id = :'ms_saldo' and i.period_index = 1), 'paid',
   'el saldo a favor paga la cuota que vuelve');
 select throws_like(format($$ update public.invoices set voided_at = null, void_reason = null where membership_id = %L and voided_at is not null $$,
-                          :'ms_solo_pausa'), '%IMMUTABLE_ROW%', 'una cuota anulada por otro motivo sigue inmutable');
+                          :'ms_solo_baja'), '%IMMUTABLE_ROW%', 'una cuota anulada por otro motivo sigue inmutable');
 
 select * from finish();
 rollback;

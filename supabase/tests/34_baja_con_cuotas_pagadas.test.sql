@@ -2,7 +2,7 @@
 -- baja; si no, queda abierta para siempre y se lleva los pagos siguientes (auditoría 3, #1).
 begin;
 set timezone = 'America/Argentina/Buenos_Aires';
-select plan(7);
+select plan(14);
 
 insert into auth.users (id, email, email_confirmed_at, aud, role)
 values ('d0000000-0000-4000-8000-000000000341', 'baja-pagada@tap.test', now(), 'authenticated', 'authenticated');
@@ -60,6 +60,52 @@ select lives_ok(format($$ select public.cancel_membership(%L, %L, %L, 'Se muda d
 reset role;
 select isnt((select voided_at from public.invoices where membership_id = :'ms_v' and period_start = :'today'::date + 1), null,
   'y la cuota de +1, ya sin pagos, queda anulada');
+
+-- Saldo a favor imputado solo (20261209020004): un pago de ayer que sobró y, al dar el alta hoy, el sistema
+-- lo imputa a las cuotas de -6 y +1. No es un pago cargado para ese período: la baja anda y la plata vuelve
+-- a saldo a favor. (En este archivo todo corre en una transacción: el pago se inserta con fecha de ayer
+-- para que la imputación quede posterior al pago, como pasa en la realidad.)
+insert into public.gym_members (gym_id, display_name, source, status) values (:'gym', 'Saldo a favor', 'manual', 'active')
+returning id as ma \gset
+insert into public.payments (gym_id, gym_member_id, amount, currency, method, paid_at, registered_by, idempotency_key, created_at)
+select :'gym', :'ma', 60000, g.currency, 'cash', now() - interval '1 day', 'd0000000-0000-4000-8000-000000000341',
+       gen_random_uuid(), now() - interval '1 day'
+  from public.gyms g where g.id = :'gym';
+set local role authenticated;
+select public.create_membership(:'gym', :'ma', :'weekly', :'today'::date - 6) as ms_a \gset
+select lives_ok(format($$ select public.cancel_membership(%L, %L, %L, 'Se muda de barrio') $$, :'gym', :'ms_a', :'today'),
+  'la cuota de +1 pagada sola con saldo a favor no frena la baja');
+reset role;
+select is((select void_reason from public.invoices where membership_id = :'ms_a' and period_start = :'today'::date + 1),
+  'Baja del plan', 'esa cuota queda anulada');
+select is((select credit from public.member_credits where gym_member_id = :'ma'), 30000::numeric,
+  'y lo que tenía imputado vuelve a saldo a favor');
+select is((select sum(p.amount) from public.payments p where p.gym_member_id = :'ma'),
+  (select sum(b.paid) from public.invoice_balances b where b.gym_member_id = :'ma' and b.status <> 'void')
+    + (select credit from public.member_credits where gym_member_id = :'ma'),
+  'la cuenta cierra: pagos = pagado en cuotas vigentes + saldo a favor');
+select is((select metadata -> 'credit_allocations_released' from public.audit_logs
+            where action = 'membership.cancel' and target_id = :'ms_a'), '1'::jsonb,
+  'la auditoría dice cuántas imputaciones devolvió, sin montos');
+
+-- Adelantar una baja programada vuelve a avisar (20261209020006): la clave del aviso lleva la fecha.
+-- Con email cargado el aviso queda encolado y se puede contar.
+insert into public.gym_members (gym_id, display_name, email_encrypted, email_hmac, email_hint, source, status)
+values (:'gym', 'Baja adelantada', 'v1:x', repeat('c', 64), 'b•••@mail.com', 'manual', 'active') returning id as mn \gset
+set local role authenticated;
+select public.create_membership(:'gym', :'mn', :'weekly', :'today'::date) as ms_n \gset
+select public.cancel_membership(:'gym', :'ms_n', :'today'::date + 30, 'Se muda en un mes');
+select public.cancel_membership(:'gym', :'ms_n', :'today'::date + 10, 'Se muda antes');
+reset role;
+select is((select count(*)::int from public.notification_deliveries
+            where gym_member_id = :'mn' and template = 'membership_cancelled.v1'), 2,
+  'adelantar la baja le vuelve a avisar al socio');
+set local role authenticated;
+select public.cancel_membership(:'gym', :'ms_n', :'today'::date + 10, 'Se muda antes');
+reset role;
+select is((select count(*)::int from public.notification_deliveries
+            where gym_member_id = :'mn' and template = 'membership_cancelled.v1'), 2,
+  'repetir la misma fecha no duplica el aviso');
 
 select * from finish();
 rollback;

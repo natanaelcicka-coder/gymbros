@@ -64,8 +64,6 @@ export function PlanRowActions({
       <input type="hidden" name="gymId" value={gymId} />
       <input type="hidden" name="planId" value={plan.id} />
       <input type="hidden" name="slug" value={slug} />
-      <input type="hidden" name="name" value={plan.name} />
-      <input type="hidden" name="description" value={plan.description ?? ''} />
     </>
   );
 

@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
-import { toAmountString } from '@gymbros/core';
+import { gymToday, toAmountString } from '@gymbros/core';
 import { createClient } from '@/lib/supabase/server';
 import { field } from '@/lib/form';
 import { toUserError } from '@/lib/errors';
@@ -35,6 +35,10 @@ export async function registerPaymentAction(_prev: PaymentState, formData: FormD
       reference: field(formData, 'reference'),
     });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? 'Revisá los datos.' };
+  // Una fecha futura se guardaba como "ahora" sin avisar: el cobro quedaba en un día distinto del que se cargó.
+  if (parsed.data.paidAt > gymToday()) {
+    return { error: 'La fecha del cobro no puede ser futura. Elegí hoy o un día anterior.' };
+  }
 
   let amount: string;
   try {
@@ -49,7 +53,7 @@ export async function registerPaymentAction(_prev: PaymentState, formData: FormD
     p_gym_member_id: parsed.data.memberId,
     p_amount: amount as unknown as number,
     p_method: parsed.data.method,
-    // Mediodía del día elegido, pero nunca en el futuro: la base rechaza pagos futuros (a las 9 todavía no son las 12).
+    // Mediodía de Argentina del día elegido, pero nunca en el futuro: hoy a las 9 todavía no son las 12 y la base rechaza pagos futuros.
     p_paid_at: new Date(Math.min(Date.parse(`${parsed.data.paidAt}T12:00:00-03:00`), Date.now())).toISOString(),
     p_idempotency_key: parsed.data.idempotencyKey,
     p_reference: parsed.data.reference || (null as unknown as string),

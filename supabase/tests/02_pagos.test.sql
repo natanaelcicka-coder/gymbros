@@ -1,7 +1,7 @@
 -- Test obligatorio 6 de 03 §6 sobre Postgres real: idempotencia, FIFO, anulación, saldo a favor e inmutabilidad.
 begin;
 set timezone = 'America/Argentina/Buenos_Aires';
-select plan(10);
+select plan(12);
 
 insert into auth.users (id, email, email_confirmed_at, aud, role)
 values ('d0000000-0000-4000-8000-000000000001', 'pagos@tap.test', now(), 'authenticated', 'authenticated');
@@ -50,6 +50,14 @@ select is((select coalesce(sum(credit), 0)::numeric from public.member_credits w
           'y se lleva el saldo a favor');
 select throws_like(format($$ select public.void_payment(%L, %L, 'otra vez') $$, :'gym', :'p2'),
                    '%ALREADY_VOIDED%', 'no se anula dos veces');
+
+-- Ajustes (20261209020005): el monto va con dos decimales; menos de un centavo no llega al check de la tabla.
+select (select invoice_id from public.invoice_balances
+         where gym_member_id = :'member' and status = 'open' order by period_start limit 1) as open_inv \gset
+select throws_ok(format($$ select public.add_invoice_adjustment(%L, %L, 'correction', 0.004, 'Redondeo') $$, :'gym', :'open_inv'),
+  'P0001', 'INVALID_INPUT', 'un ajuste de menos de un centavo se rechaza con un código propio');
+select throws_ok(format($$ select public.add_invoice_adjustment(%L, %L, 'discount', -100.005, 'Promo') $$, :'gym', :'open_inv'),
+  'P0001', 'INVALID_INPUT', 'un ajuste con más de dos decimales no se redondea solo');
 reset role;
 
 -- Inmutabilidad: ni postgres cambia un pago o una cuota.

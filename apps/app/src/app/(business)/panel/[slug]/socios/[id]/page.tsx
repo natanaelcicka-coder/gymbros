@@ -429,13 +429,14 @@ export default async function MemberPage({ params }: { params: Promise<{ slug: s
                       {isPaused(ms, today) && (
                         <span className="inline-flex items-center gap-1.5 rounded-full bg-accent px-2.5 py-1 text-xs font-semibold text-accent-foreground">
                           <CirclePause aria-hidden className="size-3.5" />
-                          Pausado del {formatDate(ms.paused_from!)} al {formatDate(ms.paused_until!)}
+                          Pausado desde el {formatDate(ms.paused_from!)} · vuelve el {formatDate(ms.paused_until!)}
                         </span>
                       )}
                       {hasFreePass(ms, today) && (
                         <span className="inline-flex items-center gap-1.5 rounded-full bg-brand px-2.5 py-1 text-xs font-semibold text-brand-foreground">
                           <Gift aria-hidden className="size-3.5" />
-                          Pase libre del {formatDate(ms.free_from!)} al {formatDate(ms.free_until!)}
+                          Pase libre desde el {formatDate(ms.free_from!)} · vuelve a pagar el{' '}
+                          {formatDate(ms.free_until!)}
                         </span>
                       )}
                     </div>
