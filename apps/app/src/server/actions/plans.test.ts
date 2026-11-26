@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const rpc = vi.fn();
+// Lo que hay ahora en la base para el plan (planRowAction lo lee antes de activar o desactivar).
+const planRow = vi.fn();
+const from = () => ({ select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: planRow }) }) }) });
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 // gymToday es el real: el test de alta de plan mira la fecha en la zona horaria del gimnasio.
 vi.mock('@gymbros/core', async (importOriginal) => ({
@@ -9,7 +12,7 @@ vi.mock('@gymbros/core', async (importOriginal) => ({
 }));
 vi.mock('@/lib/errors', () => import('../../lib/errors'));
 vi.mock('@/lib/form', () => import('../../lib/form'));
-vi.mock('@/lib/supabase/server', () => ({ createClient: async () => ({ rpc }) }));
+vi.mock('@/lib/supabase/server', () => ({ createClient: async () => ({ rpc, from }) }));
 
 const {
   createPlanAction,
@@ -94,23 +97,31 @@ describe('acciones de la fila de un plan', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     rpc.mockResolvedValue({ data: null, error: null });
+    planRow.mockResolvedValue({ data: { name: 'Mensual full', description: 'Pase libre' }, error: null });
   });
-  const row = (intent: string) => form({ planId: PLAN, intent, name: 'Mensual', description: 'Pase libre' });
+  // La pestaña quedó con el nombre viejo: otra pestaña ya lo cambió a «Mensual full».
+  const row = (intent: string) => form({ planId: PLAN, intent, name: 'Mensual', description: '' });
 
   it('borrar llama a delete_gym_plan', async () => {
     expect(await planRowAction({}, row('delete'))).toEqual({ ok: true });
     expect(rpc).toHaveBeenLastCalledWith('delete_gym_plan', { p_gym_id: GYM, p_plan_id: PLAN });
   });
 
-  it('desactivar reenvía nombre y descripción para no borrarlos', async () => {
+  it('desactivar manda el nombre y la descripción de la base, no los de una pestaña vieja', async () => {
     await planRowAction({}, row('deactivate'));
     expect(rpc).toHaveBeenLastCalledWith('update_gym_plan', {
       p_gym_id: GYM,
       p_plan_id: PLAN,
-      p_name: 'Mensual',
+      p_name: 'Mensual full',
       p_description: 'Pase libre',
       p_active: false,
     });
+  });
+
+  it('si el plan ya no existe, no llama a la base', async () => {
+    planRow.mockResolvedValue({ data: null, error: null });
+    expect((await planRowAction({}, row('activate'))).error).toMatch(/No encontramos ese plan/);
+    expect(rpc).not.toHaveBeenCalled();
   });
 
   it('un plan con socios muestra cómo seguir', async () => {
