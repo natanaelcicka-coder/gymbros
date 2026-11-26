@@ -894,6 +894,9 @@ ok((await db.query(`select phone_hint from public.gym_members where id=$1`, [r11
 ok((await err(() => as(U.recA, 'aal2', `select public.set_gym_member_phone($1,$2,'v1:k:n:c:t',null,'1234')`, [gA, r11.gym_member_id])))?.includes('INVALID_INPUT'), 'cifrado sin hmac se rechaza');
 
 ok((await err(() => as(U.recA, 'aal2', `select public.archive_gym_member($1,$2,'no viene más')`, [gA, m1id])))?.includes('HAS_ACTIVE_MEMBERSHIP'), 'no se archiva con membresía activa');
+// Auditoría 4 (menor · 20261209050008): un motivo más largo que el tope de la auditoría da INVALID_INPUT, no un error crudo.
+ok((await err(() => as(U.recA, 'aal2', `select public.archive_gym_member($1,$2,$3)`, [gA, r11.gym_member_id, 'x'.repeat(501)])))?.includes('INVALID_INPUT'),
+  'archivar con un motivo de más de 500 caracteres da INVALID_INPUT');
 await as(U.recA, 'aal2', `select public.archive_gym_member($1,$2,'duplicado')`, [gA, r11.gym_member_id]);
 ok((await db.query(`select status from public.gym_members where id=$1`, [r11.gym_member_id])).rows[0].status === 'archived', 'archiva la ficha');
 await as(U.recA, 'aal2', `select public.unarchive_gym_member($1,$2)`, [gA, r11.gym_member_id]);

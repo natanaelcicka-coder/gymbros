@@ -1,8 +1,9 @@
 -- Auditoría 4, menores de equipo y fichas:
--- (20261209050007) quien pidió un pase no lo cancela si ya no es del equipo del gimnasio de origen.
+-- (20261209050007) quien pidió un pase no lo cancela si ya no es del equipo del gimnasio de origen;
+-- (20261209050008) archivar con un motivo más largo que el tope de la auditoría da INVALID_INPUT, no un error crudo.
 begin;
 set timezone = 'America/Argentina/Buenos_Aires';
-select plan(5);
+select plan(8);
 
 insert into auth.users (id, email, email_confirmed_at, aud, role) values
   ('d0000000-0000-4000-8000-000000000551', 'pase-duena@tap.test', now(), 'authenticated', 'authenticated'),
@@ -38,6 +39,8 @@ insert into public.chain_staff (chain_id, user_id, role, all_gyms)
 values (:'cadena', 'd0000000-0000-4000-8000-000000000552', 'owner', true);
 insert into public.gym_members (gym_id, user_id, display_name, source, status)
 values (:'origen', 'd0000000-0000-4000-8000-000000000554', 'Socio Pase', 'manual', 'active') returning id as socio \gset
+insert into public.gym_members (gym_id, display_name, source, status)
+values (:'origen', 'Para Archivar', 'manual', 'active') returning id as archivar \gset
 
 set local role authenticated;
 select set_config('request.jwt.claims', :'pidio', true);
@@ -55,6 +58,16 @@ select set_config('request.jwt.claims', :'recepcion', true);
 select lives_ok(format('select public.cancel_member_transfer(%L)', :'pase'), 'recepción del gimnasio de origen sí lo cancela');
 reset role;
 select is((select status from public.member_transfers where id = :'pase'), 'cancelled', 'y queda cancelado');
+
+-- Motivo de archivar: el tope es el de audit_logs.reason (500).
+set local role authenticated;
+select set_config('request.jwt.claims', :'recepcion', true);
+select throws_ok(format('select public.archive_gym_member(%L, %L, %L)', :'origen', :'archivar', repeat('x', 501)),
+  'P0001', 'INVALID_INPUT', 'un motivo de más de 500 caracteres da INVALID_INPUT');
+select lives_ok(format('select public.archive_gym_member(%L, %L, %L)', :'origen', :'archivar', repeat('x', 500)),
+  'con 500 archiva');
+reset role;
+select is((select status from public.gym_members where id = :'archivar'), 'archived', 'la ficha quedó archivada');
 
 select * from finish();
 rollback;
