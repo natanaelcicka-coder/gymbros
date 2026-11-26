@@ -166,7 +166,16 @@ export function UserSearch({ canEdit }: { canEdit: boolean }) {
                 ))}
               </ol>
             ) : (
-              <p className="text-sm text-muted-foreground">Todavía no hay notas para esta persona.</p>
+              !state.notesFailed && (
+                <p className="text-sm text-muted-foreground">Todavía no hay notas para esta persona.</p>
+              )
+            )}
+            {state.notesFailed && (
+              <div role="alert">
+                <Notice tone="warning">
+                  No pudimos traer las notas de esta persona. Volvé a buscarla en un momento.
+                </Notice>
+              </div>
             )}
           </Panel>
         </div>

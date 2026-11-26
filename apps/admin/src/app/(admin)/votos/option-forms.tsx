@@ -1,8 +1,8 @@
 'use client';
 
-import { useActionState } from 'react';
 import { Button } from '@gymbros/ui';
 import { DangerIcon, OkIcon } from '@/components/status-icons';
+import { useFormAction } from '@/lib/use-form-action';
 import { saveOptionAction, type RoadmapState } from '@/server/actions/roadmap';
 
 const initial: RoadmapState = {};
@@ -16,11 +16,11 @@ export function OptionForm({
 }: {
   option?: { option_id: string; title: string; description: string | null; active: boolean };
 }) {
-  const [state, action, pending] = useActionState(saveOptionAction, initial);
+  const [state, form, pending] = useFormAction(saveOptionAction, initial);
   // Ids únicos por fila: hay un formulario por opción en la misma página.
   const helpId = `option-help-${option?.option_id ?? 'nueva'}`;
   return (
-    <form action={action} className="grid gap-3">
+    <form {...form} className="grid gap-3">
       {option && <input type="hidden" name="id" value={option.option_id} />}
       <label className={labelClass}>
         Título

@@ -1,8 +1,12 @@
 #!/bin/sh
 # Hook local sin dependencias. Instalar una vez: git config core.hooksPath .githooks
-# Si gitleaks no está instalado, avisa y deja pasar (el CI igual lo corre).
-if command -v gitleaks >/dev/null 2>&1; then
-  gitleaks protect --staged --redact --config .gitleaks.toml
-else
-  echo "aviso: gitleaks no está instalado; no se revisaron los secretos."
+# Sin gitleaks no se commitea: dejar pasar era revisar los secretos recién en el CI, con el secreto ya en el historial.
+if ! command -v gitleaks >/dev/null 2>&1; then
+  echo "error: gitleaks no está instalado; no se pueden revisar los secretos y el commit se frena." >&2
+  echo "Instalalo una vez y volvé a commitear:" >&2
+  echo "  Windows: winget install gitleaks   (o: choco install gitleaks)" >&2
+  echo "  macOS:   brew install gitleaks" >&2
+  echo "  Linux:   https://github.com/gitleaks/gitleaks/releases" >&2
+  exit 1
 fi
+gitleaks protect --staged --redact --config .gitleaks.toml

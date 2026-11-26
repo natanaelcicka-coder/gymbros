@@ -45,7 +45,8 @@ function plain(value: string | null, purpose: 'phone' | 'email'): string {
   try {
     return decryptField(value, purpose);
   } catch {
-    return '';
+    // Vacío se leía como "no tiene": el dato existe y no se pudo abrir (clave de cifrado faltante o valor dañado).
+    return '(no se pudo leer)';
   }
 }
 
@@ -53,6 +54,10 @@ function plain(value: string | null, purpose: 'phone' | 'email'): string {
 const decimal = (value: string | null | undefined) => (value ?? '0').replace('.', ',');
 
 export async function GET(request: Request, { params }: { params: Promise<{ slug: string }> }) {
+  // La cookie viaja en una navegación GET desde otro sitio: un link ajeno no puede bajarle la planilla al dueño
+  // ni gastarle el cupo del día. Los navegadores sin Sec-Fetch-Site siguen pasando.
+  if (request.headers.get('sec-fetch-site') === 'cross-site') return new Response('Pedido inválido.', { status: 403 });
+
   const { slug } = await params;
   const url = new URL(request.url);
   const parsed = Query.safeParse({

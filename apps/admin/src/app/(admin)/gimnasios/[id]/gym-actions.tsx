@@ -1,8 +1,8 @@
 'use client';
 
-import { useActionState } from 'react';
 import { cn } from '@gymbros/ui';
 import { DangerIcon, OkIcon } from '@/components/status-icons';
+import { useFormAction } from '@/lib/use-form-action';
 import { gymAction, type GymActionState } from '@/server/actions/gyms';
 
 const initial: GymActionState = {};
@@ -42,10 +42,10 @@ function Form({
   noReason?: boolean;
   children: React.ReactNode;
 }) {
-  const [state, action, pending] = useActionState(gymAction, initial);
+  const [state, form, pending] = useFormAction(gymAction, initial);
   return (
     <form
-      action={action}
+      {...form}
       className={cn(
         'grid content-start gap-4 rounded-2xl border bg-background/60 p-4',
         danger && 'border-destructive/40 bg-destructive/5',

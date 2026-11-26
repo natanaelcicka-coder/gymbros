@@ -727,6 +727,44 @@ ok(
   "falla → reintento",
 );
 
+// Auditoría 4 · B10: 'deferred' (Resend rechazó por la cuenta) vuelve a pendiente sin gastar el intento ni correr la fecha.
+const deferredId = claimed.rows[1].id;
+const deferredRow = async () =>
+  (await db.query(`select status, attempts, not_before, locked_until, last_error from public.notification_deliveries where id=$1`, [deferredId])).rows[0];
+const deferredBefore = await deferredRow();
+await db.transaction(async (tx) => {
+  await tx.query("set local role service_role");
+  await tx.query(`select public.svc_complete_delivery($1,'deferred',null,'resend: daily_quota_exceeded')`, [deferredId]);
+});
+const deferredAfter = await deferredRow();
+ok(
+  deferredAfter.status === "pending" && deferredAfter.attempts === deferredBefore.attempts - 1 &&
+    deferredAfter.not_before.getTime() === deferredBefore.not_before.getTime() && deferredAfter.locked_until === null &&
+    deferredAfter.last_error === "resend: daily_quota_exceeded",
+  "deferred → pendiente, sin gastar el intento: " + JSON.stringify(deferredAfter),
+);
+ok(
+  (await err(() => db.transaction(async (tx) => {
+    await tx.query("set local role service_role");
+    await tx.query(`select public.svc_complete_delivery($1,'cualquiera')`, [deferredId]);
+  })))?.includes("INVALID_INPUT"),
+  "un estado desconocido se sigue rechazando",
+);
+// Con emails viejos trabados, el lote igual trae el push más nuevo (se toma parejo de cada canal).
+await db.query(`insert into public.notification_deliveries (user_id,channel,template,dedupe_key,not_before)
+  select $1,'email','fair_test.v1','b10-email-'||n, now() - make_interval(days => 30 - n) from generate_series(1,5) n`, [U.athlete]);
+await db.query(`insert into public.notification_deliveries (user_id,channel,template,dedupe_key,not_before)
+  values ($1,'push','fair_test.v1','b10-push', now() - interval '1 day')`, [U.athlete]);
+const claimKeys = async (limit) =>
+  (await db.transaction(async (tx) => {
+    await tx.query("set local role service_role");
+    return tx.query(`select dedupe_key from public.svc_claim_deliveries($1)`, [limit]);
+  })).rows.map((r) => r.dedupe_key).sort();
+const fairBatch = await claimKeys(2);
+ok(fairBatch.join() === "b10-email-1,b10-push", "el lote reparte entre email y push: " + fairBatch);
+ok((await claimKeys(1)).join() === "b10-email-2", "lo ya tomado no se vuelve a tomar");
+await db.query(`update public.notification_deliveries set status='skipped' where template='fair_test.v1'`);
+
 // Admin
 ok(
   (

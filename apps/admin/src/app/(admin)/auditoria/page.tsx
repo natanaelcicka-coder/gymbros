@@ -13,6 +13,9 @@ type Row = {
   action: string;
   gym_id: string | null;
   actor_kind: string;
+  actor_user_id: string | null;
+  // La RPC solo manda el motivo de las acciones del equipo de GymBrOS (actor_kind = platform).
+  reason: string | null;
   target_type: string | null;
   target_id: string | null;
   created_at: string;
@@ -31,7 +34,7 @@ const SHORTCUTS = [
 const ACTOR: Record<string, string> = { user: 'Usuario', platform: 'Equipo GymBrOS', system: 'Sistema' };
 
 // Acciones que exponen o borran datos: se marcan para que salten a la vista al revisar.
-const SENSITIVE = /contact_revealed|medical|\.void|revoke|member\.view/;
+const SENSITIVE = /contact_revealed|reveal_phone|access_grant|export\.|medical|\.void|revoke|member\.view/;
 
 export default async function AuditPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const { q = '' } = await searchParams;
@@ -125,9 +128,18 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
                         {row.target_type && (
                           <span className="text-xs text-muted-foreground">sobre {row.target_type}</span>
                         )}
+                        {row.reason && <span className="max-w-prose text-xs break-words">Motivo: {row.reason}</span>}
                       </span>
                     </TableCell>
-                    <TableCell className="whitespace-nowrap">{ACTOR[row.actor_kind] ?? row.actor_kind}</TableCell>
+                    <TableCell className="whitespace-nowrap">
+                      {ACTOR[row.actor_kind] ?? row.actor_kind}
+                      {row.actor_user_id && (
+                        <span title={row.actor_user_id} className="block font-mono text-xs text-muted-foreground">
+                          <span className="sr-only">cuenta </span>
+                          {row.actor_user_id.slice(0, 8)}…
+                        </span>
+                      )}
+                    </TableCell>
                     <TableCell>
                       {row.gym_id ? (
                         <Link
