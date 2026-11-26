@@ -1,7 +1,7 @@
 -- Auditoría 4, grupo 4 (20261209040001 en adelante): lo que GymBrOS le cobra a cada gimnasio y la Admin en la base.
 begin;
 set timezone = 'America/Argentina/Buenos_Aires';
-select plan(28);
+select plan(29);
 
 insert into auth.users (id, email, email_confirmed_at, aud, role) values
   ('f5000000-0000-4000-8000-000000000001', 'g4-uno@tap.test', now(), 'authenticated', 'authenticated'),
@@ -174,6 +174,15 @@ select is((select l.saas_status from public.admin_list_gyms('tap-g4-dos', 50, 0)
 select public.admin_register_saas_payment(:'inv_old', 1000, 'transfer', now(), null, gen_random_uuid());
 select is((select l.saas_status from public.admin_list_gyms('tap-g4-dos', 50, 0) l where l.gym_id = :'g2'), 'active',
   'al pagarla vuelve a "Pagando"');
+reset role;
+
+-- Menor. "Gimnasios por plan" no cuenta los cerrados (g3 quedó activo en Plus).
+set local role authenticated;
+select set_config('request.jwt.claims', :'sup', true);
+select coalesce((public.admin_overview() -> 'gyms_by_plan' ->> 'plus')::int, 0) as plus0 \gset
+select public.admin_set_gym_status(:'g3', 'closed', 'el gimnasio cerró');
+select is(coalesce((public.admin_overview() -> 'gyms_by_plan' ->> 'plus')::int, 0), :'plus0'::int - 1,
+  'un gimnasio cerrado deja de contarse en su plan');
 reset role;
 
 select * from finish();

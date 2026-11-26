@@ -2147,9 +2147,12 @@ const clGym = (await as(clOwner, 'aal2', `select public.create_gym('Gym Cierre',
 await db.query(`update public.gym_saas_subscriptions set plan_code = 'max' where gym_id=$1`, [clGym]);
 const clMrr = async () => (await as(U.admin, 'aal2', `select public.admin_overview() o`)).rows[0].o.mrr;
 const clBefore = await clMrr();
+const clMax = async () => (await as(U.admin, 'aal2', `select public.admin_overview() o`)).rows[0].o.gyms_by_plan.max ?? 0;
+const clMaxBefore = await clMax();
 await as(U.admin, 'aal2', `select public.admin_set_gym_status($1,'closed','el gimnasio cerró')`, [clGym]);
 ok((await db.query(`select $1::numeric - $2::numeric = (select monthly_price from public.saas_plans where code = 'max') x`,
   [clBefore, await clMrr()])).rows[0].x === true, 'cerrar un Max baja el ingreso mensual justo su precio');
+ok((await clMax()) === clMaxBefore - 1, 'y deja de contarse en "Gimnasios por plan"');
 await db.query(`update public.gym_saas_subscriptions set plan_code = 'free' where gym_id=$1`, [clGym]);
 ok(!!(await as(clOwner, 'aal2', `select public.create_gym('Gym Vuelve','gym-vuelve','Central') id`)).rows[0].id,
   'con su gimnasio Gratis cerrado, el dueño empieza otro');
