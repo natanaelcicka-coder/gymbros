@@ -103,6 +103,8 @@ describe('plantillas de avisos', () => {
     expect(msg.text).toContain('Si fuiste vos, no hagas nada.');
     expect(msg.text).toContain('Perfil > Llaves de acceso');
     expect(msg.text).toContain('cambiá tu contraseña');
+    // Quien solo cambia la contraseña deja la llave del intruso andando: el mail lo tiene que decir.
+    expect(msg.text).toContain('cambiarla sola no quita la llave');
     expect(msg.html).toContain('/perfil');
     expect(msg.text + msg.html).not.toContain('Ana');
   });

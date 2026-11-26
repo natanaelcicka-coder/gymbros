@@ -87,7 +87,9 @@ export default async function NotificationsPage() {
               )}
               {row.template === 'passkey_added.v1' && (
                 <>
-                  <span>Si no fuiste vos, quitala y cambiá tu contraseña.</span>
+                  <span>
+                    Si no fuiste vos, quitala y después cambiá tu contraseña: cambiarla sola no quita la llave.
+                  </span>
                   <Link className="w-fit underline underline-offset-4" href="/perfil">
                     Ver mis llaves de acceso
                   </Link>
