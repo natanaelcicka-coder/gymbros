@@ -22,6 +22,12 @@ describe('toUserError', () => {
     );
   });
 
+  it('explica por qué no se anula una factura con pagos', () => {
+    expect(toUserError({ code: 'P0001', message: 'INVOICE_HAS_PAYMENTS' }, 'x')).toBe(
+      'Esa factura ya tiene pagos registrados y no se puede anular.',
+    );
+  });
+
   it('nunca devuelve el código crudo ni traduce errores que no son de private.fail', () => {
     expect(toUserError({ code: 'P0001', message: 'RARO' }, 'Genérico')).toBe('Genérico');
     expect(toUserError({ code: 'P0001', message: 'toString' }, 'Genérico')).toBe('Genérico');

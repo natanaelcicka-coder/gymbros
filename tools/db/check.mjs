@@ -1355,10 +1355,16 @@ ok(overdueList.some((row) => row.invoice_id === overdueInvoice), 'la lista marca
 const partialList = (await as(U.admin, 'aal2', `select public.admin_list_saas_invoices('partial', null) r`)).rows[0].r;
 ok(partialList.some((row) => row.invoice_id === invoiceId), 'la lista filtra por estado');
 
-await as(finUser, 'aal2', `select public.admin_void_saas_invoice($1,'factura de prueba mal emitida')`, [invoiceId]);
-ok((await db.query(`select voided_at is not null v from public.saas_invoices where id=$1`, [invoiceId])).rows[0].v === true, 'anula la factura');
-ok((await err(() => as(finUser, 'aal2', `select public.admin_void_saas_invoice($1,'otra vez el mismo motivo')`, [invoiceId])))?.includes('ALREADY_VOIDED'), 'no anula dos veces');
-ok((await db.query(`select status from public.saas_invoice_balances where invoice_id=$1`, [invoiceId])).rows[0].status === 'void', 'la vista marca la factura anulada');
+// Auditoría 4, B14: una factura con pagos no se anula (los pagos no se borran); una sin pagos, sí.
+ok((await err(() => as(finUser, 'aal2', `select public.admin_void_saas_invoice($1,'factura de prueba mal emitida')`, [invoiceId])))?.includes('INVOICE_HAS_PAYMENTS'), 'una factura con pagos no se anula');
+ok((await db.query(`select status from public.saas_invoice_balances where invoice_id=$1`, [invoiceId])).rows[0].status === 'partial', 'y sigue vigente con su pago');
+const unpaidInvoice = (await as(finUser, 'aal2', `select public.admin_issue_saas_invoice($1,'2001-04-01','2001-04-30','2001-05-10',5000) r`, [gA])).rows[0].r.invoice_id;
+await as(finUser, 'aal2', `select public.admin_void_saas_invoice($1,'factura de prueba mal emitida')`, [unpaidInvoice]);
+ok((await db.query(`select voided_at is not null v from public.saas_invoices where id=$1`, [unpaidInvoice])).rows[0].v === true, 'anula la factura sin pagos');
+ok((await err(() => as(finUser, 'aal2', `select public.admin_void_saas_invoice($1,'otra vez el mismo motivo')`, [unpaidInvoice])))?.includes('ALREADY_VOIDED'), 'no anula dos veces');
+ok((await db.query(`select status from public.saas_invoice_balances where invoice_id=$1`, [unpaidInvoice])).rows[0].status === 'void', 'la vista marca la factura anulada');
+// Las facturas anuladas con pagos de antes de este arreglo siguen existiendo: los tramos de abajo usan una.
+await db.query(`update public.saas_invoices set voided_at = now(), void_reason = 'anulada con pagos antes de 20261209040004' where id=$1`, [invoiceId]);
 ok((await db.query(`select count(*)::int n from public.audit_logs where action in ('admin.saas_invoice','admin.saas_payment','admin.saas_cae','admin.saas_invoice_void')`)).rows[0].n >= 4, 'la facturación queda auditada');
 
 // T43 · Planes SaaS: límites y funciones

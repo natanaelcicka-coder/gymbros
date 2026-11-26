@@ -1,7 +1,7 @@
 -- Auditoría 4, grupo 4 (20261209040001 en adelante): lo que GymBrOS le cobra a cada gimnasio y la Admin en la base.
 begin;
 set timezone = 'America/Argentina/Buenos_Aires';
-select plan(19);
+select plan(22);
 
 insert into auth.users (id, email, email_confirmed_at, aud, role) values
   ('f5000000-0000-4000-8000-000000000001', 'g4-uno@tap.test', now(), 'authenticated', 'authenticated'),
@@ -125,6 +125,18 @@ select public.choose_saas_plan(:'g1', 'max');
 reset role;
 select is((select plan_code || ':' || current_period_start from public.gym_saas_subscriptions where gym_id = :'g1'),
   'max:' || :'today', 'cambiar de plan sí lo arranca');
+
+-- B14. Una factura con pagos no se anula (los pagos no se borran); una sin pagos, sí.
+set local role authenticated;
+select set_config('request.jwt.claims', :'fin', true);
+select public.admin_register_saas_payment(:'inv_new', 1000, 'transfer', now(), null, gen_random_uuid());
+select throws_ok(format('select public.admin_void_saas_invoice(%L, %L)', :'inv_new', 'factura mal emitida'),
+  'P0001', 'INVOICE_HAS_PAYMENTS', 'una factura con un pago parcial no se anula');
+select lives_ok(format('select public.admin_void_saas_invoice(%L, %L)', :'inv_hand', 'factura mal emitida'),
+  'una factura sin pagos se anula');
+reset role;
+select is((select string_agg(status, ',' order by status) from public.saas_invoice_balances where invoice_id in (:'inv_new', :'inv_hand')),
+  'partial,void', 'la que tiene pagos sigue vigente y la otra queda anulada');
 
 select * from finish();
 rollback;

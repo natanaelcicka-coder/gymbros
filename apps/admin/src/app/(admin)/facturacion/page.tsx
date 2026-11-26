@@ -248,7 +248,12 @@ export default async function BillingPage({
                       </TableCell>
                       <TableCell>
                         {canEdit ? (
-                          <InvoiceActions invoiceId={invoice.invoice_id} status={invoice.status} />
+                          <InvoiceActions
+                            invoiceId={invoice.invoice_id}
+                            status={invoice.status}
+                            // Se compara el texto que manda Postgres: sin cuentas de plata en JavaScript.
+                            hasPayments={invoice.paid !== '0.00'}
+                          />
                         ) : (
                           <span className="text-muted-foreground">solo lectura</span>
                         )}

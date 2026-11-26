@@ -6,6 +6,7 @@ const MESSAGES: Record<string, string> = {
   MFA_REQUIRED: 'Volvé a verificar el segundo factor.',
   ALREADY_EXISTS: 'Eso ya existe.',
   ALREADY_VOIDED: 'Esa factura ya estaba anulada.',
+  INVOICE_HAS_PAYMENTS: 'Esa factura ya tiene pagos registrados y no se puede anular.',
   PAYMENT_EXCEEDS_BALANCE: 'El pago supera el saldo de la factura.',
   NOT_IN_TRIAL: 'Ese gimnasio no está en prueba.',
   GYM_IN_TRIAL: 'Ese gimnasio está en prueba. La cortesía es para cuando ya eligió su plan.',
