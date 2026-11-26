@@ -256,6 +256,20 @@ await db.query(
   [gA, plan],
 );
 
+// Fechas de fin de mes como funciones puras: cada período sale del ancla, no del período anterior.
+const fechas = (
+  await db.query(`select
+    private.period_start('2027-01-31','month',1,1)::text feb, private.period_start('2027-01-31','month',1,2)::text mar,
+    private.period_start('2027-11-30','month',3,1)::text bisiesto,
+    private.membership_anchor('2027-03-20','fixed_day',10)::text antes,
+    private.membership_anchor('2027-03-05','fixed_day',10)::text despues,
+    private.membership_anchor('2027-01-05','fixed_day',10)::text enero`)
+).rows[0];
+ok(fechas.feb === '2027-02-28' && fechas.mar === '2027-03-31', 'alta el 31/01: 28/02 y después 31/03: ' + JSON.stringify(fechas));
+ok(fechas.bisiesto === '2028-02-29', '30/11 + 3 meses es el 29/02/2028: ' + fechas.bisiesto);
+ok(fechas.antes === '2027-03-10' && fechas.despues === '2027-02-10', 'día fijo antes y después del alta: ' + JSON.stringify(fechas));
+ok(fechas.enero === '2026-12-10', 'día fijo en enero retrocede a diciembre: ' + fechas.enero);
+
 const ms = (
   await as(
     U.recA,
