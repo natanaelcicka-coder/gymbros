@@ -2,7 +2,7 @@
 -- dueño activo. Antes, X dejaba una invitación de dueño a otro email suyo, Y lo sacaba, X volvía y sacaba a Y.
 begin;
 set timezone = 'America/Argentina/Buenos_Aires';
-select plan(11);
+select plan(16);
 
 insert into auth.users (id, email, email_confirmed_at, aud, role) values
   ('d0000000-0000-4000-8000-000000000381', 'sacado-x@tap.test', now(), 'authenticated', 'authenticated'),
@@ -10,7 +10,8 @@ insert into auth.users (id, email, email_confirmed_at, aud, role) values
   ('d0000000-0000-4000-8000-000000000383', 'sacado-x-otro@tap.test', now(), 'authenticated', 'authenticated'),
   ('d0000000-0000-4000-8000-000000000384', 'sacado-z@tap.test', now(), 'authenticated', 'authenticated'),
   ('d0000000-0000-4000-8000-000000000385', 'sacado-z-otro@tap.test', now(), 'authenticated', 'authenticated'),
-  ('d0000000-0000-4000-8000-000000000386', 'sacado-nuevo@tap.test', now(), 'authenticated', 'authenticated');
+  ('d0000000-0000-4000-8000-000000000386', 'sacado-nuevo@tap.test', now(), 'authenticated', 'authenticated'),
+  ('d0000000-0000-4000-8000-000000000387', 'sacado-tarde@tap.test', now(), 'authenticated', 'authenticated');
 
 \set x      '{"sub":"d0000000-0000-4000-8000-000000000381","aal":"aal2","role":"authenticated"}'
 \set y      '{"sub":"d0000000-0000-4000-8000-000000000382","aal":"aal2","role":"authenticated"}'
@@ -18,10 +19,12 @@ insert into auth.users (id, email, email_confirmed_at, aud, role) values
 \set z      '{"sub":"d0000000-0000-4000-8000-000000000384","aal":"aal2","role":"authenticated"}'
 \set z_otro '{"sub":"d0000000-0000-4000-8000-000000000385","aal":"aal2","role":"authenticated"}'
 \set nuevo  '{"sub":"d0000000-0000-4000-8000-000000000386","aal":"aal2","role":"authenticated"}'
+\set tarde  '{"sub":"d0000000-0000-4000-8000-000000000387","aal":"aal2","role":"authenticated"}'
 
 select private.sha256_hex('sacado-x-otro@tap.test') as x_otro_sha \gset
 select private.sha256_hex('sacado-z-otro@tap.test') as z_otro_sha \gset
 select private.sha256_hex('sacado-nuevo@tap.test') as nuevo_sha \gset
+select private.sha256_hex('sacado-tarde@tap.test') as tarde_sha \gset
 
 set local role authenticated;
 select set_config('request.jwt.claims', :'x', true);
@@ -32,6 +35,8 @@ select set_config('request.jwt.claims', :'z_otro', true);
 select public.upsert_my_profile('Dueño Z otra cuenta', true, 't1', 'p1');
 select set_config('request.jwt.claims', :'nuevo', true);
 select public.upsert_my_profile('Nuevo', true, 't1', 'p1');
+select set_config('request.jwt.claims', :'tarde', true);
+select public.upsert_my_profile('Llega tarde', true, 't1', 'p1');
 select set_config('request.jwt.claims', :'x', true);
 select public.create_gym('Tap Dueño Sacado', 'tap-dueno-sacado', 'Central') as gym \gset
 reset role;
@@ -98,6 +103,36 @@ reset role;
 select is((select role from public.gym_staff
             where gym_id = :'gym' and user_id = 'd0000000-0000-4000-8000-000000000386' and status = 'active'), 'trainer',
   'y el invitado entra con su rol');
+
+-- 4. Revisión 21/11 (20261209050003): con el gimnasio suspendido o cerrado, una invitación vigente no suma gente,
+--    ni al equipo ni a la cadena. Y arma las dos invitaciones (la cadena pide Max) antes de que lo suspendan.
+update public.gym_saas_subscriptions set plan_code = 'max' where gym_id = :'gym';
+set local role authenticated;
+select set_config('request.jwt.claims', :'y', true);
+select public.invite_staff(:'gym', :'tarde_sha', 's•••@tap.test', 'reception') as tok_equipo \gset
+select public.create_chain(:'gym', 'Cadena Tap Sacado') as chain \gset
+select public.invite_chain_staff(:'chain', :'tarde_sha', 's•••@tap.test', 'supervisor', true, null) as tok_cadena \gset
+reset role;
+update public.gyms set status = 'suspended' where id = :'gym';
+set local role authenticated;
+select set_config('request.jwt.claims', :'tarde', true);
+select throws_ok(format('select public.accept_staff_invite(%L)', :'tok_equipo'), 'P0001', 'GYM_NOT_WRITABLE',
+  'la invitación al equipo de un gimnasio suspendido no se acepta');
+select throws_ok(format('select public.accept_chain_staff_invite(%L)', :'tok_cadena'), 'P0001', 'GYM_NOT_WRITABLE',
+  'ni la invitación a la cadena, con el gimnasio del titular suspendido');
+reset role;
+update public.gyms set status = 'closed' where id = :'gym';
+set local role authenticated;
+select set_config('request.jwt.claims', :'tarde', true);
+select throws_ok(format('select public.accept_staff_invite(%L)', :'tok_equipo'), 'P0001', 'GYM_NOT_WRITABLE',
+  'tampoco la de un gimnasio cerrado');
+reset role;
+update public.gyms set status = 'active' where id = :'gym';
+set local role authenticated;
+select set_config('request.jwt.claims', :'tarde', true);
+select lives_ok(format('select public.accept_staff_invite(%L)', :'tok_equipo'), 'con el gimnasio activo, la misma invitación al equipo anda');
+select lives_ok(format('select public.accept_chain_staff_invite(%L)', :'tok_cadena'), 'y la de la cadena también');
+reset role;
 
 select * from finish();
 rollback;

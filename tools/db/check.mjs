@@ -2151,8 +2151,13 @@ const csUnlinked = (await db.query(`insert into public.gym_members (gym_id, disp
 const csTr = (await as(cs.holder, 'aal2', `select public.request_member_transfer($1,$2,$3,false) r`, [csS, csMember, csH])).rows[0].r.transfer_id;
 const csTok = (await as(cs.holder, 'aal2', `select public.create_member_invite($1,$2) t`, [csS, csUnlinked])).rows[0].t;
 const csStatus = (g, s) => db.query(`update public.gyms set status=$2 where id=$1`, [g, s]);
+// Revisión 21/11 (20261209050003): una invitación al equipo vigente tampoco suma gente a un gimnasio frenado.
+const csStaffTok = (await as(cs.ownS, 'aal2', `select public.invite_staff($1,$2,'c•••@x.com','trainer') t`, [csS, sha256('cs-nuevo@x.com')])).rows[0].t;
+const csChainTok = (await as(cs.holder, 'aal2', `select public.invite_chain_staff($1,$2,'c•••@x.com','supervisor',true,null) t`, [csChain, sha256('cs-nuevo@x.com')])).rows[0].t;
 
 await csStatus(csH, 'suspended');
+ok((await err(() => as(cs.nuevo, 'aal1', `select public.accept_chain_staff_invite($1)`, [csChainTok])))?.includes('GYM_NOT_WRITABLE'),
+  'con el gimnasio del titular suspendido, la invitación a la cadena no se acepta');
 ok((await as(cs.holder, 'aal2', `select public.get_chain($1) c`, [csChain])).rows[0].c.writable === false,
   'con el gimnasio del titular suspendido, la cadena queda en solo lectura aunque tenga Max');
 ok((await err(() => as(cs.holder, 'aal2', `select public.rename_chain($1,'Otro nombre')`, [csChain])))?.includes('CHAIN_NOT_IN_PLAN'), 'no se renombra');
@@ -2165,9 +2170,15 @@ ok((await err(() => as(cs.socio, 'aal1', `select public.resolve_member_transfer(
   'con el gimnasio de origen suspendido, el pase no se acepta y la ficha no se archiva');
 ok((await err(() => as(cs.nuevo, 'aal1', `select public.accept_member_invite($1)`, [csTok])))?.includes('GYM_NOT_WRITABLE'),
   'el link personal de un gimnasio suspendido no vincula la cuenta');
+ok((await err(() => as(cs.nuevo, 'aal1', `select public.accept_staff_invite($1)`, [csStaffTok])))?.includes('GYM_NOT_WRITABLE'),
+  'la invitación al equipo de un gimnasio suspendido no se acepta');
 await csStatus(csS, 'closed');
 ok((await err(() => as(cs.nuevo, 'aal1', `select public.accept_member_invite($1)`, [csTok])))?.includes('GYM_NOT_WRITABLE'), 'ni el de uno cerrado');
+ok((await err(() => as(cs.nuevo, 'aal1', `select public.accept_staff_invite($1)`, [csStaffTok])))?.includes('GYM_NOT_WRITABLE'), 'ni la de uno cerrado');
 await csStatus(csS, 'active');
+ok(!!(await as(cs.nuevo, 'aal1', `select public.accept_staff_invite($1) r`, [csStaffTok])).rows[0].r.gym_id
+  && !!(await as(cs.nuevo, 'aal1', `select public.accept_chain_staff_invite($1) r`, [csChainTok])).rows[0].r.chain_id,
+  'con los gimnasios activos, las mismas invitaciones al equipo y a la cadena andan');
 ok((await as(cs.nuevo, 'aal1', `select public.accept_member_invite($1) r`, [csTok])).rows[0].r.gym_member_id === csUnlinked,
   'con el gimnasio activo, el mismo link vincula');
 // Auditoría 3, hallazgo 19: la limpieza diaria borra a los 180 días la bandeja y los envíos fallidos; la cola queda.
