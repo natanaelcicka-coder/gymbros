@@ -2,6 +2,7 @@
 
 import { useActionState } from 'react';
 import { Button, Label } from '@gymbros/ui';
+import { keepFormValues } from '@/components/keep-form-values';
 import {
   saveReportFrequencyAction,
   saveReportSubscriptionAction,
@@ -32,7 +33,7 @@ function Feedback({ state }: { state: OwnerReportState }) {
 export function FrequencyForm({ gymId, frequency }: { gymId: string; frequency: string }) {
   const [state, action, pending] = useActionState(saveReportFrequencyAction, initial);
   return (
-    <form action={action} className="grid max-w-sm gap-2">
+    <form action={action} onSubmit={keepFormValues(action)} className="grid max-w-sm gap-2">
       <input type="hidden" name="gymId" value={gymId} />
       <div className="grid gap-1.5">
         <Label htmlFor="report-frequency">Frecuencia</Label>
@@ -59,7 +60,7 @@ export function FrequencyForm({ gymId, frequency }: { gymId: string; frequency: 
 export function SubscriptionForm({ gymId, enabled }: { gymId: string; enabled: boolean }) {
   const [state, action, pending] = useActionState(saveReportSubscriptionAction, initial);
   return (
-    <form action={action} className="grid gap-2">
+    <form action={action} onSubmit={keepFormValues(action)} className="grid gap-2">
       <input type="hidden" name="gymId" value={gymId} />
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" name="enabled" defaultChecked={enabled} className="size-4" />
