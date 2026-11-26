@@ -1966,9 +1966,18 @@ const pfOverview = (await as(U.admin, 'aal2', `select public.admin_overview() o`
 ok(['gyms_trialing', 'gyms_read_only_over_limit', 'gyms_in_over_limit_grace'].every((k) => typeof pfOverview[k] === 'number'), 'el tablero trae prueba y exceso');
 
 // Llave de acceso: el stub de auth no trae webauthn_credentials, así que la migración se aplicó sin trigger.
-// Se crea la tabla y se vuelve a aplicar la migración (es idempotente) para probar la rama con tabla.
+// Se crea la tabla y se vuelven a aplicar las migraciones (son idempotentes) para probar la rama con tabla.
 ok((await db.query(`select count(*)::int n from pg_trigger where tgname='webauthn_credentials_notify_added'`)).rows[0].n === 0, 'sin la tabla de llaves la migración aplica y no crea el trigger');
 await db.exec(`create table auth.webauthn_credentials (id uuid primary key default gen_random_uuid(), user_id uuid not null references auth.users (id) on delete cascade, credential_id bytea not null, public_key bytea not null, friendly_name text not null default '')`);
+// La tabla apareció después de la primera migración (Auth se actualizó): la segunda pasada pone el trigger sola.
+const pkTrigger = readFileSync(join(ROOT, 'supabase', 'migrations', '20261209090001_aviso_llave_de_acceso_trigger.sql'), 'utf8');
+await db.exec(pkTrigger);
+ok((await db.query(`select count(*)::int n from pg_trigger where tgname='webauthn_credentials_notify_added' and tgrelid='auth.webauthn_credentials'::regclass`)).rows[0].n === 1, 'con la tabla de llaves, la segunda migración crea el trigger que faltaba');
+// Sin permiso sobre la tabla de Auth tampoco falla: avisa y deja pasar a las migraciones que siguen.
+await db.exec(`drop trigger webauthn_credentials_notify_added on auth.webauthn_credentials; create role pk_sin_permiso; grant usage on schema auth to pk_sin_permiso; set role pk_sin_permiso`);
+const pkDenied = await db.exec(pkTrigger.split('call private.apply_grants')[0]).then(() => null, (e) => e.message);
+await db.exec(`reset role`);
+ok(pkDenied === null && (await db.query(`select count(*)::int n from pg_trigger where tgname='webauthn_credentials_notify_added'`)).rows[0].n === 0, 'sin permiso sobre la tabla de Auth la migración no falla (queda el aviso para H-20)');
 await db.exec(readFileSync(join(ROOT, 'supabase', 'migrations', '20261127000001_aviso_llave_de_acceso.sql'), 'utf8'));
 const [pkUser, pkOther] = ['00000000-0000-0000-0000-00000000aa01', '00000000-0000-0000-0000-00000000aa02'];
 await db.query(`insert into auth.users(id,email,email_confirmed_at) values ($1,'llave1@x.com',now()),($2,'llave2@x.com',now())`, [pkUser, pkOther]);
