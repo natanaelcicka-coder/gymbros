@@ -40,7 +40,7 @@ export type Step = { label: string; href: string; done: boolean };
 // Accesos del escritorio para quien no ve el tablero de plata; las páginas vuelven a chequear el rol.
 const DESK_QUICK = [
   { href: '/cobros/registrar', label: 'Cobrar', hint: 'Registrá un pago', icon: Banknote, roles: ['reception'] },
-  { href: '/socios', label: 'Buscar socio', hint: 'Por nombre o DNI', icon: Search, roles: ['reception', 'trainer'] },
+  { href: '/socios', label: 'Buscar socio', hint: 'Por nombre o teléfono', icon: Search, roles: ['reception', 'trainer'] },
   { href: '/checkin', label: 'Check-in', hint: 'El QR de la recepción', icon: ScanLine, roles: ['reception'] },
 ];
 
