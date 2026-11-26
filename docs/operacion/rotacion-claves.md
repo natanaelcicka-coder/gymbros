@@ -8,7 +8,7 @@ Se rotan los teléfonos (fichas, contactos y pedidos de ingreso), los emails de 
 node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"
 ```
 
-En Vercel (o donde corra la app) agregar la clave nueva a `FIELD_ENC_KEYS` con un id nuevo y corto:
+En Vercel, en los **dos** proyectos (`gymbros-app` y `gymbros-admin`: la Admin cifra y lee las notas de soporte y el teléfono de emergencia con las mismas claves), agregar la clave nueva a `FIELD_ENC_KEYS` con un id nuevo y corto. El valor tiene que quedar igual en los dos:
 
 ```
 FIELD_ENC_KEYS={"k2026a":"<vieja>","k2026b":"<nueva>"}
@@ -16,7 +16,7 @@ FIELD_ENC_KEYS={"k2026a":"<vieja>","k2026b":"<nueva>"}
 
 Dejar `FIELD_ENC_ACTIVE_KEY` en la vieja hasta terminar el paso 3: mientras tanto todo lo nuevo se sigue cifrando con la vieja y la app lee las dos.
 
-> Es un cambio de variables de entorno: hay que redeployar para que la app lo vea.
+> Es un cambio de variables de entorno: hay que redesplegar **los dos proyectos** para que lo vean. Si la Admin queda sin la clave nueva, después del paso 2 deja de leer las notas de soporte anteriores («(no se pudo descifrar)») y el teléfono de emergencia.
 
 ## 2. Recifrar (reanudable)
 
@@ -39,16 +39,18 @@ Si algo falla, casi siempre falta esa clave en `FIELD_ENC_KEYS`: no la borres ha
 
 ## 3. Apuntar la activa a la nueva
 
-`FIELD_ENC_ACTIVE_KEY=k2026b` y redesplegar. Verificar que la app sigue leyendo teléfonos (ficha → "Ver completo") y notas.
+`FIELD_ENC_ACTIVE_KEY=k2026b` en los **dos** proyectos de Vercel (`gymbros-app` y `gymbros-admin`) y redesplegar los dos. Si la Admin queda apuntando a la vieja, sigue cifrando sus notas nuevas con ella.
+
+Verificar en la app que se siguen leyendo los teléfonos (ficha → "Ver completo"), y en la Admin que una nota de soporte **vieja** (anterior a la rotación) se lee.
 
 ## 4. Sacar la vieja
 
-Entre el paso 2 y el 3 la app siguió cifrando con la vieja. Con las mismas variables del paso 2:
+Entre el paso 2 y el 3 la app y la Admin siguieron cifrando con la vieja. Con las mismas variables del paso 2:
 
 1. Correr `pnpm rotate-keys` otra vez (sin `--dry-run`), para recifrar eso que quedó.
 2. Correr `pnpm rotate-keys -- --verify`. Abre cada fila y cada archivo de apto sin escribir nada.
 
-La clave vieja se saca de `FIELD_ENC_KEYS` (y se redespliega) **recién cuando `--verify` dice `Pendientes de recifrar: 0` y no lista ninguna falla**. Si dice otro número o lista algún `tabla:id`, la vieja se queda: repetir desde el punto 1.
+La clave vieja se saca de `FIELD_ENC_KEYS` en los **dos** proyectos de Vercel (y se redespliegan los dos) **recién cuando `--verify` dice `Pendientes de recifrar: 0` y no lista ninguna falla**. Si dice otro número o lista algún `tabla:id`, la vieja se queda: repetir desde el punto 1.
 
 > Si se saca antes de tiempo, los valores y los archivos de apto que quedaron con la vieja quedan **ilegibles para siempre**. No hay forma de recuperarlos sin la clave.
 
