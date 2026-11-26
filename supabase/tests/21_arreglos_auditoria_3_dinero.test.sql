@@ -2,7 +2,7 @@
 -- deuda posterior a una baja en el semáforo y Reportes (#14) y recargos en solo lectura (#12).
 begin;
 set timezone = 'America/Argentina/Buenos_Aires';
-select plan(9);
+select plan(11);
 
 insert into auth.users (id, email, email_confirmed_at, aud, role)
 values ('d0000000-0000-4000-8000-000000000221', 'auditoria3@tap.test', now(), 'authenticated', 'authenticated');
@@ -65,6 +65,14 @@ select is(public.report_summary(:'gym', :'today'::date - 30, :'today'::date) ->>
 -- #12: un moroso de verdad (cuotas de -10 y -3 vencidas) en un gimnasio en solo lectura por exceso.
 select public.create_membership(:'gym', :'ml', :'weekly', :'today'::date - 10);
 reset role;
+
+-- Semáforo en el borde de la gracia: la cuota más vieja venció hace 10 días. Con 10 días de gracia hoy es
+-- el último día y todavía entra; con 9, la gracia terminó ayer.
+update public.gym_settings set grace_days = 10 where gym_id = :'gym';
+select is(private.member_access_status(:'ml'), 'yellow', 'el último día de gracia el socio todavía entra (amarillo)');
+update public.gym_settings set grace_days = 9 where gym_id = :'gym';
+select is(private.member_access_status(:'ml'), 'red', 'al día siguiente de la gracia queda en rojo');
+
 update public.gym_settings set late_fee_type = 'fixed', late_fee_value = 1000, late_fee_after_days = 0 where gym_id = :'gym';
 update public.saas_plans set max_active_members = 1 where code = 'free';
 update public.gym_saas_subscriptions set plan_code = 'free', over_limit_since = :'today'::date - 7 where gym_id = :'gym';

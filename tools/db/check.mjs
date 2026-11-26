@@ -256,6 +256,20 @@ await db.query(
   [gA, plan],
 );
 
+// Fechas de fin de mes como funciones puras: cada período sale del ancla, no del período anterior.
+const fechas = (
+  await db.query(`select
+    private.period_start('2027-01-31','month',1,1)::text feb, private.period_start('2027-01-31','month',1,2)::text mar,
+    private.period_start('2027-11-30','month',3,1)::text bisiesto,
+    private.membership_anchor('2027-03-20','fixed_day',10)::text antes,
+    private.membership_anchor('2027-03-05','fixed_day',10)::text despues,
+    private.membership_anchor('2027-01-05','fixed_day',10)::text enero`)
+).rows[0];
+ok(fechas.feb === '2027-02-28' && fechas.mar === '2027-03-31', 'alta el 31/01: 28/02 y después 31/03: ' + JSON.stringify(fechas));
+ok(fechas.bisiesto === '2028-02-29', '30/11 + 3 meses es el 29/02/2028: ' + fechas.bisiesto);
+ok(fechas.antes === '2027-03-10' && fechas.despues === '2027-02-10', 'día fijo antes y después del alta: ' + JSON.stringify(fechas));
+ok(fechas.enero === '2026-12-10', 'día fijo en enero retrocede a diciembre: ' + fechas.enero);
+
 const ms = (
   await as(
     U.recA,
@@ -668,6 +682,16 @@ ok(
   ).rows[0].s === "red",
   "semáforo rojo (vencida > gracia)",
 );
+// Borde de la gracia: la cuota venció hace 20 días. Con 20 de gracia hoy es el último día; con 19 terminó ayer.
+await db.transaction(async (tx) => {
+  const semaforo = async (grace) => {
+    await tx.query(`update public.gym_settings set grace_days=$2 where gym_id=$1`, [gA, grace]);
+    return (await tx.query(`select private.member_access_status($1) s`, [m2.gym_member_id])).rows[0].s;
+  };
+  ok((await semaforo(20)) === 'yellow', 'el último día de gracia el semáforo sigue amarillo');
+  ok((await semaforo(19)) === 'red', 'al día siguiente de la gracia el semáforo queda rojo');
+  await tx.rollback();
+});
 await db.query(`select private.job_due_reminders()`);
 await db.query(`select private.job_usage_snapshots()`);
 // A es Max: con el informe al dueño prendido no recibe el resumen viejo (P3). Se apaga para que lo reciba.
@@ -703,6 +727,22 @@ ok(
   ).rows[0].n === 2,
   "resumen semanal a 2 dueños",
 );
+// Baja programada: la tarea la cierra cuando llega la fecha, no antes (se deshace al final).
+await db.transaction(async (tx) => {
+  const estado = async () => (await tx.query(`select status, ended_at from public.memberships where id=$1`, [ms2])).rows[0];
+  await tx.query(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify({ sub: U.recA, aal: 'aal2', role: 'authenticated' })]);
+  await tx.query(`set local role authenticated`);
+  await tx.query(`select public.cancel_membership($1,$2,current_date + 5,'Se muda de barrio')`, [gA, ms2]);
+  await tx.query(`reset role`);
+  await tx.query(`select private.job_end_memberships()`);
+  ok((await estado()).status === 'active', 'la baja programada no se cierra antes de su fecha');
+  // El reloj no se puede adelantar: se corre la fecha de baja a hoy, que es lo que ve la tarea esa noche.
+  await tx.query(`update public.memberships set cancel_effective_date = current_date where id=$1`, [ms2]);
+  await tx.query(`select private.job_end_memberships()`);
+  const fin = await estado();
+  ok(fin.status === 'ended' && fin.ended_at !== null, 'la baja programada se cierra cuando llega la fecha: ' + fin.status);
+  await tx.rollback();
+});
 
 // Worker de avisos como service_role
 const claimed = await db.transaction(async (tx) => {
@@ -710,6 +750,15 @@ const claimed = await db.transaction(async (tx) => {
   return tx.query(`select * from public.svc_claim_deliveries(100)`);
 });
 ok(claimed.rows.length >= 2, "worker toma avisos: " + claimed.rows.length);
+// Un aviso que ya se está enviando no se toma dos veces: otra pasada no devuelve ninguno de los tomados.
+const reclaimed = await db.transaction(async (tx) => {
+  await tx.query("set local role service_role");
+  return tx.query(`select id from public.svc_claim_deliveries(100)`);
+});
+ok(
+  !reclaimed.rows.some((r) => claimed.rows.some((c) => c.id === r.id)),
+  "un aviso en curso no se toma dos veces: " + reclaimed.rows.length,
+);
 await db.transaction(async (tx) => {
   await tx.query("set local role service_role");
   await tx.query(
@@ -931,6 +980,8 @@ ok(forTrainer.length === 1 && forTrainer[0].balance_due === null, 'el entrenador
 ok(forTrainer[0].phone_hint === null && forTrainer[0].email_hint === null, 'el entrenador no recibe pistas de contacto en la lista');
 ok((await err(() => as(invited, 'aal2', `select public.search_gym_members($1,null,$2)`, [gA, H('a')])))?.includes('FORBIDDEN'), 'el entrenador no busca por teléfono');
 ok((await err(() => as(invited, 'aal2', `select phone_encrypted, phone_hmac from public.gym_members where gym_id=$1`, [gA])))?.includes('permission denied'), 'el entrenador no lee el teléfono cifrado ni su índice por select directo');
+ok((await err(() => as(invited, 'aal2', `select public.register_payment($1,$2,1000,'cash',now(),gen_random_uuid())`, [gA, m1id])))?.includes('FORBIDDEN'), 'el entrenador no registra cobros');
+ok((await err(() => as(invited, 'aal2', `select public.void_payment($1,$2,'no corresponde')`, [gA, p1])))?.includes('FORBIDDEN'), 'el entrenador no anula pagos');
 
 const memberOwner = (await as(U.ownerA, 'aal2', `select public.get_gym_member($1,$2) r`, [gA, m1id])).rows[0].r;
 ok(memberOwner.payments.length >= 1 && memberOwner.invoices.length >= 1, 'la ficha trae cuotas y pagos');

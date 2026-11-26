@@ -131,4 +131,46 @@ await psql(`delete from public.platform_staff where user_id in ('${sa1}', '${sa2
 check([x, y].filter((r) => r.ok).length === 1, 'dos superadmins que se desactivan a la vez: entra uno solo', `${x.out} | ${y.out}`);
 check(left === '1', 'siempre queda un superadmin activo', left);
 
+// 4. Dos cobros a la vez al mismo socio: el segundo espera, la cuota se paga una sola vez y lo que sobra queda a favor.
+const other = a.ok ? memberDos : memberUno;
+const joined = await psql(as(owner, `select public.create_membership('${gym}', '${other}', '${plan}', current_date);`));
+// La plata no se suma en JavaScript: la deuda viaja como texto y las cuentas las hace Postgres.
+const debt = (
+  await psql(`select sum(balance) from public.invoice_balances where gym_member_id = '${other}' and status = 'open'`)
+).out;
+const pay = (key, hold = '') =>
+  psql(as(owner, `select public.register_payment('${gym}', '${other}', ${debt}, 'cash', now(), '${key}');${hold}`));
+// "cuotas vivas con saldo distinto de cero" + espacio + "saldo a favor del socio".
+const books = async () =>
+  (
+    await psql(`select count(*) filter (where status <> 'void' and balance <> 0) || ' ' ||
+                       (select credit from public.member_credits where gym_member_id = '${other}')
+                  from public.invoice_balances where gym_member_id = '${other}'`)
+  ).out;
+const [c1, c2] = await Promise.all([pay(randomUUID(), ' select pg_sleep(1);'), sleep(200).then(() => pay(randomUUID()))]);
+check(joined.ok && c1.ok && c2.ok, 'dos cobros simultáneos al mismo socio: entran los dos', `${joined.out} | ${c1.out} | ${c2.out}`);
+const afterTwo = await books();
+check(afterTwo === `0 ${debt}`, 'la cuota se paga una sola vez y el segundo cobro queda a favor', afterTwo);
+
+// 5. Anular el pago que cubre la cuota mientras entra otro cobro: el cobro espera y la cuota queda paga con el nuevo.
+// Antes se anula el cobro que quedó a favor: con saldo de sobra, un cobro que no esperara pasaría sin que se note.
+const [covering, spare] = (
+  await psql(`select string_agg(p.id::text, ' ' order by exists (select 1 from public.payment_allocations pa where pa.payment_id = p.id) desc)
+                from public.payments p where p.gym_member_id = '${other}'`)
+).out.split(' ');
+await psql(as(owner, `select public.void_payment('${gym}', '${spare}', 'sobraba en la prueba');`));
+const [annulled, charged] = await Promise.all([
+  psql(as(owner, `select public.void_payment('${gym}', '${covering}', 'anulado en la prueba'); select pg_sleep(1.5);`)),
+  sleep(300).then(() => pay(randomUUID())),
+]);
+check(annulled.ok && charged.ok, 'anular un pago mientras entra otro cobro: terminan bien los dos', `${annulled.out} | ${charged.out}`);
+const afterVoid = await books();
+check(afterVoid === '0 0.00', 'la cuota queda paga con el cobro nuevo: sin deuda y sin saldo a favor', afterVoid);
+
+// El mismo cobro dos veces a la vez (doble clic, misma clave): el segundo espera y devuelve el pago que ya entró.
+const key = randomUUID();
+const [d1, d2] = await Promise.all([pay(key, ' select pg_sleep(1);'), sleep(200).then(() => pay(key))]);
+const sameKey = (await psql(`select count(*) from public.payments where idempotency_key = '${key}'`)).out;
+check(d1.ok && d2.ok && sameKey === '1', 'el mismo cobro dos veces a la vez: queda un solo pago', `${d1.out} | ${d2.out} | ${sameKey}`);
+
 process.exit(failed ? 1 : 0);
