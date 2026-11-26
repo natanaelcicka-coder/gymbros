@@ -2161,6 +2161,7 @@ const clReopen = (to) => err(() => as(U.admin, 'aal2', `select public.admin_set_
 ok((await clReopen('active'))?.includes('FREE_PLAN_ALREADY_USED') && (await clReopen('suspended'))?.includes('FREE_PLAN_ALREADY_USED'),
   'un cerrado en Gratis no se reabre si el dueño ya usa su lugar Gratis en otro gimnasio');
 await db.query(`update public.gym_saas_subscriptions set plan_code = 'estandar' where gym_id=$1`, [clGym]);
+ok((await clReopen(null))?.includes('INVALID_INPUT'), 'un estado vacío da INVALID_INPUT y no un error crudo de la base');
 ok((await clReopen('active')) === null && (await db.query(`select status from public.gyms where id=$1`, [clGym])).rows[0].status === 'active',
   'con un plan pago se reabre igual');
 // Auditoría 3 #7 · Un dueño sacado (o bajado de rol) no vuelve con la invitación que dejó pendiente.

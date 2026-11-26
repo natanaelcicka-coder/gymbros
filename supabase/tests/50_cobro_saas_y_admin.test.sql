@@ -1,7 +1,7 @@
 -- Auditoría 4, grupo 4 (20261209040001 en adelante): lo que GymBrOS le cobra a cada gimnasio y la Admin en la base.
 begin;
 set timezone = 'America/Argentina/Buenos_Aires';
-select plan(29);
+select plan(30);
 
 insert into auth.users (id, email, email_confirmed_at, aud, role) values
   ('f5000000-0000-4000-8000-000000000001', 'g4-uno@tap.test', now(), 'authenticated', 'authenticated'),
@@ -158,6 +158,8 @@ reset role;
 update public.gym_saas_subscriptions set plan_code = 'plus' where gym_id = :'g3';
 set local role authenticated;
 select set_config('request.jwt.claims', :'sup', true);
+select throws_ok(format('select public.admin_set_gym_status(%L, null, %L)', :'g3', 'el gimnasio vuelve'),
+  'P0001', 'INVALID_INPUT', 'un estado vacío da INVALID_INPUT y no un error crudo de la base');
 select lives_ok(format('select public.admin_set_gym_status(%L, %L, %L)', :'g3', 'active', 'el gimnasio vuelve'),
   'con un plan pago se reabre igual');
 reset role;
