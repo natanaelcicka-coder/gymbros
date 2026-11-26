@@ -673,6 +673,15 @@ await db.query(`select private.job_usage_snapshots()`);
 // A es Max: con el informe al dueño prendido no recibe el resumen viejo (P3). Se apaga para que lo reciba.
 await db.query(`insert into public.owner_report_settings (gym_id, frequency) values ($1,'off')`, [gA]);
 await db.query(`select private.job_weekly_owner_summary()`);
+// Auditoría 4: si la tarea no corrió el lunes, el informe al dueño sale en la corrida siguiente, una sola vez (2027-05-19 es miércoles).
+await db.transaction(async (tx) => {
+  await tx.query(`update public.owner_report_settings set frequency='weekly' where gym_id=$1`, [gA]);
+  const first = (await tx.query(`select private.owner_report_for($1,'2027-05-19') n`, [gA])).rows[0].n;
+  const run = (await tx.query(`select period_start::text s, period_end::text e from public.owner_report_runs where gym_id=$1`, [gA])).rows[0];
+  const again = (await tx.query(`select private.owner_report_for($1,'2027-05-20') n`, [gA])).rows[0].n;
+  ok(first >= 1 && run?.s === "2027-05-10" && run?.e === "2027-05-16" && again === 0, "informe al dueño fuera del lunes: " + JSON.stringify({ first, run, again }));
+  await tx.rollback();
+});
 await db.query(`select private.job_owner_reports()`);
 await db.query(`select private.job_cash_alerts()`);
 await db.query(`select private.job_auto_notices()`);
