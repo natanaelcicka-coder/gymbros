@@ -4,6 +4,7 @@ import { Ban, CheckCircle2, CircleDashed, Clock, Receipt, XCircle } from 'lucide
 import { formatDate, formatMoney, gymToday } from '@gymbros/core';
 import { cn } from '@gymbros/ui';
 import { GymBar } from '@/components/gym-bar';
+import { adjustmentNote } from '@/lib/invoice-text';
 import { getActiveGym } from '@/server/active-gym';
 import type { AthleteInvoice } from '@/server/athlete';
 
@@ -166,6 +167,7 @@ export default async function InvoicesPage() {
                           // Misma regla que /g/[slug]: el saldo solo cuando no es ni cero ni el monto entero.
                           const showBalance =
                             Number(invoice.balance) > 0 && Number(invoice.balance) !== Number(invoice.amount);
+                          const note = adjustmentNote(invoice.adjustments);
                           return (
                             <li
                               key={invoice.invoice_id}
@@ -206,6 +208,8 @@ export default async function InvoicesPage() {
                                   Te falta pagar <span className="font-semibold">{formatMoney(invoice.balance)}</span>
                                 </p>
                               )}
+                              {/* Sin esto, un descuento o un recargo se ven como un número que no cierra. */}
+                              {note && <p className="mt-2 text-sm text-muted-foreground">{note}</p>}
                             </li>
                           );
                         })}

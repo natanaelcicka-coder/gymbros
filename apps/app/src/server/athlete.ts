@@ -10,6 +10,7 @@ export type AthleteInvoice = {
   period_start: string;
   due_date: string;
   amount: string;
+  adjustments: string;
   balance: string;
   status: string;
 };
@@ -41,7 +42,7 @@ export async function getMyGyms(): Promise<AthleteGym[]> {
       ),
     supabase
       .from('invoice_balances')
-      .select('invoice_id, gym_id, gym_member_id, period_start, due_date, amount, balance, status')
+      .select('invoice_id, gym_id, gym_member_id, period_start, due_date, amount, adjustments, balance, status')
       .in(
         'gym_member_id',
         memberships.map((m) => m.gym_member_id),

@@ -72,6 +72,7 @@ type Member = {
     period_start: string;
     due_date: string;
     amount: string;
+    adjustments?: string;
     balance: string;
     status: string;
   }[];
@@ -494,6 +495,16 @@ export default async function MemberPage({ params }: { params: Promise<{ slug: s
                         <dt className="text-xs text-muted-foreground">Monto</dt>
                         <dd className="font-semibold tabular-nums">{formatMoney(invoice.amount)}</dd>
                       </div>
+                      {/* Recargos y descuentos: sin esto Monto y Saldo no cierran. */}
+                      {invoice.adjustments != null && Number(invoice.adjustments) !== 0 && (
+                        <div className="rounded-xl bg-muted px-3 py-1.5">
+                          <dt className="text-xs text-muted-foreground">Ajustes</dt>
+                          <dd className="font-semibold tabular-nums">
+                            {Number(invoice.adjustments) > 0 && '+'}
+                            {formatMoney(invoice.adjustments)}
+                          </dd>
+                        </div>
+                      )}
                       <div className="rounded-xl bg-muted px-3 py-1.5">
                         <dt className="text-xs text-muted-foreground">Saldo</dt>
                         <dd className="font-semibold tabular-nums">{formatMoney(invoice.balance)}</dd>
