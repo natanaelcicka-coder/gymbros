@@ -16,8 +16,10 @@ export function NewMemberForm({ gymId, slug }: { gymId: string; slug: string }) 
       // React resetea un <form action> al terminar: con el aviso de duplicado se borraba todo y «Crear igual» no andaba.
       onSubmit={(event) => {
         event.preventDefault();
-        // El submitter manda allowDuplicate=on cuando se toca «Crear igual».
-        const formData = new FormData(event.currentTarget, (event.nativeEvent as SubmitEvent).submitter);
+        // «Crear igual» manda allowDuplicate=on. Se suma a mano: Safari anterior a 16.4 ignora el botón pasado a FormData.
+        const formData = new FormData(event.currentTarget);
+        const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
+        if (submitter?.name) formData.set(submitter.name, submitter.value);
         startTransition(() => action(formData));
       }}
       className="grid max-w-md gap-3"

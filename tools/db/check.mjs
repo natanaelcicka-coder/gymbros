@@ -801,6 +801,13 @@ const noRls = (
   )
 ).rows;
 ok(noRls.length === 0, "RLS en todas las tablas: " + JSON.stringify(noRls));
+// Ninguna vista de public sin security_invoker: correría como su dueño y saltearía el RLS de sus tablas (auditoría 4, B21).
+const noInvoker = (
+  await db.query(
+    `select c.relname from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind='v' and not exists (select 1 from unnest(coalesce(c.reloptions,'{}')) o where o ~* '^security_invoker=(true|on|1|yes)$')`,
+  )
+).rows;
+ok(noInvoker.length === 0, "security_invoker en todas las vistas: " + JSON.stringify(noInvoker));
 // Ninguna función security definer sin search_path fijo
 const noPath = (
   await db.query(
@@ -911,6 +918,9 @@ ok((await db.query(`select phone_hint from public.gym_members where id=$1`, [r11
 ok((await err(() => as(U.recA, 'aal2', `select public.set_gym_member_phone($1,$2,'v1:k:n:c:t',null,'1234')`, [gA, r11.gym_member_id])))?.includes('INVALID_INPUT'), 'cifrado sin hmac se rechaza');
 
 ok((await err(() => as(U.recA, 'aal2', `select public.archive_gym_member($1,$2,'no viene más')`, [gA, m1id])))?.includes('HAS_ACTIVE_MEMBERSHIP'), 'no se archiva con membresía activa');
+// Auditoría 4 (menor · 20261209050008): un motivo más largo que el tope de la auditoría da INVALID_INPUT, no un error crudo.
+ok((await err(() => as(U.recA, 'aal2', `select public.archive_gym_member($1,$2,$3)`, [gA, r11.gym_member_id, 'x'.repeat(501)])))?.includes('INVALID_INPUT'),
+  'archivar con un motivo de más de 500 caracteres da INVALID_INPUT');
 await as(U.recA, 'aal2', `select public.archive_gym_member($1,$2,'duplicado')`, [gA, r11.gym_member_id]);
 ok((await db.query(`select status from public.gym_members where id=$1`, [r11.gym_member_id])).rows[0].status === 'archived', 'archiva la ficha');
 await as(U.recA, 'aal2', `select public.unarchive_gym_member($1,$2)`, [gA, r11.gym_member_id]);
@@ -976,6 +986,22 @@ ok((await err(() => as(U.recA, 'aal2', `select public.unlink_gym_member($1,$2,nu
 ok((await err(() => as(U.ownerB, 'aal2', `select public.unlink_gym_member($1,$2,null)`, [gA, taken])))?.includes('FORBIDDEN'), 'el dueño de otro gimnasio no desvincula');
 await as(U.ownerA, 'aal2', `select public.unlink_gym_member($1,$2,'no es su cuenta')`, [gA, taken]);
 ok((await seesTaken()) === 0, 'desvinculada, la cuenta ya no la ve');
+// Revisión 21/11 (20261209050004): el teléfono que la ficha tenía de esa cuenta se va con el vínculo; otro distinto queda.
+const ulUser = '00000000-0000-0000-0000-000000005002';
+await db.query(`insert into auth.users(id,email,email_confirmed_at) values ($1,'g5-ul@x.com',now())`, [ulUser]);
+await db.query(`insert into public.user_contacts (user_id, kind, value_encrypted, value_hmac, value_hint) values ($1,'phone','v1:k:n:c:t',$2,'4321')`, [ulUser, sha256('g5-tel-cuenta')]);
+const ulPhones = [];
+for (const hmac of [sha256('g5-tel-cuenta'), sha256('g5-tel-recepcion')]) {
+  const ficha = (await db.query(`insert into public.gym_members (gym_id, user_id, display_name, phone_encrypted, phone_hmac, phone_hint, source)
+    values ($1,$2,'Con teléfono','v1:k:n:c:t',$3,'4321','invite') returning id`, [gA, ulUser, hmac])).rows[0].id;
+  await as(U.ownerA, 'aal2', `select public.unlink_gym_member($1,$2,null)`, [gA, ficha]);
+  ulPhones.push((await db.query(`select user_id, phone_encrypted, phone_hmac, phone_hint from public.gym_members where id=$1`, [ficha])).rows[0]);
+}
+ok(Object.values(ulPhones[0]).every((v) => v === null), 'desvincular borra de la ficha el teléfono de la cuenta que se sacó');
+ok(ulPhones[1].user_id === null && ulPhones[1].phone_hmac === sha256('g5-tel-recepcion') && ulPhones[1].phone_hint === '4321',
+  'y deja el teléfono de la ficha si es otro número');
+ok((await db.query(`select metadata->'phone_cleared' c from public.audit_logs where action='member.unlink' order by occurred_at desc, id desc limit 2`)).rows
+  .map((r) => r.c).sort().join() === 'false,true', 'la auditoría dice si se borró el teléfono');
 
 // T18 · Importación de planilla
 const previewRows = JSON.stringify([
@@ -1077,6 +1103,22 @@ await as(joiner2, 'aal1', `select public.set_my_phone('v1:k:n:c:t',$1,'5678')`, 
 ok((await err(() => as(U.recA, 'aal2', `select public.verify_member_phone_in_person($1,$2)`, [gA, r11.gym_member_id])))?.includes('PHONE_TAKEN'), 'teléfono verificado en otra cuenta da PHONE_TAKEN');
 const unlinked = (await db.query(`select id from public.gym_members where gym_id=$1 and display_name='Importado Uno'`, [gA])).rows[0].id;
 ok((await err(() => as(U.recA, 'aal2', `select public.verify_member_phone_in_person($1,$2)`, [gA, unlinked])))?.includes('INVALID_INPUT'), 'ficha sin cuenta no se puede verificar');
+// Revisión 21/11 (20261209050005): cambiar un teléfono ya cargado pide haber entrado con contraseña hace menos de 5 minutos.
+const phoneAs = (amr, hmac) => err(() => db.transaction(async (tx) => {
+  await tx.query(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify({ sub: ulUser, aal: 'aal1', role: 'authenticated', amr })]);
+  await tx.query(`set local role authenticated`);
+  return tx.query(`select public.set_my_phone('v1:k:n:c:t',$1,'9012')`, [hmac]);
+}));
+const phoneOf = async () => (await db.query(`select value_hmac h from public.user_contacts where user_id=$1 and kind='phone'`, [ulUser])).rows[0].h;
+const nowS = Math.floor(Date.now() / 1000);
+ok((await phoneAs(undefined, H('8')))?.includes('REAUTH_REQUIRED'), 'cambiar el teléfono llamando directo a la RPC, sin contraseña reciente, se rechaza');
+ok((await phoneAs([{ method: 'password', timestamp: nowS - 3600 }], H('8')))?.includes('REAUTH_REQUIRED'), 'una contraseña de hace una hora no alcanza');
+ok((await phoneAs([{ method: 'totp', timestamp: nowS }, 'password', { method: 'password', timestamp: 'ayer' }], H('8')))?.includes('REAUTH_REQUIRED'),
+  'ni otro factor ni un claim mal formado cuentan como contraseña');
+ok((await phoneOf()) === sha256('g5-tel-cuenta'), 'y el teléfono no cambió');
+ok((await phoneAs(undefined, sha256('g5-tel-cuenta'))) === null, 'volver a guardar el mismo número no pide la contraseña');
+ok((await phoneAs([{ method: 'password', timestamp: nowS - 10 }], H('8'))) === null && (await phoneOf()) === H('8'),
+  'con la contraseña recién verificada, el teléfono cambia');
 
 // T30 · Planes y aumento programado (8% con redondeo a 100)
 const plan2 = (await as(U.ownerA, 'aal2', `select public.create_gym_plan($1,'Trimestral',null,'month',3,'start_date',null,30000,current_date - 30) id`, [gA])).rows[0].id;
@@ -1209,6 +1251,28 @@ const aptoPath = `${gA}/${m1id}/11111111-1111-1111-1111-111111111111.bin`;
 await as(U.recA, 'aal2', `select public.record_medical_clearance($1,$2,current_date,current_date + 60,$3)`, [gA, m1id, aptoPath]);
 ok((await as(U.ownerA, 'aal2', `select public.get_medical_file_path($1,$2) r`, [gA, m1id])).rows[0].r === aptoPath, 'el dueño obtiene la ruta del archivo del apto');
 ok((await db.query(`select count(*)::int n from public.audit_logs where action='medical.file_open'`)).rows[0].n === 1, 'abrir el archivo queda auditado');
+// Auditoría 4 (B18 · 20261209050006): vale el último apto cargado, como en el kiosco. Uno viejo con la fecha mal
+// (vence en 10 años) y después el bueno, ya vencido: ficha, lista y filtro dicen lo mismo que el kiosco.
+const aptoM = (await db.query(`insert into public.gym_members (gym_id, display_name, source) values ($1,'Dos Aptos','manual') returning id`, [gA])).rows[0].id;
+await db.query(`insert into public.medical_clearances (gym_id, gym_member_id, expires_on, uploaded_by, created_at) values
+  ($1,$2,current_date + 3650,$3,now() - interval '2 days'), ($1,$2,current_date - 1,$3,now() - interval '1 day')`, [gA, aptoM, U.recA]);
+const aptoState = async () => {
+  const ficha = (await as(U.ownerA, 'aal2', `select public.get_gym_member($1,$2) r`, [gA, aptoM])).rows[0].r;
+  const list = async (user, filter) => (await as(user, 'aal2', `select public.search_gym_members($1,'Dos Aptos',null,'active',30,0,$2) r`, [gA, filter])).rows[0].r;
+  const kiosk = (await db.query(`select private.medical_valid($1) v, (current_date - 1)::text ayer, (current_date + 20)::text pronto`, [aptoM])).rows[0];
+  return { ficha, kiosk, row: (await list(U.recA, null))[0], owner: (await list(U.ownerA, 'apto')).length, rec: (await list(U.recA, 'apto')).length };
+};
+let aptoS = await aptoState();
+ok(aptoS.kiosk.v === false && aptoS.ficha.medical_valid === false && aptoS.row.medical_valid === false,
+  'con un apto viejo de fecha lejana y uno nuevo vencido, ficha y lista dicen vencido como el kiosco');
+ok(aptoS.ficha.medical_expires_on === aptoS.kiosk.ayer, 'el dueño ve el vencimiento del último apto, no el más lejano: ' + aptoS.ficha.medical_expires_on);
+ok(aptoS.owner === 1 && aptoS.rec === 1, 'y el filtro «apto» lo trae');
+// Se corrige cargando otro: vence en 20 días (recepción ya no lo ve en el filtro; el dueño sí, por los 30 días).
+await db.query(`insert into public.medical_clearances (gym_id, gym_member_id, expires_on, uploaded_by) values ($1,$2,current_date + 20,$3)`, [gA, aptoM, U.recA]);
+aptoS = await aptoState();
+ok(aptoS.kiosk.v === true && aptoS.ficha.medical_valid === true && aptoS.row.medical_valid === true && aptoS.ficha.medical_expires_on === aptoS.kiosk.pronto,
+  'cargando uno nuevo vigente, todos pasan a vigente con su fecha');
+ok(aptoS.owner === 1 && aptoS.rec === 0, 'el filtro «apto» conserva los 30 días de aviso del dueño');
 
 // T37 · Morosos y socios en riesgo
 const owedMember = (await db.query(`select m.id, ms.id as membership_id from public.gym_members m
@@ -1629,8 +1693,8 @@ ok(debtSql < 2 || (onePerPage.length === 1 && Number(onePerPage[0].balance_due) 
 ok((await err(() => as(invited, 'aal2', `select public.search_gym_members($1,null,null,'active',30,0,'deuda')`, [gA])))?.includes('FORBIDDEN'), 'el entrenador no filtra por deuda');
 const aptoRows = (await as(U.ownerA, 'aal2', `select public.search_gym_members($1,null,null,'active',100,0,'apto') r`, [gA])).rows[0].r;
 const aptoSql = (await db.query(`select count(*)::int n from public.gym_members m where m.gym_id=$1 and m.status='active'
-  and not exists (select 1 from public.medical_clearances c where c.gym_member_id=m.id
-    and c.expires_on >= private.gym_today($1) + 31)`, [gA])).rows[0].n;
+  and coalesce((select c.expires_on from public.medical_clearances c where c.gym_member_id=m.id
+    order by c.created_at desc limit 1) < private.gym_today($1) + 31, true)`, [gA])).rows[0].n;
 ok(aptoRows.length === aptoSql, 'el filtro de apto incluye vencidos y por vencer en 30 días');
 ok((await err(() => as(U.ownerA, 'aal2', `select public.search_gym_members($1,null,null,'active',30,0,'otro')`, [gA])))?.includes('INVALID_INPUT'), 'rechaza filtros desconocidos');
 
@@ -2216,6 +2280,13 @@ await db.query(`update public.gym_saas_subscriptions set over_limit_since = curr
 const pfAccess = (await as(pfOwner, 'aal2', `select public.my_gym_access($1) a`, [pfGym])).rows[0].a;
 ok(pfAccess.write_block === 'over_limit' && pfAccess.writable === false && pfAccess.max_active_members === 10, 'a los 7 días queda en solo lectura');
 ok((await err(() => as(pfOwner, 'aal2', `select public.create_gym_member($1,'X','v1:k:n:c:t',$2,'1234')`, [pfGym, H('e')])))?.includes('GYM_OVER_LIMIT'), 'en solo lectura no hay altas');
+// Auditoría 4 (A3): en solo lectura se puede sacar gente del equipo (baja el uso); cambiar un rol, no.
+const pfRec = '00000000-0000-0000-0000-000000005001';
+await db.query(`insert into auth.users(id,email,email_confirmed_at) values ($1,'g5-pf@x.com',now())`, [pfRec]);
+const pfRecRow = (await db.query(`insert into public.gym_staff(gym_id,user_id,role) values ($1,$2,'reception') returning id`, [pfGym, pfRec])).rows[0].id;
+ok((await err(() => as(pfOwner, 'aal2', `select public.change_staff_role($1,$2,'trainer')`, [pfGym, pfRecRow])))?.includes('GYM_OVER_LIMIT'), 'en solo lectura no se cambian roles');
+await as(pfOwner, 'aal2', `select public.revoke_staff($1,$2)`, [pfGym, pfRecRow]);
+ok((await db.query(`select status from public.gym_staff where id=$1`, [pfRecRow])).rows[0].status === 'revoked', 'en solo lectura se puede sacar a alguien del equipo');
 const pfMs = (await db.query(`select id from public.memberships where gym_id=$1 and status='active' limit 1`, [pfGym])).rows[0].id;
 await as(pfOwner, 'aal2', `select public.cancel_membership($1,$2,current_date,'baja para bajar al límite')`, [pfGym, pfMs]);
 ok((await as(pfOwner, 'aal2', `select public.my_gym_access($1) a`, [pfGym])).rows[0].a.write_block === null, 'dar de baja un plan lo destraba al instante');
@@ -2336,9 +2407,17 @@ const dsTokY = (await as(dsY, 'aal2', dsInvite, [dsGym, sha256('ds-w@x.com'), 't
 const dsXRow = (await db.query(`select id from public.gym_staff where gym_id=$1 and user_id=$2`, [dsGym, dsX])).rows[0].id;
 await as(dsY, 'aal2', `select public.change_staff_role($1,$2,'trainer')`, [dsGym, dsXRow]);
 ok((await err(() => as(dsX2, 'aal1', `select public.accept_staff_invite($1)`, [dsTokX])))?.includes('TOKEN_INVALID'), 'la invitación de un dueño bajado de rol no sirve');
+// Revisión 21/11 (20261209050002): además queda anulada, así no ocupa un lugar del equipo hasta que venza.
+const dsPending = async (by) => (await db.query(`select count(*)::int n from public.gym_staff_invites
+  where gym_id=$1 and created_by=$2 and accepted_at is null and revoked_at is null`, [dsGym, by])).rows[0].n;
+ok((await dsPending(dsX)) === 0 && (await dsPending(dsY)) === 1, 'bajar de rol a un dueño anula sus invitaciones pendientes y no las de otros');
 await as(dsY, 'aal2', `select public.revoke_staff($1,$2)`, [dsGym, dsXRow]);
 ok((await err(() => as(dsX2, 'aal1', `select public.accept_staff_invite($1)`, [dsTokX])))?.includes('TOKEN_INVALID'), 'la invitación de un dueño sacado no sirve');
 ok(!!(await as(dsW, 'aal1', `select public.accept_staff_invite($1) r`, [dsTokY])).rows[0].r.gym_id, 'la invitación del dueño que sigue anda');
+await db.query(`insert into public.gym_staff (gym_id,user_id,role) values ($1,$2,'owner')`, [dsGym, dsX2]);
+await as(dsX2, 'aal2', dsInvite, [dsGym, sha256('ds-z@x.com'), 'reception']);
+await as(dsY, 'aal2', `select public.revoke_staff($1,(select id from public.gym_staff where gym_id=$1 and user_id=$2))`, [dsGym, dsX2]);
+ok((await dsPending(dsX2)) === 0, 'sacar a un dueño anula sus invitaciones pendientes');
 // Auditoría 3 #12 (20261208000008): suspender un gimnasio frena su cadena, sus links personales y los pases que salen de él.
 const cs = { holder: '00000000-0000-0000-0000-0000000c4a01', ownS: '00000000-0000-0000-0000-0000000c4a02',
   ownO: '00000000-0000-0000-0000-0000000c4a03', socio: '00000000-0000-0000-0000-0000000c4a04', nuevo: '00000000-0000-0000-0000-0000000c4a05' };
@@ -2361,8 +2440,13 @@ const csUnlinked = (await db.query(`insert into public.gym_members (gym_id, disp
 const csTr = (await as(cs.holder, 'aal2', `select public.request_member_transfer($1,$2,$3,false) r`, [csS, csMember, csH])).rows[0].r.transfer_id;
 const csTok = (await as(cs.holder, 'aal2', `select public.create_member_invite($1,$2) t`, [csS, csUnlinked])).rows[0].t;
 const csStatus = (g, s) => db.query(`update public.gyms set status=$2 where id=$1`, [g, s]);
+// Revisión 21/11 (20261209050003): una invitación al equipo vigente tampoco suma gente a un gimnasio frenado.
+const csStaffTok = (await as(cs.ownS, 'aal2', `select public.invite_staff($1,$2,'c•••@x.com','trainer') t`, [csS, sha256('cs-nuevo@x.com')])).rows[0].t;
+const csChainTok = (await as(cs.holder, 'aal2', `select public.invite_chain_staff($1,$2,'c•••@x.com','supervisor',true,null) t`, [csChain, sha256('cs-nuevo@x.com')])).rows[0].t;
 
 await csStatus(csH, 'suspended');
+ok((await err(() => as(cs.nuevo, 'aal1', `select public.accept_chain_staff_invite($1)`, [csChainTok])))?.includes('GYM_NOT_WRITABLE'),
+  'con el gimnasio del titular suspendido, la invitación a la cadena no se acepta');
 ok((await as(cs.holder, 'aal2', `select public.get_chain($1) c`, [csChain])).rows[0].c.writable === false,
   'con el gimnasio del titular suspendido, la cadena queda en solo lectura aunque tenga Max');
 ok((await err(() => as(cs.holder, 'aal2', `select public.rename_chain($1,'Otro nombre')`, [csChain])))?.includes('CHAIN_NOT_IN_PLAN'), 'no se renombra');
@@ -2375,9 +2459,21 @@ ok((await err(() => as(cs.socio, 'aal1', `select public.resolve_member_transfer(
   'con el gimnasio de origen suspendido, el pase no se acepta y la ficha no se archiva');
 ok((await err(() => as(cs.nuevo, 'aal1', `select public.accept_member_invite($1)`, [csTok])))?.includes('GYM_NOT_WRITABLE'),
   'el link personal de un gimnasio suspendido no vincula la cuenta');
+ok((await err(() => as(cs.nuevo, 'aal1', `select public.accept_staff_invite($1)`, [csStaffTok])))?.includes('GYM_NOT_WRITABLE'),
+  'la invitación al equipo de un gimnasio suspendido no se acepta');
 await csStatus(csS, 'closed');
 ok((await err(() => as(cs.nuevo, 'aal1', `select public.accept_member_invite($1)`, [csTok])))?.includes('GYM_NOT_WRITABLE'), 'ni el de uno cerrado');
+ok((await err(() => as(cs.nuevo, 'aal1', `select public.accept_staff_invite($1)`, [csStaffTok])))?.includes('GYM_NOT_WRITABLE'), 'ni la de uno cerrado');
 await csStatus(csS, 'active');
+ok(!!(await as(cs.nuevo, 'aal1', `select public.accept_staff_invite($1) r`, [csStaffTok])).rows[0].r.gym_id
+  && !!(await as(cs.nuevo, 'aal1', `select public.accept_chain_staff_invite($1) r`, [csChainTok])).rows[0].r.chain_id,
+  'con los gimnasios activos, las mismas invitaciones al equipo y a la cadena andan');
+// Auditoría 4 (menor · 20261209050007): quien pidió el pase y ya no es del equipo no lo cancela; otro dueño sí.
+await db.query(`update public.gym_staff set status='revoked', revoked_at=now() where gym_id=$1 and user_id=$2`, [csS, cs.holder]);
+ok((await err(() => as(cs.holder, 'aal2', `select public.cancel_member_transfer($1)`, [csTr])))?.includes('FORBIDDEN'),
+  'quien pidió el pase y ya no es del equipo no lo cancela');
+await as(cs.ownS, 'aal2', `select public.cancel_member_transfer($1)`, [csTr]);
+ok((await db.query(`select status from public.member_transfers where id=$1`, [csTr])).rows[0].status === 'cancelled', 'un dueño del gimnasio de origen sí');
 ok((await as(cs.nuevo, 'aal1', `select public.accept_member_invite($1) r`, [csTok])).rows[0].r.gym_member_id === csUnlinked,
   'con el gimnasio activo, el mismo link vincula');
 // Auditoría 3, hallazgo 19: la limpieza diaria borra a los 180 días la bandeja y los envíos fallidos; la cola queda.

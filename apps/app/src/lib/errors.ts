@@ -38,6 +38,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
     'La pausa es muy corta para este plan: adentro cae una renovación y esa cuota no se cobraría. Hacela durar al menos la mitad del período del plan, o movela para que no toque la renovación.',
   DISCOUNT_EXCEEDS_BALANCE: 'El descuento supera el saldo de la cuota.',
   PHONE_TAKEN: 'Ese teléfono ya está verificado en otra cuenta.',
+  REAUTH_REQUIRED: 'Para cambiar tu teléfono tenés que confirmar tu contraseña. Hacelo desde tu perfil.',
   HAS_ACTIVE_MEMBERSHIP: 'El socio tiene planes activos. Dalos de baja antes de archivarlo.',
   LAST_OWNER: 'El gimnasio tiene que tener al menos un dueño.',
   STAFF_LIMIT_REACHED: 'Llegaste al límite de personas del equipo de tu plan. Elegí un plan más grande para sumar más.',

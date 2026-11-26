@@ -27,14 +27,17 @@ export function UnlinkMember({
     return result;
   }, initial);
 
-  // Se queda montado después de desvincular para mostrar el aviso de listo.
-  if (!linked && !state.ok) return null;
+  // Se queda montado después de desvincular para mostrar el aviso de listo; si la ficha se vuelve a vincular
+  // sin recargar, el aviso ya no vale y vuelve el botón.
+  const done = Boolean(state.ok) && !linked;
+  if (!linked && !done) return null;
 
   return (
     <div className="grid gap-2">
-      {state.ok ? (
+      {done ? (
         <p role="status" className="text-sm">
-          Listo: la ficha quedó sin cuenta en la app. Para vincular al socio, mandale su invitación personal.
+          Listo: la ficha quedó sin cuenta en la app. Para vincular al socio, mandale su invitación personal (si la
+          ficha está archivada, primero reactivala).
         </p>
       ) : !confirming ? (
         <>
@@ -50,7 +53,8 @@ export function UnlinkMember({
           <input type="hidden" name="memberId" value={memberId} />
           <p id={id} className="text-sm">
             <strong>Esa cuenta deja de ver esta ficha</strong> (pagos, cuotas e ingresos) y ya no la usa para entrar. La
-            ficha queda con toda su historia, sin cuenta.
+            ficha queda con toda su historia, sin cuenta. Si el teléfono de la ficha es el de esa cuenta, también se
+            borra: después cargá el del socio.
           </p>
           <div className="grid gap-1.5">
             <Label htmlFor={`${id}-reason`}>Motivo (opcional)</Label>

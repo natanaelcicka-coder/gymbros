@@ -3,7 +3,7 @@
 -- #2: la dueña desvincula la cuenta de una ficha (alguien se la quedó con un teléfono ajeno).
 begin;
 set timezone = 'America/Argentina/Buenos_Aires';
-select plan(24);
+select plan(27);
 
 insert into auth.users (id, email, email_confirmed_at, aud, role)
 select ('f3500000-0000-4000-8000-0000000000' || lpad(n::text, 2, '0'))::uuid, 'vinc-' || n || '@tap.test', now(),
@@ -87,6 +87,12 @@ insert into public.gym_members (gym_id, user_id, display_name, phone_encrypted, 
 values (:'gym', 'f3500000-0000-4000-8000-000000000005', 'Socia Real', 'v1:x', repeat('1', 64), '1234', 'manual',
         'active')
 returning id as socia \gset
+-- Revisión 21/11 (20261209050004): la cuenta que se la quedó tiene ese mismo teléfono; Marta, otro distinto al de su ficha.
+insert into public.user_contacts (user_id, kind, value_encrypted, value_hmac, value_hint) values
+  ('f3500000-0000-4000-8000-000000000005', 'phone', 'v1:x', repeat('1', 64), '1234'),
+  ('f3500000-0000-4000-8000-000000000003', 'phone', 'v1:x', repeat('3', 64), '3333');
+update public.gym_members set phone_encrypted = 'v1:x', phone_hmac = repeat('2', 64), phone_hint = '2222'
+ where id = :'marta_ficha';
 insert into public.chains (name, home_gym_id, created_by)
 values ('Cadena Tap', :'gym', 'f3500000-0000-4000-8000-000000000001') returning id as cadena \gset
 insert into public.member_transfers (chain_id, from_gym_id, from_member_id, to_gym_id, consent, requested_by)
@@ -117,6 +123,10 @@ select is((select status from public.member_transfers where id = :'pase'), 'canc
 select is((select status from public.gym_members where id = :'socia'), 'active', 'la ficha sigue activa, con su historia');
 select is((select count(*)::int from public.audit_logs
             where action = 'member.unlink' and gym_id = :'gym' and target_id = :'socia'), 1, 'queda auditado');
+select ok((select phone_encrypted is null and phone_hmac is null and phone_hint is null
+             from public.gym_members where id = :'socia'), 'el teléfono de la cuenta que se sacó no queda en la ficha');
+select is((select metadata ->> 'phone_cleared' from public.audit_logs
+            where action = 'member.unlink' and target_id = :'socia'), 'true', 'y la auditoría dice que se borró');
 
 -- También con la ficha archivada. Sin cuenta no hay nada que desvincular, y la socia real puede recibir su invitación.
 set local role authenticated;
@@ -130,6 +140,8 @@ select throws_ok(format('select public.unlink_gym_member(%L, %L, null)', :'gym',
 select ok(public.create_member_invite(:'gym', :'socia') is not null, 'ahora se le puede mandar su invitación personal');
 reset role;
 select ok((select user_id is null from public.gym_members where id = :'marta_ficha'), 'la ficha archivada queda sin cuenta');
+select is((select phone_hmac from public.gym_members where id = :'marta_ficha'), repeat('2', 64),
+  'un teléfono de la ficha distinto al de la cuenta no se toca');
 
 select * from finish();
 rollback;
