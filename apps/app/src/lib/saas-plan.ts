@@ -1,4 +1,5 @@
 import { formatDate } from '@gymbros/core';
+import { daysBetween } from './member-status';
 import { SUPPORT_EMAIL } from './support';
 
 /** Lo que devuelve la RPC my_gym_access (03 §5.11). Las fechas llegan como "AAAA-MM-DD". */
@@ -29,7 +30,6 @@ export type PlanBanner = {
   choosePlan: boolean;
 };
 
-const DAY_MS = 86_400_000;
 const TRIAL_WARNING_DAYS = 7;
 
 /**
@@ -140,8 +140,4 @@ export function planTooSmallReason(plan: Limits, usage: Usage): string | null {
 /** true si el descuento sigue vigente: my_gym_access devuelve discount_until aunque ya haya pasado. */
 export function discountActive(access: Pick<GymAccess, 'discount_percent' | 'discount_until'>, today: string) {
   return Boolean(access.discount_percent && access.discount_until && access.discount_until >= today);
-}
-
-function daysBetween(from: string, to: string) {
-  return Math.round((Date.parse(to) - Date.parse(from)) / DAY_MS);
 }
