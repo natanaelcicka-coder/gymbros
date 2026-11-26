@@ -3,7 +3,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const rpc = vi.fn();
 const sessionAuth = { getClaims: vi.fn(), signInWithPassword: vi.fn() };
 const verifierSignIn = vi.fn();
-const createServerClient = vi.fn((..._args: unknown[]) => ({ auth: { signInWithPassword: verifierSignIn } }));
+const verifierRpc = vi.fn();
+const createServerClient = vi.fn((..._args: unknown[]) => ({
+  rpc: verifierRpc,
+  auth: { signInWithPassword: verifierSignIn },
+}));
 vi.mock('@supabase/ssr', () => ({ createServerClient }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 const redirect = vi.fn((to: string) => {
@@ -64,6 +68,7 @@ describe('cambiar el teléfono', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     rpc.mockResolvedValue({ data: null, error: null });
+    verifierRpc.mockResolvedValue({ data: null, error: null });
     sessionAuth.getClaims.mockResolvedValue({ data: { claims: { sub: 'u-1', email: 'ana@gym.ar' } } });
   });
 
@@ -72,11 +77,13 @@ describe('cambiar el teléfono', () => {
     expect(await changePhoneAction({}, form({ phone: '1155556666', password: 'mala' }))).toEqual({
       error: 'La contraseña no es correcta.',
     });
-    expect(rpc).not.toHaveBeenCalled();
+    expect(verifierRpc).not.toHaveBeenCalled();
 
+    // El cambio viaja con la sesión que acaba de poner la contraseña: la base rechaza la de siempre (REAUTH_REQUIRED).
     verifierSignIn.mockResolvedValue({ error: null });
     expect(await changePhoneAction({}, form({ phone: '1155556666', password: 'buena' }))).toEqual({ ok: true });
-    expect(rpc).toHaveBeenCalledWith('set_my_phone', { p_encrypted: 'e', p_hmac: 'h', p_hint: '6666' });
+    expect(verifierRpc).toHaveBeenCalledWith('set_my_phone', { p_encrypted: 'e', p_hmac: 'h', p_hint: '6666' });
+    expect(rpc).not.toHaveBeenCalled();
 
     expect(sessionAuth.signInWithPassword).not.toHaveBeenCalled();
     const options = createServerClient.mock.calls[0]![2] as { cookies: { getAll: () => unknown[] } };

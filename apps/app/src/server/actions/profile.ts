@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { createServerClient } from '@supabase/ssr';
 import { homeFor, onboardingSchema, preferencesSchema, safeNextPath } from '@gymbros/core';
 import { protectPhone, rethrowConfigError } from '@gymbros/crypto';
+import type { Database } from '@gymbros/db';
 import { field } from '@/lib/form';
 import { createClient, getClaims } from '@/lib/supabase/server';
 import { toUserError } from '@/lib/errors';
@@ -116,7 +117,7 @@ export async function changePhoneAction(_prev: ProfileState, formData: FormData)
   if (!email) return { error: 'Volvé a entrar y probá de nuevo.' };
 
   // Cliente aparte sin cookies: entrar con el de la sesión la reemplaza por una sin 2FA (aal1) y el panel te saca.
-  const verifier = createServerClient(
+  const verifier = createServerClient<Database>(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
     { cookies: { getAll: () => [], setAll: () => {} } },
@@ -125,7 +126,8 @@ export async function changePhoneAction(_prev: ProfileState, formData: FormData)
   if (reauth.error) return { error: 'La contraseña no es correcta.' };
 
   // Al cambiarlo se pierde la verificación: la hace la recepción en persona.
-  const { error } = await supabase.rpc('set_my_phone', {
+  // Va con la sesión que acaba de poner la contraseña: la base no deja cambiarlo con una sesión cualquiera (20261209050005).
+  const { error } = await verifier.rpc('set_my_phone', {
     p_encrypted: phone.encrypted,
     p_hmac: phone.hmac,
     p_hint: phone.hint,

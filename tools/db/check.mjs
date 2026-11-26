@@ -1069,6 +1069,22 @@ await as(joiner2, 'aal1', `select public.set_my_phone('v1:k:n:c:t',$1,'5678')`, 
 ok((await err(() => as(U.recA, 'aal2', `select public.verify_member_phone_in_person($1,$2)`, [gA, r11.gym_member_id])))?.includes('PHONE_TAKEN'), 'teléfono verificado en otra cuenta da PHONE_TAKEN');
 const unlinked = (await db.query(`select id from public.gym_members where gym_id=$1 and display_name='Importado Uno'`, [gA])).rows[0].id;
 ok((await err(() => as(U.recA, 'aal2', `select public.verify_member_phone_in_person($1,$2)`, [gA, unlinked])))?.includes('INVALID_INPUT'), 'ficha sin cuenta no se puede verificar');
+// Revisión 21/11 (20261209050005): cambiar un teléfono ya cargado pide haber entrado con contraseña hace menos de 5 minutos.
+const phoneAs = (amr, hmac) => err(() => db.transaction(async (tx) => {
+  await tx.query(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify({ sub: ulUser, aal: 'aal1', role: 'authenticated', amr })]);
+  await tx.query(`set local role authenticated`);
+  return tx.query(`select public.set_my_phone('v1:k:n:c:t',$1,'9012')`, [hmac]);
+}));
+const phoneOf = async () => (await db.query(`select value_hmac h from public.user_contacts where user_id=$1 and kind='phone'`, [ulUser])).rows[0].h;
+const nowS = Math.floor(Date.now() / 1000);
+ok((await phoneAs(undefined, H('8')))?.includes('REAUTH_REQUIRED'), 'cambiar el teléfono llamando directo a la RPC, sin contraseña reciente, se rechaza');
+ok((await phoneAs([{ method: 'password', timestamp: nowS - 3600 }], H('8')))?.includes('REAUTH_REQUIRED'), 'una contraseña de hace una hora no alcanza');
+ok((await phoneAs([{ method: 'totp', timestamp: nowS }, 'password', { method: 'password', timestamp: 'ayer' }], H('8')))?.includes('REAUTH_REQUIRED'),
+  'ni otro factor ni un claim mal formado cuentan como contraseña');
+ok((await phoneOf()) === sha256('g5-tel-cuenta'), 'y el teléfono no cambió');
+ok((await phoneAs(undefined, sha256('g5-tel-cuenta'))) === null, 'volver a guardar el mismo número no pide la contraseña');
+ok((await phoneAs([{ method: 'password', timestamp: nowS - 10 }], H('8'))) === null && (await phoneOf()) === H('8'),
+  'con la contraseña recién verificada, el teléfono cambia');
 
 // T30 · Planes y aumento programado (8% con redondeo a 100)
 const plan2 = (await as(U.ownerA, 'aal2', `select public.create_gym_plan($1,'Trimestral',null,'month',3,'start_date',null,30000,current_date - 30) id`, [gA])).rows[0].id;
