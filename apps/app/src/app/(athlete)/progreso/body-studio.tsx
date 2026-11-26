@@ -32,6 +32,7 @@ import type { BodyView } from '@gymbros/ui/body-viewer';
 import { saveBodyMeasurementAction, type BodyState } from '@/server/actions/body';
 import type { BodyEntry } from '@/server/body';
 import { Feedback, initial } from './body-forms';
+import { noteForDate, noteOn } from './body-note';
 
 // --fig es el alto de la figura en el celular, donde queda fija arriba mientras se cargan las medidas.
 // En escritorio ocupa lo que deja libre la columna fija (barra de arriba + controles), para que entre entera.
@@ -156,15 +157,17 @@ export function BodyStudio({
   // El ajuste de forma enfocado resalta su zona, como las medidas (y gana mientras se lo mueve).
   const [shapeFocus, setShapeFocus] = useState<BodyZone | BodyExtra | null>(null);
   const [measuredOn, setMeasuredOn] = useState(today);
-  const [note, setNote] = useState('');
+  // Arranca con la nota de la medición de ese día: vacía, volver a guardar el mismo día la borraba sin avisar.
+  const [note, setNote] = useState(() => noteOn(entries, today));
   // El borrador tal como se guardó por última vez: "Medición guardada." se va apenas se mueve una medida o un ajuste.
   const [saved, setSaved] = useState<{ draft: BodyMeasures; shape: BodyShape } | null>(null);
   const [state, action, pending] = useActionState(async (prev: BodyState, formData: FormData) => {
     const next = await saveBodyMeasurementAction(prev, formData);
     if (next.ok) {
       // Recién con el guardado hecho: si falla, la nota escrita queda. La fecha vuelve a hoy para que la carga
-      // siguiente no pise, sin querer, la medición vieja que se acaba de cargar.
-      setNote('');
+      // siguiente no pise, sin querer, la medición vieja que se acaba de cargar; y la nota, a la de hoy (si se
+      // guardó hoy, es la que ya está en el campo).
+      if (measuredOn !== today) setNote(noteOn(entries, today));
       setMeasuredOn(today);
       setSaved({ draft, shape });
     }
@@ -192,7 +195,9 @@ export function BodyStudio({
   // Solo avisa si guardar cambiaría algo: recién guardada, la medición del día es igual al borrador.
   const replaces =
     sameDay !== undefined &&
-    (KEYS.some((key) => sameDay.measures[key] !== draft[key]) || !sameBodyShape(sameDay.shape, shape));
+    (KEYS.some((key) => sameDay.measures[key] !== draft[key]) ||
+      !sameBodyShape(sameDay.shape, shape) ||
+      (sameDay.note ?? '') !== note.trim());
   const spokenView = VIEWS.find((option) => option.value === view)?.spoken ?? '';
   const { bmi, fatPct } = estimateBodyComposition(sex, draft);
   // El visor recibe lo cargado y lo proyecta él mismo; acá solo hace falta saber si hay avisos.
@@ -374,7 +379,10 @@ export function BodyStudio({
               value={measuredOn}
               max={today}
               required
-              onChange={(event) => setMeasuredOn(event.target.value)}
+              onChange={(event) => {
+                setNote(noteForDate(entries, note, measuredOn, event.target.value));
+                setMeasuredOn(event.target.value);
+              }}
               aria-describedby="body-date-help"
               className="w-fit"
             />
