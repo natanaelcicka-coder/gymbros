@@ -25,8 +25,8 @@ export type AthleteGym = {
   invoices: AthleteInvoice[];
 };
 
-/** Lo que ve el deportista: sus gimnasios y sus cuotas. El RLS ya limita a lo suyo. */
-export async function getMyGyms(): Promise<AthleteGym[]> {
+/** Lo que ve el deportista: sus gimnasios y sus cuotas. El RLS ya limita a lo suyo. `invoices: false` en las pantallas que no las muestran (Carnet). */
+export async function getMyGyms({ invoices: withInvoices = true } = {}): Promise<AthleteGym[]> {
   const workspace = await getWorkspaces();
   const memberships = workspace?.memberships ?? [];
   if (memberships.length === 0) return [];
@@ -40,14 +40,16 @@ export async function getMyGyms(): Promise<AthleteGym[]> {
         'id',
         memberships.map((m) => m.gym_id),
       ),
-    supabase
-      .from('invoice_balances')
-      .select('invoice_id, gym_id, gym_member_id, period_start, due_date, amount, adjustments, balance, status')
-      .in(
-        'gym_member_id',
-        memberships.map((m) => m.gym_member_id),
-      )
-      .order('due_date'),
+    withInvoices
+      ? supabase
+          .from('invoice_balances')
+          .select('invoice_id, gym_id, gym_member_id, period_start, due_date, amount, adjustments, balance, status')
+          .in(
+            'gym_member_id',
+            memberships.map((m) => m.gym_member_id),
+          )
+          .order('due_date')
+      : { data: [], error: null },
   ]);
   // Una lectura fallida no puede verse como "sin cuotas pendientes": va a error.tsx. Solo el código, sin datos.
   const error = gymsError ?? invoicesError;
