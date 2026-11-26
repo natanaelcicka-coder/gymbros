@@ -56,16 +56,16 @@ select throws_like(format($$ select public.void_payment(%L, %L, 'otra vez') $$, 
 -- Ajustes (20261209020005): el monto va con dos decimales; menos de un centavo no llega al check de la tabla.
 select (select invoice_id from public.invoice_balances
          where gym_member_id = :'member' and status = 'open' order by period_start limit 1) as open_inv \gset
-select throws_ok(format($ select public.add_invoice_adjustment(%L, %L, 'correction', 0.004, 'Redondeo') $, :'gym', :'open_inv'),
+select throws_ok(format($$ select public.add_invoice_adjustment(%L, %L, 'correction', 0.004, 'Redondeo') $$, :'gym', :'open_inv'),
   'P0001', 'INVALID_INPUT', 'un ajuste de menos de un centavo se rechaza con un código propio');
-select throws_ok(format($ select public.add_invoice_adjustment(%L, %L, 'discount', -100.005, 'Promo') $, :'gym', :'open_inv'),
+select throws_ok(format($$ select public.add_invoice_adjustment(%L, %L, 'discount', -100.005, 'Promo') $$, :'gym', :'open_inv'),
   'P0001', 'INVALID_INPUT', 'un ajuste con más de dos decimales no se redondea solo');
 
 -- El entrenador no toca la plata: ni cobra ni anula un pago vivo.
 select set_config('request.jwt.claims', '{"sub":"d0000000-0000-4000-8000-000000000002","aal":"aal2","role":"authenticated"}', true);
-select throws_ok(format($ select public.register_payment(%L, %L, 30000, 'cash', now(), gen_random_uuid()) $, :'gym', :'member'),
+select throws_ok(format($$ select public.register_payment(%L, %L, 30000, 'cash', now(), gen_random_uuid()) $$, :'gym', :'member'),
                  'P0001', 'FORBIDDEN', 'el entrenador no registra cobros');
-select throws_ok(format($ select public.void_payment(%L, %L, 'no corresponde') $, :'gym', :'p1'),
+select throws_ok(format($$ select public.void_payment(%L, %L, 'no corresponde') $$, :'gym', :'p1'),
                  'P0001', 'FORBIDDEN', 'el entrenador no anula pagos');
 reset role;
 
