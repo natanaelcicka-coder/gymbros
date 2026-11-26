@@ -7,7 +7,7 @@ Todo se hace desde la Admin → **Facturación** (`/facturacion`).
 ## 1. Revisar antes de emitir
 
 - Dashboard (`/`): MRR, gimnasios por plan y facturas vencidas del mes anterior.
-- Si hubo un cambio de precio especial o de plan, verificar en `/gimnasios/[id]` que el precio sea el correcto (`price_override` pisa al precio de lista).
+- Si hubo un cambio de precio especial o de plan, verificar en `/gimnasios/[id]` que el precio sea el correcto (`price_override` pisa al precio de lista). Cambiar el plan desde la Admin borra el precio especial del plan anterior (la pantalla lo avisa): si corresponde, cargalo de nuevo.
 
 ## 2. Emitir las facturas
 
@@ -17,6 +17,8 @@ En `/facturacion`, formulario "Emitir factura":
 - período (del 1 al último día del mes);
 - vencimiento (por convención, el día 10 del mes siguiente);
 - monto: **vacío** = se toma el precio vigente (precio especial o precio del plan).
+
+**Si el plan o el precio cambió.** El monto vacío usa el plan y el precio de hoy. Si el período que elegís empezó antes de un cambio de plan, de precio especial o del precio de lista del plan (o el gimnasio está en prueba), la factura **no se emite** y la pantalla pide escribir el monto a mano: así un aumento no encarece un mes que ya había empezado. Los períodos que empiezan el día del cambio o después salen solos con el precio nuevo.
 
 **Si el gimnasio tuvo o tiene una cortesía.** Durante la cortesía no se le cobra. Si el período que elegís toca aunque sea un día de la cortesía (la vigente o la última que tuvo), con el monto vacío la factura **no se emite** y la pantalla avisa: "Ese período toca una cortesía y no se cobra. Si igual querés emitir la factura, escribí el monto a mano (puede ser 0)."
 

@@ -1372,6 +1372,30 @@ ok((await err(() => as(finUser, 'aal2', `select public.admin_update_saas_plan('e
 ok((await err(() => as(U.admin, 'aal2', `select public.admin_update_saas_plan('estandar', 0, null, null, null, 1000, 'limite invalido')`)))?.includes('INVALID_INPUT'), 'los límites son positivos');
 ok((await err(() => as(U.admin, 'aal2', `select public.admin_update_saas_plan('estandar', 100, 5, 1, 0, 1000, 'cero exportaciones')`)))?.includes('INVALID_INPUT'), 'el tope de exportaciones es positivo o vacío');
 
+// Auditoría 4, B12: la factura sin monto no cruza un cambio de precio (de lista o especial). Estándar cambió de precio recién.
+const psOwner = '00000000-0000-0000-0000-00000000a4b1';
+await db.query(`insert into auth.users(id,email,email_confirmed_at) values ($1,'precio@x.com',now())`, [psOwner]);
+await as(psOwner, 'aal1', `select public.upsert_my_profile('Nombre', true, 't1', 'p1')`);
+const psGym = (await as(psOwner, 'aal2', `select public.create_gym('Gym Precio','gym-precio','Central') id`)).rows[0].id;
+const psSince = (days) => db.query(`update public.gym_saas_subscriptions set plan_code='estandar', current_period_start = current_date - $2::int where gym_id=$1`, [psGym, days]);
+const psIssue = (from, to) => as(finUser, 'aal2', `select public.admin_issue_saas_invoice($1, current_date + $2::int, current_date + $3::int, current_date + 40) r`, [psGym, from, to]);
+const psAmount = async (res) => (await db.query(`select amount from public.saas_invoices where id=$1`, [res.rows[0].r.invoice_id])).rows[0].amount;
+await psSince(60);
+ok((await db.query(`select price_since = current_date x from public.saas_plans where code='estandar'`)).rows[0].x === true, 'cambiar el precio de lista anota que rige desde hoy');
+ok((await err(() => psIssue(-30, -1)))?.includes('PLAN_CHANGED_IN_PERIOD'), 'el mes que ya corría no sale solo con el precio de lista nuevo');
+ok((await psAmount(await psIssue(0, 30))) === planPriceBefore, 'el período que empieza hoy sale solo con el precio nuevo');
+await db.query(`update public.saas_plans set price_since = current_date - 90 where code='estandar'`);
+await as(U.admin, 'aal2', `select public.admin_update_saas_plan('estandar', 100, 5, 1, 10, $1, 'mismo precio, sin cambio')`, [planPriceBefore]);
+ok((await db.query(`select price_since = current_date - 90 x from public.saas_plans where code='estandar'`)).rows[0].x === true, 'guardar el plan con el mismo precio no mueve la fecha');
+ok((await psAmount(await psIssue(-30, -1))) === planPriceBefore, 'con el precio vigente desde antes, el mes pasado sale solo');
+await as(finUser, 'aal2', `select public.admin_set_price_override($1, 40000, 'precio especial acordado')`, [psGym]);
+ok((await err(() => psIssue(-59, -31)))?.includes('PLAN_CHANGED_IN_PERIOD'), 'un período anterior al precio especial no sale solo con ese precio');
+await psSince(60);
+await as(finUser, 'aal2', `select public.admin_set_price_override($1, 40000, 'el mismo precio especial')`, [psGym]);
+ok((await db.query(`select current_period_start = current_date - 60 x from public.gym_saas_subscriptions where gym_id=$1`, [psGym])).rows[0].x === true, 'guardar el mismo precio especial no arranca el período');
+await db.query(`update public.saas_plans set price_since = current_date where code='estandar'`);
+ok((await psAmount(await psIssue(-59, -31))) === '40000.00', 'con precio especial vigente, el cambio del precio de lista no frena la factura');
+
 // Plus tiene CSV desde P1: se apaga y se vuelve a prender (Free ya no lo tiene).
 await as(U.admin, 'aal2', `select public.admin_set_plan_feature('plus','csv_export',false,'el plan plus no exporta')`);
 ok((await db.query(`select enabled from public.saas_plan_features where plan_code='plus' and feature='csv_export'`)).rows[0].enabled === false, 'apaga una función del plan');
