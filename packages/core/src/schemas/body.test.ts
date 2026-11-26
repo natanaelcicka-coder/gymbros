@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   BODY_DEFAULTS,
   BODY_EXTRAS,
@@ -13,6 +13,7 @@ import {
   bodyExtrasFor,
   bodyMeasurementInputSchema,
   bodyMeasuresSchema,
+  bodyOldestDate,
   bodyReminderMonthsSchema,
   bodySexSchema,
   bodyShapeFor,
@@ -109,6 +110,21 @@ describe('bodyMeasuresSchema', () => {
 });
 
 describe('bodyMeasurementInputSchema', () => {
+  // "Hoy" fijo, porque la fecha más vieja que se acepta depende del día: 29/02/2028 a las 22 en Buenos Aires
+  // (en UTC ya es 01/03).
+  beforeAll(() => void vi.useFakeTimers({ toFake: ['Date'], now: new Date('2028-03-01T01:00:00Z') }));
+  afterAll(() => void vi.useRealTimers());
+
+  it('la fecha no puede ser de hace más de 10 años, igual que en la RPC, y lo dice', () => {
+    expect(bodyOldestDate('2026-11-26')).toBe('2016-11-26');
+    // Como `date - interval '10 years'` en Postgres: desde un 29/02 cae en el 28/02.
+    expect(bodyOldestDate('2028-02-29')).toBe('2018-02-28');
+    expect(bodyMeasurementInputSchema.safeParse({ ...male, measuredOn: '2018-02-28' }).success).toBe(true);
+    const old = bodyMeasurementInputSchema.safeParse({ ...male, measuredOn: '2018-02-27' });
+    expect(old.success).toBe(false);
+    expect(old.error?.issues[0]?.message).toBe('Revisá la fecha: no puede ser de hace más de 10 años.');
+  });
+
   it('la nota y la fecha son opcionales; la nota se recorta', () => {
     expect(bodyMeasurementInputSchema.parse(male)).toEqual({ ...male, shape: neutral });
     expect(bodyMeasurementInputSchema.parse({ ...male, note: '  post vacaciones ', measuredOn: '2024-02-29' })).toEqual(

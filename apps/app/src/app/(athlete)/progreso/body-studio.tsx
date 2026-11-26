@@ -7,6 +7,7 @@ import {
   BODY_DEFAULTS,
   BODY_LABELS,
   BODY_SHAPE_NEUTRAL,
+  bodyOldestDate,
   estimateBodyComposition,
   formatDate,
   plausibleBody,
@@ -377,6 +378,8 @@ export function BodyStudio({
               name="measuredOn"
               type="date"
               value={measuredOn}
+              // El mismo tope que el servidor: el navegador avisa en el campo antes de mandar nada.
+              min={bodyOldestDate(today)}
               max={today}
               required
               onChange={(event) => {

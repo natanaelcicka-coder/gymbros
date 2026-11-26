@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { gymToday, monthsBefore } from '../format';
 
 // "Mi progreso": medidas corporales de la persona. Son datos de salud: viajan cifradas y solo las ve su dueño.
 
@@ -216,6 +217,9 @@ export function bodyShapeFor(sex: BodySex, shape: BodyShape): BodyShape {
   return { ...shape, extras: { ...shape.extras!, bust: 0 } };
 }
 
+/** La fecha más vieja que acepta `log_my_body_measurement`: hoy menos 10 años (03 §5.14). */
+export const bodyOldestDate = (today: string) => monthsBefore(today, 120);
+
 const NOTE_MAX = 280;
 // Texto normal, con saltos de línea y tabulaciones. Los caracteres de control y los medios pares sueltos (surrogates)
 // se escriben en el JSON como \u00XX, seis bytes cada uno: una nota de 280 pasaría los 2000 del cifrado que acepta la RPC.
@@ -228,7 +232,11 @@ export const bodyMeasurementInputSchema = bodyMeasuresSchema.extend({
     .max(NOTE_MAX, `Máximo ${NOTE_MAX} caracteres.`)
     .regex(NOTE_TEXT, 'La nota tiene caracteres que no se pueden guardar. Borralos y probá de nuevo.')
     .optional(),
-  measuredOn: z.iso.date('Revisá la fecha.').optional(),
+  measuredOn: z.iso
+    .date('Revisá la fecha.')
+    // Con mensaje propio: la RPC la rechaza igual, pero con un "Revisá los datos ingresados" que no dice qué dato.
+    .refine((date) => date >= bodyOldestDate(gymToday()), 'Revisá la fecha: no puede ser de hace más de 10 años.')
+    .optional(),
   shape: bodyShapeSchema.default(BODY_SHAPE_NEUTRAL),
 });
 

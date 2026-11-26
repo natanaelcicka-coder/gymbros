@@ -104,19 +104,24 @@ describe('guardar una medición', () => {
     expect((await save({ ...MEASURES, weight: '500' })).error).toMatch(/el peso/);
     expect((await save({ ...MEASURES, arm: '' })).error).toMatch(/el brazo/);
     expect((await save({ ...MEASURES, measuredOn: 'ayer' })).error).toMatch(/fecha/);
+    // La RPC la rechazaría con un "Revisá los datos ingresados" que no dice cuál.
+    expect((await save({ ...MEASURES, measuredOn: '2000-01-01' })).error).toBe(
+      'Revisá la fecha: no puede ser de hace más de 10 años.',
+    );
     expect(encryptField).not.toHaveBeenCalled();
     expect(from).not.toHaveBeenCalled();
     expect(rpc).not.toHaveBeenCalled();
   });
 
   it('a la base va solo el cifrado, con el propósito body_measurement', async () => {
-    const fields = { ...MEASURES, note: ' Después de entrenar ', measuredOn: '2026-11-01' };
+    // Hoy y no una fecha fija: el esquema rechaza las de hace más de 10 años.
+    const fields = { ...MEASURES, note: ' Después de entrenar ', measuredOn: gymToday() };
     expect(await actions.saveBodyMeasurementAction({}, form(fields))).toEqual({ ok: true });
 
     expect(rpc).toHaveBeenCalledTimes(1);
     const [name, args] = rpc.mock.calls[0] as [string, { p_payload_encrypted: string; p_measured_on?: string }];
     expect(name).toBe('log_my_body_measurement');
-    expect(args.p_measured_on).toBe('2026-11-01');
+    expect(args.p_measured_on).toBe(fields.measuredOn);
     // Se cifra una sola vez, el JSON completo, y a la RPC va exactamente lo que devolvió el cifrado.
     expect(encryptField).toHaveBeenCalledTimes(1);
     const [plain, purpose] = encryptField.mock.calls[0]!;
