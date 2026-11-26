@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const createSecretClient = vi.fn();
 vi.mock('server-only', () => ({}));
-vi.mock('@gymbros/crypto', () => ({ decryptField: vi.fn() }));
+const decryptField = vi.fn();
+vi.mock('@gymbros/crypto', () => ({ decryptField }));
 vi.mock('@/server/privileged/supabase-secret', () => ({ createSecretClient }));
 const captureMessage = vi.fn();
 vi.mock('@sentry/nextjs', () => ({ captureMessage, flush: vi.fn() }));
@@ -260,30 +261,30 @@ describe('worker de avisos: una lectura que falla', () => {
 describe('worker de avisos: email con Resend', () => {
   const env = { CRON_SECRET: 'test-secret', RESEND_API_KEY: 're_test', EMAIL_FROM: 'GymBrOS <avisos@example.com>' };
   // Acá skipPauses no sirve: dispararía también el corte de 10 s y Resend perdería siempre la carrera.
-  // Solo corre al instante el timer de `fires` ms (por defecto la pausa de 1 s); los demás no corren nunca.
-  const timers = (fires = 1000) =>
+  // Solo corren al instante los timers de `fires` ms (por defecto la pausa de 1 s); los demás no corren nunca.
+  const timers = (...fires: number[]) =>
     vi.spyOn(globalThis, 'setTimeout').mockImplementation(((fn: () => void, ms?: number) => {
-      if (ms === fires) fn();
+      if (fires.includes(ms!)) fn();
       return 0;
     }) as unknown as typeof setTimeout);
   beforeEach(() => {
     vi.clearAllMocks();
     Object.assign(process.env, env);
-    timers();
+    timers(1000);
   });
   afterEach(() => {
     vi.restoreAllMocks();
     for (const name of Object.keys(env)) delete process.env[name];
   });
 
-  // Cada reclamo devuelve el lote que le toca; la cuenta existe y no apagó el email.
-  const worker = (batches: object[][], subs: object[] = []) => {
+  // Cada reclamo devuelve el lote que le toca; la cuenta existe y no apagó el email. `tables`: lo que devuelve cada tabla.
+  const worker = (batches: object[][], tables: Record<string, unknown> = {}) => {
     let claims = 0;
     const rpc = vi.fn(async (...[name]: [string, { p_status?: string }?]) =>
       name === 'svc_claim_deliveries' ? { data: batches[claims++] ?? [], error: null } : { data: null, error: null },
     );
     const from = (table: string) => {
-      const result = Promise.resolve({ data: table === 'push_subscriptions' ? subs : null, error: null });
+      const result = Promise.resolve({ data: tables[table] ?? null, error: null });
       const chain = { select: () => chain, eq: () => chain, maybeSingle: () => result, then: result.then.bind(result) };
       return chain;
     };
@@ -303,6 +304,51 @@ describe('worker de avisos: email con Resend', () => {
   let clock = Date.now();
   const completed = (rpc: ReturnType<typeof worker>, status: string) =>
     rpc.mock.calls.filter(([n, args]) => n === 'svc_complete_delivery' && args?.p_status === status);
+
+  it('manda al email de la cuenta, con idempotencyKey delivery-<id>, y guarda el id que devuelve Resend', async () => {
+    resendSend.mockResolvedValue({ data: { id: 'msg_1' }, error: null });
+    const rpc = worker([emails(1)]);
+
+    expect(await (await post('Bearer test-secret')).json()).toEqual({ claimed: 1, ok: 1 });
+    expect(resendSend).toHaveBeenCalledTimes(1);
+    expect(resendSend).toHaveBeenCalledWith(
+      expect.objectContaining({ from: env.EMAIL_FROM, to: 'socio@example.com', subject: expect.any(String) }),
+      // La misma clave en cada reintento: si el aviso se reclama dos veces, Resend no manda dos emails.
+      { idempotencyKey: 'delivery-d0' },
+    );
+    expect(rpc).toHaveBeenCalledWith('svc_complete_delivery', {
+      p_id: 'd0',
+      p_status: 'sent',
+      p_provider_message_id: 'msg_1',
+    });
+  });
+
+  it('a un socio sin cuenta le manda al email de la ficha, descifrado en el servidor', async () => {
+    resendSend.mockResolvedValue({ data: { id: 'msg_2' }, error: null });
+    decryptField.mockReturnValue('ficha@example.com');
+    const rpc = worker([[{ ...email, id: 'd0', user_id: null, gym_member_id: 'm1' }]], {
+      gym_members: { email_encrypted: 'v1:cifrado' },
+    });
+
+    expect(await (await post('Bearer test-secret')).json()).toEqual({ claimed: 1, ok: 1 });
+    expect(decryptField).toHaveBeenCalledWith('v1:cifrado', 'email');
+    expect(resendSend.mock.calls[0]![0]).toMatchObject({ to: 'ficha@example.com' });
+    expect(completed(rpc, 'sent')).toHaveLength(1);
+  });
+
+  it('si Resend no responde, corta a los 10 s y el aviso queda failed (se reintenta)', async () => {
+    const timeouts = timers(1000, 10_000);
+    resendSend.mockReturnValue(new Promise(() => {})); // colgado para siempre
+    const rpc = worker([emails(1)]);
+
+    expect(await (await post('Bearer test-secret')).json()).toEqual({ claimed: 1, ok: 0 });
+    expect(timeouts.mock.calls.some(([, ms]) => ms === 10_000)).toBe(true);
+    expect(rpc).toHaveBeenCalledWith('svc_complete_delivery', {
+      p_id: 'd0',
+      p_status: 'failed',
+      p_error: 'resend: timeout',
+    });
+  });
 
   it.each([
     'invalid_api_key',
@@ -347,7 +393,7 @@ describe('worker de avisos: email con Resend', () => {
     resendSend.mockResolvedValue({ data: null, error: { name: 'daily_quota_exceeded' } });
     const rpc = worker(
       [[...emails(6), { id: 'p1', channel: 'push', user_id: 'u1', gym_id: 'g1', gym_member_id: null }]],
-      [{ id: 's1', endpoint: 'https://fcm.googleapis.com/a', p256dh: 'k', auth_secret: 'a' }],
+      { push_subscriptions: [{ id: 's1', endpoint: 'https://fcm.googleapis.com/a', p256dh: 'k', auth_secret: 'a' }] },
     );
     sendNotification.mockResolvedValue({});
     try {
