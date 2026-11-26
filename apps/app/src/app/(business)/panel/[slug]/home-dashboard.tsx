@@ -12,6 +12,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { formatDate, formatMoney, gymToday } from '@gymbros/core';
+import { initials } from '@/components/avatar';
 import { createClient } from '@/lib/supabase/server';
 
 // Lo que usa el tablero de report_summary (el tipo completo está en reportes/page.tsx).
@@ -68,15 +69,6 @@ function lastSixMonths(today: string) {
       name: MONTH_LONG.format(mid),
     };
   });
-}
-
-function initials(name: string) {
-  return name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part.charAt(0).toUpperCase())
-    .join('');
 }
 
 function Card({ className = '', children, ...rest }: React.ComponentProps<'section'>) {

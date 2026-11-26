@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Bell, Building2, Check, ChevronRight, Eye, LogOut, UserRound, type LucideIcon } from 'lucide-react';
+import { initials } from '@/components/avatar';
 import { ThemeSelect } from '@/components/theme-select';
 import { createClient } from '@/lib/supabase/server';
 import { signOut } from '@/server/actions/auth';
@@ -76,13 +77,6 @@ export default async function MorePage({ params }: { params: Promise<{ slug: str
     const group = item.group ?? 'Más herramientas';
     groups.set(group, [...(groups.get(group) ?? []), item]);
   }
-  // Iniciales para el cuadrito lima; Array.from para no partir un emoji en dos.
-  const initials = gym.gym_name
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((word) => Array.from(word)[0] ?? '')
-    .join('')
-    .toUpperCase();
 
   return (
     <div className="mx-auto grid w-full max-w-xl gap-6">
@@ -93,7 +87,7 @@ export default async function MorePage({ params }: { params: Promise<{ slug: str
           aria-hidden
           className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-brand font-black text-brand-foreground"
         >
-          {initials}
+          {initials(gym.gym_name)}
         </span>
         <span className="grid min-w-0 flex-1">
           <span className="break-words font-bold">{gym.gym_name}</span>

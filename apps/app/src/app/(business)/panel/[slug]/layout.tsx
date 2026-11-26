@@ -15,6 +15,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { gymToday, mfaDaysLeft } from '@gymbros/core';
+import { initials } from '@/components/avatar';
 import { NotificationBell } from '@/components/notification-bell';
 import { TabBar, type TabItem } from '@/components/tab-bar';
 import { canExport } from '@/lib/gym-plan';
@@ -90,13 +91,8 @@ export default async function GymLayout({
   }));
   const canCharge = current.role === 'owner' || current.role === 'reception';
   const roleLabel = ROLE_LABEL[current.role] ?? current.role;
-  // Iniciales para el cuadrito lima del gimnasio; Array.from para no partir un emoji en dos.
-  const initials = current.gym_name
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((word) => Array.from(word)[0] ?? '')
-    .join('')
-    .toUpperCase();
+  // Para el cuadrito lima del gimnasio.
+  const gymInitials = initials(current.gym_name);
   const banner = planBanner(access, gymToday(), current.role === 'owner', canExport(plan, access?.write_block));
   const bannerStyle = banner ? BANNER[banner.kind] : null;
 
@@ -162,7 +158,7 @@ export default async function GymLayout({
           {gyms.length > 1 ? (
             <details className="group rounded-2xl border bg-card">
               <summary className="flex cursor-pointer list-none items-center gap-2.5 rounded-2xl p-2.5 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
-                <GymCard initials={initials} name={current.gym_name} role={roleLabel} />
+                <GymCard initials={gymInitials} name={current.gym_name} role={roleLabel} />
                 <span className="sr-only">Cambiar de gimnasio</span>
                 <ChevronDown
                   aria-hidden
@@ -187,7 +183,7 @@ export default async function GymLayout({
             </details>
           ) : (
             <div className="flex items-center gap-2.5 rounded-2xl border p-2.5">
-              <GymCard initials={initials} name={current.gym_name} role={roleLabel} />
+              <GymCard initials={gymInitials} name={current.gym_name} role={roleLabel} />
             </div>
           )}
         </div>
@@ -217,7 +213,7 @@ export default async function GymLayout({
         {/* En el celular es la app bar: queda pegada arriba con el gimnasio, el rol y la campanita. */}
         <header className="sticky top-0 z-30 flex flex-wrap items-center gap-3 border-b bg-card px-4 pb-3 pt-[calc(0.75rem+env(safe-area-inset-top))] print:hidden md:static md:px-8 md:pt-3">
           <div className="flex min-w-0 flex-1 items-center gap-2.5 md:hidden">
-            <GymCard initials={initials} name={current.gym_name} role={roleLabel} />
+            <GymCard initials={gymInitials} name={current.gym_name} role={roleLabel} />
           </div>
           {/* Lupa del celular: el mismo destino que el buscador del escritorio. */}
           <Link
