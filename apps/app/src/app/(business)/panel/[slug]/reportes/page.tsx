@@ -104,7 +104,11 @@ export default async function ReportsPage({
         </form>
       </div>
 
-      {error && <p className="text-sm text-destructive">No pudimos armar el reporte. Probá de nuevo.</p>}
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          No pudimos armar el reporte. Probá de nuevo.
+        </p>
+      )}
 
       {report && (
         <>
