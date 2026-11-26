@@ -152,11 +152,12 @@ select throws_ok(format('insert into storage.objects (bucket_id, name) values ('
   'P0001', 'RATE_LIMITED', 'con 100 archivos subidos hoy, el gimnasio no sube más aptos hasta mañana');
 reset role;
 update public.rate_limits set hits = 99 where bucket = 'medical_upload:' || :'gym_a';
+-- Como postgres: los usuarios no leen storage.buckets.
+select is((select file_size_limit from storage.buckets where id = 'medical'), 4195328::bigint,
+  'el bucket medical acepta 4 MiB (el corte de la app) más el encabezado del cifrado');
 set local role authenticated;
 select lives_ok(format('insert into storage.objects (bucket_id, name) values (''medical'', %L)', :'dir_other' || 'rec.bin'),
   'el archivo 100 del día todavía entra');
-select is((select file_size_limit from storage.buckets where id = 'medical'), 4195328::bigint,
-  'el bucket medical acepta 4 MiB (el corte de la app) más el encabezado del cifrado');
 
 -- medical · sin políticas de update ni delete: un apto no se pisa ni se borra, ni siquiera el dueño.
 -- storage.protect_delete corta cualquier delete directo; se habilita para llegar a probar la política.
