@@ -5,7 +5,13 @@ const asked: string[] = [];
 // Cada consulta es encadenable y se resuelve con el resultado de su tabla.
 const query = (table: string) => {
   asked.push(table);
-  const q = { select: () => q, in: () => q, order: () => q, then: (ok: (v: unknown) => unknown) => ok(results[table]) };
+  const q = {
+    select: () => q,
+    in: () => q,
+    or: (filter: string) => (asked.push(filter), q),
+    order: () => q,
+    then: (ok: (v: unknown) => unknown) => ok(results[table]),
+  };
   return q;
 };
 const getWorkspaces = vi.fn();
@@ -31,6 +37,13 @@ describe('getMyGyms', () => {
     expect(gym?.payment_instructions).toBe('Alias');
     expect(gym?.logo_url).toBe('logo/g.jpg');
     expect(gym?.invoices).toHaveLength(1);
+  });
+
+  it('pide las que debe y las del último año: la base corta en 1.000 filas desde la más vieja', async () => {
+    vi.useFakeTimers({ now: new Date('2026-11-26T15:00:00Z') });
+    await getMyGyms();
+    vi.useRealTimers();
+    expect(asked).toEqual(['gyms', 'invoice_balances', 'status.in.(open,partial),due_date.gte.2025-11-26']);
   });
 
   it('con invoices: false (Carnet) no pide las cuotas', async () => {

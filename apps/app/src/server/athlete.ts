@@ -1,4 +1,5 @@
 import 'server-only';
+import { gymToday, monthsBefore } from '@gymbros/core';
 import { gymLogoUrl } from '@/lib/gym-logo';
 import { createClient } from '@/lib/supabase/server';
 import { getWorkspaces } from '@/server/workspaces';
@@ -48,6 +49,9 @@ export async function getMyGyms({ invoices: withInvoices = true } = {}): Promise
             'gym_member_id',
             memberships.map((m) => m.gym_member_id),
           )
+          // La base corta en 1.000 filas y vienen de la más vieja: con años de historia se perdían las que debe.
+          // atajo: lo que debe y el último año; para ver más atrás, paginar el historial.
+          .or(`status.in.(open,partial),due_date.gte.${monthsBefore(gymToday(), 12)}`)
           .order('due_date')
       : { data: [], error: null },
   ]);

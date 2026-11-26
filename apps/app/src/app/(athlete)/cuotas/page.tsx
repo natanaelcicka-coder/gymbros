@@ -214,6 +214,9 @@ export default async function InvoicesPage() {
                           );
                         })}
                       </ul>
+                      <p className="text-xs text-muted-foreground">
+                        Ves las cuotas del último año y las que tengas por pagar.
+                      </p>
                     </div>
                   </div>
                 )}
