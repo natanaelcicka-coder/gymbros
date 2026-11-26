@@ -1,7 +1,7 @@
 -- Auditoría 4, grupo 4 (20261209040001 en adelante): lo que GymBrOS le cobra a cada gimnasio y la Admin en la base.
 begin;
 set timezone = 'America/Argentina/Buenos_Aires';
-select plan(16);
+select plan(19);
 
 insert into auth.users (id, email, email_confirmed_at, aud, role) values
   ('f5000000-0000-4000-8000-000000000001', 'g4-uno@tap.test', now(), 'authenticated', 'authenticated'),
@@ -110,6 +110,21 @@ select is((select current_period_start from public.gym_saas_subscriptions where 
   'guardar el mismo precio especial no arranca el período');
 select is((select amount from public.saas_invoices where id = :'inv_esp'), 40000::numeric(12,2),
   'con precio especial vigente, el cambio del precio de lista no frena la factura');
+
+-- Hallazgo del 21/11. Con deuda, reelegir el mismo plan no arranca el período (frenaba la factura sin monto del mes).
+update public.gym_saas_subscriptions set status = 'past_due', current_period_start = :'today'::date - 20 where gym_id = :'g1';
+set local role authenticated;
+select set_config('request.jwt.claims', :'o1', true);
+select is(public.choose_saas_plan(:'g1', 'plus') ->> 'status', 'past_due', 'con deuda reelige su mismo plan y la deuda sigue');
+reset role;
+select is((select current_period_start from public.gym_saas_subscriptions where gym_id = :'g1'), :'today'::date - 20,
+  'reelegir el mismo plan no arranca el período');
+set local role authenticated;
+select set_config('request.jwt.claims', :'o1', true);
+select public.choose_saas_plan(:'g1', 'max');
+reset role;
+select is((select plan_code || ':' || current_period_start from public.gym_saas_subscriptions where gym_id = :'g1'),
+  'max:' || :'today', 'cambiar de plan sí lo arranca');
 
 select * from finish();
 rollback;

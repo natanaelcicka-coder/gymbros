@@ -2060,6 +2060,15 @@ pfS = await pfSub();
 ok(pfChoose.plan_code === 'estandar' && pfS.status === 'active' && pfS.over_limit_since === null && pfS.trial_ends_on === null, 'elige un plan que le alcanza');
 ok((await err(() => as(pfOwner, 'aal2', `select public.choose_saas_plan($1,'free')`, [pfGym])))?.includes('PLAN_TOO_SMALL'), 'no elige un plan chico');
 ok((await err(() => as(pfOther, 'aal2', `select public.choose_saas_plan($1,'max')`, [pfGym])))?.includes('FORBIDDEN'), 'otro dueño no elige tu plan');
+// Auditoría 4 (hallazgo del 21/11): con deuda, reelegir el mismo plan no arranca el período; cambiar de plan sí.
+const pfPeriod = async () => (await db.query(`select status, current_period_start = current_date - 20 as old, current_period_start = current_date as today
+  from public.gym_saas_subscriptions where gym_id=$1`, [pfGym])).rows[0];
+await db.query(`update public.gym_saas_subscriptions set status='past_due', current_period_start = current_date - 20 where gym_id=$1`, [pfGym]);
+await as(pfOwner, 'aal2', `select public.choose_saas_plan($1,'estandar')`, [pfGym]);
+ok((await pfPeriod()).status === 'past_due' && (await pfPeriod()).old === true, 'con deuda, reelegir el mismo plan no arranca el período');
+await as(pfOwner, 'aal2', `select public.choose_saas_plan($1,'plus')`, [pfGym]);
+ok((await pfPeriod()).status === 'past_due' && (await pfPeriod()).today === true, 'con deuda, cambiar de plan sí lo arranca (y la deuda sigue)');
+await db.query(`update public.gym_saas_subscriptions set plan_code='estandar', status='active' where gym_id=$1`, [pfGym]);
 
 // Un solo gimnasio Free por dueño, también al volver a Free o con una prueba en curso.
 await as(pfOwner, 'aal2', `select public.create_gym('Gym Promo B','gym-promo-b','Central')`);
