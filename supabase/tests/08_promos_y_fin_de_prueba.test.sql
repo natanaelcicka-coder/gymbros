@@ -1,7 +1,7 @@
 -- Fase 2 (20261122000001): códigos de promoción, "Elegí tu plan", fin de la prueba y solo lectura por exceso.
 begin;
 set timezone = 'America/Argentina/Buenos_Aires';
-select plan(80);
+select plan(81);
 
 insert into auth.users (id, email, email_confirmed_at, aud, role) values
   ('d0000000-0000-4000-8000-000000000081', 'promo-dueno@tap.test', now(), 'authenticated', 'authenticated'),
@@ -145,18 +145,20 @@ set local role authenticated;
 select set_config('request.jwt.claims', :'fin', true);
 select (public.admin_issue_saas_invoice(:'gym', :'today', :'today'::date + 30, :'today'::date + 10)) ->> 'invoice_id' as inv1 \gset
 select (public.admin_issue_saas_invoice(:'gym', :'today'::date + 200, :'today'::date + 230, :'today'::date + 210)) ->> 'invoice_id' as inv2 \gset
--- 3 meses son 3 facturas mensuales: la del aniversario y una de antes del canje van a precio de lista.
+-- 3 meses son 3 facturas mensuales: la del aniversario va a precio de lista.
 select (public.admin_issue_saas_invoice(:'gym', (:'today'::date + interval '2 months')::date,
           (:'today'::date + interval '3 months')::date, :'today'::date + 70)) ->> 'invoice_id' as inv_last \gset
 select (public.admin_issue_saas_invoice(:'gym', (:'today'::date + interval '3 months')::date,
           (:'today'::date + interval '4 months')::date, :'today'::date + 100)) ->> 'invoice_id' as inv_after \gset
-select (public.admin_issue_saas_invoice(:'gym', :'today'::date - 30, :'today'::date, :'today'::date + 5)) ->> 'invoice_id' as inv_before \gset
+-- Un período de antes del canje pide el monto (20261209040011): un código nuevo pisa las fechas del anterior.
+select throws_ok(format('select public.admin_issue_saas_invoice(%L, %L, %L, %L)', :'gym', :'today'::date - 30, :'today', :'today'::date + 5),
+  'P0001', 'PLAN_CHANGED_IN_PERIOD', 'un período de antes del canje no sale solo');
 reset role;
 update public.gym_saas_subscriptions set status = 'trialing', current_period_start = :'today' where gym_id = :'gym';
 select is((select array_agg(i.amount = round(p.monthly_price * 0.8, 2) order by i.period_start)
              from public.saas_invoices i join public.saas_plans p on p.code = 'max'
-            where i.id in (:'inv_before', :'inv_last', :'inv_after')),
-          array[false, true, false], 'descuenta el 3.er mes, no el período previo al canje ni el 4.º');
+            where i.id in (:'inv_last', :'inv_after')),
+          array[true, false], 'descuenta el 3.er mes y no el 4.º');
 select is((select amount from public.saas_invoices where id = :'inv1'),
           (select round(monthly_price * 0.8, 2) from public.saas_plans where code = 'max'),
           'la factura dentro del descuento sale con 20 % menos');

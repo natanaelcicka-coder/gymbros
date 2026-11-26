@@ -46,8 +46,12 @@ export async function gymAction(_prev: GymActionState, formData: FormData): Prom
       p_reason: motivo,
     });
     error = rpcError;
-    const result = data as { over_limit?: boolean } | null;
-    if (result?.over_limit) message = 'Plan cambiado. Ojo: el gimnasio tiene más socios activos que el límite nuevo.';
+    const result = data as { over_limit?: boolean; price_override_cleared?: boolean } | null;
+    const notes = [
+      result?.price_override_cleared && 'Se quitó el precio especial: ahora rige el precio de lista del plan nuevo.',
+      result?.over_limit && 'Ojo: el gimnasio tiene más socios activos que el límite nuevo.',
+    ].filter(Boolean);
+    if (notes.length) message = ['Plan cambiado.', ...notes].join(' ');
   } else if (tipo === 'prueba') {
     if (!fecha) return { error: 'Elegí hasta cuándo se extiende la prueba.' };
     ({ error } = await supabase.rpc('admin_extend_trial', { p_gym_id: gymId, p_until: fecha, p_reason: motivo }));

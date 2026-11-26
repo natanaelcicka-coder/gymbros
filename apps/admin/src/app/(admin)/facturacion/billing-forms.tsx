@@ -58,7 +58,16 @@ export function IssueInvoice({ gymId }: { gymId: string }) {
   );
 }
 
-export function InvoiceActions({ invoiceId, status }: { invoiceId: string; status: string }) {
+export function InvoiceActions({
+  invoiceId,
+  status,
+  hasPayments,
+}: {
+  invoiceId: string;
+  status: string;
+  /** Con pagos registrados la base no la anula (INVOICE_HAS_PAYMENTS): no se ofrece. */
+  hasPayments: boolean;
+}) {
   const [payState, payAction, paying] = useActionState(invoiceAction, initial);
   const [voidState, voidAction, voiding] = useActionState(invoiceAction, initial);
   const [caeState, caeAction, caeing] = useActionState(invoiceAction, initial);
@@ -107,7 +116,7 @@ export function InvoiceActions({ invoiceId, status }: { invoiceId: string; statu
       {status !== 'void' && (
         <details className="text-sm">
           <summary className="w-fit cursor-pointer rounded-sm font-semibold underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-            CAE y anulación
+            {hasPayments ? 'CAE' : 'CAE y anulación'}
           </summary>
           <div className="mt-2 grid gap-2">
             <form action={caeAction} className="flex flex-wrap items-center gap-1.5">
@@ -128,35 +137,37 @@ export function InvoiceActions({ invoiceId, status }: { invoiceId: string; statu
               {caeState.error && <p className="w-full text-xs text-destructive">{caeState.error}</p>}
               {caeState.ok && <p className="w-full text-xs text-success">{caeState.ok}</p>}
             </form>
-            <form
-              action={voidAction}
-              // Anular no se deshace: se pide confirmación antes de mandar.
-              onSubmit={(event) => {
-                if (!window.confirm('¿Anular esta factura? No se puede deshacer.')) event.preventDefault();
-              }}
-              className="mt-1 flex flex-wrap items-center gap-1.5 border-t border-dashed pt-3"
-            >
-              <input type="hidden" name="tipo" value="anular" />
-              <input type="hidden" name="invoiceId" value={invoiceId} />
-              <input
-                name="motivo"
-                placeholder="Motivo de la anulación"
-                aria-label="Motivo de la anulación"
-                required
-                minLength={5}
-                className={`${field} min-w-0 flex-1`}
-              />
-              <Button
-                type="submit"
-                variant="outline"
-                disabled={voiding}
-                className={`${pill} border-destructive/50 text-destructive hover:bg-destructive/10 hover:text-destructive`}
+            {!hasPayments && (
+              <form
+                action={voidAction}
+                // Anular no se deshace: se pide confirmación antes de mandar.
+                onSubmit={(event) => {
+                  if (!window.confirm('¿Anular esta factura? No se puede deshacer.')) event.preventDefault();
+                }}
+                className="mt-1 flex flex-wrap items-center gap-1.5 border-t border-dashed pt-3"
               >
-                Anular
-              </Button>
-              {voidState.error && <p className="w-full text-xs text-destructive">{voidState.error}</p>}
-              {voidState.ok && <p className="w-full text-xs text-success">{voidState.ok}</p>}
-            </form>
+                <input type="hidden" name="tipo" value="anular" />
+                <input type="hidden" name="invoiceId" value={invoiceId} />
+                <input
+                  name="motivo"
+                  placeholder="Motivo de la anulación"
+                  aria-label="Motivo de la anulación"
+                  required
+                  minLength={5}
+                  className={`${field} min-w-0 flex-1`}
+                />
+                <Button
+                  type="submit"
+                  variant="outline"
+                  disabled={voiding}
+                  className={`${pill} border-destructive/50 text-destructive hover:bg-destructive/10 hover:text-destructive`}
+                >
+                  Anular
+                </Button>
+                {voidState.error && <p className="w-full text-xs text-destructive">{voidState.error}</p>}
+                {voidState.ok && <p className="w-full text-xs text-success">{voidState.ok}</p>}
+              </form>
+            )}
           </div>
         </details>
       )}

@@ -6,13 +6,16 @@ const MESSAGES: Record<string, string> = {
   MFA_REQUIRED: 'Volvé a verificar el segundo factor.',
   ALREADY_EXISTS: 'Eso ya existe.',
   ALREADY_VOIDED: 'Esa factura ya estaba anulada.',
+  INVOICE_HAS_PAYMENTS: 'Esa factura ya tiene pagos registrados y no se puede anular.',
   PAYMENT_EXCEEDS_BALANCE: 'El pago supera el saldo de la factura.',
   NOT_IN_TRIAL: 'Ese gimnasio no está en prueba.',
+  FREE_PLAN_ALREADY_USED:
+    'Quien creó ese gimnasio ya tiene otro en el plan Gratis o en prueba. Cambiale el plan a uno de los dos antes de reabrirlo.',
   GYM_IN_TRIAL: 'Ese gimnasio está en prueba. La cortesía es para cuando ya eligió su plan.',
   GYM_IN_COURTESY:
     'Ese período toca una cortesía y no se cobra. Si igual querés emitir la factura, escribí el monto a mano (puede ser 0).',
   PLAN_CHANGED_IN_PERIOD:
-    'El plan del gimnasio cambió desde que empezó ese período (o está en prueba), así que no sabemos qué precio cobrar. Escribí el monto a mano.',
+    'El plan, el precio o el descuento del gimnasio cambió desde que empezó ese período (o está en prueba), así que no sabemos qué precio cobrar. Escribí el monto a mano.',
   ROADMAP_FULL: 'Ya hay 8 opciones activas. Desactivá una antes de sumar otra.',
   // Cadenas: la Admin solo las lee, pero los códigos se traducen igual.
   GYM_IN_OTHER_CHAIN: 'Ese gimnasio ya está en otra cadena.',

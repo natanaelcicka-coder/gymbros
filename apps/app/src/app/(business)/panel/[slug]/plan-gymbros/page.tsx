@@ -42,6 +42,14 @@ const STATUS: Record<string, string> = {
   cancelled: 'Cancelada',
 };
 
+// Estados de la vista saas_invoice_balances: los calcula Postgres con los pagos registrados.
+const INVOICE_STATUS: Record<string, string> = {
+  open: 'Emitida',
+  partial: 'Pago parcial',
+  paid: 'Pagada',
+  void: 'Anulada',
+};
+
 const METHOD: Record<string, string> = {
   transfer: 'Transferencia',
   cash: 'Efectivo',
@@ -93,9 +101,10 @@ export default async function GymPlanPage({
       .select('user_id', { count: 'exact', head: true })
       .eq('gym_id', gym.gym_id)
       .eq('status', 'active'),
+    // La vista suma los pagos (security_invoker: el dueño solo ve las facturas de su gimnasio).
     supabase
-      .from('saas_invoices')
-      .select('id, period_start, period_end, due_date, amount, voided_at')
+      .from('saas_invoice_balances')
+      .select('invoice_id, period_start, period_end, due_date, amount, status')
       .eq('gym_id', gym.gym_id)
       .order('period_start', { ascending: false })
       .limit(12),
@@ -287,16 +296,17 @@ export default async function GymPlanPage({
                 </TableRow>
               </TableHeader>
               <TableBody>
+                {/* Las columnas de una vista vienen tipadas como opcionales, aunque en la tabla son obligatorias. */}
                 {(invoices.data ?? []).map((invoice) => (
-                  <TableRow key={invoice.id}>
+                  <TableRow key={invoice.invoice_id}>
                     {/* En dos renglones: así las cuatro columnas entran en el celular sin deslizar. */}
                     <TableCell>
-                      <span className="block">{formatDate(invoice.period_start)} –</span>
-                      <span className="block">{formatDate(invoice.period_end)}</span>
+                      <span className="block">{formatDate(invoice.period_start ?? '')} –</span>
+                      <span className="block">{formatDate(invoice.period_end ?? '')}</span>
                     </TableCell>
-                    <TableCell>{formatDate(invoice.due_date)}</TableCell>
-                    <TableCell className="tabular-nums">{formatMoney(invoice.amount)}</TableCell>
-                    <TableCell>{invoice.voided_at ? 'Anulada' : 'Emitida'}</TableCell>
+                    <TableCell>{formatDate(invoice.due_date ?? '')}</TableCell>
+                    <TableCell className="tabular-nums">{formatMoney(invoice.amount ?? 0)}</TableCell>
+                    <TableCell>{INVOICE_STATUS[invoice.status ?? ''] ?? '—'}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>

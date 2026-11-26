@@ -1443,6 +1443,15 @@ ok((await err(() => as(sopUser, 'aal2', `select public.admin_set_price_override(
 await as(finUser, 'aal2', `select public.admin_set_price_override($1, 30000, 'precio especial del piloto')`, [gA]);
 ok((await db.query(`select price_override from public.gym_saas_subscriptions where gym_id=$1`, [gA])).rows[0].price_override === '30000.00', 'finanzas fija un precio especial');
 ok((await err(() => as(finUser, 'aal2', `select public.admin_set_price_override($1, -5, 'precio negativo no vale')`, [gA])))?.includes('INVALID_INPUT'), 'el precio especial no es negativo');
+// Auditoría 4, B13: el precio especial es del plan para el que se negoció. Con el mismo plan queda; con otro, se borra.
+const samePlan = (await as(finUser, 'aal2', `select public.admin_change_gym_plan($1,'plus','termina la prueba en su plan') r`, [gA])).rows[0].r;
+ok(samePlan.price_override_cleared === false && (await db.query(`select price_override from public.gym_saas_subscriptions where gym_id=$1`, [gA])).rows[0].price_override === '30000.00',
+  'confirmar el mismo plan desde la Admin no toca el precio especial');
+const otherPlan = (await as(finUser, 'aal2', `select public.admin_change_gym_plan($1,'estandar','baja de plan acordada') r`, [gA])).rows[0].r;
+ok(otherPlan.price_override_cleared === true && (await db.query(`select price_override from public.gym_saas_subscriptions where gym_id=$1`, [gA])).rows[0].price_override === null,
+  'cambiar el plan desde la Admin borra el precio especial del plan anterior y lo avisa');
+ok((await db.query(`select metadata from public.audit_logs where action='admin.gym_plan' and gym_id=$1 order by id desc limit 1`, [gA])).rows[0].metadata.price_override_cleared === 30000,
+  'el precio especial que se borró queda en la auditoría');
 await as(finUser, 'aal2', `select public.admin_set_price_override($1, null, 'vuelve al precio de lista')`, [gA]);
 
 ok((await db.query(`select count(*)::int n from public.audit_logs where action='admin.gym_plan' and actor_kind='platform'`)).rows[0].n >= 1, 'las acciones de la Admin se auditan como plataforma');
@@ -1457,6 +1466,10 @@ const invoiceId = issued.invoice_id;
 ok(!!invoiceId, 'emite una factura SaaS');
 ok((await err(() => as(finUser, 'aal2', `select public.admin_issue_saas_invoice($1,'2001-01-01','2001-01-31','2001-02-10',45000)`, [gA])))?.includes('ALREADY_EXISTS'), 'no duplica la factura del mismo período');
 ok((await err(() => as(sopUser, 'aal2', `select public.admin_issue_saas_invoice($1,'2001-03-01','2001-03-31','2001-04-10',1)`, [gA])))?.includes('FORBIDDEN'), 'soporte no emite facturas');
+// Auditoría 4 (menor): un año mal escrito en el vencimiento no entra (más de un año antes o después del período).
+ok((await err(() => as(finUser, 'aal2', `select public.admin_issue_saas_invoice($1,'2001-03-01','2001-03-31','2011-04-10',1)`, [gA])))?.includes('INVALID_INPUT')
+  && (await err(() => as(finUser, 'aal2', `select public.admin_issue_saas_invoice($1,'2001-03-01','2001-03-31','1991-04-10',1)`, [gA])))?.includes('INVALID_INPUT'),
+  'el vencimiento tiene que estar a un año del período como mucho');
 
 const payKey = '99999999-9999-4999-8999-999999999999';
 const payOne = (await as(finUser, 'aal2', `select public.admin_register_saas_payment($1,20000,'transfer',now(),null,$2) r`, [invoiceId, payKey])).rows[0].r;
@@ -1465,6 +1478,10 @@ ok(payOne.duplicate === false && payTwo.duplicate === true, 'el pago SaaS es ide
 ok((await db.query(`select count(*)::int n from public.saas_payments where saas_invoice_id=$1`, [invoiceId])).rows[0].n === 1, 'queda un solo pago registrado');
 const halfInvoice = (await db.query(`select status, balance from public.saas_invoice_balances where invoice_id=$1`, [invoiceId])).rows[0];
 ok(halfInvoice.status === 'partial' && halfInvoice.balance === '25000.00', 'la factura queda parcial');
+// Auditoría 4, B8: el panel del dueño muestra ese estado leyendo la vista con su sesión; otro gimnasio no la ve.
+const ownerSees = (u) => as(u, 'aal2', `select status from public.saas_invoice_balances where invoice_id=$1`, [invoiceId]);
+ok((await ownerSees(U.ownerA)).rows[0]?.status === 'partial' && (await ownerSees(U.ownerB)).rows.length === 0 && (await ownerSees(U.recA)).rows.length === 0,
+  'el dueño ve el estado de su factura de GymBrOS; recepción y otro gimnasio no');
 
 await as(finUser, 'aal2', `select public.admin_set_arca_cae($1,'12345678901234')`, [invoiceId]);
 ok((await db.query(`select arca_cae from public.saas_invoices where id=$1`, [invoiceId])).rows[0].arca_cae === '12345678901234', 'guarda el CAE');
@@ -1473,13 +1490,25 @@ ok((await err(() => as(finUser, 'aal2', `select public.admin_set_arca_cae($1,'12
 const overdueInvoice = (await as(finUser, 'aal2', `select public.admin_issue_saas_invoice($1,'2001-02-01','2001-02-28','2001-03-10',10000) r`, [gA])).rows[0].r.invoice_id;
 const overdueList = (await as(U.admin, 'aal2', `select public.admin_list_saas_invoices(null, true) r`)).rows[0].r;
 ok(overdueList.some((row) => row.invoice_id === overdueInvoice), 'la lista marca las facturas vencidas');
+// Auditoría 4, B16: nada pone la suscripción en past_due; la lista de gimnasios lo calcula con las facturas vencidas.
+const boardStatus = async (g) => (await as(U.admin, 'aal2', `select saas_status from public.admin_list_gyms() where gym_id=$1`, [g])).rows[0].saas_status;
+ok((await boardStatus(gA)) === 'past_due' && (await db.query(`select status from public.gym_saas_subscriptions where gym_id=$1`, [gA])).rows[0].status === 'active',
+  'con una factura vencida el tablero dice "con deuda" aunque la suscripción siga active');
+ok((await boardStatus(gB)) === (await db.query(`select status from public.gym_saas_subscriptions where gym_id=$1`, [gB])).rows[0].status,
+  'sin facturas vencidas, el tablero muestra el estado de la suscripción');
 const partialList = (await as(U.admin, 'aal2', `select public.admin_list_saas_invoices('partial', null) r`)).rows[0].r;
 ok(partialList.some((row) => row.invoice_id === invoiceId), 'la lista filtra por estado');
 
-await as(finUser, 'aal2', `select public.admin_void_saas_invoice($1,'factura de prueba mal emitida')`, [invoiceId]);
-ok((await db.query(`select voided_at is not null v from public.saas_invoices where id=$1`, [invoiceId])).rows[0].v === true, 'anula la factura');
-ok((await err(() => as(finUser, 'aal2', `select public.admin_void_saas_invoice($1,'otra vez el mismo motivo')`, [invoiceId])))?.includes('ALREADY_VOIDED'), 'no anula dos veces');
-ok((await db.query(`select status from public.saas_invoice_balances where invoice_id=$1`, [invoiceId])).rows[0].status === 'void', 'la vista marca la factura anulada');
+// Auditoría 4, B14: una factura con pagos no se anula (los pagos no se borran); una sin pagos, sí.
+ok((await err(() => as(finUser, 'aal2', `select public.admin_void_saas_invoice($1,'factura de prueba mal emitida')`, [invoiceId])))?.includes('INVOICE_HAS_PAYMENTS'), 'una factura con pagos no se anula');
+ok((await db.query(`select status from public.saas_invoice_balances where invoice_id=$1`, [invoiceId])).rows[0].status === 'partial', 'y sigue vigente con su pago');
+const unpaidInvoice = (await as(finUser, 'aal2', `select public.admin_issue_saas_invoice($1,'2001-04-01','2001-04-30','2001-05-10',5000) r`, [gA])).rows[0].r.invoice_id;
+await as(finUser, 'aal2', `select public.admin_void_saas_invoice($1,'factura de prueba mal emitida')`, [unpaidInvoice]);
+ok((await db.query(`select voided_at is not null v from public.saas_invoices where id=$1`, [unpaidInvoice])).rows[0].v === true, 'anula la factura sin pagos');
+ok((await err(() => as(finUser, 'aal2', `select public.admin_void_saas_invoice($1,'otra vez el mismo motivo')`, [unpaidInvoice])))?.includes('ALREADY_VOIDED'), 'no anula dos veces');
+ok((await db.query(`select status from public.saas_invoice_balances where invoice_id=$1`, [unpaidInvoice])).rows[0].status === 'void', 'la vista marca la factura anulada');
+// Las facturas anuladas con pagos de antes de este arreglo siguen existiendo: los tramos de abajo usan una.
+await db.query(`update public.saas_invoices set voided_at = now(), void_reason = 'anulada con pagos antes de 20261209040004' where id=$1`, [invoiceId]);
 ok((await db.query(`select count(*)::int n from public.audit_logs where action in ('admin.saas_invoice','admin.saas_payment','admin.saas_cae','admin.saas_invoice_void')`)).rows[0].n >= 4, 'la facturación queda auditada');
 
 // T43 · Planes SaaS: límites y funciones
@@ -1492,6 +1521,30 @@ await as(U.admin, 'aal2', `select public.admin_update_saas_plan('estandar', 100,
 ok((await err(() => as(finUser, 'aal2', `select public.admin_update_saas_plan('estandar', 1, 1, 1, 1, 1, 'no es superadmin')`)))?.includes('FORBIDDEN'), 'finanzas no edita planes');
 ok((await err(() => as(U.admin, 'aal2', `select public.admin_update_saas_plan('estandar', 0, null, null, null, 1000, 'limite invalido')`)))?.includes('INVALID_INPUT'), 'los límites son positivos');
 ok((await err(() => as(U.admin, 'aal2', `select public.admin_update_saas_plan('estandar', 100, 5, 1, 0, 1000, 'cero exportaciones')`)))?.includes('INVALID_INPUT'), 'el tope de exportaciones es positivo o vacío');
+
+// Auditoría 4, B12: la factura sin monto no cruza un cambio de precio (de lista o especial). Estándar cambió de precio recién.
+const psOwner = '00000000-0000-0000-0000-00000000a4b1';
+await db.query(`insert into auth.users(id,email,email_confirmed_at) values ($1,'precio@x.com',now())`, [psOwner]);
+await as(psOwner, 'aal1', `select public.upsert_my_profile('Nombre', true, 't1', 'p1')`);
+const psGym = (await as(psOwner, 'aal2', `select public.create_gym('Gym Precio','gym-precio','Central') id`)).rows[0].id;
+const psSince = (days) => db.query(`update public.gym_saas_subscriptions set plan_code='estandar', current_period_start = current_date - $2::int where gym_id=$1`, [psGym, days]);
+const psIssue = (from, to) => as(finUser, 'aal2', `select public.admin_issue_saas_invoice($1, current_date + $2::int, current_date + $3::int, current_date + 40) r`, [psGym, from, to]);
+const psAmount = async (res) => (await db.query(`select amount from public.saas_invoices where id=$1`, [res.rows[0].r.invoice_id])).rows[0].amount;
+await psSince(60);
+ok((await db.query(`select price_since = current_date x from public.saas_plans where code='estandar'`)).rows[0].x === true, 'cambiar el precio de lista anota que rige desde hoy');
+ok((await err(() => psIssue(-30, -1)))?.includes('PLAN_CHANGED_IN_PERIOD'), 'el mes que ya corría no sale solo con el precio de lista nuevo');
+ok((await psAmount(await psIssue(0, 30))) === planPriceBefore, 'el período que empieza hoy sale solo con el precio nuevo');
+await db.query(`update public.saas_plans set price_since = current_date - 90 where code='estandar'`);
+await as(U.admin, 'aal2', `select public.admin_update_saas_plan('estandar', 100, 5, 1, 10, $1, 'mismo precio, sin cambio')`, [planPriceBefore]);
+ok((await db.query(`select price_since = current_date - 90 x from public.saas_plans where code='estandar'`)).rows[0].x === true, 'guardar el plan con el mismo precio no mueve la fecha');
+ok((await psAmount(await psIssue(-30, -1))) === planPriceBefore, 'con el precio vigente desde antes, el mes pasado sale solo');
+await as(finUser, 'aal2', `select public.admin_set_price_override($1, 40000, 'precio especial acordado')`, [psGym]);
+ok((await err(() => psIssue(-59, -31)))?.includes('PLAN_CHANGED_IN_PERIOD'), 'un período anterior al precio especial no sale solo con ese precio');
+await psSince(60);
+await as(finUser, 'aal2', `select public.admin_set_price_override($1, 40000, 'el mismo precio especial')`, [psGym]);
+ok((await db.query(`select current_period_start = current_date - 60 x from public.gym_saas_subscriptions where gym_id=$1`, [psGym])).rows[0].x === true, 'guardar el mismo precio especial no arranca el período');
+await db.query(`update public.saas_plans set price_since = current_date where code='estandar'`);
+ok((await psAmount(await psIssue(-59, -31))) === '40000.00', 'con precio especial vigente, el cambio del precio de lista no frena la factura');
 
 // Plus tiene CSV desde P1: se apaga y se vuelve a prender (Free ya no lo tiene).
 await as(U.admin, 'aal2', `select public.admin_set_plan_feature('plus','csv_export',false,'el plan plus no exporta')`);
@@ -2133,6 +2186,12 @@ const pfAfter = (await as(finUser, 'aal2', `select public.admin_issue_saas_invoi
   ($2::date + interval '4 months')::date, $2::date + 100) r`, [pfGym, pfDay])).rows[0].r.invoice_id;
 ok((await db.query(`select i.amount = p.monthly_price ok from public.saas_invoices i join public.saas_plans p on p.code = 'max' where i.id=$1`, [pfAfter])).rows[0].ok === true,
   '3 meses de descuento: la factura del aniversario ya va a precio de lista');
+// Auditoría 4 (menor): un código nuevo pisa las fechas del anterior, así que un período de antes del descuento vigente
+// no sale solo (una factura atrasada perdía el descuento del código viejo). El plan viene de antes: frena el descuento.
+await db.query(`update public.gym_saas_subscriptions set current_period_start = current_date - 60 where gym_id=$1`, [pfGym]);
+ok((await err(() => as(finUser, 'aal2', `select public.admin_issue_saas_invoice($1, current_date - 40, current_date - 10, current_date + 5)`, [pfGym])))?.includes('PLAN_CHANGED_IN_PERIOD'),
+  'un período anterior al descuento vigente pide el monto a mano');
+await db.query(`update public.gym_saas_subscriptions set current_period_start = current_date where gym_id=$1`, [pfGym]);
 await db.query(`update public.gym_saas_subscriptions set status = 'trialing' where gym_id=$1`, [pfGym]);
 
 // Tarea diaria: prueba vencida → Gratis; exceso → aviso y, a los 7 días, solo lectura.
@@ -2140,6 +2199,7 @@ await db.query(`update public.gym_saas_subscriptions set trial_ends_on = current
 await db.query(`select private.job_saas_lifecycle()`);
 pfS = await pfSub();
 ok(pfS.plan_code === 'free' && pfS.status === 'active', 'la prueba vencida pasa al plan Gratis');
+ok(pfS.trial_ends_on === null, 'y no queda la fecha de la prueba (la Admin mostraba "Prueba hasta" en un gimnasio Gratis)');
 ok((await db.query(`select count(*)::int n from public.notifications where gym_id=$1 and template='trial_ended.v1'`, [pfGym])).rows[0].n === 1, 'avisa el fin de la prueba');
 
 const pfPlan = (await db.query(`insert into public.gym_plans(gym_id,name,period_unit,period_count) values ($1,'Mensual','month',1) returning id`, [pfGym])).rows[0].id;
@@ -2168,6 +2228,15 @@ pfS = await pfSub();
 ok(pfChoose.plan_code === 'estandar' && pfS.status === 'active' && pfS.over_limit_since === null && pfS.trial_ends_on === null, 'elige un plan que le alcanza');
 ok((await err(() => as(pfOwner, 'aal2', `select public.choose_saas_plan($1,'free')`, [pfGym])))?.includes('PLAN_TOO_SMALL'), 'no elige un plan chico');
 ok((await err(() => as(pfOther, 'aal2', `select public.choose_saas_plan($1,'max')`, [pfGym])))?.includes('FORBIDDEN'), 'otro dueño no elige tu plan');
+// Auditoría 4 (hallazgo del 21/11): con deuda, reelegir el mismo plan no arranca el período; cambiar de plan sí.
+const pfPeriod = async () => (await db.query(`select status, current_period_start = current_date - 20 as old, current_period_start = current_date as today
+  from public.gym_saas_subscriptions where gym_id=$1`, [pfGym])).rows[0];
+await db.query(`update public.gym_saas_subscriptions set status='past_due', current_period_start = current_date - 20 where gym_id=$1`, [pfGym]);
+await as(pfOwner, 'aal2', `select public.choose_saas_plan($1,'estandar')`, [pfGym]);
+ok((await pfPeriod()).status === 'past_due' && (await pfPeriod()).old === true, 'con deuda, reelegir el mismo plan no arranca el período');
+await as(pfOwner, 'aal2', `select public.choose_saas_plan($1,'plus')`, [pfGym]);
+ok((await pfPeriod()).status === 'past_due' && (await pfPeriod()).today === true, 'con deuda, cambiar de plan sí lo arranca (y la deuda sigue)');
+await db.query(`update public.gym_saas_subscriptions set plan_code='estandar', status='active' where gym_id=$1`, [pfGym]);
 
 // Un solo gimnasio Free por dueño, también al volver a Free o con una prueba en curso.
 await as(pfOwner, 'aal2', `select public.create_gym('Gym Promo B','gym-promo-b','Central')`);
@@ -2230,12 +2299,27 @@ const clGym = (await as(clOwner, 'aal2', `select public.create_gym('Gym Cierre',
 await db.query(`update public.gym_saas_subscriptions set plan_code = 'max' where gym_id=$1`, [clGym]);
 const clMrr = async () => (await as(U.admin, 'aal2', `select public.admin_overview() o`)).rows[0].o.mrr;
 const clBefore = await clMrr();
+const clMax = async () => (await as(U.admin, 'aal2', `select public.admin_overview() o`)).rows[0].o.gyms_by_plan.max ?? 0;
+const clMaxBefore = await clMax();
+await db.query(`insert into public.notification_deliveries (gym_id, user_id, channel, template, dedupe_key) values ($1, $2, 'email', 'test.v1', 'cierre:en-cola')`, [clGym, clOwner]);
 await as(U.admin, 'aal2', `select public.admin_set_gym_status($1,'closed','el gimnasio cerró')`, [clGym]);
 ok((await db.query(`select $1::numeric - $2::numeric = (select monthly_price from public.saas_plans where code = 'max') x`,
   [clBefore, await clMrr()])).rows[0].x === true, 'cerrar un Max baja el ingreso mensual justo su precio');
+ok((await clMax()) === clMaxBefore - 1, 'y deja de contarse en "Gimnasios por plan"');
+const clQueue = (await db.query(`select template, status from public.notification_deliveries where gym_id=$1 and channel='email' order by created_at`, [clGym])).rows;
+ok(clQueue.length === 2 && clQueue[0].status === 'skipped' && clQueue[1].template === 'gym_status_changed.v1' && clQueue[1].status === 'pending',
+  'cerrar saltea los avisos que el gimnasio tenía en cola y manda el del cierre: ' + JSON.stringify(clQueue));
 await db.query(`update public.gym_saas_subscriptions set plan_code = 'free' where gym_id=$1`, [clGym]);
 ok(!!(await as(clOwner, 'aal2', `select public.create_gym('Gym Vuelve','gym-vuelve','Central') id`)).rows[0].id,
   'con su gimnasio Gratis cerrado, el dueño empieza otro');
+// Auditoría 4 (hallazgo del 21/11): reabrir el cerrado dejaría al dueño con dos gimnasios Gratis.
+const clReopen = (to) => err(() => as(U.admin, 'aal2', `select public.admin_set_gym_status($1,$2,'el gimnasio vuelve')`, [clGym, to]));
+ok((await clReopen('active'))?.includes('FREE_PLAN_ALREADY_USED') && (await clReopen('suspended'))?.includes('FREE_PLAN_ALREADY_USED'),
+  'un cerrado en Gratis no se reabre si el dueño ya usa su lugar Gratis en otro gimnasio');
+await db.query(`update public.gym_saas_subscriptions set plan_code = 'estandar' where gym_id=$1`, [clGym]);
+ok((await clReopen(null))?.includes('INVALID_INPUT'), 'un estado vacío da INVALID_INPUT y no un error crudo de la base');
+ok((await clReopen('active')) === null && (await db.query(`select status from public.gyms where id=$1`, [clGym])).rows[0].status === 'active',
+  'con un plan pago se reabre igual');
 // Auditoría 3 #7 · Un dueño sacado (o bajado de rol) no vuelve con la invitación que dejó pendiente.
 const dsX = '00000000-0000-0000-0000-000000000701', dsY = '00000000-0000-0000-0000-000000000702',
   dsX2 = '00000000-0000-0000-0000-000000000703', dsW = '00000000-0000-0000-0000-000000000704';
