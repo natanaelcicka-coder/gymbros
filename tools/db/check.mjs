@@ -667,6 +667,16 @@ ok(
   ).rows[0].s === "red",
   "semáforo rojo (vencida > gracia)",
 );
+// Borde de la gracia: la cuota venció hace 20 días. Con 20 de gracia hoy es el último día; con 19 terminó ayer.
+await db.transaction(async (tx) => {
+  const semaforo = async (grace) => {
+    await tx.query(`update public.gym_settings set grace_days=$2 where gym_id=$1`, [gA, grace]);
+    return (await tx.query(`select private.member_access_status($1) s`, [m2.gym_member_id])).rows[0].s;
+  };
+  ok((await semaforo(20)) === 'yellow', 'el último día de gracia el semáforo sigue amarillo');
+  ok((await semaforo(19)) === 'red', 'al día siguiente de la gracia el semáforo queda rojo');
+  await tx.rollback();
+});
 await db.query(`select private.job_due_reminders()`);
 await db.query(`select private.job_usage_snapshots()`);
 // A es Max: con el informe al dueño prendido no recibe el resumen viejo (P3). Se apaga para que lo reciba.
