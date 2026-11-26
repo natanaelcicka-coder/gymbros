@@ -1211,11 +1211,17 @@ ok(report.overdue_total === overdueSql, 'vencido = suma de saldos vencidos');
 // Auditoría 3 #14: la deuda de una ficha archivada no suma en Reportes, igual que en Morosos (se deshace al final).
 await db.transaction(async (tx) => {
   await tx.query(`update public.gym_members set status='archived' where id=$1`, [owedMember.id]);
+  // Auditoría 4 B24: el resumen semanal cuenta morosos igual que Morosos (se borra el de esta semana para que se vuelva a armar).
+  await tx.query(`delete from public.notification_deliveries where template='owner_weekly_summary.v1' and gym_id=$1`, [gA]);
+  await tx.query(`select private.job_weekly_owner_summary()`);
+  const weekly = (await tx.query(`select payload ->> 'members_overdue' n from public.notification_deliveries where template='owner_weekly_summary.v1' and gym_id=$1`, [gA])).rows[0]?.n;
   await tx.query(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify({ sub: U.ownerA, aal: 'aal2', role: 'authenticated' })]);
   await tx.query(`set local role authenticated`);
   const r = (await tx.query(`select public.report_summary($1,'2000-03-01','2000-03-31') ->> 'overdue_total' r`, [gA])).rows[0].r;
   const d = (await tx.query(`select public.list_debtors($1) ->> 'overdue_total' r`, [gA])).rows[0].r;
   ok(r === d && r !== report.overdue_total, `con el moroso archivado, el vencido de Reportes es el de Morosos: ${r} / ${d}`);
+  const dn = (await tx.query(`select public.list_debtors($1) ->> 'members' n`, [gA])).rows[0].n;
+  ok(weekly === dn && Number(dn) + 1 === debt.members, `el resumen semanal cuenta los mismos morosos que Morosos: ${weekly} / ${dn}`);
   await tx.rollback();
 });
 ok(String(report.active_members) === activeSql, 'socios activos = los que tienen membresía activa');
