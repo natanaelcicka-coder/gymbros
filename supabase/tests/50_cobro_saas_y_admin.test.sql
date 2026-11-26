@@ -1,7 +1,7 @@
 -- Auditoría 4, grupo 4 (20261209040001 en adelante): lo que GymBrOS le cobra a cada gimnasio y la Admin en la base.
 begin;
 set timezone = 'America/Argentina/Buenos_Aires';
-select plan(34);
+select plan(37);
 
 insert into auth.users (id, email, email_confirmed_at, aud, role) values
   ('f5000000-0000-4000-8000-000000000001', 'g4-uno@tap.test', now(), 'authenticated', 'authenticated'),
@@ -186,6 +186,25 @@ select public.admin_register_saas_payment(:'inv_old', 1000, 'transfer', now(), n
 select is((select l.saas_status from public.admin_list_gyms('tap-g4-dos', 50, 0) l where l.gym_id = :'g2'), 'active',
   'al pagarla vuelve a "Pagando"');
 reset role;
+
+-- Menor. Un segundo código de descuento pisa las fechas del primero: la factura atrasada de un período que tenía el
+-- primero no sale sola a precio de lista. g2 paga 40000 de precio especial y tuvo 10 % hasta hace dos meses.
+update public.gym_saas_subscriptions
+   set current_period_start = :'today'::date - 200, discount_percent = 10,
+       discount_from = :'today'::date - 150, discount_until = :'today'::date - 61
+ where gym_id = :'g2';
+set local role authenticated;
+select set_config('request.jwt.claims', :'sup', true);
+select public.admin_create_promo_code('G4-20OFF', 'percent_off', null, null, 20, 3, null, null, null);
+select set_config('request.jwt.claims', :'o2', true);
+select is(public.redeem_promo_code(:'g2', 'G4-20OFF') ->> 'discount_percent', '20', 'canjea un segundo código de descuento');
+select set_config('request.jwt.claims', :'fin', true);
+select throws_ok(format('select public.admin_issue_saas_invoice(%L, %L, %L, %L)', :'g2', :'today'::date - 150, :'today'::date - 125, :'today'::date + 5),
+  'P0001', 'PLAN_CHANGED_IN_PERIOD', 'un período del descuento anterior no sale solo: el monto va a mano');
+select (public.admin_issue_saas_invoice(:'g2', :'today'::date + 31, :'today'::date + 60, :'today'::date + 40)) ->> 'invoice_id' as inv_disc \gset
+reset role;
+select is((select amount from public.saas_invoices where id = :'inv_disc'), 32000::numeric(12,2),
+  'un período dentro del descuento vigente sale solo con su 20 % menos');
 
 -- Menor. "Gimnasios por plan" no cuenta los cerrados (g3 quedó activo en Plus).
 set local role authenticated;

@@ -2045,6 +2045,12 @@ const pfAfter = (await as(finUser, 'aal2', `select public.admin_issue_saas_invoi
   ($2::date + interval '4 months')::date, $2::date + 100) r`, [pfGym, pfDay])).rows[0].r.invoice_id;
 ok((await db.query(`select i.amount = p.monthly_price ok from public.saas_invoices i join public.saas_plans p on p.code = 'max' where i.id=$1`, [pfAfter])).rows[0].ok === true,
   '3 meses de descuento: la factura del aniversario ya va a precio de lista');
+// Auditoría 4 (menor): un código nuevo pisa las fechas del anterior, así que un período de antes del descuento vigente
+// no sale solo (una factura atrasada perdía el descuento del código viejo). El plan viene de antes: frena el descuento.
+await db.query(`update public.gym_saas_subscriptions set current_period_start = current_date - 60 where gym_id=$1`, [pfGym]);
+ok((await err(() => as(finUser, 'aal2', `select public.admin_issue_saas_invoice($1, current_date - 40, current_date - 10, current_date + 5)`, [pfGym])))?.includes('PLAN_CHANGED_IN_PERIOD'),
+  'un período anterior al descuento vigente pide el monto a mano');
+await db.query(`update public.gym_saas_subscriptions set current_period_start = current_date where gym_id=$1`, [pfGym]);
 await db.query(`update public.gym_saas_subscriptions set status = 'trialing' where gym_id=$1`, [pfGym]);
 
 // Tarea diaria: prueba vencida → Gratis; exceso → aviso y, a los 7 días, solo lectura.

@@ -18,7 +18,7 @@ En `/facturacion`, formulario "Emitir factura":
 - vencimiento (por convención, el día 10 del mes siguiente; la base rechaza una fecha a más de un año del período, que casi siempre es el año mal escrito);
 - monto: **vacío** = se toma el precio vigente (precio especial o precio del plan).
 
-**Si el plan o el precio cambió.** El monto vacío usa el plan y el precio de hoy. Si el período que elegís empezó antes de un cambio de plan, de precio especial o del precio de lista del plan (o el gimnasio está en prueba), la factura **no se emite** y la pantalla pide escribir el monto a mano: así un aumento no encarece un mes que ya había empezado. Los períodos que empiezan el día del cambio o después salen solos con el precio nuevo.
+**Si el plan o el precio cambió.** El monto vacío usa el plan y el precio de hoy. Si el período que elegís empezó antes de un cambio de plan, de precio especial o del precio de lista del plan, o antes de que el gimnasio canjeara su código de descuento (o el gimnasio está en prueba), la factura **no se emite** y la pantalla pide escribir el monto a mano: así un aumento no encarece un mes que ya había empezado. Los períodos que empiezan el día del cambio o después salen solos con el precio nuevo.
 
 **Si el gimnasio tuvo o tiene una cortesía.** Durante la cortesía no se le cobra. Si el período que elegís toca aunque sea un día de la cortesía (la vigente o la última que tuvo), con el monto vacío la factura **no se emite** y la pantalla avisa: "Ese período toca una cortesía y no se cobra. Si igual querés emitir la factura, escribí el monto a mano (puede ser 0)."
 
