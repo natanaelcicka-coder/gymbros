@@ -3,7 +3,6 @@
 import { useActionState } from 'react';
 import { Button, Input } from '@gymbros/ui';
 import { Notice } from '@/components/admin-ui';
-import { PasskeyConfirm } from '@/components/passkey-confirm';
 import { OkIcon } from '@/components/status-icons';
 import { setPlatformStaffAction, type StaffState } from '@/server/actions/team';
 
@@ -58,7 +57,6 @@ export function PlatformStaffForm() {
           className="h-10 w-36 rounded-xl bg-card font-semibold tracking-[0.3em] tabular-nums"
         />
       </label>
-      <PasskeyConfirm />
       {state.error && <Notice tone="danger">{state.error}</Notice>}
       {state.ok && (
         <p role="status" className="flex items-center gap-1.5 text-sm font-semibold">

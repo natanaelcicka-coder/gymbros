@@ -63,7 +63,6 @@ select private.job_due_reminders();
 | L   | Accesibilidad                                              | axe sin violaciones serias ni críticas                                                                                              | E2E                    |
 | M   | Llaves de acceso (passkeys)                                | Entra sin contraseña y la sesión queda en `aal1`: staff con MFA y Admin igual piden el código; agregarla avisa; quitada, no entra   | E2E + pgTAP + vitest   |
 | N   | Cuenta propia en la Admin (`/configuracion`)               | Sin perfil en la App: cambia la contraseña con un código nuevo y entra con la nueva; sin código válido no cambia; cierra todo       | E2E + vitest           |
-| O   | Confirmar con llave en la Admin                            | Confirma sin código y la sesión sigue en `aal2`; llave de otra cuenta, sin PIN o firma inválida, no confirma                        | E2E + vitest           |
 
 > Los escenarios 5 y 8 a 13 de la spec (restauración y 90 días) son de la **v1.3** y no entran acá.
 

@@ -3,7 +3,6 @@
 import { useActionState, useId } from 'react';
 import { Button, Input } from '@gymbros/ui';
 import { Notice } from '@/components/admin-ui';
-import { PasskeyConfirm } from '@/components/passkey-confirm';
 import { closeGrantAction, openGrantAction, revealPhoneAction, type GrantState } from '@/server/actions/emergency';
 
 const initial: GrantState = {};
@@ -40,9 +39,6 @@ export function OpenGrant({ gymId }: { gymId?: string }) {
           className={`${field} w-36 font-semibold tracking-[0.3em] tabular-nums`}
         />
       </label>
-      <div className="flex items-end md:col-span-2">
-        <PasskeyConfirm />
-      </div>
       <div className="grid gap-1.5 md:col-span-4">
         <label className={label}>
           Motivo (mínimo 10 caracteres)

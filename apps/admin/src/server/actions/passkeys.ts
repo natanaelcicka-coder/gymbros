@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { passkeyRegisterSchema } from '@gymbros/core';
 import { toAuthError } from '@/lib/errors';
 import { requirePlatformStaff } from '@/server/guard';
-import { totpCode, verifyTotp } from '@/server/reauth';
+import { reauthenticate, totpCode } from '@/server/reauth';
 
 export type PasskeyState = { error?: string; ok?: boolean };
 export type PasskeyStartState = {
@@ -27,8 +27,7 @@ export async function startPasskeyAction(input: unknown): Promise<PasskeyStartSt
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? ADD_FAILED };
 
   // Una llave nueva es otra forma de entrar a la cuenta: con la sesión abierta no alcanza, se pide un código nuevo.
-  // Solo el código: dos ceremonias seguidas (firmar con una llave y crear otra) confunden más de lo que suman.
-  const codeError = await verifyTotp(supabase, parsed.data.codigo);
+  const codeError = await reauthenticate(supabase, parsed.data.codigo);
   if (codeError) return { error: codeError };
 
   const { data, error } = await supabase.auth.passkey.startRegistration();

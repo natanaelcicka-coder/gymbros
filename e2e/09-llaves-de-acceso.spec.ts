@@ -9,11 +9,9 @@ import {
   createOwnerWithGym,
   createSuperadmin,
   expectAccessible,
-  randomUUID,
   service,
   signInApp,
   totpCode,
-  userClient,
   virtualAuthenticator,
 } from './ayuda';
 
@@ -101,51 +99,6 @@ test('con verificación en dos pasos la llave no alcanza: el panel pide el códi
   await page.goto(`${APP}/perfil`);
   await page.getByRole('button', { name: 'Agregar llave de acceso' }).click();
   await expect(page.getByRole('link', { name: 'Ingresar el código' })).toBeVisible();
-});
-
-test('Admin: confirma un cambio con la llave en vez del código y sigue con la sesión de dos pasos', async ({
-  page,
-}) => {
-  // Dos códigos seguidos (entrar y agregar la llave), cada uno nuevo puede tardar 30 s.
-  test.setTimeout(180_000);
-  const staff = await createSuperadmin({ profile: false });
-  await virtualAuthenticator(page);
-  await page.context().setExtraHTTPHeaders({ 'cf-access-jwt-assertion': await accessToken() });
-  await page.goto(`${ADMIN}/login`);
-  await page.locator('input[name=email]').fill(staff.email);
-  await page.locator('input[name=password]').fill(staff.password);
-  await page.locator('input[name=password]').press('Enter');
-  await page.waitForURL(`${ADMIN}/mfa`);
-  await page.locator('input[name=code]').fill(await totpCode(staff.secret!));
-  await page.locator('input[name=code]').press('Enter');
-  await page.waitForURL((url) => url.pathname !== '/mfa' && url.pathname !== '/login');
-
-  await page.goto(`${ADMIN}/configuracion`);
-  const addForm = page.locator('form').filter({ has: page.getByRole('button', { name: 'Agregar llave de acceso' }) });
-  await addForm.locator('input[name=codigo]').fill(await totpCode(staff.secret!));
-  await addForm.getByRole('button', { name: 'Agregar llave de acceso' }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'Llave de acceso agregada.' })).toBeVisible();
-
-  // Cambiar la contraseña sin escribir el código: la llave firma y el formulario sale solo.
-  const passwordForm = page.locator('form').filter({ has: page.getByRole('button', { name: 'Cambiar contraseña' }) });
-  const confirmWithPasskey = passwordForm.getByRole('button', { name: 'O confirmá con tu llave de acceso' });
-  await expectAccessible(page, 'admin: confirmar con llave de acceso');
-  const password = `Nueva-${randomUUID()}`.slice(0, 30);
-  await passwordForm.locator('input[name=password]').fill(password);
-  await passwordForm.locator('input[name=confirm]').fill(password);
-  await confirmWithPasskey.click();
-  await expect(passwordForm.getByRole('status').filter({ hasText: 'Contraseña cambiada.' })).toBeVisible();
-  await expect(passwordForm.locator('input[name=codigo]')).toBeEnabled();
-
-  // La llave confirmó sin pisar la sesión: sigue en aal2, la Admin no vuelve a pedir el código.
-  await page.goto(`${ADMIN}/gimnasios`);
-  await expect(page).toHaveURL(`${ADMIN}/gimnasios`);
-  await expect(page.getByRole('navigation', { name: 'Secciones' })).not.toHaveCount(0);
-
-  // La contraseña nueva es la que vale.
-  const fresh = userClient();
-  const { error } = await fresh.auth.signInWithPassword({ email: staff.email, password });
-  expect(error).toBeNull();
 });
 
 test('Admin: un superadmin sin perfil en la App agrega la llave en Configuración con su código, entra con ella y recién pasa con el código', async ({
