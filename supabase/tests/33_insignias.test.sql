@@ -50,6 +50,7 @@ select is((select level from public.member_badges where gym_member_id = :'socia'
   8, 'racha: la meta más alta alcanzada');
 
 -- Un check-in más (el décimo, hoy a las 22): 10 entrenamientos y su aviso, una sola vez.
+-- Se mira solo «visits»: a fin de mes ese mismo ingreso también gana «Este mes» y sumaba avisos según el día del calendario.
 insert into public.checkins (gym_id, branch_id, gym_member_id, method, access_status, created_at)
 values (:'gym', :'branch', :'socia', 'manual', 'green', (:'today'::date + time '22:00') at time zone 'America/Argentina/Buenos_Aires');
 select ok(private.award_badges(:'socia') @> '[{"badge":"visits","level":10}]', 'el décimo check-in gana 10 entrenamientos');
@@ -57,10 +58,12 @@ select is((select count(*)::int from public.notification_deliveries
             where gym_member_id = :'socia' and template = 'badge_earned.v1' and payload->>'badge' = 'visits'), 2,
   'avisa por email y push');
 select is((select count(*)::int from public.notifications
-            where user_id = 'f3300000-0000-4000-8000-000000000002' and template = 'badge_earned.v1'), 1,
+            where user_id = 'f3300000-0000-4000-8000-000000000002' and template = 'badge_earned.v1'
+              and payload->>'badge' = 'visits'), 1,
   'y deja el aviso en la app (un aviso por insignia nueva)');
 select is(private.award_badges(:'socia'), '[]'::jsonb, 'otra vez no gana nada');
-select is((select count(*)::int from public.notification_deliveries where gym_member_id = :'socia'), 2, 'ni avisa de nuevo');
+select is((select count(*)::int from public.notification_deliveries
+            where gym_member_id = :'socia' and payload->>'badge' = 'visits'), 2, 'ni avisa de nuevo');
 
 -- Dos ingresos el mismo día son un solo entrenamiento (20261208000011): otro hoy a las 22:30 y otro a las 7:30 del día
 -- del primero. No suman en ninguna insignia de entrenamientos ni ganan niveles.
