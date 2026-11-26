@@ -92,7 +92,7 @@ export function CloseGrant({ grantId }: { grantId: string }) {
   );
 }
 
-export function RevealPhone({ grants }: { grants: { id: string; gym_name: string | null }[] }) {
+export function RevealPhone({ grants }: { grants: { id: string; gym_name: string | null; reason: string }[] }) {
   // Sin reset: si el email no existe, el acceso elegido y el email quedan como estaban.
   const [state, form, pending] = useFormAction(revealPhoneAction, initial);
   return (
@@ -102,7 +102,8 @@ export function RevealPhone({ grants }: { grants: { id: string; gym_name: string
         <select name="grantId" required className={select}>
           {grants.map((grant) => (
             <option key={grant.id} value={grant.id}>
-              {grant.gym_name ?? 'usuario'}
+              {/* El motivo distingue dos accesos por persona: los dos decían "usuario". */}
+              {grant.gym_name ?? 'Usuario'} · {grant.reason.length > 40 ? `${grant.reason.slice(0, 40)}…` : grant.reason}
             </option>
           ))}
         </select>
