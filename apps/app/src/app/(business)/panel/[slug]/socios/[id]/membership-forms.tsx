@@ -222,7 +222,7 @@ export function MembershipActions({
           state={clearState}
         />
       ) : (
-        <ActionRow icon={CirclePause} title="Pausar el plan" hint="No entra y no se le cobra durante esas fechas.">
+        <ActionRow icon={CirclePause} title="Pausar el plan" hint="No entra esos días. No se cobra la cuota que empiece en la pausa.">
           <form action={pauseAction} className="grid gap-3">
             <Hidden fields={hidden} />
             <div className="grid gap-3 sm:grid-cols-2">
@@ -235,6 +235,10 @@ export function MembershipActions({
                 <Input id={id('pause-until')} type="date" name="until" min={today} required />
               </div>
             </div>
+            <p className="text-xs text-muted-foreground">
+              Las cuotas que ya empezaron se cobran igual. Si adentro cae una renovación, esa cuota no se cobra y la pausa
+              tiene que durar al menos la mitad del período del plan.
+            </p>
             <Button type="submit" variant="outline" className={SUBMIT} disabled={pausing}>
               {pausing ? 'Pausando…' : 'Pausar'}
             </Button>

@@ -1073,12 +1073,27 @@ ok((await err(() => as(U.ownerB, 'aal2', `select public.set_plan_price($1,$2,999
 const msImported = (await db.query(`select id from public.memberships where gym_id=$1 and status='active' limit 1`, [gA])).rows[0].id;
 ok((await err(() => as(U.recA, 'aal2', `select public.pause_membership($1,$2,current_date - 1,current_date + 10)`, [gA, msImported])))?.includes('INVALID_INPUT'), 'la pausa no puede empezar antes de hoy');
 ok((await err(() => as(U.recA, 'aal2', `select public.pause_membership($1,$2,current_date,current_date + 200)`, [gA, msImported])))?.includes('INVALID_INPUT'), 'la pausa no puede durar más de 180 días');
-await as(U.recA, 'aal2', `select public.pause_membership($1,$2,current_date + 10,current_date + 20)`, [gA, msImported]);
+// Pausas de 60 días: una más corta que la mitad del período se rechaza si adentro cae una renovación (A4, más abajo).
+await as(U.recA, 'aal2', `select public.pause_membership($1,$2,current_date + 10,current_date + 70)`, [gA, msImported]);
 ok((await db.query(`select paused_from from public.memberships where id=$1`, [msImported])).rows[0].paused_from !== null, 'programa la pausa');
-await as(U.recA, 'aal2', `select public.pause_membership($1,$2,current_date + 30,current_date + 40)`, [gA, msImported]);
+await as(U.recA, 'aal2', `select public.pause_membership($1,$2,current_date + 30,current_date + 90)`, [gA, msImported]);
 ok((await db.query(`select paused_from = current_date + 30 as ok from public.memberships where id=$1`, [msImported])).rows[0].ok === true, 'una pausa futura se puede reprogramar');
 await as(U.recA, 'aal2', `select public.clear_membership_pause($1,$2)`, [gA, msImported]);
 ok((await db.query(`select paused_from from public.memberships where id=$1`, [msImported])).rows[0].paused_from === null, 'reanuda la membresía');
+// Auditoría 4, A4: el período que empieza dentro de la pausa no se cobra, así que la pausa dura al menos la mitad de ese período.
+const pausable = async (name, planId) => {
+  const member = (await db.query(`insert into public.gym_members (gym_id, display_name, source, status) values ($1,$2,'manual','active') returning id`, [gA, name])).rows[0].id;
+  return (await as(U.recA, 'aal2', `select public.create_membership($1,$2,$3,current_date) id`, [gA, member, planId])).rows[0].id;
+};
+const msQuarter = await pausable('Pausa trimestral', plan2);
+const msMonth = await pausable('Pausa mensual', plan);
+ok((await err(() => as(U.recA, 'aal2', `select public.pause_membership($1,$2,current_date,current_date + 15)`, [gA, msQuarter])))?.includes('PAUSE_TOO_SHORT'), 'trimestral: 15 días de pausa sobre la renovación no regalan el trimestre');
+ok((await err(() => as(U.recA, 'aal2', `select public.pause_membership($1,$2,current_date,current_date + 1)`, [gA, msMonth])))?.includes('PAUSE_TOO_SHORT'), 'una pausa de un día sobre la renovación se rechaza');
+ok((await err(() => as(U.recA, 'aal2', `select public.pause_membership($1,$2,current_date + 3,current_date + 4)`, [gA, msMonth]))) === null, 'una pausa corta que no toca ninguna renovación pasa');
+ok((await err(() => as(U.recA, 'aal2', `select public.pause_membership($1,$2,current_date,current_date + 20)`, [gA, msMonth]))) === null, 'mensual: 20 días de pausa que contienen la renovación pasan');
+ok((await db.query(`select (metadata->>'from')::date = current_date and (metadata->>'until')::date = current_date + 20 as ok from public.audit_logs
+  where action='membership.pause' and target_id=$1 order by id desc limit 1`, [msMonth])).rows[0].ok === true, 'la auditoría de la pausa guarda desde y hasta');
+await as(U.recA, 'aal2', `select public.clear_membership_pause($1,$2)`, [gA, msMonth]);
 
 const msCancel = (await db.query(`select ms.id from public.memberships ms where ms.gym_id=$1 and ms.status='active'
   and not exists (select 1 from public.payment_allocations pa join public.invoices i on i.id = pa.invoice_id where i.membership_id = ms.id) limit 1`, [gA])).rows[0].id;

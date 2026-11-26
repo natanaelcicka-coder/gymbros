@@ -34,6 +34,8 @@ export const ERROR_MESSAGES: Record<string, string> = {
     'Las cuotas de esos días ya salieron con el precio actual. Elegí una fecha posterior a los días de anticipación de Configuración.',
   IMMUTABLE_ROW: 'Este registro no se puede modificar.',
   INVOICE_HAS_PAYMENTS: 'La cuota tiene pagos. Anulá los pagos primero.',
+  PAUSE_TOO_SHORT:
+    'La pausa es muy corta para este plan: adentro cae una renovación y esa cuota no se cobraría. Hacela durar al menos la mitad del período del plan, o movela para que no toque la renovación.',
   DISCOUNT_EXCEEDS_BALANCE: 'El descuento supera el saldo de la cuota.',
   PHONE_TAKEN: 'Ese teléfono ya está verificado en otra cuenta.',
   HAS_ACTIVE_MEMBERSHIP: 'El socio tiene planes activos. Dalos de baja antes de archivarlo.',
