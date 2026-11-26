@@ -2240,6 +2240,12 @@ await csStatus(csS, 'active');
 ok(!!(await as(cs.nuevo, 'aal1', `select public.accept_staff_invite($1) r`, [csStaffTok])).rows[0].r.gym_id
   && !!(await as(cs.nuevo, 'aal1', `select public.accept_chain_staff_invite($1) r`, [csChainTok])).rows[0].r.chain_id,
   'con los gimnasios activos, las mismas invitaciones al equipo y a la cadena andan');
+// Auditoría 4 (menor · 20261209050007): quien pidió el pase y ya no es del equipo no lo cancela; otro dueño sí.
+await db.query(`update public.gym_staff set status='revoked', revoked_at=now() where gym_id=$1 and user_id=$2`, [csS, cs.holder]);
+ok((await err(() => as(cs.holder, 'aal2', `select public.cancel_member_transfer($1)`, [csTr])))?.includes('FORBIDDEN'),
+  'quien pidió el pase y ya no es del equipo no lo cancela');
+await as(cs.ownS, 'aal2', `select public.cancel_member_transfer($1)`, [csTr]);
+ok((await db.query(`select status from public.member_transfers where id=$1`, [csTr])).rows[0].status === 'cancelled', 'un dueño del gimnasio de origen sí');
 ok((await as(cs.nuevo, 'aal1', `select public.accept_member_invite($1) r`, [csTok])).rows[0].r.gym_member_id === csUnlinked,
   'con el gimnasio activo, el mismo link vincula');
 // Auditoría 3, hallazgo 19: la limpieza diaria borra a los 180 días la bandeja y los envíos fallidos; la cola queda.
