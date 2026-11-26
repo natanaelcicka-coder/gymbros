@@ -12,7 +12,7 @@ import {
   UserPlus,
   Users,
 } from 'lucide-react';
-import { formatMoney, gymToday } from '@gymbros/core';
+import { formatDate, formatMoney, gymToday } from '@gymbros/core';
 import { chainPeriod } from '@/lib/chain-period';
 import { createClient } from '@/lib/supabase/server';
 import { getChain, type ChainReport } from '@/server/chains';
@@ -20,7 +20,6 @@ import { CompareTable } from './compare-table';
 
 export const metadata: Metadata = { title: 'Cadena' };
 
-const asText = (date: string) => date.split('-').reverse().join('/');
 const pill = 'inline-flex min-h-9 items-center rounded-full border px-3 text-sm';
 
 function Kpi({
@@ -114,8 +113,8 @@ export default async function ChainSummaryPage({
       <div className="grid gap-1">
         <h1 className="text-2xl font-black tracking-tight md:text-3xl">Resumen</h1>
         <p className="text-sm text-muted-foreground">
-          Del {asText(period.from)} al {asText(period.to)}, comparado con el {asText(period.previous.from)} al{' '}
-          {asText(period.previous.to)}.
+          Del {formatDate(period.from)} al {formatDate(period.to)}, comparado con el {formatDate(period.previous.from)}{' '}
+          al {formatDate(period.previous.to)}.
         </p>
       </div>
 

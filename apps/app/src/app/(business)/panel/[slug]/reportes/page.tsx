@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { formatMoney, gymToday } from '@gymbros/core';
+import { formatDate, formatMoney, gymToday } from '@gymbros/core';
 import { Card, CardContent, CardHeader, CardTitle } from '@gymbros/ui';
 import { BetaBadge } from '@/components/beta-badge';
 import { PlanGate } from '@/components/plan-gate';
@@ -32,8 +32,6 @@ function exportsLeftText(limit: { used: number; max: number | null } | undefined
   const left = Math.max(0, limit.max - limit.used);
   return left === 1 ? 'Te queda 1 exportación hoy.' : `Te quedan ${left} exportaciones hoy.`;
 }
-
-const asText = (date: string) => date.split('-').reverse().join('/');
 
 export default async function ReportsPage({
   params,
@@ -74,7 +72,7 @@ export default async function ReportsPage({
       <div className="grid gap-1">
         <h1 className="text-2xl font-semibold">Reportes</h1>
         <p className="text-sm text-muted-foreground">
-          Del {asText(from)} al {asText(to)}.
+          Del {formatDate(from)} al {formatDate(to)}.
         </p>
       </div>
 
