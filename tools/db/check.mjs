@@ -726,6 +726,15 @@ const claimed = await db.transaction(async (tx) => {
   return tx.query(`select * from public.svc_claim_deliveries(100)`);
 });
 ok(claimed.rows.length >= 2, "worker toma avisos: " + claimed.rows.length);
+// Un aviso que ya se está enviando no se toma dos veces: otra pasada no devuelve ninguno de los tomados.
+const reclaimed = await db.transaction(async (tx) => {
+  await tx.query("set local role service_role");
+  return tx.query(`select id from public.svc_claim_deliveries(100)`);
+});
+ok(
+  !reclaimed.rows.some((r) => claimed.rows.some((c) => c.id === r.id)),
+  "un aviso en curso no se toma dos veces: " + reclaimed.rows.length,
+);
 await db.transaction(async (tx) => {
   await tx.query("set local role service_role");
   await tx.query(
