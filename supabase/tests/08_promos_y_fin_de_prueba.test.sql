@@ -1,7 +1,7 @@
 -- Fase 2 (20261122000001): códigos de promoción, "Elegí tu plan", fin de la prueba y solo lectura por exceso.
 begin;
 set timezone = 'America/Argentina/Buenos_Aires';
-select plan(80);
+select plan(82);
 
 insert into auth.users (id, email, email_confirmed_at, aud, role) values
   ('d0000000-0000-4000-8000-000000000081', 'promo-dueno@tap.test', now(), 'authenticated', 'authenticated'),
@@ -216,6 +216,10 @@ update public.gym_saas_subscriptions set over_limit_since = :'today'::date - 7 w
 insert into public.gym_branches (gym_id, name) values (:'gym', 'Anexo') returning id as anexo \gset
 insert into public.gym_members (gym_id, display_name, source) values (:'gym', 'Para archivar', 'manual')
 returning id as archivar \gset
+insert into auth.users (id, email, email_confirmed_at, aud, role) values
+  ('d0000000-0000-4000-8000-000000000086', 'promo-equipo@tap.test', now(), 'authenticated', 'authenticated');
+insert into public.gym_staff (gym_id, user_id, role) values (:'gym', 'd0000000-0000-4000-8000-000000000086', 'reception')
+returning id as equipo \gset
 set local role authenticated;
 select set_config('request.jwt.claims', :'owner', true);
 select is(public.my_gym_access(:'gym') - 'status' - 'subscription_status' - 'plan_code' - 'period_end' - 'trial_ends_on'
@@ -232,6 +236,11 @@ select lives_ok(format($$ select public.update_branch(%L, 'Anexo', null, false) 
   'en solo lectura se puede desactivar una sede (baja el uso)');
 select lives_ok(format($$ select public.archive_gym_member(%L, %L, null) $$, :'gym', :'archivar'),
   'en solo lectura se puede archivar una ficha');
+-- Auditoría 4 (A3): sacar gente del equipo baja el uso (si no, no entra en un plan más chico); cambiar un rol, no.
+select throws_ok(format($$ select public.change_staff_role(%L, %L, 'trainer') $$, :'gym', :'equipo'),
+  'P0001', 'GYM_OVER_LIMIT', 'en solo lectura no se cambia un rol');
+select lives_ok(format($$ select public.revoke_staff(%L, %L) $$, :'gym', :'equipo'),
+  'en solo lectura se puede sacar a alguien del equipo');
 select lives_ok(format($$ select public.cancel_membership(%L, %L, %L, 'Baja para bajar al límite') $$, :'gym',
                        (select ms.id from public.memberships ms where ms.gym_id = :'gym' and ms.status = 'active' limit 1), :'today'),
   'en solo lectura se pueden dar de baja planes');

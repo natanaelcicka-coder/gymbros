@@ -2015,6 +2015,13 @@ await db.query(`update public.gym_saas_subscriptions set over_limit_since = curr
 const pfAccess = (await as(pfOwner, 'aal2', `select public.my_gym_access($1) a`, [pfGym])).rows[0].a;
 ok(pfAccess.write_block === 'over_limit' && pfAccess.writable === false && pfAccess.max_active_members === 10, 'a los 7 días queda en solo lectura');
 ok((await err(() => as(pfOwner, 'aal2', `select public.create_gym_member($1,'X','v1:k:n:c:t',$2,'1234')`, [pfGym, H('e')])))?.includes('GYM_OVER_LIMIT'), 'en solo lectura no hay altas');
+// Auditoría 4 (A3): en solo lectura se puede sacar gente del equipo (baja el uso); cambiar un rol, no.
+const pfRec = '00000000-0000-0000-0000-000000005001';
+await db.query(`insert into auth.users(id,email,email_confirmed_at) values ($1,'g5-pf@x.com',now())`, [pfRec]);
+const pfRecRow = (await db.query(`insert into public.gym_staff(gym_id,user_id,role) values ($1,$2,'reception') returning id`, [pfGym, pfRec])).rows[0].id;
+ok((await err(() => as(pfOwner, 'aal2', `select public.change_staff_role($1,$2,'trainer')`, [pfGym, pfRecRow])))?.includes('GYM_OVER_LIMIT'), 'en solo lectura no se cambian roles');
+await as(pfOwner, 'aal2', `select public.revoke_staff($1,$2)`, [pfGym, pfRecRow]);
+ok((await db.query(`select status from public.gym_staff where id=$1`, [pfRecRow])).rows[0].status === 'revoked', 'en solo lectura se puede sacar a alguien del equipo');
 const pfMs = (await db.query(`select id from public.memberships where gym_id=$1 and status='active' limit 1`, [pfGym])).rows[0].id;
 await as(pfOwner, 'aal2', `select public.cancel_membership($1,$2,current_date,'baja para bajar al límite')`, [pfGym, pfMs]);
 ok((await as(pfOwner, 'aal2', `select public.my_gym_access($1) a`, [pfGym])).rows[0].a.write_block === null, 'dar de baja un plan lo destraba al instante');
