@@ -89,3 +89,21 @@ describe('proxy: Cloudflare Access', () => {
     expect((await run(undefined, 'http://localhost:3001/')).status).toBe(200);
   });
 });
+
+describe('proxy: qué rutas lo saltean', () => {
+  // Next compila el matcher como una expresión anclada a toda la ruta.
+  const throughProxy = async (path: string) => {
+    const { config } = await import('./proxy');
+    return new RegExp(`^${config.matcher[0]}$`).test(path);
+  };
+
+  it.each(['/favicon.ico', '/robots.txt', '/icon.svg', '/apple-icon.png', '/brand/logo.svg', '/_next/static/a.js'])(
+    '%s es público: no pasa por el proxy',
+    async (path) => expect(await throughProxy(path)).toBe(false),
+  );
+
+  it.each(['/', '/gimnasios', '/robots.txt/x', '/robots.txt-otra', '/robotsXtxt', '/favicon.icoX', '/faviconXico'])(
+    '%s sí pasa por el proxy (y por la puerta de Access)',
+    async (path) => expect(await throughProxy(path)).toBe(true),
+  );
+});
