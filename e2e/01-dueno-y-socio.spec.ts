@@ -262,7 +262,8 @@ test('el dueño pausa y reanuda el plan y anula un pago desde la ficha', async (
   // Las acciones del plan están plegadas: se abre la fila y se completa dentro de ella.
   const pause = page.locator('details', { hasText: 'Pausar el plan' });
   await pause.locator('summary').click();
-  const until = new Date(Date.now() + 10 * 864e5).toISOString().slice(0, 10);
+  // 20 días: una pausa sobre la renovación más corta que medio período se rechaza antes (PAUSE_TOO_SHORT).
+  const until = new Date(Date.now() + 20 * 864e5).toISOString().slice(0, 10);
   await pause.getByLabel('Hasta', { exact: true }).fill(until);
   await pause.getByRole('button', { name: 'Pausar', exact: true }).click();
   await expect(page.getByText('La cuota tiene pagos. Anulá los pagos primero.')).toBeVisible();
