@@ -21,8 +21,9 @@ const BATCH_SIZE = 50; // svc_claim_deliveries acepta hasta 200
 // 5 envíos por tanda de al menos 1 s: ≤5/s, la mitad del límite de Resend (10/s por equipo).
 const CHUNK_SIZE = 5;
 const SEND_ENV = ['RESEND_API_KEY', 'EMAIL_FROM', 'VAPID_PRIVATE_KEY', 'NEXT_PUBLIC_VAPID_PUBLIC_KEY', 'VAPID_SUBJECT'];
-// El worker corre cada minuto: un aviso a Sentry por hora y por instancia alcanza y no se come la cuota.
-let misconfigReportedAt = 0;
+// El worker corre cada minuto: un aviso a Sentry por hora, por instancia y por tipo alcanza y no se come la cuota.
+// Clave fija por tipo: una lista de variables o un código de Resend distinto no dispara un aviso nuevo cada minuto.
+const reportedAt = new Map<'config' | 'resend', number>();
 
 type Db = ReturnType<typeof createSecretClient>;
 type Delivery = {
@@ -55,9 +56,9 @@ class EmailBlockedError extends Error {}
 // Estado de una corrida: el primer rechazo por la cuenta posterga el resto de los emails sin volver a llamar a Resend.
 type Run = { emailBlocked?: string };
 
-async function reportOncePerHour(message: string) {
-  if (Date.now() - misconfigReportedAt <= 60 * 60 * 1000) return;
-  misconfigReportedAt = Date.now();
+async function reportOncePerHour(key: 'config' | 'resend', message: string) {
+  if (Date.now() - (reportedAt.get(key) ?? 0) <= 60 * 60 * 1000) return;
+  reportedAt.set(key, Date.now());
   Sentry.captureMessage(message, 'error');
   await Sentry.flush(2000); // la función termina al responder: sin esto el aviso puede no salir
 }
@@ -220,7 +221,7 @@ export async function POST(req: Request) {
   const missing = process.env.VERCEL_ENV === 'production' ? SEND_ENV.filter((name) => !process.env[name]) : [];
   if (missing.length) {
     // Solo los nombres de las variables, nunca sus valores.
-    await reportOncePerHour(`deliveries: falta configuración (${missing.join(', ')})`);
+    await reportOncePerHour('config', `deliveries: falta configuración (${missing.join(', ')})`);
     return NextResponse.json({ error: 'misconfigured' }, { status: 500 });
   }
 
@@ -250,7 +251,7 @@ export async function POST(req: Request) {
     }
     // No se corta la corrida: los postergados quedan trabados un minuto y los push siguen saliendo.
     if (run.emailBlocked)
-      await reportOncePerHour(`deliveries: Resend rechaza los emails por la cuenta (${run.emailBlocked})`);
+      await reportOncePerHour('resend', `deliveries: Resend rechaza los emails por la cuenta (${run.emailBlocked})`);
     if (batch.length < BATCH_SIZE) break; // la cola quedó vacía
   }
   return NextResponse.json({ claimed, ok });

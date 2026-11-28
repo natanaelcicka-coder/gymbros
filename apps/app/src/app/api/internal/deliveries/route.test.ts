@@ -392,6 +392,25 @@ describe('worker de avisos: email con Resend', () => {
     },
   );
 
+  it('el aviso de configuración incompleta no tapa el de Resend en la misma hora', async () => {
+    clock += 2 * 60 * 60 * 1000;
+    vi.spyOn(Date, 'now').mockReturnValue(clock);
+    const rpc = worker([emails(1)]);
+    process.env.VERCEL_ENV = 'production'; // faltan las claves VAPID
+    try {
+      expect((await post('Bearer test-secret')).status).toBe(500);
+    } finally {
+      delete process.env.VERCEL_ENV;
+    }
+    resendSend.mockResolvedValue({ data: null, error: { name: 'daily_quota_exceeded' } });
+    await post('Bearer test-secret');
+    expect(completed(rpc, 'deferred')).toHaveLength(1);
+    expect(captureMessage.mock.calls.map(([m]) => m)).toEqual([
+      expect.stringContaining('falta configuración'),
+      'deliveries: Resend rechaza los emails por la cuenta (resend: daily_quota_exceeded)',
+    ]);
+  });
+
   it('con la cuenta de Resend rechazando, el push del mismo lote sale igual', async () => {
     process.env.VAPID_PRIVATE_KEY = 'priv';
     process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY = 'pub';
