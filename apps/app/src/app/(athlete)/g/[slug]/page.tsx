@@ -45,28 +45,31 @@ export default async function GymPage({ params }: { params: Promise<{ slug: stri
         <section className="grid gap-3">
           <h2 className="text-lg font-semibold">Cuotas</h2>
           {gym.invoices.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Todavía no tenés cuotas.</p>
+            <p className="text-sm text-muted-foreground">No tenés cuotas por pagar ni del último año.</p>
           ) : (
-            <ul className="grid rounded-2xl border bg-card px-5 text-sm">
-              {gym.invoices.map((invoice) => (
-                <li key={invoice.invoice_id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b py-3.5 last:border-b-0">
-                  <span>
-                    {formatDate(invoice.period_start)} → {formatDate(invoice.due_date)}
-                  </span>
-                  <span>
-                    {formatMoney(invoice.amount)}
-                    {Number(invoice.balance) > 0 && Number(invoice.balance) !== Number(invoice.amount) && (
-                      <span className="ml-2 text-muted-foreground">saldo {formatMoney(invoice.balance)}</span>
+            <>
+              <ul className="grid rounded-2xl border bg-card px-5 text-sm">
+                {gym.invoices.map((invoice) => (
+                  <li key={invoice.invoice_id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b py-3.5 last:border-b-0">
+                    <span>
+                      {formatDate(invoice.period_start)} → {formatDate(invoice.due_date)}
+                    </span>
+                    <span>
+                      {formatMoney(invoice.amount)}
+                      {Number(invoice.balance) > 0 && Number(invoice.balance) !== Number(invoice.amount) && (
+                        <span className="ml-2 text-muted-foreground">saldo {formatMoney(invoice.balance)}</span>
+                      )}
+                      <span className="ml-2 text-muted-foreground">{invoiceStatusLabel(invoice.status)}</span>
+                    </span>
+                    {/* Renglón propio (w-full): explica por qué el saldo no coincide con el monto. */}
+                    {adjustmentNote(invoice.adjustments) && (
+                      <span className="w-full text-muted-foreground">{adjustmentNote(invoice.adjustments)}</span>
                     )}
-                    <span className="ml-2 text-muted-foreground">{invoiceStatusLabel(invoice.status)}</span>
-                  </span>
-                  {/* Renglón propio (w-full): explica por qué el saldo no coincide con el monto. */}
-                  {adjustmentNote(invoice.adjustments) && (
-                    <span className="w-full text-muted-foreground">{adjustmentNote(invoice.adjustments)}</span>
-                  )}
-                </li>
-              ))}
-            </ul>
+                  </li>
+                ))}
+              </ul>
+              <p className="text-xs text-muted-foreground">Ves las cuotas del último año y las que tengas por pagar.</p>
+            </>
           )}
         </section>
 

@@ -50,9 +50,9 @@ export default async function InvoicesPage() {
             <span aria-hidden className="grid size-12 place-items-center rounded-2xl bg-muted">
               <Receipt className="size-6 text-muted-foreground" />
             </span>
-            <p className="font-semibold">Todavía no tenés cuotas</p>
+            <p className="font-semibold">No tenés cuotas por pagar ni del último año</p>
             <p className="text-sm text-muted-foreground">
-              Cuando tu gimnasio te asigne un plan, acá vas a ver cada cuota con su vencimiento.
+              Cuando tengas una cuota nueva, acá vas a ver su vencimiento.
             </p>
           </div>
         ) : (
@@ -82,7 +82,7 @@ export default async function InvoicesPage() {
                 )}
 
                 {invoices.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">Todavía no tenés cuotas en este gimnasio.</p>
+                  <p className="text-sm text-muted-foreground">No tenés cuotas por pagar ni del último año en este gimnasio.</p>
                 ) : (
                   <div className="grid gap-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:items-start lg:gap-6">
                     {/* Resumen: lo que importa primero. La plata la suma la base; acá solo se cuentan cuotas. */}
