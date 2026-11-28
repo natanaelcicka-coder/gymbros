@@ -1975,6 +1975,32 @@ await as(U.recA, 'aal2', `select public.clear_membership_pause($1,$2)`, [gA, pau
 ok((await liveInvoices(pauseMs)) === 2, 'reanudar devuelve la cuota que anuló la pausa');
 ok((await db.query(`select metadata->>'invoices_revived' n from public.audit_logs where action='membership.pause_clear' and target_id=$1`, [pauseMs])).rows[0].n === '1', 'y la auditoría dice cuántas volvieron');
 await as(U.recA, 'aal2', `select public.pause_membership($1,$2,current_date + 1,current_date + 40)`, [gA, pauseMs]);
+// Revisión A4: la cuota vencida que revive al reanudar tiene la gracia del recargo desde ese día, no desde su vencimiento.
+await db.transaction(async (tx) => {
+  await tx.query(`update public.gym_settings set late_fee_type='fixed', late_fee_value=1000, late_fee_after_days=5 where gym_id=$1`, [gA]);
+  const member = (await tx.query(`insert into public.gym_members (gym_id, display_name, source, status) values ($1,'Reanuda vencida','manual','active') returning id`, [gA])).rows[0].id;
+  const ms = (await tx.query(`insert into public.memberships (gym_id, gym_member_id, plan_id, start_date, anchor_date)
+    values ($1,$2,$3,current_date - 10,current_date - 10) returning id`, [gA, member, monthly])).rows[0].id;
+  await tx.query(`select private.emit_invoices_for_membership($1)`, [ms]);
+  // La cuota salió hace 10 días y la pausa que arrancó ese día la anuló.
+  await tx.query(`alter table public.invoices disable trigger invoices_guard`);
+  await tx.query(`update public.invoices set created_at = now() - interval '10 days', voided_at = now(), void_reason = 'Pausa del plan' where membership_id=$1`, [ms]);
+  await tx.query(`alter table public.invoices enable trigger invoices_guard`);
+  await tx.query(`update public.memberships set paused_from = current_date - 10, paused_until = current_date + 20 where id=$1`, [ms]);
+  await tx.query(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify({ sub: U.recA, aal: 'aal2', role: 'authenticated' })]);
+  await tx.query(`set local role authenticated`);
+  await tx.query(`select public.clear_membership_pause($1,$2)`, [gA, ms]);
+  await tx.query(`reset role`);
+  const fees = async () =>
+    (await tx.query(`select count(*)::int n from public.invoice_adjustments a join public.invoices i on i.id = a.invoice_id where i.membership_id=$1 and a.kind='late_fee'`, [ms])).rows[0].n;
+  const open = (await tx.query(`select count(*)::int n from public.invoice_balances where membership_id=$1 and status='open'`, [ms])).rows[0].n;
+  await tx.query(`select private.job_apply_late_fees()`);
+  ok(open === 1 && (await fees()) === 0, 'la cuota que revive al reanudar no recibe el recargo esa misma noche');
+  await tx.query(`update public.memberships set pause_resumed_on = current_date - 6 where id=$1`, [ms]);
+  await tx.query(`select private.job_apply_late_fees()`);
+  ok((await fees()) === 1, 'pasada la gracia desde que revivió, el recargo sale');
+  await tx.rollback();
+});
 
 ok((await err(() => as(U.ownerA, 'aal2', `select public.schedule_price_increase($1,array[$2]::uuid[],10,current_date + 3,1,false)`, [gA, monthly])))?.includes('PRICE_IN_LEAD_WINDOW'), 'un aumento dentro de la ventana de emisión se rechaza');
 ok((await err(() => as(U.ownerA, 'aal2', `select public.preview_price_increase($1,array[$2]::uuid[],10,current_date + 3,1)`, [gA, monthly])))?.includes('PRICE_IN_LEAD_WINDOW'), 'la vista previa también lo avisa');
