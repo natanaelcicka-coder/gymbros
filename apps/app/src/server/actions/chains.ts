@@ -248,7 +248,12 @@ export async function acceptChainStaffInviteAction(_prev: ChainState, formData: 
 
   const supabase = await createClient();
   const { data, error } = await supabase.rpc('accept_chain_staff_invite', { p_token: token.data });
-  if (error) return { error: toUserError(error).message };
+  if (error) {
+    const userError = toUserError(error);
+    // La RPC frena por el gimnasio titular de la cadena, y quien acepta todavía no ve ningún dato.
+    if (userError.code === 'GYM_NOT_WRITABLE') return { error: 'El gimnasio titular de esa cadena no está tomando cambios en este momento. Consultá con quien te invitó.' };
+    return { error: userError.message };
+  }
 
   const chainId = (data as { chain_id?: string } | null)?.chain_id;
   redirect(chainId ? `/cadena/${chainId}` : '/panel');

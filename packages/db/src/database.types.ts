@@ -621,6 +621,7 @@ export type Database = {
         created_at: string;
         updated_at: string;
         member_number: number;
+        phone_from_account: boolean;
         };
         Insert: {
         id?: string;
@@ -639,6 +640,7 @@ export type Database = {
         created_at?: string;
         updated_at?: string;
         member_number?: number;
+        phone_from_account?: boolean;
         };
         Update: {
         id?: string;
@@ -657,6 +659,7 @@ export type Database = {
         created_at?: string;
         updated_at?: string;
         member_number?: number;
+        phone_from_account?: boolean;
         };
         Relationships: [];
       };

@@ -145,6 +145,14 @@ describe('cadenas: server actions', () => {
     expect(redirect).toHaveBeenCalledWith(`/cadena/${CHAIN}`);
   });
 
+  it('aceptar la invitación a una cadena con el titular frenado lo dice sin prometer datos', async () => {
+    rpc.mockResolvedValue({ data: null, error: { code: 'P0001', message: 'GYM_NOT_WRITABLE' } });
+    expect(await actions.acceptChainStaffInviteAction({}, form({ token: 'c3'.repeat(32) }))).toEqual({
+      error: 'El gimnasio titular de esa cadena no está tomando cambios en este momento. Consultá con quien te invitó.',
+    });
+    expect(redirect).not.toHaveBeenCalled();
+  });
+
   it('cambiar el acceso de alguien valida rol y gimnasios', async () => {
     const base = { chainId: CHAIN, userId: USER };
     expect(
