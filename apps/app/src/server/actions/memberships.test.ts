@@ -6,7 +6,7 @@ vi.mock('@/lib/errors', () => import('../../lib/errors'));
 vi.mock('@/lib/form', () => import('../../lib/form'));
 vi.mock('@/lib/supabase/server', () => ({ createClient: async () => ({ rpc }) }));
 
-const { cancelMembershipAction, grantFreePassAction } = await import('./memberships');
+const { cancelMembershipAction, grantFreePassAction, pauseMembershipAction } = await import('./memberships');
 
 const [GYM, MEMBER, MS] = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()];
 const form = (fields: Record<string, string>) => {
@@ -52,6 +52,22 @@ describe('baja', () => {
       p_membership_id: MS,
       p_effective_date: '2026-12-01',
       p_reason: 'Se muda',
+    });
+  });
+});
+
+describe('pausa', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it('si ya hay una pausa programada, pide reanudar antes de pausar de nuevo', async () => {
+    rpc.mockResolvedValue({ data: null, error: { code: 'P0001', message: 'ALREADY_EXISTS' } });
+    const state = await pauseMembershipAction({}, form({ from: '2026-12-01', until: '2026-12-31' }));
+    expect(state.error).toMatch(/Reanudá el plan/);
+    expect(rpc).toHaveBeenCalledWith('pause_membership', {
+      p_gym_id: GYM,
+      p_membership_id: MS,
+      p_from: '2026-12-01',
+      p_until: '2026-12-31',
     });
   });
 });

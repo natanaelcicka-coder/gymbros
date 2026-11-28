@@ -63,7 +63,12 @@ export async function pauseMembershipAction(_prev: ActionState, formData: FormDa
     p_from: parsed.data.from,
     p_until: parsed.data.until,
   });
-  if (error) return { error: toUserError(error).message };
+  if (error) {
+    const userError = toUserError(error);
+    // "Ya existe." no dice qué hacer: una pausa en curso o programada se cambia reanudando primero.
+    if (userError.code === 'ALREADY_EXISTS') return { error: 'Ya tiene una pausa en curso o programada. Reanudá el plan y pausalo de nuevo.' };
+    return { error: userError.message };
+  }
 
   revalidate(parsed.data.slug, parsed.data.memberId);
   return { ok: true };

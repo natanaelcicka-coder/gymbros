@@ -25,7 +25,7 @@ export default async function EditPlanPage({ params }: { params: Promise<{ slug:
       .eq('gym_id', gym.gym_id)
       .eq('id', planId)
       .maybeSingle(),
-    supabase.from('gym_plan_prices').select('amount, valid_from').eq('plan_id', planId).order('valid_from'),
+    supabase.from('gym_plan_prices').select('id, amount, valid_from').eq('plan_id', planId).order('valid_from'),
     // Solo para explicar de entrada que la duración no cambia; la base lo vuelve a controlar.
     supabase
       .from('memberships')
@@ -40,6 +40,17 @@ export default async function EditPlanPage({ params }: { params: Promise<{ slug:
   const changedToday = (prices ?? []).some((p) => p.valid_from === today);
   // El precio de hoy borra el aumento programado (set_plan_price): se avisa antes de guardar.
   const scheduled = (prices ?? []).filter((p) => p.valid_from > today);
+  // Un aumento con cuotas ya emitidas no se borra: desde su fecha vuelve a regir sobre el precio de hoy.
+  const { data: used } = scheduled.length
+    ? await supabase
+        .from('invoices')
+        .select('plan_price_id')
+        .eq('gym_id', gym.gym_id)
+        .in('plan_price_id', scheduled.map((p) => p.id))
+    : { data: [] };
+  const usedIds = new Set((used ?? []).map((i) => i.plan_price_id));
+  const kept = scheduled.filter((p) => usedIds.has(p.id));
+  const dropped = scheduled.filter((p) => !usedIds.has(p.id));
   const inUse = (count ?? 0) > 0;
   const back = `/panel/${slug}/planes`;
 
@@ -94,9 +105,15 @@ export default async function EditPlanPage({ params }: { params: Promise<{ slug:
             <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
             <span>
               Este plan tiene un aumento programado:{' '}
-              {scheduled.map((p) => `${formatMoney(p.amount)} desde el ${formatDate(p.valid_from)}`).join(' y ')}. Si
-              cambiás el precio hoy, ese aumento se borra y queda solo el precio nuevo (salvo que ya haya cuotas
-              emitidas con él). Si lo querés mantener, volvé a programarlo después desde Planes.
+              {scheduled.map((p) => `${formatMoney(p.amount)} desde el ${formatDate(p.valid_from)}`).join(' y ')}.
+              {dropped.length > 0 &&
+                ` Si cambiás el precio hoy, ${kept.length > 0 ? `el del ${dropped.map((p) => formatDate(p.valid_from)).join(' y ')}` : 'ese aumento'} se borra y queda solo el precio nuevo. Si lo querés mantener, volvé a programarlo después desde Planes.`}
+              {kept
+                .map(
+                  (p) =>
+                    ` El del ${formatDate(p.valid_from)} ya tiene cuotas emitidas y no se borra: si cambiás el precio hoy, el nuevo rige solo hasta esa fecha y desde ahí vuelve ${formatMoney(p.amount)}.`,
+                )
+                .join('')}
             </span>
           </p>
         )}

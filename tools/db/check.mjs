@@ -1236,8 +1236,9 @@ ok((await err(() => as(U.recA, 'aal2', `select public.pause_membership($1,$2,cur
 // Pausas de 60 días: una más corta que la mitad del período se rechaza si adentro cae una renovación (A4, más abajo).
 await as(U.recA, 'aal2', `select public.pause_membership($1,$2,current_date + 10,current_date + 70)`, [gA, msImported]);
 ok((await db.query(`select paused_from from public.memberships where id=$1`, [msImported])).rows[0].paused_from !== null, 'programa la pausa');
-await as(U.recA, 'aal2', `select public.pause_membership($1,$2,current_date + 30,current_date + 90)`, [gA, msImported]);
-ok((await db.query(`select paused_from = current_date + 30 as ok from public.memberships where id=$1`, [msImported])).rows[0].ok === true, 'una pausa futura se puede reprogramar');
+// Revisión A4: pisar una pausa programada dejaba anulada para siempre la cuota que anuló; se reanuda primero.
+ok((await err(() => as(U.recA, 'aal2', `select public.pause_membership($1,$2,current_date + 30,current_date + 90)`, [gA, msImported])))?.includes('ALREADY_EXISTS'), 'una pausa programada no se pisa');
+ok((await db.query(`select paused_from = current_date + 10 as ok from public.memberships where id=$1`, [msImported])).rows[0].ok === true, 'y queda la que estaba');
 await as(U.recA, 'aal2', `select public.clear_membership_pause($1,$2)`, [gA, msImported]);
 ok((await db.query(`select paused_from from public.memberships where id=$1`, [msImported])).rows[0].paused_from === null, 'reanuda la membresía');
 // Auditoría 4, A4: el período que empieza dentro de la pausa no se cobra, así que la pausa dura al menos la mitad de ese período.
@@ -1250,10 +1251,15 @@ const msMonth = await pausable('Pausa mensual', plan);
 ok((await err(() => as(U.recA, 'aal2', `select public.pause_membership($1,$2,current_date,current_date + 15)`, [gA, msQuarter])))?.includes('PAUSE_TOO_SHORT'), 'trimestral: 15 días de pausa sobre la renovación no regalan el trimestre');
 ok((await err(() => as(U.recA, 'aal2', `select public.pause_membership($1,$2,current_date,current_date + 1)`, [gA, msMonth])))?.includes('PAUSE_TOO_SHORT'), 'una pausa de un día sobre la renovación se rechaza');
 ok((await err(() => as(U.recA, 'aal2', `select public.pause_membership($1,$2,current_date + 3,current_date + 4)`, [gA, msMonth]))) === null, 'una pausa corta que no toca ninguna renovación pasa');
+await as(U.recA, 'aal2', `select public.clear_membership_pause($1,$2)`, [gA, msMonth]);
 ok((await err(() => as(U.recA, 'aal2', `select public.pause_membership($1,$2,current_date,current_date + 20)`, [gA, msMonth]))) === null, 'mensual: 20 días de pausa que contienen la renovación pasan');
 ok((await db.query(`select (metadata->>'from')::date = current_date and (metadata->>'until')::date = current_date + 20 as ok from public.audit_logs
   where action='membership.pause' and target_id=$1 order by id desc limit 1`, [msMonth])).rows[0].ok === true, 'la auditoría de la pausa guarda desde y hasta');
 await as(U.recA, 'aal2', `select public.clear_membership_pause($1,$2)`, [gA, msMonth]);
+// Revisión A4: el pase libre se puede quitar, así que el período que tapa también cuenta para la pausa corta.
+const msFree = await pausable('Pausa con pase', plan);
+await as(U.ownerA, 'aal2', `select public.grant_free_pass($1,$2,current_date,1)`, [gA, msFree]);
+ok((await err(() => as(U.recA, 'aal2', `select public.pause_membership($1,$2,current_date,current_date + 1)`, [gA, msFree])))?.includes('PAUSE_TOO_SHORT'), 'una pausa de un día sobre un período con pase libre se rechaza');
 
 const msCancel = (await db.query(`select ms.id from public.memberships ms where ms.gym_id=$1 and ms.status='active'
   and not exists (select 1 from public.payment_allocations pa join public.invoices i on i.id = pa.invoice_id where i.membership_id = ms.id) limit 1`, [gA])).rows[0].id;
@@ -1963,11 +1969,38 @@ ok((await liveInvoices(cancelMs)) === 1, 'la baja anula la cuota sin pagos del p
 const pauseMs = (await as(U.recA, 'aal2', `select public.create_membership($1,$2,$3,current_date - 25) id`, [gA, await newMember('Se pausa'), monthly])).rows[0].id;
 await as(U.recA, 'aal2', `select public.pause_membership($1,$2,current_date + 1,current_date + 40)`, [gA, pauseMs]);
 ok((await liveInvoices(pauseMs)) === 1, 'la pausa anula la cuota ya emitida de un período que cae adentro');
+ok((await err(() => as(U.recA, 'aal2', `select public.pause_membership($1,$2,current_date + 30,current_date + 90)`, [gA, pauseMs])))?.includes('ALREADY_EXISTS'), 'reprogramar la pausa pide reanudar antes, así la cuota anulada no se pierde');
 // Auditoría 4, A5: reanudar devuelve la cuota; pausar y reanudar ya no la borra.
 await as(U.recA, 'aal2', `select public.clear_membership_pause($1,$2)`, [gA, pauseMs]);
 ok((await liveInvoices(pauseMs)) === 2, 'reanudar devuelve la cuota que anuló la pausa');
 ok((await db.query(`select metadata->>'invoices_revived' n from public.audit_logs where action='membership.pause_clear' and target_id=$1`, [pauseMs])).rows[0].n === '1', 'y la auditoría dice cuántas volvieron');
 await as(U.recA, 'aal2', `select public.pause_membership($1,$2,current_date + 1,current_date + 40)`, [gA, pauseMs]);
+// Revisión A4: la cuota vencida que revive al reanudar tiene la gracia del recargo desde ese día, no desde su vencimiento.
+await db.transaction(async (tx) => {
+  await tx.query(`update public.gym_settings set late_fee_type='fixed', late_fee_value=1000, late_fee_after_days=5 where gym_id=$1`, [gA]);
+  const member = (await tx.query(`insert into public.gym_members (gym_id, display_name, source, status) values ($1,'Reanuda vencida','manual','active') returning id`, [gA])).rows[0].id;
+  const ms = (await tx.query(`insert into public.memberships (gym_id, gym_member_id, plan_id, start_date, anchor_date)
+    values ($1,$2,$3,current_date - 10,current_date - 10) returning id`, [gA, member, monthly])).rows[0].id;
+  await tx.query(`select private.emit_invoices_for_membership($1)`, [ms]);
+  // La cuota salió hace 10 días y la pausa que arrancó ese día la anuló.
+  await tx.query(`alter table public.invoices disable trigger invoices_guard`);
+  await tx.query(`update public.invoices set created_at = now() - interval '10 days', voided_at = now(), void_reason = 'Pausa del plan' where membership_id=$1`, [ms]);
+  await tx.query(`alter table public.invoices enable trigger invoices_guard`);
+  await tx.query(`update public.memberships set paused_from = current_date - 10, paused_until = current_date + 20 where id=$1`, [ms]);
+  await tx.query(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify({ sub: U.recA, aal: 'aal2', role: 'authenticated' })]);
+  await tx.query(`set local role authenticated`);
+  await tx.query(`select public.clear_membership_pause($1,$2)`, [gA, ms]);
+  await tx.query(`reset role`);
+  const fees = async () =>
+    (await tx.query(`select count(*)::int n from public.invoice_adjustments a join public.invoices i on i.id = a.invoice_id where i.membership_id=$1 and a.kind='late_fee'`, [ms])).rows[0].n;
+  const open = (await tx.query(`select count(*)::int n from public.invoice_balances where membership_id=$1 and status='open'`, [ms])).rows[0].n;
+  await tx.query(`select private.job_apply_late_fees()`);
+  ok(open === 1 && (await fees()) === 0, 'la cuota que revive al reanudar no recibe el recargo esa misma noche');
+  await tx.query(`update public.memberships set pause_resumed_on = current_date - 6 where id=$1`, [ms]);
+  await tx.query(`select private.job_apply_late_fees()`);
+  ok((await fees()) === 1, 'pasada la gracia desde que revivió, el recargo sale');
+  await tx.rollback();
+});
 
 ok((await err(() => as(U.ownerA, 'aal2', `select public.schedule_price_increase($1,array[$2]::uuid[],10,current_date + 3,1,false)`, [gA, monthly])))?.includes('PRICE_IN_LEAD_WINDOW'), 'un aumento dentro de la ventana de emisión se rechaza');
 ok((await err(() => as(U.ownerA, 'aal2', `select public.preview_price_increase($1,array[$2]::uuid[],10,current_date + 3,1)`, [gA, monthly])))?.includes('PRICE_IN_LEAD_WINDOW'), 'la vista previa también lo avisa');

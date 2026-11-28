@@ -1305,6 +1305,8 @@ export type Database = {
         updated_at: string;
         free_from: string | null;
         free_until: string | null;
+        pause_resumed_on: string | null;
+        pause_resumed_from: string | null;
         };
         Insert: {
         id?: string;
@@ -1326,6 +1328,8 @@ export type Database = {
         updated_at?: string;
         free_from?: string | null;
         free_until?: string | null;
+        pause_resumed_on?: string | null;
+        pause_resumed_from?: string | null;
         };
         Update: {
         id?: string;
@@ -1347,6 +1351,8 @@ export type Database = {
         updated_at?: string;
         free_from?: string | null;
         free_until?: string | null;
+        pause_resumed_on?: string | null;
+        pause_resumed_from?: string | null;
         };
         Relationships: [];
       };

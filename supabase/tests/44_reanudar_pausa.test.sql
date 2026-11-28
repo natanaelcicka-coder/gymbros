@@ -2,7 +2,7 @@
 -- o salteó. Antes, pausar y reanudar borraba una cuota (y lo puede hacer recepción).
 begin;
 set timezone = 'America/Argentina/Buenos_Aires';
-select plan(10);
+select plan(16);
 
 insert into auth.users (id, email, email_confirmed_at, aud, role) values
   ('f4400000-0000-4000-8000-000000000001', 'dueno-reanuda@tap.test', now(), 'authenticated', 'authenticated'),
@@ -31,6 +31,10 @@ insert into public.gym_members (gym_id, display_name, source, status) values (:'
 returning id as corta \gset
 insert into public.gym_members (gym_id, display_name, source, status) values (:'gym', 'Pausa larga', 'manual', 'active')
 returning id as larga \gset
+insert into public.gym_members (gym_id, display_name, source, status) values (:'gym', 'Reprograma', 'manual', 'active')
+returning id as repro \gset
+insert into public.gym_members (gym_id, display_name, source, status) values (:'gym', 'Revive vencida', 'manual', 'active')
+returning id as vencida \gset
 
 -- Todo lo hace recepción, que no puede anular cuotas.
 set local role authenticated;
@@ -88,6 +92,51 @@ select is((select array_agg(period_index order by period_index) from public.invo
 select is((select array_agg(period_index order by period_index) from public.invoices
             where membership_id = :'ms_larga' and voided_at is null), array[0, 2],
   'reanudar después de la mitad: el período pausado no se cobra, el siguiente sí');
+
+-- 4. Una pausa programada no se reprograma pisándola: la cuota que anuló quedaría fuera del rango nuevo y
+--    reanudar ya no la devolvería. Semanal desde hace 2 días: la cuota de dentro de 5 días ya salió.
+insert into public.memberships (gym_id, gym_member_id, plan_id, start_date, anchor_date)
+values (:'gym', :'repro', :'semanal', :'today'::date - 2, :'today'::date - 2) returning id as ms_repro \gset
+select private.emit_invoices_for_membership(:'ms_repro');
+set local role authenticated;
+select public.pause_membership(:'gym', :'ms_repro', :'today'::date + 1, :'today'::date + 30);
+select throws_ok(format('select public.pause_membership(%L, %L, %L, %L)', :'gym', :'ms_repro', :'today'::date + 20, :'today'::date + 50),
+  'P0001', 'ALREADY_EXISTS', 'una pausa programada no se pisa: se reanuda primero');
+reset role;
+select is((select paused_from from public.memberships where id = :'ms_repro'), :'today'::date + 1,
+  'la pausa rechazada deja la programada como estaba');
+set local role authenticated;
+select public.clear_membership_pause(:'gym', :'ms_repro');
+reset role;
+select is((select array_agg(period_index order by period_index) from public.invoices
+            where membership_id = :'ms_repro' and voided_at is null), array[0, 1],
+  'al reanudar, la cuota que anuló la pausa programada vuelve');
+
+-- 5. Mensual desde hace 10 días: la cuota salió ese día y una pausa que arrancó ese día la anuló. Al
+--    reanudar revive vencida; el recargo (fijo, a los 5 días) cuenta la gracia desde hoy, no desde hace 10.
+update public.gym_settings set late_fee_type = 'fixed', late_fee_value = 1000, late_fee_after_days = 5 where gym_id = :'gym';
+insert into public.memberships (gym_id, gym_member_id, plan_id, start_date, anchor_date)
+values (:'gym', :'vencida', :'mensual', :'today'::date - 10, :'today'::date - 10) returning id as ms_venc \gset
+select private.emit_invoices_for_membership(:'ms_venc');
+alter table public.invoices disable trigger invoices_guard;
+update public.invoices set created_at = now() - interval '10 days', voided_at = now(), void_reason = 'Pausa del plan'
+ where membership_id = :'ms_venc';
+alter table public.invoices enable trigger invoices_guard;
+update public.memberships set paused_from = :'today'::date - 10, paused_until = :'today'::date + 20 where id = :'ms_venc';
+set local role authenticated;
+select public.clear_membership_pause(:'gym', :'ms_venc');
+reset role;
+select is((select pause_resumed_on from public.memberships where id = :'ms_venc'), :'today'::date,
+  'reanudar guarda el día en que revivió la cuota');
+select private.job_apply_late_fees();
+select is((select count(*)::int from public.invoice_adjustments a join public.invoices i on i.id = a.invoice_id
+            where i.membership_id = :'ms_venc' and a.kind = 'late_fee'), 0,
+  'la cuota revivida no recibe el recargo esa misma noche');
+update public.memberships set pause_resumed_on = :'today'::date - 6 where id = :'ms_venc';
+select private.job_apply_late_fees();
+select is((select count(*)::int from public.invoice_adjustments a join public.invoices i on i.id = a.invoice_id
+            where i.membership_id = :'ms_venc' and a.kind = 'late_fee'), 1,
+  'pasada la gracia desde que revivió, el recargo sale');
 
 select * from finish();
 rollback;

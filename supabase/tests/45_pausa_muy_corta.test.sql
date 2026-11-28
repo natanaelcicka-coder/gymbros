@@ -53,13 +53,16 @@ select is((select paused_from from public.memberships where id = :'ms_men'), nul
 set local role authenticated;
 select lives_ok(format('select public.pause_membership(%L, %L, %L, %L)', :'gym', :'ms_men', :'today'::date + 1, :'today'::date + 2),
   'una pausa corta que no toca ninguna renovación pasa');
+-- Una pausa programada no se pisa: se reanuda primero.
+select public.clear_membership_pause(:'gym', :'ms_men');
 select lives_ok(format('select public.pause_membership(%L, %L, %L, %L)', :'gym', :'ms_men', :'today'::date + 1, :'today'::date + 21),
   'mensual: 20 días de pausa que contienen la renovación pasan');
 select lives_ok(format('select public.pause_membership(%L, %L, %L, %L)', :'gym', :'ms_tri', :'today'::date + 5, :'today'::date + 60),
   'trimestral: 55 días de pausa (más de medio período) pasan');
--- El período de hoy ya no se cobra por el pase libre: una pausa corta ahí no regala nada.
-select lives_ok(format('select public.pause_membership(%L, %L, %L, %L)', :'gym', :'ms_pase', :'today', :'today'::date + 1),
-  'un período que igual no se cobra (pase libre) no cuenta');
+-- El período de hoy no se cobra por el pase libre, pero el dueño puede quitar el pase: ahí la pausa de un
+-- día regalaría el mes, porque ni quitar el pase ni reanudar reviven esa cuota.
+select throws_ok(format('select public.pause_membership(%L, %L, %L, %L)', :'gym', :'ms_pase', :'today', :'today'::date + 1),
+  'P0001', 'PAUSE_TOO_SHORT', 'un período tapado por un pase libre también cuenta');
 reset role;
 
 select is((select metadata from public.audit_logs
