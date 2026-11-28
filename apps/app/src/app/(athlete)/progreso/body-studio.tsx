@@ -34,7 +34,7 @@ import type { BodyView } from '@gymbros/ui/body-viewer';
 import { saveBodyMeasurementAction, type BodyState } from '@/server/actions/body';
 import type { BodyEntry } from '@/server/body';
 import { Feedback, initial } from './body-forms';
-import { noteForDate, noteOn } from './body-note';
+import { followNote, noteForDate, noteOn } from './body-note';
 
 // --fig es el alto de la figura en el celular, donde queda fija arriba mientras se cargan las medidas.
 // En escritorio ocupa lo que deja libre la columna fija (barra de arriba + controles), para que entre entera.
@@ -161,6 +161,14 @@ export function BodyStudio({
   const [measuredOn, setMeasuredOn] = useState(today);
   // Arranca con la nota de la medición de ese día: vacía, volver a guardar el mismo día la borraba sin avisar.
   const [note, setNote] = useState(() => noteOn(entries, today));
+  // La nota guardada que se vio por última vez para la fecha elegida: si cambia sin remontar (se borró o se
+  // reemplazó la medición), el campo la sigue; si no, una nota borrada se volvía a guardar.
+  const stored = noteOn(entries, measuredOn);
+  const [seenNote, setSeenNote] = useState(stored);
+  if (stored !== seenNote) {
+    setSeenNote(stored);
+    setNote(followNote(note, seenNote, stored));
+  }
   // El borrador tal como se guardó por última vez: "Medición guardada." se va apenas se mueve una medida o un ajuste.
   const [saved, setSaved] = useState<{ draft: BodyMeasures; shape: BodyShape } | null>(null);
   const [state, action, pending] = useActionState(async (prev: BodyState, formData: FormData) => {

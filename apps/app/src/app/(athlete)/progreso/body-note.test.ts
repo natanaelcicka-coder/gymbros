@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { noteForDate, noteOn } from './body-note';
+import { followNote, noteForDate, noteOn } from './body-note';
 
 const entries = [
   { measuredOn: '2026-11-10', note: 'en ayunas' },
@@ -38,5 +38,17 @@ describe('noteForDate', () => {
 
   it('un espacio de más no cuenta como escrito a mano', () => {
     expect(noteForDate(entries, 'en ayunas \n', '2026-11-10', '2026-11-26')).toBe('después de entrenar');
+  });
+});
+
+describe('followNote', () => {
+  it('si se borra la medición con nota, el campo se vacía: la nota borrada no se vuelve a guardar', () => {
+    expect(followNote('lesión rodilla', 'lesión rodilla', '')).toBe('');
+    expect(followNote('lesión rodilla \n', 'lesión rodilla', '')).toBe('');
+  });
+
+  it('lo escrito a mano después no se pisa', () => {
+    expect(followNote('me medí tarde', 'lesión rodilla', '')).toBe('me medí tarde');
+    expect(followNote('me medí tarde', '', 'en ayunas')).toBe('me medí tarde');
   });
 });
