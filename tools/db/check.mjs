@@ -1665,10 +1665,13 @@ const invoiceId = issued.invoice_id;
 ok(!!invoiceId, 'emite una factura SaaS');
 ok((await err(() => as(finUser, 'aal2', `select public.admin_issue_saas_invoice($1,'2001-01-01','2001-01-31','2001-02-10',45000)`, [gA])))?.includes('ALREADY_EXISTS'), 'no duplica la factura del mismo período');
 ok((await err(() => as(sopUser, 'aal2', `select public.admin_issue_saas_invoice($1,'2001-03-01','2001-03-31','2001-04-10',1)`, [gA])))?.includes('FORBIDDEN'), 'soporte no emite facturas');
-// Auditoría 4 (menor): un año mal escrito en el vencimiento no entra (más de un año antes o después del período).
+// Auditoría 4 (menor): un año mal escrito en el vencimiento no entra (31 días antes o 60 después del período, ronda 2).
 ok((await err(() => as(finUser, 'aal2', `select public.admin_issue_saas_invoice($1,'2001-03-01','2001-03-31','2011-04-10',1)`, [gA])))?.includes('INVALID_INPUT')
   && (await err(() => as(finUser, 'aal2', `select public.admin_issue_saas_invoice($1,'2001-03-01','2001-03-31','1991-04-10',1)`, [gA])))?.includes('INVALID_INPUT'),
   'el vencimiento tiene que estar a un año del período como mucho');
+ok((await err(() => as(finUser, 'aal2', `select public.admin_issue_saas_invoice($1,'2026-12-01','2026-12-31','2025-12-10',1)`, [gA])))?.includes('INVALID_INPUT')
+  && (await err(() => as(finUser, 'aal2', `select public.admin_issue_saas_invoice($1,'2026-12-01','2026-12-31','2027-12-10',1)`, [gA])))?.includes('INVALID_INPUT'),
+  'ni con el año corrido en uno, para atrás o para adelante');
 
 const payKey = '99999999-9999-4999-8999-999999999999';
 const payOne = (await as(finUser, 'aal2', `select public.admin_register_saas_payment($1,20000,'transfer',now(),null,$2) r`, [invoiceId, payKey])).rows[0].r;
@@ -1727,7 +1730,7 @@ await db.query(`insert into auth.users(id,email,email_confirmed_at) values ($1,'
 await as(psOwner, 'aal1', `select public.upsert_my_profile('Nombre', true, 't1', 'p1')`);
 const psGym = (await as(psOwner, 'aal2', `select public.create_gym('Gym Precio','gym-precio','Central') id`)).rows[0].id;
 const psSince = (days) => db.query(`update public.gym_saas_subscriptions set plan_code='estandar', current_period_start = current_date - $2::int where gym_id=$1`, [psGym, days]);
-const psIssue = (from, to) => as(finUser, 'aal2', `select public.admin_issue_saas_invoice($1, current_date + $2::int, current_date + $3::int, current_date + 40) r`, [psGym, from, to]);
+const psIssue = (from, to) => as(finUser, 'aal2', `select public.admin_issue_saas_invoice($1, current_date + $2::int, current_date + $3::int, current_date + $3::int + 10) r`, [psGym, from, to]);
 const psAmount = async (res) => (await db.query(`select amount from public.saas_invoices where id=$1`, [res.rows[0].r.invoice_id])).rows[0].amount;
 await psSince(60);
 ok((await db.query(`select price_since = current_date x from public.saas_plans where code='estandar'`)).rows[0].x === true, 'cambiar el precio de lista anota que rige desde hoy');
@@ -2535,13 +2538,17 @@ const clBefore = await clMrr();
 const clMax = async () => (await as(U.admin, 'aal2', `select public.admin_overview() o`)).rows[0].o.gyms_by_plan.max ?? 0;
 const clMaxBefore = await clMax();
 await db.query(`insert into public.notification_deliveries (gym_id, user_id, channel, template, dedupe_key) values ($1, $2, 'email', 'test.v1', 'cierre:en-cola')`, [clGym, clOwner]);
+await db.query(`insert into public.notification_deliveries (gym_id, user_id, channel, template, dedupe_key) values ($1, $2, 'email', 'support_access.v1', 'cierre:soporte')`, [clGym, clOwner]);
 await as(U.admin, 'aal2', `select public.admin_set_gym_status($1,'closed','el gimnasio cerró')`, [clGym]);
 ok((await db.query(`select $1::numeric - $2::numeric = (select monthly_price from public.saas_plans where code = 'max') x`,
   [clBefore, await clMrr()])).rows[0].x === true, 'cerrar un Max baja el ingreso mensual justo su precio');
 ok((await clMax()) === clMaxBefore - 1, 'y deja de contarse en "Gimnasios por plan"');
-const clQueue = (await db.query(`select template, status from public.notification_deliveries where gym_id=$1 and channel='email' order by created_at`, [clGym])).rows;
+const clQueue = (await db.query(`select template, status from public.notification_deliveries where gym_id=$1 and channel='email' and template <> 'support_access.v1' order by created_at`, [clGym])).rows;
 ok(clQueue.length === 2 && clQueue[0].status === 'skipped' && clQueue[1].template === 'gym_status_changed.v1' && clQueue[1].status === 'pending',
   'cerrar saltea los avisos que el gimnasio tenía en cola y manda el del cierre: ' + JSON.stringify(clQueue));
+// Ronda 2: el aviso al dueño de que soporte entró a sus datos no depende de que el gimnasio siga abierto.
+ok((await db.query(`select status from public.notification_deliveries where dedupe_key='cierre:soporte'`)).rows[0].status === 'pending',
+  'cerrar no saltea el aviso al dueño de que soporte entró a sus datos');
 await db.query(`update public.gym_saas_subscriptions set plan_code = 'free' where gym_id=$1`, [clGym]);
 ok(!!(await as(clOwner, 'aal2', `select public.create_gym('Gym Vuelve','gym-vuelve','Central') id`)).rows[0].id,
   'con su gimnasio Gratis cerrado, el dueño empieza otro');

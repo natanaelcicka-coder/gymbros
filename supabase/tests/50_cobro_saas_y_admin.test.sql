@@ -1,7 +1,7 @@
 -- Auditoría 4, grupo 4 (20261209040001 en adelante): lo que GymBrOS le cobra a cada gimnasio y la Admin en la base.
 begin;
 set timezone = 'America/Argentina/Buenos_Aires';
-select plan(39);
+select plan(42);
 
 insert into auth.users (id, email, email_confirmed_at, aud, role) values
   ('f5000000-0000-4000-8000-000000000001', 'g4-uno@tap.test', now(), 'authenticated', 'authenticated'),
@@ -131,13 +131,18 @@ reset role;
 select is((select plan_code || ':' || current_period_start from public.gym_saas_subscriptions where gym_id = :'g1'),
   'max:' || :'today', 'cambiar de plan sí lo arranca');
 
--- Menor. El vencimiento va a un año del período como mucho (un año mal escrito no entra).
+-- Menor. El vencimiento va de 31 días antes del período a 60 después (un año mal escrito no entra).
 set local role authenticated;
 select set_config('request.jwt.claims', :'fin', true);
 select throws_ok(format('select public.admin_issue_saas_invoice(%L, %L, %L, %L, 1000)', :'g2', :'today'::date + 100, :'today'::date + 130, :'today'::date + 130 + 367),
   'P0001', 'INVALID_INPUT', 'un vencimiento más de un año después del período no entra');
 select throws_ok(format('select public.admin_issue_saas_invoice(%L, %L, %L, %L, 1000)', :'g2', :'today'::date + 100, :'today'::date + 130, :'today'::date + 100 - 367),
   'P0001', 'INVALID_INPUT', 'ni uno de más de un año antes');
+-- Ronda 2: el año corrido en uno (2025 o 2027 para diciembre de 2026) entraba en ±366 días.
+select throws_ok(format('select public.admin_issue_saas_invoice(%L, %L, %L, %L, 1000)', :'g2', '2026-12-01', '2026-12-31', '2025-12-10'),
+  'P0001', 'INVALID_INPUT', 'un vencimiento con el año de antes no entra');
+select throws_ok(format('select public.admin_issue_saas_invoice(%L, %L, %L, %L, 1000)', :'g2', '2026-12-01', '2026-12-31', '2027-12-10'),
+  'P0001', 'INVALID_INPUT', 'ni uno con el año de después');
 reset role;
 
 -- B14. Una factura con pagos no se anula (los pagos no se borran); una sin pagos, sí.
@@ -154,13 +159,16 @@ select is((select string_agg(status, ',' order by status) from public.saas_invoi
 
 -- Menor. Cerrar un gimnasio saltea los avisos que tenía en cola; el aviso del cierre a los dueños sale igual.
 insert into public.notification_deliveries (gym_id, user_id, channel, template, dedupe_key)
-values (:'g3', 'f5000000-0000-4000-8000-000000000003', 'email', 'test.v1', 'g4:en-cola');
+values (:'g3', 'f5000000-0000-4000-8000-000000000003', 'email', 'test.v1', 'g4:en-cola'),
+       (:'g3', 'f5000000-0000-4000-8000-000000000003', 'email', 'support_access.v1', 'g4:soporte');
 set local role authenticated;
 select set_config('request.jwt.claims', :'sup', true);
 select public.admin_set_gym_status(:'g3', 'closed', 'el gimnasio cerró');
 reset role;
 select is((select status from public.notification_deliveries where dedupe_key = 'g4:en-cola'), 'skipped',
   'cerrar saltea los avisos que el gimnasio tenía en cola');
+select is((select status from public.notification_deliveries where dedupe_key = 'g4:soporte'), 'pending',
+  'pero no el aviso al dueño de que soporte entró a sus datos');
 select is((select string_agg(distinct status, ',') from public.notification_deliveries
             where gym_id = :'g3' and template = 'gym_status_changed.v1'), 'pending',
   'y el aviso del cierre a los dueños queda para enviar');
@@ -210,7 +218,7 @@ select public.admin_create_promo_code('G4-20OFF', 'percent_off', null, null, 20,
 select set_config('request.jwt.claims', :'o2', true);
 select is(public.redeem_promo_code(:'g2', 'G4-20OFF') ->> 'discount_percent', '20', 'canjea un segundo código de descuento');
 select set_config('request.jwt.claims', :'fin', true);
-select throws_ok(format('select public.admin_issue_saas_invoice(%L, %L, %L, %L)', :'g2', :'today'::date - 150, :'today'::date - 125, :'today'::date + 5),
+select throws_ok(format('select public.admin_issue_saas_invoice(%L, %L, %L, %L)', :'g2', :'today'::date - 150, :'today'::date - 125, :'today'::date - 120),
   'P0001', 'PLAN_CHANGED_IN_PERIOD', 'un período del descuento anterior no sale solo: el monto va a mano');
 select (public.admin_issue_saas_invoice(:'g2', :'today'::date + 31, :'today'::date + 60, :'today'::date + 40)) ->> 'invoice_id' as inv_disc \gset
 reset role;
