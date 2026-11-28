@@ -1256,6 +1256,10 @@ ok((await err(() => as(U.recA, 'aal2', `select public.pause_membership($1,$2,cur
 ok((await db.query(`select (metadata->>'from')::date = current_date and (metadata->>'until')::date = current_date + 20 as ok from public.audit_logs
   where action='membership.pause' and target_id=$1 order by id desc limit 1`, [msMonth])).rows[0].ok === true, 'la auditoría de la pausa guarda desde y hasta');
 await as(U.recA, 'aal2', `select public.clear_membership_pause($1,$2)`, [gA, msMonth]);
+// Revisión A4: el pase libre se puede quitar, así que el período que tapa también cuenta para la pausa corta.
+const msFree = await pausable('Pausa con pase', plan);
+await as(U.ownerA, 'aal2', `select public.grant_free_pass($1,$2,current_date,1)`, [gA, msFree]);
+ok((await err(() => as(U.recA, 'aal2', `select public.pause_membership($1,$2,current_date,current_date + 1)`, [gA, msFree])))?.includes('PAUSE_TOO_SHORT'), 'una pausa de un día sobre un período con pase libre se rechaza');
 
 const msCancel = (await db.query(`select ms.id from public.memberships ms where ms.gym_id=$1 and ms.status='active'
   and not exists (select 1 from public.payment_allocations pa join public.invoices i on i.id = pa.invoice_id where i.membership_id = ms.id) limit 1`, [gA])).rows[0].id;
