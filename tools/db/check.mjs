@@ -1619,10 +1619,13 @@ const invoiceId = issued.invoice_id;
 ok(!!invoiceId, 'emite una factura SaaS');
 ok((await err(() => as(finUser, 'aal2', `select public.admin_issue_saas_invoice($1,'2001-01-01','2001-01-31','2001-02-10',45000)`, [gA])))?.includes('ALREADY_EXISTS'), 'no duplica la factura del mismo período');
 ok((await err(() => as(sopUser, 'aal2', `select public.admin_issue_saas_invoice($1,'2001-03-01','2001-03-31','2001-04-10',1)`, [gA])))?.includes('FORBIDDEN'), 'soporte no emite facturas');
-// Auditoría 4 (menor): un año mal escrito en el vencimiento no entra (más de un año antes o después del período).
+// Auditoría 4 (menor): un año mal escrito en el vencimiento no entra (31 días antes o 60 después del período, ronda 2).
 ok((await err(() => as(finUser, 'aal2', `select public.admin_issue_saas_invoice($1,'2001-03-01','2001-03-31','2011-04-10',1)`, [gA])))?.includes('INVALID_INPUT')
   && (await err(() => as(finUser, 'aal2', `select public.admin_issue_saas_invoice($1,'2001-03-01','2001-03-31','1991-04-10',1)`, [gA])))?.includes('INVALID_INPUT'),
   'el vencimiento tiene que estar a un año del período como mucho');
+ok((await err(() => as(finUser, 'aal2', `select public.admin_issue_saas_invoice($1,'2026-12-01','2026-12-31','2025-12-10',1)`, [gA])))?.includes('INVALID_INPUT')
+  && (await err(() => as(finUser, 'aal2', `select public.admin_issue_saas_invoice($1,'2026-12-01','2026-12-31','2027-12-10',1)`, [gA])))?.includes('INVALID_INPUT'),
+  'ni con el año corrido en uno, para atrás o para adelante');
 
 const payKey = '99999999-9999-4999-8999-999999999999';
 const payOne = (await as(finUser, 'aal2', `select public.admin_register_saas_payment($1,20000,'transfer',now(),null,$2) r`, [invoiceId, payKey])).rows[0].r;
@@ -1681,7 +1684,7 @@ await db.query(`insert into auth.users(id,email,email_confirmed_at) values ($1,'
 await as(psOwner, 'aal1', `select public.upsert_my_profile('Nombre', true, 't1', 'p1')`);
 const psGym = (await as(psOwner, 'aal2', `select public.create_gym('Gym Precio','gym-precio','Central') id`)).rows[0].id;
 const psSince = (days) => db.query(`update public.gym_saas_subscriptions set plan_code='estandar', current_period_start = current_date - $2::int where gym_id=$1`, [psGym, days]);
-const psIssue = (from, to) => as(finUser, 'aal2', `select public.admin_issue_saas_invoice($1, current_date + $2::int, current_date + $3::int, current_date + 40) r`, [psGym, from, to]);
+const psIssue = (from, to) => as(finUser, 'aal2', `select public.admin_issue_saas_invoice($1, current_date + $2::int, current_date + $3::int, current_date + $3::int + 10) r`, [psGym, from, to]);
 const psAmount = async (res) => (await db.query(`select amount from public.saas_invoices where id=$1`, [res.rows[0].r.invoice_id])).rows[0].amount;
 await psSince(60);
 ok((await db.query(`select price_since = current_date x from public.saas_plans where code='estandar'`)).rows[0].x === true, 'cambiar el precio de lista anota que rige desde hoy');
