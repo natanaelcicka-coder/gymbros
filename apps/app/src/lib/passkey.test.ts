@@ -8,7 +8,9 @@ const api = {
   startRegistration: vi.fn(),
   verifyRegistration: vi.fn(),
 };
-const passkey = api as unknown as Parameters<typeof signInWithPasskey>[0];
+// Los atajos de auth-js: solo para el navegador sin la conversión nativa.
+const shortcuts = { signInWithPasskey: vi.fn(), registerPasskey: vi.fn() };
+const auth = { ...shortcuts, passkey: api } as unknown as Parameters<typeof signInWithPasskey>[0];
 const signed = { toJSON: () => ({ id: 'cred' }) };
 
 beforeEach(() => {
@@ -39,35 +41,36 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe('signInWithPasskey', () => {
   it('pide PIN o huella aunque Auth mande «preferred» y verifica con el mismo desafío', async () => {
-    expect((await signInWithPasskey(passkey)).error).toBeNull();
+    expect((await signInWithPasskey(auth)).error).toBeNull();
     expect(credentials.get).toHaveBeenCalledWith({ publicKey: { challenge: 'x', userVerification: 'required' } });
     expect(api.verifyAuthentication).toHaveBeenCalledWith({ challengeId: 'ch-1', credential: { id: 'cred' } });
   });
 
   it('si Auth no da el desafío devuelve su error sin abrir el cartel del navegador', async () => {
     api.startAuthentication.mockResolvedValue({ data: null, error: { code: 'passkey_disabled' } });
-    expect(await signInWithPasskey(passkey)).toEqual({ data: null, error: { code: 'passkey_disabled' } });
+    expect(await signInWithPasskey(auth)).toEqual({ data: null, error: { code: 'passkey_disabled' } });
     expect(credentials.get).not.toHaveBeenCalled();
   });
 
-  it('un navegador sin la conversión nativa no cae al camino sin PIN: avisa que no lo soporta', async () => {
+  it('un navegador sin la conversión nativa (Safari anterior a 18.4) entra igual con el atajo de auth-js', async () => {
     vi.stubGlobal('PublicKeyCredential', {});
-    expect((await signInWithPasskey(passkey)).error).toEqual({ code: 'passkey_unsupported' });
+    shortcuts.signInWithPasskey.mockResolvedValue({ data: { session: {} }, error: null });
+    expect(await signInWithPasskey(auth)).toEqual({ data: { session: {} }, error: null });
     expect(api.startAuthentication).not.toHaveBeenCalled();
   });
 
   it('sin credencial no le manda nada a Auth; cerrar el cartel se propaga para que no se muestre error', async () => {
     credentials.get.mockResolvedValue(null);
-    expect((await signInWithPasskey(passkey)).error).toEqual({});
+    expect((await signInWithPasskey(auth)).error).toEqual({});
     credentials.get.mockRejectedValue(new DOMException('cancelado', 'NotAllowedError'));
-    await expect(signInWithPasskey(passkey)).rejects.toMatchObject({ name: 'NotAllowedError' });
+    await expect(signInWithPasskey(auth)).rejects.toMatchObject({ name: 'NotAllowedError' });
     expect(api.verifyAuthentication).not.toHaveBeenCalled();
   });
 });
 
 describe('registerPasskey', () => {
   it('suma PIN o huella a lo que pide Auth, sin aflojar lo demás, y devuelve la llave creada', async () => {
-    expect(await registerPasskey(passkey)).toEqual({ data: { id: 'pk-1' }, error: null });
+    expect(await registerPasskey(auth)).toEqual({ data: { id: 'pk-1' }, error: null });
     expect(credentials.create).toHaveBeenCalledWith({
       publicKey: { challenge: 'y', authenticatorSelection: { residentKey: 'required', userVerification: 'required' } },
     });
@@ -76,12 +79,21 @@ describe('registerPasskey', () => {
 
   it('con la sesión sin el segundo factor devuelve el error de Auth y no crea nada', async () => {
     api.startRegistration.mockResolvedValue({ data: null, error: { code: 'insufficient_aal' } });
-    expect((await registerPasskey(passkey)).error).toEqual({ code: 'insufficient_aal' });
+    expect((await registerPasskey(auth)).error).toEqual({ code: 'insufficient_aal' });
     expect(credentials.create).not.toHaveBeenCalled();
   });
 
-  it('sin la conversión nativa avisa que el navegador no lo soporta', async () => {
+  it('sin la conversión nativa agrega la llave con el atajo de auth-js', async () => {
     vi.stubGlobal('PublicKeyCredential', {});
-    expect((await registerPasskey(passkey)).error).toEqual({ code: 'passkey_unsupported' });
+    shortcuts.registerPasskey.mockResolvedValue({ data: { id: 'pk-2' }, error: null });
+    expect(await registerPasskey(auth)).toEqual({ data: { id: 'pk-2' }, error: null });
+    expect(api.startRegistration).not.toHaveBeenCalled();
+  });
+
+  it('con la conversión nativa nunca usa el atajo de auth-js, que no pide PIN ni huella', async () => {
+    await registerPasskey(auth);
+    await signInWithPasskey(auth);
+    expect(shortcuts.registerPasskey).not.toHaveBeenCalled();
+    expect(shortcuts.signInWithPasskey).not.toHaveBeenCalled();
   });
 });

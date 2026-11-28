@@ -51,7 +51,7 @@ export function Passkeys({ passkeys }: { passkeys: Passkey[] }) {
     if (!window.PublicKeyCredential) return setFailure(toUserError({ code: 'P0001', message: 'PASSKEY_UNSUPPORTED' }));
     void run(async () => {
       const supabase = createClient();
-      const { data, error } = await registerPasskey(supabase.auth.passkey);
+      const { data, error } = await registerPasskey(supabase.auth);
       if (error || !data) return { error: error ?? {} };
       // La ceremonia no acepta nombre: se pone después. Si esto falla, la llave igual quedó agregada.
       await supabase.auth.passkey.update({ passkeyId: data.id, friendlyName: parsed.data || DEFAULT_NAME });

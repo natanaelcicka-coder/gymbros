@@ -32,7 +32,6 @@ describe('passkeyError', () => {
     ['too_many_passkeys', 'PASSKEY_LIMIT_REACHED'],
     ['insufficient_aal', 'PASSKEY_MFA_REQUIRED'],
     ['passkey_disabled', 'PASSKEY_DISABLED'],
-    ['passkey_unsupported', 'PASSKEY_UNSUPPORTED'],
     ['webauthn_credential_exists', 'PASSKEY_ALREADY_REGISTERED'],
     ['ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED', 'PASSKEY_ALREADY_REGISTERED'],
     ['webauthn_credential_not_found', 'PASSKEY_NOT_RECOGNIZED'],

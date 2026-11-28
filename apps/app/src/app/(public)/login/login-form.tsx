@@ -31,7 +31,7 @@ export function LoginForm({ next }: { next: string }) {
   async function signInWithPasskey() {
     setPasskeyPending(true);
     setPasskeyFailure(null);
-    const { error: failure } = await passkeySignIn(createClient().auth.passkey).catch(
+    const { error: failure } = await passkeySignIn(createClient().auth).catch(
       (thrown: { code?: string; name?: string }) => ({ error: thrown }),
     );
     if (failure) {
