@@ -203,7 +203,7 @@ async function processDelivery(db: Db, d: Delivery, run: Run): Promise<boolean> 
     if (e instanceof EmailBlockedError) run.emailBlocked = msg;
     const { error: completeError } = await db.rpc('svc_complete_delivery', {
       p_id: d.id,
-      // deferred: vuelve a pendiente sin gastar un intento; sale solo cuando se arregla la cuenta de Resend.
+      // deferred: vuelve a pendiente sin gastar un intento, trabado 1 min para que no lo traiga otro lote de esta corrida.
       p_status: e instanceof EmailBlockedError ? 'deferred' : 'failed',
       p_error: msg,
     });
@@ -248,11 +248,9 @@ export async function POST(req: Request) {
       ]);
       ok += results.filter((r) => r.status === 'fulfilled' && r.value).length;
     }
-    if (run.emailBlocked) {
-      // Los emails postergados siguen primeros en la cola: otro lote en esta corrida traería los mismos.
+    // No se corta la corrida: los postergados quedan trabados un minuto y los push siguen saliendo.
+    if (run.emailBlocked)
       await reportOncePerHour(`deliveries: Resend rechaza los emails por la cuenta (${run.emailBlocked})`);
-      break;
-    }
     if (batch.length < BATCH_SIZE) break; // la cola quedó vacía
   }
   return NextResponse.json({ claimed, ok });

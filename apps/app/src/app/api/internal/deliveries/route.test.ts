@@ -361,7 +361,7 @@ describe('worker de avisos: email con Resend', () => {
     { name: 'validation_error', statusCode: 400, message: 'API key is invalid' },
     { name: 'suspended_api_key', statusCode: 403, message: 'This API key is suspended' },
   ])(
-    'si Resend rechaza por la cuenta ($name $statusCode) los emails quedan deferred, se avisa una vez por hora y se corta la corrida',
+    'si Resend rechaza por la cuenta ($name $statusCode) los emails quedan deferred, se avisa una vez por hora y la corrida sigue',
     async (error) => {
       const { name } = error;
       // Dos horas después del último aviso a Sentry de otro test: el tope de uno por hora no lo tapa.
@@ -371,17 +371,18 @@ describe('worker de avisos: email con Resend', () => {
       const rpc = worker([emails(50), emails(50)]);
 
       const res = await post('Bearer test-secret');
-      expect(await res.json()).toEqual({ claimed: 50, ok: 0 });
+      expect(await res.json()).toEqual({ claimed: 100, ok: 0 });
       // Solo la primera tanda llegó a Resend; el resto se postergó sin llamar.
       expect(resendSend).toHaveBeenCalledTimes(5);
-      expect(completed(rpc, 'deferred')).toHaveLength(50);
+      expect(completed(rpc, 'deferred')).toHaveLength(100);
       expect(completed(rpc, 'failed')).toHaveLength(0);
       expect(rpc).toHaveBeenCalledWith('svc_complete_delivery', {
         p_id: 'd49',
         p_status: 'deferred',
         p_error: `resend: ${name}`,
       });
-      expect(rpc.mock.calls.filter(([n]) => n === 'svc_claim_deliveries')).toHaveLength(1);
+      // Los postergados quedan trabados en la base: la corrida sigue reclamando lotes (y sus push) hasta vaciar la cola.
+      expect(rpc.mock.calls.filter(([n]) => n === 'svc_claim_deliveries')).toHaveLength(3);
 
       await post('Bearer test-secret'); // la corrida del minuto siguiente no vuelve a avisar
       expect(captureMessage).toHaveBeenCalledTimes(1);

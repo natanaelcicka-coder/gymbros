@@ -788,10 +788,16 @@ await db.transaction(async (tx) => {
 const deferredAfter = await deferredRow();
 ok(
   deferredAfter.status === "pending" && deferredAfter.attempts === deferredBefore.attempts - 1 &&
-    deferredAfter.not_before.getTime() === deferredBefore.not_before.getTime() && deferredAfter.locked_until === null &&
+    deferredAfter.not_before.getTime() === deferredBefore.not_before.getTime() && deferredAfter.locked_until > new Date() &&
     deferredAfter.last_error === "resend: daily_quota_exceeded",
-  "deferred → pendiente, sin gastar el intento: " + JSON.stringify(deferredAfter),
+  "deferred → pendiente y trabado, sin gastar el intento: " + JSON.stringify(deferredAfter),
 );
+// Trabado un minuto: el lote siguiente de la misma corrida no lo vuelve a traer (así el worker no corta la corrida).
+const afterDefer = await db.transaction(async (tx) => {
+  await tx.query("set local role service_role");
+  return tx.query(`select id from public.svc_claim_deliveries(200)`);
+});
+ok(!afterDefer.rows.some((r) => r.id === deferredId), "el email postergado no vuelve en el lote siguiente");
 ok(
   (await err(() => db.transaction(async (tx) => {
     await tx.query("set local role service_role");
