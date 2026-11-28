@@ -53,6 +53,8 @@ select is((select paused_from from public.memberships where id = :'ms_men'), nul
 set local role authenticated;
 select lives_ok(format('select public.pause_membership(%L, %L, %L, %L)', :'gym', :'ms_men', :'today'::date + 1, :'today'::date + 2),
   'una pausa corta que no toca ninguna renovación pasa');
+-- Una pausa programada no se pisa: se reanuda primero.
+select public.clear_membership_pause(:'gym', :'ms_men');
 select lives_ok(format('select public.pause_membership(%L, %L, %L, %L)', :'gym', :'ms_men', :'today'::date + 1, :'today'::date + 21),
   'mensual: 20 días de pausa que contienen la renovación pasan');
 select lives_ok(format('select public.pause_membership(%L, %L, %L, %L)', :'gym', :'ms_tri', :'today'::date + 5, :'today'::date + 60),

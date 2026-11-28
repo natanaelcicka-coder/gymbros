@@ -2,7 +2,7 @@
 -- o salteó. Antes, pausar y reanudar borraba una cuota (y lo puede hacer recepción).
 begin;
 set timezone = 'America/Argentina/Buenos_Aires';
-select plan(10);
+select plan(13);
 
 insert into auth.users (id, email, email_confirmed_at, aud, role) values
   ('f4400000-0000-4000-8000-000000000001', 'dueno-reanuda@tap.test', now(), 'authenticated', 'authenticated'),
@@ -31,6 +31,8 @@ insert into public.gym_members (gym_id, display_name, source, status) values (:'
 returning id as corta \gset
 insert into public.gym_members (gym_id, display_name, source, status) values (:'gym', 'Pausa larga', 'manual', 'active')
 returning id as larga \gset
+insert into public.gym_members (gym_id, display_name, source, status) values (:'gym', 'Reprograma', 'manual', 'active')
+returning id as repro \gset
 
 -- Todo lo hace recepción, que no puede anular cuotas.
 set local role authenticated;
@@ -88,6 +90,25 @@ select is((select array_agg(period_index order by period_index) from public.invo
 select is((select array_agg(period_index order by period_index) from public.invoices
             where membership_id = :'ms_larga' and voided_at is null), array[0, 2],
   'reanudar después de la mitad: el período pausado no se cobra, el siguiente sí');
+
+-- 4. Una pausa programada no se reprograma pisándola: la cuota que anuló quedaría fuera del rango nuevo y
+--    reanudar ya no la devolvería. Semanal desde hace 2 días: la cuota de dentro de 5 días ya salió.
+insert into public.memberships (gym_id, gym_member_id, plan_id, start_date, anchor_date)
+values (:'gym', :'repro', :'semanal', :'today'::date - 2, :'today'::date - 2) returning id as ms_repro \gset
+select private.emit_invoices_for_membership(:'ms_repro');
+set local role authenticated;
+select public.pause_membership(:'gym', :'ms_repro', :'today'::date + 1, :'today'::date + 30);
+select throws_ok(format('select public.pause_membership(%L, %L, %L, %L)', :'gym', :'ms_repro', :'today'::date + 20, :'today'::date + 50),
+  'P0001', 'ALREADY_EXISTS', 'una pausa programada no se pisa: se reanuda primero');
+reset role;
+select is((select paused_from from public.memberships where id = :'ms_repro'), :'today'::date + 1,
+  'la pausa rechazada deja la programada como estaba');
+set local role authenticated;
+select public.clear_membership_pause(:'gym', :'ms_repro');
+reset role;
+select is((select array_agg(period_index order by period_index) from public.invoices
+            where membership_id = :'ms_repro' and voided_at is null), array[0, 1],
+  'al reanudar, la cuota que anuló la pausa programada vuelve');
 
 select * from finish();
 rollback;
