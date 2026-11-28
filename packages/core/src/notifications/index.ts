@@ -204,8 +204,8 @@ const templates: Record<string, (p: Payload) => EmailMessage> = {
     const lines = [
       'Se agregó una llave de acceso para entrar a tu cuenta de GymBrOS.',
       'Si fuiste vos, no hagas nada.',
-      // Cambiar la contraseña no borra las llaves (solo recuperarla por email): el orden importa.
-      'Si no fuiste vos, entrá a Perfil > Llaves de acceso y quitala. Después cambiá tu contraseña: cambiarla sola no quita la llave.',
+      // Primero la llave: cambiar la contraseña desde la Admin no la quita (recuperarla en la App sí).
+      'Si no fuiste vos, quitala desde Perfil > Llaves de acceso en la App o desde Configuración en la Admin, y después cambiá tu contraseña.',
     ];
     return {
       subject: 'Se agregó una llave de acceso a tu cuenta',

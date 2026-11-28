@@ -88,7 +88,8 @@ export default async function NotificationsPage() {
               {row.template === 'passkey_added.v1' && (
                 <>
                   <span>
-                    Si no fuiste vos, quitala y después cambiá tu contraseña: cambiarla sola no quita la llave.
+                    Si no fuiste vos, quitala desde Perfil &gt; Llaves de acceso en la App o desde Configuración en la
+                    Admin, y después cambiá tu contraseña.
                   </span>
                   <Link className="w-fit underline underline-offset-4" href="/perfil">
                     Ver mis llaves de acceso
