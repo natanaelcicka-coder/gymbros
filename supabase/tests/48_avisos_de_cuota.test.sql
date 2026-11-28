@@ -2,7 +2,7 @@
 -- (con un plan por día salían varios cada mañana), y ni avisos ni recargos para una ficha archivada.
 begin;
 set timezone = 'America/Argentina/Buenos_Aires';
-select plan(7);
+select plan(9);
 
 insert into auth.users (id, email, email_confirmed_at, aud, role)
 values ('d0000000-0000-4000-8000-000000000481', 'avisos-cuota@tap.test', now(), 'authenticated', 'authenticated');
@@ -31,13 +31,37 @@ select is((select count(*)::int from public.invoice_balances b
           2, 'el plan por día deja dos cuotas vencidas dentro de la ventana del aviso');
 
 select private.job_due_reminders();
-select private.job_due_reminders();
 select is((select count(*)::int from public.notification_deliveries where gym_member_id = :'m_daily'), 1,
-  'un solo aviso por socio, aunque la tarea corra dos veces');
+  'un solo aviso por socio y por corrida');
 select is((select d.dedupe_key from public.notification_deliveries d where d.gym_member_id = :'m_daily'),
   'overdue:' || (select b.invoice_id from public.invoice_balances b
                   where b.gym_member_id = :'m_daily' order by b.due_date limit 1) || ':email',
   'y es el de la cuota vencida más vieja');
+-- Ronda 2: la corrida siguiente no vuelve a elegir la cuota ya avisada.
+select private.job_due_reminders();
+select is((select count(distinct d.dedupe_key)::int from public.notification_deliveries d where d.gym_member_id = :'m_daily'), 2,
+  'la corrida siguiente avisa la otra cuota vencida, sin repetir la ya avisada');
+
+-- Ronda 2: dos cuotas abiertas (como con dos planes) y due_soon_days = 1. La A venció ayer y ya se avisó;
+-- la B vence mañana: su «por vencer» tiene un solo día posible y no puede quedar tapado por la A.
+update public.gym_settings set due_soon_days = 1 where gym_id = :'gym';
+insert into public.gym_plans (gym_id, name, period_unit, period_count) values (:'gym', 'Mensual', 'month', 1)
+returning id as monthly \gset
+insert into public.gym_plan_prices (gym_id, plan_id, amount, valid_from) values (:'gym', :'monthly', 30000, :'today'::date - 30)
+returning id as monthly_price \gset
+insert into public.gym_members (gym_id, display_name, source, status, email_encrypted, email_hmac, email_hint)
+values (:'gym', 'Dos cuotas', 'manual', 'active', 'v1:k:n:c:t', repeat('f', 64), 'f@x') returning id as m_two \gset
+set local role authenticated;
+select public.create_membership(:'gym', :'m_two', :'monthly', :'today'::date - 1) as ms_two \gset
+reset role;
+insert into public.invoices (gym_id, gym_member_id, membership_id, period_index, period_start, period_end, due_date,
+                             amount, currency, plan_price_id)
+values (:'gym', :'m_two', :'ms_two', 90, :'today'::date + 1, :'today'::date + 31, :'today'::date + 1, 1000, 'ARS', :'monthly_price')
+returning id as inv_b \gset
+select private.job_due_reminders();
+select private.job_due_reminders();
+select is((select count(*)::int from public.notification_deliveries where dedupe_key = 'due_soon:' || :'inv_b' || ':email'), 1,
+  'la cuota vencida ya avisada no tapa el «por vencer» de la otra');
 
 -- Ficha archivada con una cuota vencida (semanal desde anteayer, baja desde hoy). El gimnasio cobra
 -- recargo desde el primer día; la cuota se da por emitida hace un mes para que la gracia no la tape.

@@ -1533,10 +1533,25 @@ await db.transaction(async (tx) => {
   await tx.query(`select public.create_membership($1,$2,$3,current_date - 2)`, [gA, dm, daily]);
   await tx.query(`reset role`);
   const open = (await tx.query(`select count(*)::int n from public.invoice_balances where gym_member_id=$1 and status='open'`, [dm])).rows[0].n;
-  await tx.query(`select private.job_due_reminders()`);
-  await tx.query(`select private.job_due_reminders()`);
-  const sent = (await tx.query(`select count(*)::int n from public.notification_deliveries where gym_member_id=$1`, [dm])).rows[0].n;
-  ok(open >= 3 && sent === 1, `plan por día con ${open} cuotas abiertas: un solo aviso por corrida (${sent})`);
+  const sentCount = async () => {
+    await tx.query(`select private.job_due_reminders()`);
+    return (await tx.query(`select count(distinct dedupe_key)::int n from public.notification_deliveries where gym_member_id=$1`, [dm])).rows[0].n;
+  };
+  const sent = await sentCount();
+  // Ronda 2: la corrida siguiente avisa otra cuota en vez de elegir la ya avisada y no mandar nada.
+  const sentAgain = await sentCount();
+  ok(open >= 3 && sent === 1 && sentAgain === 2, `plan por día con ${open} cuotas abiertas: un solo aviso por corrida (${sent}, ${sentAgain})`);
+  // Ronda 2: con due_soon_days = 1, una cuota vencida ya avisada no tapa el único día del «por vencer» de otra.
+  await tx.query(`update public.gym_settings set due_soon_days=1 where gym_id=$1`, [gA]);
+  const ms = (await tx.query(`select id from public.memberships where gym_member_id=$1 limit 1`, [dm])).rows[0].id;
+  const soonB = (await tx.query(`insert into public.invoices
+    (gym_id, gym_member_id, membership_id, period_index, period_start, period_end, due_date, amount, currency, plan_price_id)
+    values ($1,$2,$3,90,(now() at time zone 'America/Argentina/Buenos_Aires')::date + 1,
+            (now() at time zone 'America/Argentina/Buenos_Aires')::date + 31,
+            (now() at time zone 'America/Argentina/Buenos_Aires')::date + 1,1000,'ARS',$4)
+    returning id`, [gA, dm, ms, anyPrice])).rows[0].id;
+  for (let i = 0; i < 3; i++) await tx.query(`select private.job_due_reminders()`);
+  ok((await tx.query(`select count(*)::int n from public.notification_deliveries where dedupe_key=$1`, [`due_soon:${soonB}:email`])).rows[0].n === 1, 'una cuota vencida ya avisada no tapa el «por vencer» de otra');
   // Auditoría 4: a una ficha archivada no le llegan recordatorios ni se le suman recargos; al reactivarla, sí.
   await tx.query(`update public.gym_settings set late_fee_type='fixed', late_fee_value=1000, late_fee_after_days=0 where gym_id=$1`, [gA]);
   await tx.query(`alter table public.invoices disable trigger invoices_guard`);
