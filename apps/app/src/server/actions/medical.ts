@@ -56,9 +56,10 @@ export async function recordMedicalAction(_prev: MedicalState, formData: FormDat
     if (uploadError) {
       // El tope diario por gimnasio lo corta un trigger de Storage (20261209010002): "probá de nuevo" no sirve.
       // atajo: sin Docker no se probó cómo devuelve Storage ese error; si llega distinto, sale el texto genérico.
+      // «Más tarde» y no «mañana»: el tope cuenta por día UTC, que en Argentina se renueva a las 21:00.
       return {
         error: uploadError.message.includes('RATE_LIMITED')
-          ? 'Hoy ya se subieron muchos archivos de aptos en este gimnasio. Probá mañana, o registrá el apto sin el archivo.'
+          ? 'Hoy ya se subieron muchos archivos de aptos en este gimnasio. Probá más tarde, o registrá el apto sin el archivo.'
           : 'No pudimos guardar el archivo. Probá de nuevo.',
       };
     }
