@@ -67,7 +67,12 @@ export async function acceptInviteAction(_prev: StaffState, formData: FormData):
 
   const supabase = await createClient();
   const { data, error } = await supabase.rpc('accept_staff_invite', { p_token: token.data });
-  if (error) return { error: toUserError(error).message };
+  if (error) {
+    const userError = toUserError(error);
+    // El genérico («Podés ver los datos…») es para el equipo; quien acepta todavía no entró y no ve nada.
+    if (userError.code === 'GYM_NOT_WRITABLE') return { error: 'Ese gimnasio no está tomando cambios en este momento. Consultá con quien te invitó.' };
+    return { error: userError.message };
+  }
 
   const slug = (data as { slug?: string } | null)?.slug;
   redirect(slug ? `/panel/${slug}/equipo` : '/panel');
