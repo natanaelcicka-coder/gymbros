@@ -704,6 +704,11 @@ await db.transaction(async (tx) => {
   const run = (await tx.query(`select period_start::text s, period_end::text e from public.owner_report_runs where gym_id=$1`, [gA])).rows[0];
   const again = (await tx.query(`select private.owner_report_for($1,'2027-05-20') n`, [gA])).rows[0].n;
   ok(first >= 1 && run?.s === "2027-05-10" && run?.e === "2027-05-16" && again === 0, "informe al dueño fuera del lunes: " + JSON.stringify({ first, run, again }));
+  // Ronda 2: más de 3 días después del cierre no se recupera (Max prendido un jueves, o pasar a mensual el 28).
+  const thursday = (await tx.query(`select private.owner_report_for($1,'2027-05-27') n`, [gA])).rows[0].n;
+  await tx.query(`update public.owner_report_settings set frequency='monthly' where gym_id=$1`, [gA]);
+  const monthly28 = (await tx.query(`select private.owner_report_for($1,'2027-05-28') n`, [gA])).rows[0].n;
+  ok(thursday === 0 && monthly28 === 0, "informe al dueño no recupera un período viejo: " + JSON.stringify({ thursday, monthly28 }));
   await tx.rollback();
 });
 await db.query(`select private.job_owner_reports()`);

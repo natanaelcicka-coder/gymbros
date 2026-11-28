@@ -2,7 +2,7 @@
 -- aislamiento, baja por dueño, sin datos personales en el payload y sin doble email los lunes.
 begin;
 set timezone = 'America/Argentina/Buenos_Aires';
-select plan(48);
+select plan(50);
 
 insert into auth.users (id, email, email_confirmed_at, aud, role) values
   ('d0000000-0000-4000-8000-000000000161', 'ida-dueno-a@tap.test', now(), 'authenticated', 'authenticated'),
@@ -151,6 +151,8 @@ select is(private.owner_report_for(:'gym_b', '2027-05-19'), 1, 'un miércoles si
 select is((select max(period_end) from public.owner_report_runs where gym_id = :'gym_b'), '2027-05-16'::date,
   'y cubre de lunes a domingo, no los últimos 7 días');
 select is(private.owner_report_for(:'gym_b', '2027-05-20'), 0, 'al día siguiente no se repite');
+-- Ronda 2: un Max que se prende un jueves no recibe la semana que ya cubrió el resumen del lunes.
+select is(private.owner_report_for(:'gym_b', '2027-05-27'), 0, 'un jueves sin informe de esa semana: no manda la semana vieja');
 
 -- 6. Privacidad del payload.
 select is((select count(*)::int from public.notification_deliveries
@@ -171,6 +173,8 @@ select lives_ok(format($$ select public.set_owner_report_frequency(%L, 'monthly'
 reset role;
 select is((select metadata from public.audit_logs where action = 'owner_report.settings' and gym_id = :'gym_a'),
   '{"frequency": "monthly"}'::jsonb, 'la auditoría guarda solo la frecuencia');
+-- Ronda 2: pasar de semanal a mensual el 28 no manda el mes anterior con la foto de hoy.
+select is(private.owner_report_for(:'gym_a', '2027-05-28'), 0, 'pasa a mensual el 28: no sale el informe de abril');
 select is(private.owner_report_for(:'gym_a', '2027-06-01'), 1, 'mensual el día 1 (un martes): sale');
 select is((select figures #>> '{current,collected}' from public.owner_report_runs
             where gym_id = :'gym_a' and frequency = 'monthly' and period_start = '2027-05-01' and period_end = '2027-05-31'),
