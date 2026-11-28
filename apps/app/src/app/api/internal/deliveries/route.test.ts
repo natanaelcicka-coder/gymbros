@@ -351,32 +351,38 @@ describe('worker de avisos: email con Resend', () => {
   });
 
   it.each([
-    'invalid_api_key',
-    'missing_api_key',
-    'restricted_api_key',
-    'daily_quota_exceeded',
-    'monthly_quota_exceeded',
+    { name: 'invalid_api_key' },
+    { name: 'missing_api_key' },
+    { name: 'restricted_api_key' },
+    { name: 'daily_quota_exceeded' },
+    { name: 'monthly_quota_exceeded' },
+    // Así responde hoy Resend a una clave inválida, suspendida o a un dominio sin verificar.
+    { name: 'validation_error', statusCode: 401, message: 'API key is invalid' },
+    { name: 'validation_error', statusCode: 400, message: 'API key is invalid' },
+    { name: 'suspended_api_key', statusCode: 403, message: 'This API key is suspended' },
   ])(
-    'si Resend rechaza por la cuenta (%s) los emails quedan deferred, se avisa una vez por hora y se corta la corrida',
-    async (name) => {
+    'si Resend rechaza por la cuenta ($name $statusCode) los emails quedan deferred, se avisa una vez por hora y la corrida sigue',
+    async (error) => {
+      const { name } = error;
       // Dos horas después del último aviso a Sentry de otro test: el tope de uno por hora no lo tapa.
       clock += 2 * 60 * 60 * 1000;
       vi.spyOn(Date, 'now').mockReturnValue(clock);
-      resendSend.mockResolvedValue({ data: null, error: { name } });
+      resendSend.mockResolvedValue({ data: null, error });
       const rpc = worker([emails(50), emails(50)]);
 
       const res = await post('Bearer test-secret');
-      expect(await res.json()).toEqual({ claimed: 50, ok: 0 });
+      expect(await res.json()).toEqual({ claimed: 100, ok: 0 });
       // Solo la primera tanda llegó a Resend; el resto se postergó sin llamar.
       expect(resendSend).toHaveBeenCalledTimes(5);
-      expect(completed(rpc, 'deferred')).toHaveLength(50);
+      expect(completed(rpc, 'deferred')).toHaveLength(100);
       expect(completed(rpc, 'failed')).toHaveLength(0);
       expect(rpc).toHaveBeenCalledWith('svc_complete_delivery', {
         p_id: 'd49',
         p_status: 'deferred',
         p_error: `resend: ${name}`,
       });
-      expect(rpc.mock.calls.filter(([n]) => n === 'svc_claim_deliveries')).toHaveLength(1);
+      // Los postergados quedan trabados en la base: la corrida sigue reclamando lotes (y sus push) hasta vaciar la cola.
+      expect(rpc.mock.calls.filter(([n]) => n === 'svc_claim_deliveries')).toHaveLength(3);
 
       await post('Bearer test-secret'); // la corrida del minuto siguiente no vuelve a avisar
       expect(captureMessage).toHaveBeenCalledTimes(1);
@@ -385,6 +391,25 @@ describe('worker de avisos: email con Resend', () => {
       );
     },
   );
+
+  it('el aviso de configuración incompleta no tapa el de Resend en la misma hora', async () => {
+    clock += 2 * 60 * 60 * 1000;
+    vi.spyOn(Date, 'now').mockReturnValue(clock);
+    const rpc = worker([emails(1)]);
+    process.env.VERCEL_ENV = 'production'; // faltan las claves VAPID
+    try {
+      expect((await post('Bearer test-secret')).status).toBe(500);
+    } finally {
+      delete process.env.VERCEL_ENV;
+    }
+    resendSend.mockResolvedValue({ data: null, error: { name: 'daily_quota_exceeded' } });
+    await post('Bearer test-secret');
+    expect(completed(rpc, 'deferred')).toHaveLength(1);
+    expect(captureMessage.mock.calls.map(([m]) => m)).toEqual([
+      expect.stringContaining('falta configuración'),
+      'deliveries: Resend rechaza los emails por la cuenta (resend: daily_quota_exceeded)',
+    ]);
+  });
 
   it('con la cuenta de Resend rechazando, el push del mismo lote sale igual', async () => {
     process.env.VAPID_PRIVATE_KEY = 'priv';
@@ -407,6 +432,19 @@ describe('worker de avisos: email con Resend', () => {
       for (const name of ['VAPID_PRIVATE_KEY', 'NEXT_PUBLIC_VAPID_PUBLIC_KEY', 'VAPID_SUBJECT'])
         delete process.env[name];
     }
+  });
+
+  it('un validation_error 400 de un campo es un fallo del aviso (failed), no de la cuenta', async () => {
+    resendSend.mockResolvedValue({
+      data: null,
+      error: { name: 'validation_error', statusCode: 400, message: 'Invalid `to` field.' },
+    });
+    const rpc = worker([emails(1)]);
+
+    expect(await (await post('Bearer test-secret')).json()).toEqual({ claimed: 1, ok: 0 });
+    expect(completed(rpc, 'failed')).toHaveLength(1);
+    expect(completed(rpc, 'deferred')).toHaveLength(0);
+    expect(captureMessage).not.toHaveBeenCalled();
   });
 
   it('el rate limit pasajero sigue gastando un intento (failed) y no corta la corrida', async () => {

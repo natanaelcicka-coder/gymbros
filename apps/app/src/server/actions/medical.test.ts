@@ -48,7 +48,7 @@ describe('recordMedicalAction', () => {
     upload.mockResolvedValue({ error: { message: 'new row violates row-level security policy' } });
     expect((await recordMedicalAction({}, form(true))).error).toBe('No pudimos guardar el archivo. Probá de nuevo.');
     upload.mockResolvedValue({ error: { message: 'RATE_LIMITED' } });
-    expect((await recordMedicalAction({}, form(true))).error).toMatch(/Probá mañana/);
+    expect((await recordMedicalAction({}, form(true))).error).toMatch(/Probá más tarde/);
     expect(client.rpc).not.toHaveBeenCalled();
   });
 
