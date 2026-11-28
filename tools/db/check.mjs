@@ -2465,13 +2465,17 @@ const clBefore = await clMrr();
 const clMax = async () => (await as(U.admin, 'aal2', `select public.admin_overview() o`)).rows[0].o.gyms_by_plan.max ?? 0;
 const clMaxBefore = await clMax();
 await db.query(`insert into public.notification_deliveries (gym_id, user_id, channel, template, dedupe_key) values ($1, $2, 'email', 'test.v1', 'cierre:en-cola')`, [clGym, clOwner]);
+await db.query(`insert into public.notification_deliveries (gym_id, user_id, channel, template, dedupe_key) values ($1, $2, 'email', 'support_access.v1', 'cierre:soporte')`, [clGym, clOwner]);
 await as(U.admin, 'aal2', `select public.admin_set_gym_status($1,'closed','el gimnasio cerró')`, [clGym]);
 ok((await db.query(`select $1::numeric - $2::numeric = (select monthly_price from public.saas_plans where code = 'max') x`,
   [clBefore, await clMrr()])).rows[0].x === true, 'cerrar un Max baja el ingreso mensual justo su precio');
 ok((await clMax()) === clMaxBefore - 1, 'y deja de contarse en "Gimnasios por plan"');
-const clQueue = (await db.query(`select template, status from public.notification_deliveries where gym_id=$1 and channel='email' order by created_at`, [clGym])).rows;
+const clQueue = (await db.query(`select template, status from public.notification_deliveries where gym_id=$1 and channel='email' and template <> 'support_access.v1' order by created_at`, [clGym])).rows;
 ok(clQueue.length === 2 && clQueue[0].status === 'skipped' && clQueue[1].template === 'gym_status_changed.v1' && clQueue[1].status === 'pending',
   'cerrar saltea los avisos que el gimnasio tenía en cola y manda el del cierre: ' + JSON.stringify(clQueue));
+// Ronda 2: el aviso al dueño de que soporte entró a sus datos no depende de que el gimnasio siga abierto.
+ok((await db.query(`select status from public.notification_deliveries where dedupe_key='cierre:soporte'`)).rows[0].status === 'pending',
+  'cerrar no saltea el aviso al dueño de que soporte entró a sus datos');
 await db.query(`update public.gym_saas_subscriptions set plan_code = 'free' where gym_id=$1`, [clGym]);
 ok(!!(await as(clOwner, 'aal2', `select public.create_gym('Gym Vuelve','gym-vuelve','Central') id`)).rows[0].id,
   'con su gimnasio Gratis cerrado, el dueño empieza otro');
