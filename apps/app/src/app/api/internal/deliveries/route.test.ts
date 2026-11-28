@@ -351,18 +351,23 @@ describe('worker de avisos: email con Resend', () => {
   });
 
   it.each([
-    'invalid_api_key',
-    'missing_api_key',
-    'restricted_api_key',
-    'daily_quota_exceeded',
-    'monthly_quota_exceeded',
+    { name: 'invalid_api_key' },
+    { name: 'missing_api_key' },
+    { name: 'restricted_api_key' },
+    { name: 'daily_quota_exceeded' },
+    { name: 'monthly_quota_exceeded' },
+    // Así responde hoy Resend a una clave inválida, suspendida o a un dominio sin verificar.
+    { name: 'validation_error', statusCode: 401, message: 'API key is invalid' },
+    { name: 'validation_error', statusCode: 400, message: 'API key is invalid' },
+    { name: 'suspended_api_key', statusCode: 403, message: 'This API key is suspended' },
   ])(
-    'si Resend rechaza por la cuenta (%s) los emails quedan deferred, se avisa una vez por hora y se corta la corrida',
-    async (name) => {
+    'si Resend rechaza por la cuenta ($name $statusCode) los emails quedan deferred, se avisa una vez por hora y se corta la corrida',
+    async (error) => {
+      const { name } = error;
       // Dos horas después del último aviso a Sentry de otro test: el tope de uno por hora no lo tapa.
       clock += 2 * 60 * 60 * 1000;
       vi.spyOn(Date, 'now').mockReturnValue(clock);
-      resendSend.mockResolvedValue({ data: null, error: { name } });
+      resendSend.mockResolvedValue({ data: null, error });
       const rpc = worker([emails(50), emails(50)]);
 
       const res = await post('Bearer test-secret');
@@ -407,6 +412,19 @@ describe('worker de avisos: email con Resend', () => {
       for (const name of ['VAPID_PRIVATE_KEY', 'NEXT_PUBLIC_VAPID_PUBLIC_KEY', 'VAPID_SUBJECT'])
         delete process.env[name];
     }
+  });
+
+  it('un validation_error 400 de un campo es un fallo del aviso (failed), no de la cuenta', async () => {
+    resendSend.mockResolvedValue({
+      data: null,
+      error: { name: 'validation_error', statusCode: 400, message: 'Invalid `to` field.' },
+    });
+    const rpc = worker([emails(1)]);
+
+    expect(await (await post('Bearer test-secret')).json()).toEqual({ claimed: 1, ok: 0 });
+    expect(completed(rpc, 'failed')).toHaveLength(1);
+    expect(completed(rpc, 'deferred')).toHaveLength(0);
+    expect(captureMessage).not.toHaveBeenCalled();
   });
 
   it('el rate limit pasajero sigue gastando un intento (failed) y no corta la corrida', async () => {

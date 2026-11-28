@@ -40,9 +40,17 @@ const RESEND_ACCOUNT_ERRORS = [
   'invalid_api_key',
   'missing_api_key',
   'restricted_api_key',
+  'suspended_api_key',
   'daily_quota_exceeded',
   'monthly_quota_exceeded',
 ];
+// Resend manda la clave inválida como validation_error 400/401 y la suspendida o el dominio sin verificar como 403:
+// el nombre solo no alcanza, y un validation_error 400 de un campo es un fallo normal (por eso se mira el mensaje).
+const isAccountError = (e: { name: string; statusCode?: number | null; message?: string }) =>
+  e.statusCode === 401 ||
+  e.statusCode === 403 ||
+  RESEND_ACCOUNT_ERRORS.includes(e.name) ||
+  (e.name === 'validation_error' && /api key is invalid/i.test(e.message ?? ''));
 class EmailBlockedError extends Error {}
 // Estado de una corrida: el primer rechazo por la cuenta posterga el resto de los emails sin volver a llamar a Resend.
 type Run = { emailBlocked?: string };
@@ -119,7 +127,7 @@ async function deliverEmail(db: Db, d: Delivery): Promise<Result> {
     new Promise<never>((_, reject) => setTimeout(() => reject(new Error('resend: timeout')), SEND_TIMEOUT_MS)),
   ]);
   if (error)
-    throw new (RESEND_ACCOUNT_ERRORS.includes(error.name) ? EmailBlockedError : Error)(`resend: ${error.name}`);
+    throw new (isAccountError(error) ? EmailBlockedError : Error)(`resend: ${error.name}`);
   return { status: 'sent', providerId: data?.id };
 }
 
