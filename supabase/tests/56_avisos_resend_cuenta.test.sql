@@ -2,7 +2,7 @@
 -- sin gastar un intento ni correr su fecha, y el lote se arma parejo entre email y push.
 begin;
 set timezone = 'America/Argentina/Buenos_Aires';
-select plan(11);
+select plan(12);
 
 insert into auth.users (id, email, email_confirmed_at, aud, role) values
   ('f5600000-0000-4000-8000-000000000001', 'avisos56@tap.test', now(), 'authenticated', 'authenticated');
@@ -60,6 +60,18 @@ update public.notification_deliveries set locked_until = now() - interval '1 sec
 select ok(
   exists (select 1 from public.svc_claim_deliveries(200) d where d.dedupe_key = 'tap56:email-1'),
   'y vencida la traba se vuelve a tomar en la corrida siguiente');
+
+-- 3b · Un postergado que tenía que salir hace más de 24 horas vence: ya no sale días después con datos viejos.
+insert into public.notification_deliveries (user_id, channel, template, dedupe_key, not_before) values
+  ('f5600000-0000-4000-8000-000000000001', 'email', 'tap_deferred.v1', 'tap56:email-viejo', now() - interval '25 hours');
+select public.svc_complete_delivery(
+  (select id from public.notification_deliveries where dedupe_key = 'tap56:email-viejo'),
+  'deferred', null, 'resend: monthly_quota_exceeded');
+select is(
+  (select row(status, locked_until is null, last_error)::text
+     from public.notification_deliveries where dedupe_key = 'tap56:email-viejo'),
+  row('failed', true, 'resend: monthly_quota_exceeded')::text,
+  'un postergado de más de 24 horas queda fallido y no se reintenta');
 
 -- 4 · failed sigue como estaba: gasta el intento y espera intentos² minutos.
 select public.svc_complete_delivery(

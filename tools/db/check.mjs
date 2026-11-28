@@ -798,6 +798,15 @@ const afterDefer = await db.transaction(async (tx) => {
   return tx.query(`select id from public.svc_claim_deliveries(200)`);
 });
 ok(!afterDefer.rows.some((r) => r.id === deferredId), "el email postergado no vuelve en el lote siguiente");
+// Un postergado que tenía que salir hace más de 24 horas vence: no sale días después con datos viejos.
+const staleId = (await db.query(`insert into public.notification_deliveries (user_id,channel,template,dedupe_key,not_before)
+  values ($1,'email','stale_test.v1','b10-stale', now() - interval '25 hours') returning id`, [U.athlete])).rows[0].id;
+await db.transaction(async (tx) => {
+  await tx.query("set local role service_role");
+  await tx.query(`select public.svc_complete_delivery($1,'deferred',null,'resend: monthly_quota_exceeded')`, [staleId]);
+});
+const stale = (await db.query(`select status, locked_until from public.notification_deliveries where id=$1`, [staleId])).rows[0];
+ok(stale.status === "failed" && stale.locked_until === null, "un postergado de más de 24 h queda fallido: " + JSON.stringify(stale));
 ok(
   (await err(() => db.transaction(async (tx) => {
     await tx.query("set local role service_role");
