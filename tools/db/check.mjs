@@ -1483,9 +1483,11 @@ ok((await err(() => as(U.ownerB, 'aal2', `select public.list_debtors($1)`, [gA])
 // Auditoría 4 B9: en riesgo = plan al día (no en rojo) y ficha con más de N días; la de prueba se antedata (se restaura al final).
 const riskRow = (await db.query(`select m.id, m.created_at::text as created_at, ms.id as membership_id, ms.start_date::text as start_date from public.gym_members m
   join public.memberships ms on ms.gym_member_id = m.id and ms.gym_id = m.gym_id
- where m.gym_id=$1 and ms.status='active' and private.member_access_status(m.id) <> 'red'
+ where m.gym_id=$1 and m.status='active' and ms.status='active' and private.member_access_status(m.id) <> 'red'
    and not exists (select 1 from public.checkins k where k.gym_member_id = m.id and k.created_at > now() - interval '10 days')
- limit 1`, [gA])).rows[0];
+   -- Con una cuota vencida list_at_risk lo manda a Morosos: elegirlo hacía fallar el caso según qué fila tocara.
+   and not exists (select 1 from public.invoice_balances b where b.gym_member_id = m.id and b.status in ('open','partial') and b.due_date < current_date)
+ order by m.id limit 1`, [gA])).rows[0];
 const riskMember = riskRow.id;
 await db.query(`update public.gym_members set created_at = now() - interval '90 days' where id=$1`, [riskMember]);
 // Ronda 2: también el inicio del plan, que ahora tiene que tener más de N días.
