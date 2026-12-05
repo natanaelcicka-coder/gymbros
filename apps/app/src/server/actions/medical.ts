@@ -10,7 +10,7 @@ import { field } from '@/lib/form';
 import { toUserError } from '@/lib/errors';
 import { canUse } from '@/lib/gym-plan';
 import { getGymPlan } from '@/server/gym-plan';
-import { removeOrphanMedicalFile } from '@/server/privileged/medical-storage';
+import { removeOrphanMedicalFile, uploadMedicalFile } from '@/server/privileged/medical-storage';
 
 export type MedicalState = { error?: string; ok?: boolean };
 
@@ -49,10 +49,13 @@ export async function recordMedicalAction(_prev: MedicalState, formData: FormDat
     const bytes = Buffer.from(await file.arrayBuffer());
     if (!sniffFileKind(bytes)) return { error: 'El archivo tiene que ser un PDF, JPG o PNG.' };
 
+    // Sube el servidor con el cliente secreto (nadie sube un apto en claro con su sesión): primero la base
+    // confirma, con la sesión de quien registra, que es dueño o recepción de ese gimnasio y que el socio es de ahí.
+    const { error: checkError } = await supabase.rpc('check_medical_upload', { p_gym_id: gymId, p_member_id: memberId });
+    if (checkError) return { error: toUserError(checkError).message };
+
     filePath = `${gymId}/${memberId}/${randomUUID()}.bin`;
-    const { error: uploadError } = await supabase.storage
-      .from('medical')
-      .upload(filePath, encryptFile(bytes), { contentType: 'application/octet-stream', upsert: false });
+    const { error: uploadError } = await uploadMedicalFile(filePath, encryptFile(bytes));
     if (uploadError) {
       // El tope diario por gimnasio lo corta un trigger de Storage (20261209010002): "probá de nuevo" no sirve.
       // atajo: sin Docker no se probó cómo devuelve Storage ese error; si llega distinto, sale el texto genérico.

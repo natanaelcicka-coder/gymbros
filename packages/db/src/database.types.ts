@@ -2700,6 +2700,13 @@ export type Database = {
         };
         Returns: Json;
       };
+      check_medical_upload: {
+        Args: {
+          p_gym_id: string;
+          p_member_id: string;
+        };
+        Returns: Json;
+      };
       check_promo_code: {
         Args: {
           p_code: string;

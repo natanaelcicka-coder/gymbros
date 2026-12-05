@@ -8,7 +8,7 @@
 -- que es lo que consulta la API de Storage con el JWT del usuario. No se sube ningún archivo.
 begin;
 set timezone = 'America/Argentina/Buenos_Aires';
-select plan(56);
+select plan(54);
 
 create schema tap;
 grant usage on schema tap to authenticated, anon;
@@ -79,18 +79,20 @@ select is(tap.seen('medical'), '{}'::text[], 'sin MFA el dueño no ve ningún ap
 select tap.act('b0000000-0000-4000-8000-000000000003', 'aal2');
 select is(tap.seen('medical'), '{}'::text[], 'el dueño de B no ve los aptos de A');
 select tap.act('e0000000-0000-4000-8000-000000000003', 'aal2');
-select is(tap.seen('medical'), '{}'::text[], 'recepción sube aptos pero no los lee');
+select is(tap.seen('medical'), '{}'::text[], 'recepción registra aptos pero no los lee');
 select tap.act('f0000000-0000-4000-8000-000000000003', 'aal2');
 select is(tap.seen('medical'), '{}'::text[], 'el entrenador no ve aptos');
 select tap.act('c0000000-0000-4000-8000-000000000003', 'aal1');
 select is(tap.seen('medical'), array[:'apto_own'], 'el socio ve su apto y no el de otro socio');
 
--- medical · subir: dueño o recepción de ESE gimnasio.
+-- medical · subir: nadie con su sesión (20261210000004). Sube el servidor, cifrado y con el cliente secreto,
+-- después de check_medical_upload (que exige dueño o recepción de ESE gimnasio; lo prueba 61_apto_sube_el_servidor).
 select tap.act('e0000000-0000-4000-8000-000000000003', 'aal2');
-select lives_ok(format('insert into storage.objects (bucket_id, name) values (''medical'', %L)', :'dir_own' || 'rec.bin'),
-  'recepción sube un apto en su gimnasio');
-select throws_ok(format('insert into storage.objects (bucket_id, name) values (''medical'', %L)', :'dir_b' || 'rec.bin'),
-  '42501', null, 'recepción de A no sube a la carpeta de B');
+select throws_ok(format('insert into storage.objects (bucket_id, name) values (''medical'', %L)', :'dir_own' || 'rec.bin'),
+  '42501', null, 'recepción no sube un apto con su sesión: se saltearía el cifrado');
+select tap.act('a0000000-0000-4000-8000-000000000003', 'aal2');
+select throws_ok(format('insert into storage.objects (bucket_id, name) values (''medical'', %L)', :'dir_own' || 'own.bin'),
+  '42501', null, 'el dueño tampoco sube un apto con su sesión');
 select tap.act('b0000000-0000-4000-8000-000000000003', 'aal2');
 select throws_ok(format('insert into storage.objects (bucket_id, name) values (''medical'', %L)', :'dir_own' || 'b.bin'),
   '42501', null, 'el dueño de B no sube a la carpeta de A');
@@ -102,38 +104,27 @@ select throws_ok(format('insert into storage.objects (bucket_id, name) values ('
   '42501', null, 'el socio no sube un apto ni en su propia carpeta');
 
 -- medical · topes: con el apto en el plan, a un socio que existe y con hasta 3 archivos que ningún apto usa.
--- Cada apto nuevo es otro archivo y los viejos quedan: los ya registrados no cuentan.
-select tap.act('e0000000-0000-4000-8000-000000000003', 'aal2');
+-- Cada apto nuevo es otro archivo y los viejos quedan: los ya registrados no cuentan. Como postgres, igual que
+-- el cliente secreto del servidor (sin RLS): el trigger vale igual.
+reset role;
+select lives_ok(format('insert into storage.objects (bucket_id, name) values (''medical'', %L)', :'dir_own' || 'rec.bin'),
+  'el servidor sube un apto en la carpeta del socio');
 select lives_ok(format('insert into storage.objects (bucket_id, name) values (''medical'', %L)', :'tope_3'),
-  'recepción sube un tercer archivo suelto del socio');
+  'el servidor sube un tercer archivo suelto del socio');
 select throws_ok(format('insert into storage.objects (bucket_id, name) values (''medical'', %L)', :'tope_4'),
   '42501', null, 'el cuarto archivo que ningún apto usa se rechaza');
-reset role;
 insert into public.medical_clearances (gym_id, gym_member_id, expires_on, file_path, uploaded_by) values
   (:'gym_a', :'own_a', current_date + 365, :'apto_own', 'e0000000-0000-4000-8000-000000000003'),
   (:'gym_a', :'own_a', current_date + 365, :'tope_3', 'e0000000-0000-4000-8000-000000000003');
-set local role authenticated;
-select tap.act('e0000000-0000-4000-8000-000000000003', 'aal2');
 select lives_ok(format('insert into storage.objects (bucket_id, name) values (''medical'', %L)', :'tope_4'),
   'con los aptos registrados, el socio puede tener uno nuevo');
 select throws_ok(format('insert into storage.objects (bucket_id, name) values (''medical'', %L)',
     :'gym_a' || '/99999999-9999-4999-8999-999999999999/x.bin'),
-  '42501', null, 'no se sube a la carpeta de un socio que no existe');
-reset role;
-select throws_ok(format('insert into storage.objects (bucket_id, name) values (''medical'', %L)',
-    :'gym_a' || '/99999999-9999-4999-8999-999999999999/x.bin'),
-  '42501', null, 'como superusuario (URL firmada) tampoco se sube a la carpeta de un socio que no existe');
-set local role authenticated;
+  '42501', null, 'sin RLS (cliente secreto o URL firmada) tampoco se sube a la carpeta de un socio que no existe');
 select throws_ok(format('insert into storage.objects (bucket_id, name) values (''medical'', %L)',
     :'gym_a' || '/' || replace(:'own_a', '-', '') || '/x.bin'),
   '42501', null, 'la carpeta del socio escrita sin guiones no esquiva el tope');
-reset role;
 update public.gym_saas_subscriptions set plan_code = 'free' where gym_id = :'gym_a';
-set local role authenticated;
-select tap.act('e0000000-0000-4000-8000-000000000003', 'aal2');
-select throws_ok(format('insert into storage.objects (bucket_id, name) values (''medical'', %L)', :'dir_other' || 'gratis.bin'),
-  '42501', null, 'sin el apto en el plan no se sube ningún archivo');
-reset role;
 select throws_ok(format('insert into storage.objects (bucket_id, name) values (''medical'', %L)', :'dir_other' || 'gratis.bin'),
   '42501', null, 'como superusuario (URL firmada) tampoco se sube un apto sin la función en el plan');
 update public.gym_saas_subscriptions set plan_code = 'estandar' where gym_id = :'gym_a';
@@ -145,19 +136,14 @@ select is((select hits from public.rate_limits where bucket = 'medical_upload:' 
   'cada archivo de apto que entra suma uno al tope diario del gimnasio; los rechazados, no');
 update public.rate_limits set hits = 100 where bucket = 'medical_upload:' || :'gym_a';
 select throws_ok(format('insert into storage.objects (bucket_id, name) values (''medical'', %L)', :'dir_other' || 'rec.bin'),
-  'P0001', 'RATE_LIMITED', 'como superusuario (URL firmada) tampoco entra el archivo 101 del día');
-set local role authenticated;
-select tap.act('e0000000-0000-4000-8000-000000000003', 'aal2');
-select throws_ok(format('insert into storage.objects (bucket_id, name) values (''medical'', %L)', :'dir_other' || 'rec.bin'),
-  'P0001', 'RATE_LIMITED', 'con 100 archivos subidos hoy, el gimnasio no sube más aptos hasta mañana');
-reset role;
+  'P0001', 'RATE_LIMITED', 'con 100 archivos subidos hoy, ni el servidor sube el archivo 101 del día');
 update public.rate_limits set hits = 99 where bucket = 'medical_upload:' || :'gym_a';
 -- Como postgres: los usuarios no leen storage.buckets.
 select is((select file_size_limit from storage.buckets where id = 'medical'), 4195328::bigint,
   'el bucket medical acepta 4 MiB (el corte de la app) más el encabezado del cifrado');
-set local role authenticated;
 select lives_ok(format('insert into storage.objects (bucket_id, name) values (''medical'', %L)', :'dir_other' || 'rec.bin'),
   'el archivo 100 del día todavía entra');
+set local role authenticated;
 
 -- medical · sin políticas de update ni delete: un apto no se pisa ni se borra, ni siquiera el dueño.
 -- storage.protect_delete corta cualquier delete directo; se habilita para llegar a probar la política.
