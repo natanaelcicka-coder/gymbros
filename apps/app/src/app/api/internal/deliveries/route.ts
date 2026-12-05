@@ -7,7 +7,7 @@ import { NextResponse } from 'next/server';
 import * as Sentry from '@sentry/nextjs';
 import { Resend } from 'resend';
 import { sendNotification, WebPushError } from 'web-push';
-import { decryptField } from '@gymbros/crypto';
+import { assertKeyRing, CryptoConfigError, decryptField } from '@gymbros/crypto';
 import { renderEmail } from '@gymbros/core/notifications';
 import { createSecretClient } from '@/server/privileged/supabase-secret';
 
@@ -223,6 +223,16 @@ export async function POST(req: Request) {
     // Solo los nombres de las variables, nunca sus valores.
     await reportOncePerHour('config', `deliveries: falta configuración (${missing.join(', ')})`);
     return NextResponse.json({ error: 'misconfigured' }, { status: 500 });
+  }
+  // Sin llaves no se descifra el email de un socio sin cuenta: cada aviso gastaría sus intentos y quedaría failed.
+  if (process.env.VERCEL_ENV === 'production') {
+    try {
+      assertKeyRing();
+    } catch (e) {
+      if (!(e instanceof CryptoConfigError)) throw e;
+      await reportOncePerHour('config', 'deliveries: llaves de cifrado mal configuradas');
+      return NextResponse.json({ error: 'misconfigured' }, { status: 500 });
+    }
   }
 
   const db = createSecretClient();

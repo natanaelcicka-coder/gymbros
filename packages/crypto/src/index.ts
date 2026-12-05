@@ -63,6 +63,11 @@ function loadRing(env: NodeJS.ProcessEnv = process.env): KeyRing {
   return ring;
 }
 
+/** Valida las llaves antes de tomar trabajo que las necesita. Tira CryptoConfigError (sin valores). */
+export function assertKeyRing(): void {
+  loadRing();
+}
+
 /** Solo para tests: fuerza a releer las variables de entorno. */
 export function _resetKeyRing(): void {
   ring = null;

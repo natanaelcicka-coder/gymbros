@@ -3,7 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const createSecretClient = vi.fn();
 vi.mock('server-only', () => ({}));
 const decryptField = vi.fn();
-vi.mock('@gymbros/crypto', () => ({ decryptField }));
+const assertKeyRing = vi.fn();
+class CryptoConfigError extends Error {}
+vi.mock('@gymbros/crypto', () => ({ decryptField, assertKeyRing, CryptoConfigError }));
 vi.mock('@/server/privileged/supabase-secret', () => ({ createSecretClient }));
 const captureMessage = vi.fn();
 vi.mock('@sentry/nextjs', () => ({ captureMessage, flush: vi.fn() }));
@@ -98,6 +100,36 @@ describe('worker de avisos: configuración incompleta', () => {
         'VAPID_SUBJECT',
       ])
         delete process.env[name];
+    }
+  });
+
+  it('en producción con las llaves de cifrado mal cargadas responde 500 sin reclamar el lote ni citar el error', async () => {
+    const env = {
+      CRON_SECRET: 'test-secret',
+      VERCEL_ENV: 'production',
+      RESEND_API_KEY: 're_test',
+      EMAIL_FROM: 'GymBrOS <avisos@example.com>',
+      VAPID_PRIVATE_KEY: 'priv',
+      NEXT_PUBLIC_VAPID_PUBLIC_KEY: 'pub',
+      VAPID_SUBJECT: 'mailto:test@example.com',
+    };
+    Object.assign(process.env, env);
+    createSecretClient.mockClear();
+    captureMessage.mockClear();
+    assertKeyRing.mockImplementationOnce(() => {
+      throw new CryptoConfigError('crypto: clave inválida "k1"');
+    });
+    // Otra hora: el tope de un aviso por hora no tapa este.
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 5 * 60 * 60 * 1000);
+    try {
+      const res = await post('Bearer test-secret');
+      expect(res.status).toBe(500);
+      expect(await res.json()).toEqual({ error: 'misconfigured' });
+      expect(createSecretClient).not.toHaveBeenCalled();
+      expect(captureMessage).toHaveBeenCalledWith('deliveries: llaves de cifrado mal configuradas', expect.anything());
+    } finally {
+      vi.restoreAllMocks();
+      for (const name of Object.keys(env)) if (name !== 'CRON_SECRET') delete process.env[name];
     }
   });
 
