@@ -41,7 +41,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb # v1.7.3
         with:
-          version: 3.0.0 # fija: "latest" consulta la API de GitHub y a veces corta por límite de pedidos
+          version: 3.5.0 # fija: "latest" consulta la API de GitHub y a veces corta por límite de pedidos
       - run: supabase start
       - run: supabase db reset
       - run: supabase test db
@@ -65,7 +65,7 @@ jobs:
           cache: pnpm
       - uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb # v1.7.3
         with:
-          version: 3.0.0 # fija: "latest" consulta la API de GitHub y a veces corta por límite de pedidos
+          version: 3.5.0 # fija: "latest" consulta la API de GitHub y a veces corta por límite de pedidos
       - run: pnpm install --frozen-lockfile
       # Sin --with-deps: apt no resuelve el mirror de Azure en los runners y solo agregaba fuentes; las librerías ya están.
       - name: Navegador de Playwright
