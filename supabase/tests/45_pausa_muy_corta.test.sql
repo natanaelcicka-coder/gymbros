@@ -67,7 +67,7 @@ reset role;
 
 select is((select metadata from public.audit_logs
             where action = 'membership.pause' and target_id = :'ms_men' order by id desc limit 1),
-  jsonb_build_object('from', :'today'::date + 1, 'until', :'today'::date + 21),
+  jsonb_build_object('from', :'today'::date + 1, 'until', :'today'::date + 21, 'credit_allocations_released', 0),
   'la auditoría de la pausa guarda desde y hasta');
 
 select * from finish();

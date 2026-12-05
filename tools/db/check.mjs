@@ -1334,6 +1334,50 @@ const creditAfter = (await db.query(`select (select status from public.invoice_b
   (select credit::text from public.member_credits where gym_member_id=$2) credit,
   (select count(*)::int from public.payment_allocations pa join public.invoices i on i.id = pa.invoice_id where pa.amount < 0 and i.voided_at is null) loose`, [creditMs, creditMember])).rows[0];
 ok(creditAfter.st === 'void' && creditAfter.credit === '50000.00' && creditAfter.loose === 0, 'la baja anula esa cuota y devuelve la plata a saldo a favor: ' + JSON.stringify(creditAfter));
+// Hallazgo «Tiene pagos» (20261211000005): la pausa y el pase libre usan la misma regla que la baja. Al reanudar o
+// quitar el pase, la cuota revivida se vuelve a pagar con el saldo (o queda abierta y se puede anular).
+const creditCase = async (name, planId = plan) => {
+  const member = (await db.query(`insert into public.gym_members (gym_id, display_name, source, status) values ($1,$2,'manual','active') returning id`, [gA, name])).rows[0].id;
+  await as(U.recA, 'aal2', `select public.register_payment($1,$2,30000,'cash',now(),gen_random_uuid())`, [gA, member]);
+  const ms = (await as(U.recA, 'aal2', `select public.create_membership($1,$2,$3,current_date) id`, [gA, member, planId])).rows[0].id;
+  return { member, ms };
+};
+const creditState = async ({ member, ms }) => (await db.query(`select (select status from public.invoice_balances where membership_id=$2) st,
+  (select credit::text from public.member_credits where gym_member_id=$1) credit,
+  (select sum(amount) from public.payments where gym_member_id=$1)
+    = coalesce((select sum(paid) from public.invoice_balances where gym_member_id=$1 and status <> 'void'),0)
+    + coalesce((select credit from public.member_credits where gym_member_id=$1),0) books`, [member, ms])).rows[0];
+const crP = await creditCase('Pausa con saldo');
+ok((await err(() => as(U.recA, 'aal2', `select public.pause_membership($1,$2,current_date,current_date + 20)`, [gA, crP.ms]))) === null, 'la cuota pagada sola con saldo a favor no frena la pausa');
+let credSt = await creditState(crP);
+ok(credSt.st === 'void' && credSt.credit === '30000.00' && credSt.books, 'la pausa anula esa cuota y devuelve la plata a saldo a favor: ' + JSON.stringify(credSt));
+await as(U.recA, 'aal2', `select public.clear_membership_pause($1,$2)`, [gA, crP.ms]);
+credSt = await creditState(crP);
+ok(credSt.st === 'paid' && credSt.credit === '0.00' && credSt.books, 'al reanudar, la cuota revivida se vuelve a pagar con el saldo: ' + JSON.stringify(credSt));
+const crF = await creditCase('Pase con saldo');
+ok((await err(() => as(U.ownerA, 'aal2', `select public.grant_free_pass($1,$2,current_date,1)`, [gA, crF.ms]))) === null, 'tampoco frena el pase libre');
+credSt = await creditState(crF);
+ok(credSt.st === 'void' && credSt.credit === '30000.00' && credSt.books, 'el pase anula esa cuota y devuelve la plata: ' + JSON.stringify(credSt));
+await as(U.ownerA, 'aal2', `select public.end_free_pass($1,$2)`, [gA, crF.ms]);
+credSt = await creditState(crF);
+ok(credSt.st === 'paid' && credSt.credit === '0.00' && credSt.books, 'al quitar el pase, la cuota revivida se vuelve a pagar: ' + JSON.stringify(credSt));
+// Sin saldo al reanudar (lo usó otra cuota), la revivida queda abierta con +X y -X y se puede anular.
+const crV = await creditCase('Revive sin saldo');
+await as(U.recA, 'aal2', `select public.pause_membership($1,$2,current_date,current_date + 20)`, [gA, crV.ms]);
+await as(U.recA, 'aal2', `select public.create_membership($1,$2,$3,current_date)`, [gA, crV.member, plan2]);
+await as(U.recA, 'aal2', `select public.clear_membership_pause($1,$2)`, [gA, crV.ms]);
+credSt = await creditState(crV);
+ok(credSt.st === 'open' && credSt.credit === '0.00' && credSt.books, 'sin saldo, la cuota revivida queda pendiente: ' + JSON.stringify(credSt));
+const cvInv = (await db.query(`select id from public.invoices where membership_id=$1`, [crV.ms])).rows[0].id;
+ok((await err(() => as(U.ownerA, 'aal2', `select public.void_invoice($1,$2,'no se cobra')`, [gA, cvInv]))) === null, 'y se puede anular: lo imputado neto es cero');
+// Con un pago cargado a mano para esa cuota, las dos siguen frenando.
+const cmMember = (await db.query(`insert into public.gym_members (gym_id, display_name, source, status) values ($1,'Pagó a mano','manual','active') returning id`, [gA])).rows[0].id;
+const cmMs = (await as(U.recA, 'aal2', `select public.create_membership($1,$2,$3,current_date) id`, [gA, cmMember, plan])).rows[0].id;
+await as(U.recA, 'aal2', `select public.register_payment($1,$2,30000,'cash',now(),gen_random_uuid())`, [gA, cmMember]);
+ok((await err(() => as(U.recA, 'aal2', `select public.pause_membership($1,$2,current_date,current_date + 20)`, [gA, cmMs])))?.includes('INVOICE_HAS_PAYMENTS'), 'la pausa frena con un pago cargado a mano');
+ok((await err(() => as(U.ownerA, 'aal2', `select public.grant_free_pass($1,$2,current_date,1)`, [gA, cmMs])))?.includes('INVOICE_HAS_PAYMENTS'), 'el pase libre también');
+ok((await db.query(`select count(*)::int n from (select 1 from public.payment_allocations group by payment_id, invoice_id having sum(amount) < 0) x`)).rows[0].n === 0,
+  'ningún pago queda con imputación neta negativa en una cuota');
 // Auditoría 4: adelantar una baja programada vuelve a avisar (la clave del aviso lleva la fecha); repetir la misma fecha no duplica.
 const noticeMember = (await db.query(`insert into public.gym_members (gym_id, display_name, email_encrypted, email_hmac, email_hint, source, status)
   values ($1,'Baja adelantada','v1:x',$2,'b•••@mail.com','manual','active') returning id`, [gA, createHash('sha256').update('baja-adelantada').digest('hex')])).rows[0].id;
