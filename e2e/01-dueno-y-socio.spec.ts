@@ -266,7 +266,7 @@ test('el dueño pausa y reanuda el plan y anula un pago desde la ficha', async (
   const until = new Date(Date.now() + 20 * 864e5).toISOString().slice(0, 10);
   await pause.getByLabel('Vuelve el', { exact: true }).fill(until);
   await pause.getByRole('button', { name: 'Pausar', exact: true }).click();
-  await expect(page.getByText('La cuota tiene pagos. Anulá los pagos primero.')).toBeVisible();
+  await expect(page.getByText('Hay una cuota pagada dentro de esas fechas. Hacé que la pausa arranque después.')).toBeVisible();
   // Una pausa que empieza mañana no toca esa cuota: queda programada y se quita con "Reanudar".
   await pause.getByLabel('Desde', { exact: true }).fill(new Date(Date.now() + 864e5).toISOString().slice(0, 10));
   await pause.getByLabel('Vuelve el', { exact: true }).fill(until);
