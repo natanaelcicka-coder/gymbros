@@ -85,7 +85,7 @@ select is(tap.seen('medical'), '{}'::text[], 'el entrenador no ve aptos');
 select tap.act('c0000000-0000-4000-8000-000000000003', 'aal1');
 select is(tap.seen('medical'), array[:'apto_own'], 'el socio ve su apto y no el de otro socio');
 
--- medical · subir: nadie con su sesión (20261210000004). Sube el servidor, cifrado y con el cliente secreto,
+-- medical · subir: nadie con su sesión (20261211000004). Sube el servidor, cifrado y con el cliente secreto,
 -- después de check_medical_upload (que exige dueño o recepción de ESE gimnasio; lo prueba 61_apto_sube_el_servidor).
 select tap.act('e0000000-0000-4000-8000-000000000003', 'aal2');
 select throws_ok(format('insert into storage.objects (bucket_id, name) values (''medical'', %L)', :'dir_own' || 'rec.bin'),

@@ -2,7 +2,7 @@ import 'server-only';
 import { createSecretClient } from './supabase-secret';
 
 /**
- * Sube un apto YA cifrado. El bucket no acepta subidas con la sesión del usuario (20261210000004): antes hay
+ * Sube un apto YA cifrado. El bucket no acepta subidas con la sesión del usuario (20261211000004): antes hay
  * que llamar a check_medical_upload con su sesión, y la ruta la arma el servidor. El trigger de Storage vuelve
  * a validar ruta, plan, socio y topes.
  */

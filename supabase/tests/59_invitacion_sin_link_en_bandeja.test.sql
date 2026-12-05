@@ -1,4 +1,4 @@
--- Seguridad (20261210000001): el link de la invitación personal ('/i/<token>') no queda en la bandeja de salida
+-- Seguridad (20261211000001): el link de la invitación personal ('/i/<token>') no queda en la bandeja de salida
 -- cuando el aviso ya no se va a mandar. Mientras se reintenta, el worker lo sigue necesitando.
 begin;
 select plan(5);

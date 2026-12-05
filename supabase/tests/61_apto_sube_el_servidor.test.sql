@@ -1,6 +1,6 @@
--- Seguridad (20261210000003): el apto lo sube el servidor con el cliente secreto. Antes, check_medical_upload
+-- Seguridad (20261211000003): el apto lo sube el servidor con el cliente secreto. Antes, check_medical_upload
 -- confirma con la sesión de quien registra lo que antes exigía la política de Storage: dueño o recepción de ESE
--- gimnasio, el apto en el plan y un socio de ahí. La política se borró en 20261210000004 (la prueba 03_storage).
+-- gimnasio, el apto en el plan y un socio de ahí. La política se borró en 20261211000004 (la prueba 03_storage).
 begin;
 select plan(7);
 

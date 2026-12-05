@@ -1,5 +1,5 @@
 -- Seguridad (AGENTS.md §2.5): el archivo del apto se sube cifrado desde el servidor con el cliente secreto, y la
--- política medical_insert_staff se borra (20261210000004_apto_sin_subida_directa_storage.sql). Sin ella, nadie
+-- política medical_insert_staff se borra (20261211000004_apto_sin_subida_directa_storage.sql). Sin ella, nadie
 -- sube un apto en claro con su sesión por la API de Storage. Antes de subir, el servidor pregunta acá si quien
 -- está logueado puede: mismas comprobaciones que record_medical_clearance, sin escribir nada.
 

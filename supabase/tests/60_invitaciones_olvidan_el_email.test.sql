@@ -1,4 +1,4 @@
--- Seguridad (20261210000002): el sha256 sin clave del email invitado se olvida cuando la invitación al equipo
+-- Seguridad (20261211000002): el sha256 sin clave del email invitado se olvida cuando la invitación al equipo
 -- (gimnasio o cadena) se acepta, se revoca o vence. Mientras está vigente se conserva: hace falta para aceptarla.
 begin;
 select plan(7);
