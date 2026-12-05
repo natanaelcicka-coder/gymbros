@@ -70,4 +70,10 @@ describe('pausa', () => {
       p_until: '2026-12-31',
     });
   });
+
+  it('si hay una cuota pagada a mano en esas fechas, no manda a anular el pago', async () => {
+    rpc.mockResolvedValue({ data: null, error: { code: 'P0001', message: 'INVOICE_HAS_PAYMENTS' } });
+    const state = await pauseMembershipAction({}, form({ from: '2026-12-01', until: '2026-12-31' }));
+    expect(state.error).toMatch(/arranque después/);
+  });
 });

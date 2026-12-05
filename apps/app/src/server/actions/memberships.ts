@@ -67,6 +67,8 @@ export async function pauseMembershipAction(_prev: ActionState, formData: FormDa
     const userError = toUserError(error);
     // "Ya existe." no dice qué hacer: una pausa en curso o programada se cambia reanudando primero.
     if (userError.code === 'ALREADY_EXISTS') return { error: 'Ya tiene una pausa en curso o programada. Reanudá el plan y pausalo de nuevo.' };
+    // Solo frena un pago cargado a mano (el saldo a favor se devuelve solo): anularlo casi nunca es lo que va.
+    if (userError.code === 'INVOICE_HAS_PAYMENTS') return { error: 'Hay una cuota pagada dentro de esas fechas. Hacé que la pausa arranque después.' };
     return { error: userError.message };
   }
 
