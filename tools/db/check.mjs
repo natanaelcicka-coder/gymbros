@@ -1,3 +1,4 @@
+// atajo: PGlite 0.4.6 es la última con Postgres 17 (0.5 = PG 18, 0.6 = PG 19), subir cuando Supabase cambie de versión mayor
 // Prueba de las migraciones en PGlite (Postgres 17 en WASM): los escenarios del
 // paquete de instrucciones + las guardias de seguridad. NO reemplaza a pgTAP sobre
 // Supabase local (que necesita Docker): lo complementa donde no hay Docker.
