@@ -65,6 +65,34 @@ describe('crypto', () => {
     expect(() => protectPhone('123')).toThrow();
   });
 
+  it('cada validación del anillo frena y no cita el valor de la clave', () => {
+    const k16 = randomBytes(16).toString('base64');
+    const idx31 = randomBytes(31).toString('base64');
+    const cases: Array<[Record<string, string | undefined>, string]> = [
+      [{ FIELD_ENC_KEYS: JSON.stringify({ k1: k16 }) }, k16],
+      [{ FIELD_ENC_ACTIVE_KEY: 'k9' }, k1],
+      [{ BLIND_INDEX_KEY: idx31 }, idx31],
+      [{ BLIND_INDEX_KEY: k1 }, k1],
+      [{ BLIND_INDEX_KEY: undefined }, k1],
+    ];
+    for (const [env, secret] of cases) {
+      setEnv('k1', { k1 });
+      for (const [name, value] of Object.entries(env)) {
+        if (value === undefined) delete process.env[name];
+        else process.env[name] = value;
+      }
+      _resetKeyRing();
+      let error: unknown;
+      try {
+        encryptField('x', 'phone');
+      } catch (e) {
+        error = e;
+      }
+      expect(error).toBeInstanceOf(CryptoConfigError);
+      expect((error as Error).message).not.toContain(secret);
+    }
+  });
+
   it('rechaza descifrar con otro propósito (no se puede mover un cifrado de columna)', () => {
     expect(() => decryptField(encryptField('x', 'phone'), 'email')).toThrow();
   });
