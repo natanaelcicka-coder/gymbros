@@ -71,7 +71,7 @@ export async function invoiceAction(_prev: BillingState, formData: FormData): Pr
   const { tipo, invoiceId } = parsed.data;
 
   const supabase = await createClient();
-  let error: { code?: string; message?: string } | null = null;
+  let error: { code?: string; message?: string } | null;
 
   if (tipo === 'pago') {
     let amount: string;

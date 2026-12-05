@@ -36,7 +36,7 @@ export async function gymAction(_prev: GymActionState, formData: FormData): Prom
   if (codeError) return { error: codeError };
 
   let message = 'Listo.';
-  let error: { code?: string; message?: string } | null = null;
+  let error: { code?: string; message?: string } | null;
 
   if (tipo === 'plan') {
     if (!plan) return { error: 'Elegí un plan.' };
