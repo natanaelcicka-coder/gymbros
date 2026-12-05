@@ -12,9 +12,11 @@ export type StaffState = { error?: string; ok?: boolean };
 const DETAILS: Record<string, string> = {
   self: 'No podés quitarte tu propio acceso de superadmin.',
   last_superadmin: 'Tiene que quedar al menos un superadmin activo.',
+  // La RPC no distingue un UUID inexistente de una cuenta sin factor: el texto cubre los dos casos.
   no_mfa:
-    'Esa persona todavía no activó el segundo factor. Pedile que lo active en la app GymBrOS (Seguridad) y probá de nuevo.',
+    'No encontramos una cuenta con ese UUID y el segundo factor activado. Revisá el UUID; si está bien, pedile que active el segundo factor en la app GymBrOS (Seguridad) y probá de nuevo.',
 };
+const NO_ACCOUNT = 'No encontramos esa cuenta. Revisá el UUID.';
 
 export async function setPlatformStaffAction(_prev: StaffState, formData: FormData): Promise<StaffState> {
   const parsed = z
@@ -43,6 +45,8 @@ export async function setPlatformStaffAction(_prev: StaffState, formData: FormDa
   });
   if (error) {
     const detail = error.code === 'P0001' && error.message === 'INVALID_INPUT' ? error.details : '';
+    // 23503: al desactivar, un UUID que no es de ninguna cuenta choca con la referencia a auth.users.
+    if (error.code === '23503') return { error: NO_ACCOUNT };
     return {
       error: Object.hasOwn(DETAILS, detail)
         ? DETAILS[detail]

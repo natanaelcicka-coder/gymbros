@@ -4,8 +4,15 @@ const USER = '11111111-1111-4111-8111-111111111111';
 const OLD = `${USER}/22222222-2222-4222-8222-222222222222.jpg`;
 const upload = vi.fn();
 const remove = vi.fn();
+const list = vi.fn();
 const getClaims = vi.fn();
-const client = { auth: { getClaims }, storage: { from: () => ({ upload, remove }) }, rpc: vi.fn() };
+const maybeSingle = vi.fn();
+const client = {
+  auth: { getClaims },
+  storage: { from: () => ({ upload, remove, list }) },
+  from: () => ({ select: () => ({ eq: () => ({ maybeSingle }) }) }),
+  rpc: vi.fn(),
+};
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 // Sin alias @/ en vitest: los módulos reales entran por su ruta relativa.
 vi.mock('@/lib/jpeg', () => import('../../lib/jpeg'));
@@ -52,6 +59,26 @@ describe('foto de perfil', () => {
     client.rpc.mockResolvedValue({ data: null, error });
     expect((await uploadAvatarAction({}, form())).error).toBeTruthy();
     expect(remove).toHaveBeenCalledExactlyOnceWith([upload.mock.calls[0]![0]]);
+  });
+
+  it('con la carpeta llena por cortes anteriores, borra las fotos sueltas y vuelve a subir', async () => {
+    const STRAY = `${USER}/33333333-3333-4333-8333-333333333333.jpg`;
+    upload.mockResolvedValueOnce({ error: { message: 'STORAGE_FOLDER_FULL' } });
+    list.mockResolvedValue({ data: [{ name: OLD.slice(37) }, { name: STRAY.slice(37) }], error: null });
+    maybeSingle.mockResolvedValue({ data: { avatar_path: OLD }, error: null });
+    client.rpc.mockResolvedValue({ data: OLD, error: null });
+    expect(await uploadAvatarAction({}, form())).toEqual({ ok: 'Foto guardada.' });
+    expect(remove).toHaveBeenNthCalledWith(1, [STRAY]); // la foto actual no se toca
+    expect(upload).toHaveBeenCalledTimes(2);
+  });
+
+  it('si no sabe cuál es la foto actual, no borra nada', async () => {
+    upload.mockResolvedValue({ error: { message: 'STORAGE_FOLDER_FULL' } });
+    list.mockResolvedValue({ data: [{ name: OLD.slice(37) }], error: null });
+    maybeSingle.mockResolvedValue({ data: null, error: { message: 'fetch failed' } });
+    expect((await uploadAvatarAction({}, form())).error).toBe('No pudimos guardar la foto. Probá de nuevo.');
+    expect(remove).not.toHaveBeenCalled();
+    expect(upload).toHaveBeenCalledTimes(1);
   });
 
   it('sin sesión o con algo que no es un JPEG, no sube nada', async () => {
