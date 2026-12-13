@@ -101,6 +101,7 @@ export async function updateGymSettingsAction(_prev: GymFormState, formData: For
     invoiceLeadDays: field(formData, 'invoiceLeadDays'),
     lateFeeType: field(formData, 'lateFeeType'),
     lateFeeValue: field(formData, 'lateFeeValue'),
+    lateFeePercentBase: field(formData, 'lateFeePercentBase'),
     lateFeeAfterDays: field(formData, 'lateFeeAfterDays'),
     inactivityAlertDays: field(formData, 'inactivityAlertDays'),
   });
@@ -123,6 +124,7 @@ export async function updateGymSettingsAction(_prev: GymFormState, formData: For
     p_late_fee_value: lateFeeValue as unknown as number,
     p_late_fee_after_days: parsed.data.lateFeeAfterDays,
     p_inactivity_alert_days: parsed.data.inactivityAlertDays,
+    p_late_fee_percent_base: parsed.data.lateFeePercentBase,
   });
   if (error) return { error: toUserError(error).message };
 

@@ -34,6 +34,8 @@ export const gymSettingsSchema = z.object({
   dueSoonDays: z.coerce.number().int().min(0).max(30),
   invoiceLeadDays: z.coerce.number().int().min(0).max(31),
   lateFeeType: z.enum(['none', 'fixed', 'percent']),
+  // Sobre qué se calcula el porcentaje: la cuota completa o lo que el socio todavía debe.
+  lateFeePercentBase: z.enum(['invoice', 'balance']),
   lateFeeValue: z.string().trim(),
   lateFeeAfterDays: z.coerce.number().int().min(0).max(90),
   inactivityAlertDays: z.coerce.number().int().min(3).max(90),
