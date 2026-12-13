@@ -122,6 +122,9 @@ test('textos del staff: cifra lo viejo en claro, deja las marcas del sistema y l
   assert.equal(nextValue(plain, 'staff_text'), null);
   assert.equal(nextValue('Pausa del plan', 'staff_text'), null);
   assert.equal(isLegacyPlain('Pausa del plan', 'staff_text'), false);
+  // El recargo automático y el pase entre sedes de una cadena también los escribe el sistema.
+  assert.equal(isLegacyPlain('Recargo automático por mora', 'staff_text'), false);
+  assert.equal(isLegacyPlain('Transferencia a otro gimnasio de la cadena', 'staff_text'), false);
   assert.equal(isLegacyPlain('Se muda', 'staff_text'), true);
   // Un teléfono no es texto del staff: nunca se cifra "por estar en claro".
   assert.equal(isLegacyPlain('+5491112345678', 'phone'), false);

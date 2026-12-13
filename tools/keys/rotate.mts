@@ -33,8 +33,15 @@ type Target = {
   actions?: string[];
 };
 
-// Las anota el sistema y la lógica las compara (reanudar una pausa, quitar un pase): quedan en claro.
-const SYSTEM_TEXTS = new Set(['Baja del plan', 'Pausa del plan', 'Pase libre', 'Cambio de plan']);
+// Las anota el sistema (y la lógica compara algunas: reanudar una pausa, quitar un pase): quedan en claro.
+const SYSTEM_TEXTS = new Set([
+  'Baja del plan',
+  'Pausa del plan',
+  'Pase libre',
+  'Cambio de plan',
+  'Recargo automático por mora',
+  'Transferencia a otro gimnasio de la cadena',
+]);
 
 const TARGETS: Target[] = [
   { table: 'gym_members', column: 'phone_encrypted', purpose: 'phone' },
@@ -51,6 +58,10 @@ const TARGETS: Target[] = [
   { table: 'memberships', column: 'cancel_reason', purpose: 'staff_text' },
   { table: 'admin_access_grants', column: 'reason', purpose: 'staff_text' },
   { table: 'promo_codes', column: 'note', purpose: 'staff_text' },
+  // Los que faltaban (20261213070001). Ajustes e historial de estados son inmutables como los pagos.
+  { table: 'invoice_adjustments', column: 'reason', purpose: 'staff_text' },
+  { table: 'gym_status_events', column: 'reason', purpose: 'staff_text' },
+  { table: 'saas_invoices', column: 'void_reason', purpose: 'staff_text' },
   {
     table: 'audit_logs',
     column: 'reason',
@@ -62,6 +73,15 @@ const TARGETS: Target[] = [
       'member.archive',
       'admin.access_grant',
       'admin.reveal_phone',
+      'member.unlink',
+      'member.number',
+      'admin.gym_plan',
+      'admin.gym_trial',
+      'admin.gym_price',
+      'admin.early_access',
+      'admin.gym_status',
+      'admin.saas_invoice_void',
+      'admin.roadmap_option',
     ],
   },
 ];
