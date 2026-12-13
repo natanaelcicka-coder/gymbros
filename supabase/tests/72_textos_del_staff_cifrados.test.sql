@@ -12,7 +12,9 @@ insert into auth.users (id, email, email_confirmed_at, aud, role) values
 insert into public.platform_staff (user_id, role) values ('d0000000-0000-4000-8000-000000000722', 'superadmin');
 
 \set duena '{"sub":"d0000000-0000-4000-8000-000000000721","aal":"aal2","role":"authenticated"}'
-\set admin '{"sub":"d0000000-0000-4000-8000-000000000722","aal":"aal2","role":"authenticated"}'
+-- El acceso de emergencia también pide un código del autenticador de menos de 5 minutos (20261213050003).
+select json_build_object('sub', 'd0000000-0000-4000-8000-000000000722', 'aal', 'aal2', 'role', 'authenticated',
+  'amr', json_build_array(json_build_object('method', 'totp', 'timestamp', extract(epoch from now())::bigint)))::text as admin \gset
 \set plano 'se cobró dos veces el mismo mes'
 \set sobre 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA'
 

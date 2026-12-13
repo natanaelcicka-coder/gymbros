@@ -73,9 +73,11 @@ select is(
   (select array_agg(n.nspname || '.' || p.proname order by n.nspname, p.proname) from pg_proc p
      join pg_namespace n on n.oid = p.pronamespace
     where n.nspname in ('public', 'private') and p.prosrc ~ '\.(code|plan_code)\s*=\s*\w+\.plan_code\M'),
+  -- choose_saas_plan compara el plan nuevo con el contratado para saber si achica equipo o sedes (20261213020003).
   array['private.job_saas_lifecycle', 'public.admin_gym_detail', 'public.admin_issue_saas_invoice',
         'public.admin_list_promo_codes', 'public.admin_overview', 'public.admin_set_gym_courtesy',
-        'public.admin_signup_funnel', 'public.check_promo_code', 'public.my_gym_access', 'public.redeem_promo_code'],
+        'public.admin_signup_funnel', 'public.check_promo_code', 'public.choose_saas_plan', 'public.my_gym_access',
+        'public.redeem_promo_code'],
   'solo la lista conocida lee el plan propio');
 select is(
   (select array_agg(f.name order by f.name)

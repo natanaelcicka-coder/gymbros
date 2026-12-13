@@ -38,7 +38,7 @@ set local role authenticated;
 select set_config('request.jwt.claims', :'c_sin_amr', true);
 select throws_ok(format($$ select public.admin_set_platform_staff(%L, 'superadmin', true) $$, :'nuevo'),
   'P0001', 'REAUTH_REQUIRED', 'sin amr no se nombra a nadie en el equipo');
-select throws_ok(format($$ select public.admin_open_access_grant(null, %L, 'contact', 'el socio pidió ayuda', 15) $$, :'socio'),
+select throws_ok(format($$ select public.admin_open_access_grant(null, %L, 'contact', 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA', 15) $$, :'socio'),
   'P0001', 'REAUTH_REQUIRED', 'sin amr no se abre un acceso de emergencia');
 select throws_ok($$ select public.admin_set_gym_status(null, null, null) $$,
   'P0001', 'REAUTH_REQUIRED', 'el código se pide antes de validar los datos');
@@ -73,7 +73,7 @@ select set_config('request.jwt.claims', :'c_casi', true);
 select lives_ok(format($$ select public.admin_set_platform_staff(%L, 'support', true) $$, :'nuevo'),
   'con un código de hace 4:59 se nombra staff');
 select set_config('request.jwt.claims', :'c_recien', true);
-select lives_ok(format($$ select public.admin_open_access_grant(null, %L, 'contact', 'el socio pidió ayuda', 15) $$, :'socio'),
+select lives_ok(format($$ select public.admin_open_access_grant(null, %L, 'contact', 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA', 15) $$, :'socio'),
   'con un código recién verificado se abre el acceso');
 reset role;
 select is((select role from public.platform_staff where user_id = :'nuevo' and active), 'support', 'queda el staff nombrado');
