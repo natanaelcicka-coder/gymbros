@@ -130,26 +130,37 @@ describe('planBanner', () => {
 
 describe('planTooSmallReason', () => {
   const usage = { members: 40, branches: 2, staff: 4 };
+  const max = { max_active_members: null, max_branches: null, max_staff: null };
   it('dice qué es lo que no entra', () => {
-    expect(planTooSmallReason({ max_active_members: 10, max_branches: 1, max_staff: 2 }, usage)).toBe(
+    expect(planTooSmallReason({ max_active_members: 10, max_branches: 1, max_staff: 2 }, usage, max)).toBe(
       'Tenés 40 socios activos: este plan permite 10.',
     );
-    expect(planTooSmallReason({ max_active_members: 100, max_branches: 1, max_staff: 2 }, usage)).toBe(
+    expect(planTooSmallReason({ max_active_members: 100, max_branches: 1, max_staff: 2 }, usage, max)).toBe(
       'Tenés 2 sedes activas: este plan permite 1.',
     );
-    expect(planTooSmallReason({ max_active_members: 100, max_branches: null, max_staff: 2 }, usage)).toBe(
+    expect(planTooSmallReason({ max_active_members: 100, max_branches: null, max_staff: 2 }, usage, max)).toBe(
       'Tenés 4 personas en el equipo: este plan permite 2.',
     );
   });
   it('al salir de la prueba solo frenan los socios: el equipo y las sedes de más quedan', () => {
-    expect(planTooSmallReason({ max_active_members: 100, max_branches: 1, max_staff: 2 }, usage, true)).toBeNull();
-    expect(planTooSmallReason({ max_active_members: 10, max_branches: 1, max_staff: 2 }, usage, true)).toBe(
+    expect(planTooSmallReason({ max_active_members: 100, max_branches: 1, max_staff: 2 }, usage, max, true)).toBeNull();
+    expect(planTooSmallReason({ max_active_members: 10, max_branches: 1, max_staff: 2 }, usage, max, true)).toBe(
       'Tenés 40 socios activos: este plan permite 10.',
     );
   });
+  it('la prueba venció sola (quedó en Gratis con 7 de equipo y 3 sedes): subir a Estándar o Plus no frena', () => {
+    const free = { max_active_members: 50, max_branches: 1, max_staff: 2 };
+    const big = { members: 10, branches: 3, staff: 7 };
+    expect(planTooSmallReason({ max_active_members: 100, max_branches: 1, max_staff: 5 }, big, free)).toBeNull();
+    expect(planTooSmallReason({ max_active_members: 300, max_branches: 1, max_staff: 15 }, big, free)).toBeNull();
+    // Bajar de verdad sí frena: de Estándar a Gratis con 7 de equipo.
+    expect(planTooSmallReason(free, big, { max_active_members: 100, max_branches: 1, max_staff: 5 })).toBe(
+      'Tenés 7 personas en el equipo: este plan permite 2.',
+    );
+  });
   it('null es sin límite, y el límite justo alcanza', () => {
-    expect(planTooSmallReason({ max_active_members: null, max_branches: null, max_staff: null }, usage)).toBeNull();
-    expect(planTooSmallReason({ max_active_members: 40, max_branches: 2, max_staff: 4 }, usage)).toBeNull();
+    expect(planTooSmallReason({ max_active_members: null, max_branches: null, max_staff: null }, usage, max)).toBeNull();
+    expect(planTooSmallReason({ max_active_members: 40, max_branches: 2, max_staff: 4 }, usage, max)).toBeNull();
   });
 });
 

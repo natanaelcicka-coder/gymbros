@@ -2803,6 +2803,32 @@ ok((await db.query(`select status from public.gym_staff where id=$1`, [tpS1])).r
 ok((await err(() => as(d13b.owner, 'aal2', `select public.choose_saas_plan($1,'free')`, [tpGym])))?.includes('PLAN_TOO_SMALL'),
   'fuera de la prueba, bajar a un plan que no alcanza sigue frenando');
 
+// B · La prueba vence sola (el job la pasa a Gratis con lo de más): después puede subir a Estándar sin sacar a nadie.
+const d13j = { owner: '00000000-0000-0000-0000-000000d13e00' };
+for (let i = 1; i <= 6; i++) d13j['s' + i] = `00000000-0000-0000-0000-000000d13e0${i}`;
+for (const [k, id] of Object.entries(d13j)) {
+  await db.query(`insert into auth.users(id,email,email_confirmed_at) values ($1,$2,now())`, [id, 'd13j-' + k + '@x.com']);
+  await as(id, 'aal1', `select public.upsert_my_profile('Nombre', true, 't1', 'p1')`);
+}
+const tjGym = (await as(d13j.owner, 'aal2', `select public.create_gym('Gym Vence Solo','gym-vence-solo','Central') id`)).rows[0].id;
+await db.query(`update public.gym_saas_subscriptions set plan_code='max', status='trialing', trial_ends_on=current_date + 3 where gym_id=$1`, [tjGym]);
+for (let i = 1; i <= 6; i++)
+  await db.query(`insert into public.gym_staff (gym_id,user_id,role) values ($1,$2,'trainer')`, [tjGym, d13j['s' + i]]);
+await as(d13j.owner, 'aal2', `select public.create_branch($1,'Norte',null)`, [tjGym]);
+await as(d13j.owner, 'aal2', `select public.create_branch($1,'Sur',null)`, [tjGym]);
+await db.query(`update public.gym_saas_subscriptions set trial_ends_on = current_date - 1 where gym_id=$1`, [tjGym]);
+await db.query(`select private.job_saas_lifecycle()`);
+const tjSub = (await db.query(`select plan_code, status from public.gym_saas_subscriptions where gym_id=$1`, [tjGym])).rows[0];
+ok(tjSub.plan_code === 'free' && tjSub.status === 'active', 'la prueba que vence sola queda en Gratis');
+const tjChoose = (await as(d13j.owner, 'aal2', `select public.choose_saas_plan($1,'estandar') r`, [tjGym])).rows[0].r;
+ok(tjChoose.plan_code === 'estandar' && tjChoose.status === 'active',
+  'desde Gratis con 7 de equipo y 3 sedes sube a Estándar (no es una bajada)');
+ok((await db.query(`select count(*)::int n from public.gym_staff where gym_id=$1 and status='active'`, [tjGym])).rows[0].n === 7,
+  'y nadie sale del equipo');
+await db.query(`update public.gym_saas_subscriptions set plan_code='max', status='active' where gym_id=$1`, [tjGym]);
+ok((await err(() => as(d13j.owner, 'aal2', `select public.choose_saas_plan($1,'estandar')`, [tjGym])))?.includes('PLAN_TOO_SMALL'),
+  'Max activo → Estándar con 7 de equipo sí es una bajada y frena');
+
 // C · Invitar a una cadena: un solo código para el gimnasio que no existe, está en Gratis o en otra cadena.
 const ciOwner = '00000000-0000-0000-0000-000000d13c01';
 await db.query(`insert into auth.users(id,email,email_confirmed_at) values ($1,'d13-c@x.com',now())`, [ciOwner]);
