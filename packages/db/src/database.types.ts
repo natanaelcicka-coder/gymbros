@@ -138,30 +138,33 @@ export type Database = {
       body_profiles: {
         Row: {
         user_id: string;
-        sex: string;
+        sex: string | null;
         consent_version: number | null;
         consent_at: string | null;
         reminder_months: number;
         created_at: string;
         updated_at: string;
+        sex_encrypted: string | null;
         };
         Insert: {
         user_id?: string;
-        sex?: string;
+        sex?: string | null;
         consent_version?: number | null;
         consent_at?: string | null;
         reminder_months?: number;
         created_at?: string;
         updated_at?: string;
+        sex_encrypted?: string | null;
         };
         Update: {
         user_id?: string;
-        sex?: string;
+        sex?: string | null;
         consent_version?: number | null;
         consent_at?: string | null;
         reminder_months?: number;
         created_at?: string;
         updated_at?: string;
+        sex_encrypted?: string | null;
         };
         Relationships: [];
       };
@@ -3417,7 +3420,7 @@ export type Database = {
       };
       set_my_body_sex: {
         Args: {
-          p_sex: string;
+          p_sex_encrypted: string;
         };
         Returns: Json;
       };
