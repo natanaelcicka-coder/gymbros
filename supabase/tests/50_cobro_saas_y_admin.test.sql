@@ -37,14 +37,14 @@ select private.gym_today(:'g1') as today \gset
 update public.gym_saas_subscriptions set plan_code = 'plus', price_override = 30000 where gym_id = :'g1';
 set local role authenticated;
 select set_config('request.jwt.claims', :'fin', true);
-select is(public.admin_change_gym_plan(:'g1', 'plus', 'mismo plan, sin cambio') ->> 'price_override_cleared', 'false',
+select is(public.admin_change_gym_plan(:'g1', 'plus', 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA') ->> 'price_override_cleared', 'false',
   'confirmar el mismo plan no avisa nada');
 reset role;
 select is((select price_override from public.gym_saas_subscriptions where gym_id = :'g1'), 30000::numeric(12,2),
   'y el precio especial queda');
 set local role authenticated;
 select set_config('request.jwt.claims', :'fin', true);
-select is(public.admin_change_gym_plan(:'g1', 'estandar', 'baja de plan acordada') ->> 'price_override_cleared', 'true',
+select is(public.admin_change_gym_plan(:'g1', 'estandar', 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA') ->> 'price_override_cleared', 'true',
   'cambiar a otro plan avisa que se quitó el precio especial');
 reset role;
 select is((select price_override from public.gym_saas_subscriptions where gym_id = :'g1'), null::numeric(12,2),
@@ -57,14 +57,14 @@ update public.gym_saas_subscriptions set status = 'trialing', trial_ends_on = :'
  where gym_id = :'g1';
 set local role authenticated;
 select set_config('request.jwt.claims', :'fin', true);
-select public.admin_change_gym_plan(:'g1', 'estandar', 'termina la prueba en su plan');
+select public.admin_change_gym_plan(:'g1', 'estandar', 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA');
 reset role;
 select is((select status || ':' || price_override from public.gym_saas_subscriptions where gym_id = :'g1'), 'active:20000.00',
   'terminar la prueba en el mismo plan conserva el precio especial');
 update public.gym_saas_subscriptions set status = 'trialing', trial_ends_on = :'today'::date + 5 where gym_id = :'g1';
 set local role authenticated;
 select set_config('request.jwt.claims', :'fin', true);
-select public.admin_change_gym_plan(:'g1', 'plus', 'termina la prueba en otro plan');
+select public.admin_change_gym_plan(:'g1', 'plus', 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA');
 reset role;
 select is((select status || ':' || coalesce(price_override::text, 'sin precio') from public.gym_saas_subscriptions where gym_id = :'g1'),
   'active:sin precio', 'terminar la prueba en otro plan lo borra');
@@ -97,7 +97,7 @@ select is((select amount from public.saas_invoices where id = :'inv_hand'), :'p_
   'con el monto escrito a mano, el mes pasado sale con el precio viejo');
 set local role authenticated;
 select set_config('request.jwt.claims', :'fin', true);
-select public.admin_set_price_override(:'g2', 40000, 'precio especial acordado');
+select public.admin_set_price_override(:'g2', 40000, 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA');
 reset role;
 select is((select current_period_start from public.gym_saas_subscriptions where gym_id = :'g2'), :'today'::date,
   'cambiar el precio especial arranca el período hoy');
@@ -109,7 +109,7 @@ reset role;
 update public.gym_saas_subscriptions set current_period_start = :'today'::date - 60 where gym_id = :'g2';
 set local role authenticated;
 select set_config('request.jwt.claims', :'fin', true);
-select public.admin_set_price_override(:'g2', 40000, 'el mismo precio especial');
+select public.admin_set_price_override(:'g2', 40000, 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA');
 select (public.admin_issue_saas_invoice(:'g2', :'today'::date - 60, :'today'::date - 31, :'today'::date + 5)) ->> 'invoice_id' as inv_esp \gset
 reset role;
 select is((select current_period_start from public.gym_saas_subscriptions where gym_id = :'g2'), :'today'::date - 60,
@@ -150,9 +150,9 @@ reset role;
 set local role authenticated;
 select set_config('request.jwt.claims', :'fin', true);
 select public.admin_register_saas_payment(:'inv_new', 1000, 'transfer', now(), null, gen_random_uuid());
-select throws_ok(format('select public.admin_void_saas_invoice(%L, %L)', :'inv_new', 'factura mal emitida'),
+select throws_ok(format('select public.admin_void_saas_invoice(%L, %L)', :'inv_new', 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA'),
   'P0001', 'INVOICE_HAS_PAYMENTS', 'una factura con un pago parcial no se anula');
-select lives_ok(format('select public.admin_void_saas_invoice(%L, %L)', :'inv_hand', 'factura mal emitida'),
+select lives_ok(format('select public.admin_void_saas_invoice(%L, %L)', :'inv_hand', 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA'),
   'una factura sin pagos se anula');
 reset role;
 select is((select string_agg(status, ',' order by status) from public.saas_invoice_balances where invoice_id in (:'inv_new', :'inv_hand')),
@@ -164,7 +164,7 @@ values (:'g3', 'f5000000-0000-4000-8000-000000000003', 'email', 'test.v1', 'g4:e
        (:'g3', 'f5000000-0000-4000-8000-000000000003', 'email', 'support_access.v1', 'g4:soporte');
 set local role authenticated;
 select set_config('request.jwt.claims', :'sup', true);
-select public.admin_set_gym_status(:'g3', 'closed', 'el gimnasio cerró');
+select public.admin_set_gym_status(:'g3', 'closed', 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA');
 reset role;
 select is((select status from public.notification_deliveries where dedupe_key = 'g4:en-cola'), 'skipped',
   'cerrar saltea los avisos que el gimnasio tenía en cola');
@@ -179,17 +179,17 @@ set local role authenticated;
 select set_config('request.jwt.claims', :'o3', true);
 select public.create_gym('Tap G4 Tres B', 'tap-g4-tres-b', 'Central');
 select set_config('request.jwt.claims', :'sup', true);
-select throws_ok(format('select public.admin_set_gym_status(%L, %L, %L)', :'g3', 'active', 'el gimnasio vuelve'),
+select throws_ok(format('select public.admin_set_gym_status(%L, %L, %L)', :'g3', 'active', 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA'),
   'P0001', 'FREE_PLAN_ALREADY_USED', 'un cerrado en Gratis no se reabre si el dueño ya abrió otro Gratis');
-select throws_ok(format('select public.admin_set_gym_status(%L, %L, %L)', :'g3', 'suspended', 'el gimnasio vuelve'),
+select throws_ok(format('select public.admin_set_gym_status(%L, %L, %L)', :'g3', 'suspended', 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA'),
   'P0001', 'FREE_PLAN_ALREADY_USED', 'tampoco pasándolo a suspendido');
 reset role;
 update public.gym_saas_subscriptions set plan_code = 'plus' where gym_id = :'g3';
 set local role authenticated;
 select set_config('request.jwt.claims', :'sup', true);
-select throws_ok(format('select public.admin_set_gym_status(%L, null, %L)', :'g3', 'el gimnasio vuelve'),
+select throws_ok(format('select public.admin_set_gym_status(%L, null, %L)', :'g3', 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA'),
   'P0001', 'INVALID_INPUT', 'un estado vacío da INVALID_INPUT y no un error crudo de la base');
-select lives_ok(format('select public.admin_set_gym_status(%L, %L, %L)', :'g3', 'active', 'el gimnasio vuelve'),
+select lives_ok(format('select public.admin_set_gym_status(%L, %L, %L)', :'g3', 'active', 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA'),
   'con un plan pago se reabre igual');
 reset role;
 
@@ -230,7 +230,7 @@ select is((select amount from public.saas_invoices where id = :'inv_disc'), 3200
 set local role authenticated;
 select set_config('request.jwt.claims', :'sup', true);
 select coalesce((public.admin_overview() -> 'gyms_by_plan' ->> 'plus')::int, 0) as plus0 \gset
-select public.admin_set_gym_status(:'g3', 'closed', 'el gimnasio cerró');
+select public.admin_set_gym_status(:'g3', 'closed', 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA');
 select is(coalesce((public.admin_overview() -> 'gyms_by_plan' ->> 'plus')::int, 0), :'plus0'::int - 1,
   'un gimnasio cerrado deja de contarse en su plan');
 reset role;

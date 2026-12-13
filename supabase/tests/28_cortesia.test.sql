@@ -259,7 +259,7 @@ select is((select to_jsonb(s) from public.gym_saas_subscriptions s where s.gym_i
 -- 11. Cambio de plan durante la cortesía: cambia solo el plan propio.
 set local role authenticated;
 select set_config('request.jwt.claims', :'fin', true);
-select is(public.admin_change_gym_plan(:'gym', 'free', 'baja de plan acordada') ->> 'plan_code', 'free',
+select is(public.admin_change_gym_plan(:'gym', 'free', 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA') ->> 'plan_code', 'free',
   'la Admin le cambia el plan durante la cortesía');
 reset role;
 select is((select plan_code || ':' || courtesy_until from public.gym_saas_subscriptions where gym_id = :'gym') || ':'

@@ -170,9 +170,9 @@ select is((select amount from public.saas_invoices where id = :'inv2'),
 -- admin_extend_trial solo con la prueba corriendo.
 set local role authenticated;
 select set_config('request.jwt.claims', :'sop', true);
-select lives_ok(format('select public.admin_extend_trial(%L, current_date + 40, ''extiende la prueba'')', :'gym'),
+select lives_ok(format('select public.admin_extend_trial(%L, current_date + 40, ''v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA'')', :'gym'),
   'soporte extiende una prueba en curso');
-select throws_ok(format('select public.admin_extend_trial(%L, current_date + 40, ''extiende la prueba'')', :'gym2'),
+select throws_ok(format('select public.admin_extend_trial(%L, current_date + 40, ''v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA'')', :'gym2'),
   'P0001', 'NOT_IN_TRIAL', 'no se extiende la prueba de un gimnasio que no está en prueba');
 reset role;
 
@@ -295,7 +295,7 @@ select is(public.redeem_promo_code(:'gym2', 'TAP-PLUS15') ->> 'plan_code', 'plus
 select throws_ok($$ select public.create_gym('Tap Promos Otro B', 'tap-promos-otro-b', 'Central') $$,
   'P0001', 'FREE_PLAN_ALREADY_USED', 'con un gimnasio en prueba no crea otro en Free');
 select set_config('request.jwt.claims', :'fin', true);
-select lives_ok(format('select public.admin_change_gym_plan(%L, ''plus'', ''acordó pagar el plan'')', :'gym2'),
+select lives_ok(format('select public.admin_change_gym_plan(%L, ''plus'', ''v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA'')', :'gym2'),
   'finanzas le pone un plan pago al gimnasio en prueba');
 reset role;
 select is((select plan_code || ':' || status || ':' || coalesce(trial_ends_on::text, '-')

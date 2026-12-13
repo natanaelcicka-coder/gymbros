@@ -56,9 +56,9 @@ select throws_like(format($$ select public.void_payment(%L, %L, 'v1:k1:AAAAAAAAA
 -- Ajustes (20261209020005): el monto va con dos decimales; menos de un centavo no llega al check de la tabla.
 select (select invoice_id from public.invoice_balances
          where gym_member_id = :'member' and status = 'open' order by period_start limit 1) as open_inv \gset
-select throws_ok(format($$ select public.add_invoice_adjustment(%L, %L, 'correction', 0.004, 'Redondeo') $$, :'gym', :'open_inv'),
+select throws_ok(format($$ select public.add_invoice_adjustment(%L, %L, 'correction', 0.004, 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA') $$, :'gym', :'open_inv'),
   'P0001', 'INVALID_INPUT', 'un ajuste de menos de un centavo se rechaza con un código propio');
-select throws_ok(format($$ select public.add_invoice_adjustment(%L, %L, 'discount', -100.005, 'Promo') $$, :'gym', :'open_inv'),
+select throws_ok(format($$ select public.add_invoice_adjustment(%L, %L, 'discount', -100.005, 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA') $$, :'gym', :'open_inv'),
   'P0001', 'INVALID_INPUT', 'un ajuste con más de dos decimales no se redondea solo');
 
 -- El entrenador no toca la plata: ni cobra ni anula un pago vivo.
