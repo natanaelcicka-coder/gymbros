@@ -6,6 +6,7 @@ import { ThemeSelect } from '@/components/theme-select';
 import { createClient } from '@/lib/supabase/server';
 import { signAvatarUrls } from '@/server/avatars';
 import { signOut, signOutEverywhere } from '@/server/actions/auth';
+import { SignOutForm } from '@/components/sign-out-form';
 import { getTheme } from '@/server/theme';
 import { getWorkspaces } from '@/server/workspaces';
 import { NameForm, PhoneForm, PreferencesForm, PushButton } from './settings-forms';
@@ -122,16 +123,16 @@ export default async function ProfilePage() {
       <section className="grid content-start gap-2 lg:rounded-3xl lg:border lg:bg-card lg:p-6">
         <h2 className="text-lg font-medium">Sesiones</h2>
         <div className="flex flex-wrap gap-2">
-          <form action={signOut}>
+          <SignOutForm action={signOut}>
             <Button type="submit" variant="outline">
               Cerrar sesión
             </Button>
-          </form>
-          <form action={signOutEverywhere}>
+          </SignOutForm>
+          <SignOutForm action={signOutEverywhere}>
             <Button type="submit" variant="outline">
               Cerrar sesión en todos los dispositivos
             </Button>
-          </form>
+          </SignOutForm>
         </div>
       </section>
     </main>

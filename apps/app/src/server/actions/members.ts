@@ -185,6 +185,29 @@ export async function verifyPhoneAction(_prev: MemberFormState, formData: FormDa
   return { ok: true };
 }
 
+/** 13/12: el dueño quita la verificación en persona que hizo su gimnasio (por ejemplo, en la cuenta equivocada). */
+export async function clearPhoneVerificationAction(
+  _prev: MemberFormState,
+  formData: FormData,
+): Promise<MemberFormState> {
+  const parsed = z.object({ gymId: z.uuid(), memberId: z.uuid(), slug: z.string() }).safeParse({
+    gymId: field(formData, 'gymId'),
+    memberId: field(formData, 'memberId'),
+    slug: field(formData, 'slug'),
+  });
+  if (!parsed.success) return { error: 'No pudimos identificar la ficha.' };
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc('clear_member_phone_verification', {
+    p_gym_id: parsed.data.gymId,
+    p_gym_member_id: parsed.data.memberId,
+  });
+  if (error) return { error: toUserError(error).message };
+
+  revalidatePath(`/panel/${parsed.data.slug}/socios/${parsed.data.memberId}`);
+  return { ok: true };
+}
+
 /** T60: el dueño corrige el número de socio (por ejemplo, para respetar el que tenía en papel). */
 export async function setMemberNumberAction(_prev: MemberFormState, formData: FormData): Promise<MemberFormState> {
   const parsed = z

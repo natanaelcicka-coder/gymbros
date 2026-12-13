@@ -1221,6 +1221,24 @@ ok((await db.query(`select count(*)::int n from public.push_subscriptions where 
 await as(U.ownerA, 'aal1', `select public.save_push_subscription('https://fcm.googleapis.com/fcm/send/abc',repeat('C', 60),'auth-secreto-2')`);
 ok((await db.query(`select user_id from public.push_subscriptions where endpoint='https://fcm.googleapis.com/fcm/send/abc'`)).rows[0].user_id === U.ownerA, 'el mismo endpoint cambia de dueño');
 ok((await err(() => as(U.athlete, 'aal1', `select public.save_push_subscription('http://inseguro','x','y')`)))?.includes('INVALID_INPUT'), 'rechaza endpoints que no son https');
+// 13/12 (20261213030002): cerrar sesión borra la suscripción de ese navegador, solo si es de quien cierra.
+const pushOwner = async () => (await db.query(`select user_id from public.push_subscriptions where endpoint='https://fcm.googleapis.com/fcm/send/abc'`)).rows[0]?.user_id;
+await as(U.athlete, 'aal1', `select public.delete_my_push_subscription('https://fcm.googleapis.com/fcm/send/abc')`);
+ok((await pushOwner()) === U.ownerA, 'cerrar sesión no borra el endpoint que ya es de otra cuenta');
+await as(U.ownerA, 'aal1', `select public.delete_my_push_subscription('https://fcm.googleapis.com/fcm/send/abc')`);
+ok((await pushOwner()) === undefined, 'cerrar sesión borra la suscripción de ese navegador');
+ok((await err(() => as(U.ownerA, 'aal1', `select public.delete_my_push_subscription('https://fcm.googleapis.com/fcm/send/abc')`))) === null,
+  'sin suscripción, cerrar sesión no falla');
+ok((await err(() => as(U.ownerA, 'aal1', `select public.delete_my_push_subscription('http://inseguro')`)))?.includes('INVALID_INPUT'),
+  'el endpoint se valida');
+// "Cerrar sesión en todos los dispositivos" borra todas las suscripciones de quien cierra, no las de otra cuenta.
+await as(U.ownerA, 'aal1', `select public.save_push_subscription('https://fcm.googleapis.com/fcm/send/t-celu',repeat('C', 60),'secreto-s1')`);
+await as(U.ownerA, 'aal1', `select public.save_push_subscription('https://fcm.googleapis.com/fcm/send/t-pc',repeat('C', 60),'secreto-s2')`);
+await as(U.athlete, 'aal1', `select public.save_push_subscription('https://fcm.googleapis.com/fcm/send/t-otra',repeat('C', 60),'secreto-s3')`);
+await as(U.ownerA, 'aal1', `select public.delete_my_push_subscriptions()`);
+ok((await db.query(`select string_agg(endpoint, ',') e from public.push_subscriptions where endpoint like 'https://fcm.googleapis.com/fcm/send/t-%'`)).rows[0].e === 'https://fcm.googleapis.com/fcm/send/t-otra',
+  'cerrar sesión en todos los dispositivos corta el push del celular y de la pc, y no el de otra cuenta');
+await as(U.athlete, 'aal1', `select public.delete_my_push_subscriptions()`);
 
 ok((await err(() => as(invited, 'aal2', `select public.verify_member_phone_in_person($1,$2)`, [gA, m1id])))?.includes('FORBIDDEN'), 'el entrenador no verifica teléfonos');
 await as(U.recA, 'aal2', `select public.verify_member_phone_in_person($1,$2)`, [gA, m1id]);
@@ -1234,6 +1252,39 @@ await as(joiner3, 'aal1', `select public.set_my_phone('v1:k:n:c:t',$1,'5678')`, 
 await db.query(`update public.user_contacts set verified_at=now(), verification_method='staff_in_person' where user_id=$1 and kind='phone'`, [joiner3]);
 await as(joiner2, 'aal1', `select public.set_my_phone('v1:k:n:c:t',$1,'5678')`, [H('7')]);
 ok((await err(() => as(U.recA, 'aal2', `select public.verify_member_phone_in_person($1,$2)`, [gA, r11.gym_member_id])))?.includes('PHONE_TAKEN'), 'teléfono verificado en otra cuenta da PHONE_TAKEN');
+// 13/12 (20261213030001): el dueño quita la verificación en persona que hizo su gimnasio; la de otro, no.
+const clearPhone = (user, gym, member) => as(user, 'aal2', `select public.clear_member_phone_verification($1,$2)`, [gym, member]);
+ok((await err(() => clearPhone(U.ownerA, gA, r11.gym_member_id)))?.includes('PHONE_NOT_VERIFIED_HERE'),
+  'una verificación que no hizo este gimnasio no se quita');
+const athHmac = (await db.query(`select value_hmac h from public.user_contacts where user_id=$1 and kind='phone'`, [U.athlete])).rows[0].h;
+await db.query(`update public.user_contacts set value_hmac=$2 where user_id=$1 and kind='phone'`, [joiner2, athHmac]);
+ok((await err(() => as(U.recA, 'aal2', `select public.verify_member_phone_in_person($1,$2)`, [gA, r11.gym_member_id])))?.includes('PHONE_TAKEN'),
+  'el número que la recepción verificó en otra cuenta traba al dueño real');
+ok((await err(() => clearPhone(U.recA, gA, m1id)))?.includes('FORBIDDEN'), 'la recepción no quita verificaciones');
+ok((await err(() => clearPhone(invited, gA, m1id)))?.includes('FORBIDDEN'), 'el entrenador tampoco');
+ok((await err(() => clearPhone(U.ownerB, gA, m1id)))?.includes('FORBIDDEN'), 'el dueño de otro gimnasio no la quita');
+// A esta altura B ya no admite cambios: cualquiera de los dos rechazos sirve; pgTAP 69 prueba NOT_FOUND con B activo.
+ok(/NOT_FOUND|GYM_NOT_WRITABLE/.test(await err(() => clearPhone(U.ownerB, gB, m1id))), 'ni pasando la ficha de A como si fuera de su gimnasio');
+await db.query(`update public.user_contacts set verification_method='sms_otp' where user_id=$1 and kind='phone'`, [U.athlete]);
+ok((await err(() => clearPhone(U.ownerA, gA, m1id)))?.includes('PHONE_NOT_VERIFIED_HERE'), 'la que hizo la persona sola no se quita');
+await db.query(`update public.user_contacts set verification_method='staff_in_person' where user_id=$1 and kind='phone'`, [U.athlete]);
+// Desde la ficha del dueño real del número (la que da PHONE_TAKEN) se quita la de la otra cuenta.
+await clearPhone(U.ownerA, gA, r11.gym_member_id);
+ok((await db.query(`select verified_at from public.user_contacts where user_id=$1 and kind='phone'`, [U.athlete])).rows[0].verified_at === null,
+  'el dueño quita la verificación de la otra cuenta');
+const unverifyLog = (await db.query(`select target_id, metadata from public.audit_logs where action='contact.unverify_in_person'`)).rows;
+ok(unverifyLog.length === 1 && unverifyLog[0].target_id === m1id && unverifyLog[0].metadata.requested_from === r11.gym_member_id,
+  'queda auditado con UUIDs: la ficha verificada y desde cuál se pidió');
+await as(U.recA, 'aal2', `select public.verify_member_phone_in_person($1,$2)`, [gA, r11.gym_member_id]);
+ok(!!(await db.query(`select verified_at from public.user_contacts where user_id=$1 and kind='phone'`, [joiner2])).rows[0].verified_at,
+  'después, el dueño real del número queda con su teléfono verificado');
+// Y desde la ficha de la cuenta verificada, la propia.
+await clearPhone(U.ownerA, gA, r11.gym_member_id);
+ok((await db.query(`select verified_at from public.user_contacts where user_id=$1 and kind='phone'`, [joiner2])).rows[0].verified_at === null,
+  'el dueño quita la verificación de la ficha que abrió');
+ok((await err(() => clearPhone(U.ownerA, gA, r11.gym_member_id)))?.includes('PHONE_NOT_VERIFIED_HERE'), 'sin verificación no hay nada que quitar');
+await as(U.recA, 'aal2', `select public.verify_member_phone_in_person($1,$2)`, [gA, m1id]);
+await db.query(`update public.user_contacts set value_hmac=$2 where user_id=$1 and kind='phone'`, [joiner2, H('7')]);
 const unlinked = (await db.query(`select id from public.gym_members where gym_id=$1 and display_name='Importado Uno'`, [gA])).rows[0].id;
 ok((await err(() => as(U.recA, 'aal2', `select public.verify_member_phone_in_person($1,$2)`, [gA, unlinked])))?.includes('INVALID_INPUT'), 'ficha sin cuenta no se puede verificar');
 // Revisión 21/11 (20261209050005): cambiar un teléfono ya cargado pide haber entrado con contraseña hace menos de 5 minutos.

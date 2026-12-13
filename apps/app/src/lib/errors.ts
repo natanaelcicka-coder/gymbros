@@ -37,7 +37,11 @@ export const ERROR_MESSAGES: Record<string, string> = {
   PAUSE_TOO_SHORT:
     'La pausa es muy corta para este plan: adentro cae una renovación y esa cuota no se cobraría. Hacela durar al menos la mitad del período del plan, o movela para que no toque la renovación.',
   DISCOUNT_EXCEEDS_BALANCE: 'El descuento supera el saldo de la cuota.',
-  PHONE_TAKEN: 'Ese teléfono ya está verificado en otra cuenta.',
+  // Lo ven el dueño y la recepción: si lo verificó este gimnasio, el dueño lo destraba desde la misma ficha.
+  PHONE_TAKEN:
+    'Ese teléfono ya está verificado en otra cuenta. Si lo verificaron acá por error, el dueño puede quitar esa verificación desde esta ficha.',
+  PHONE_NOT_VERIFIED_HERE:
+    'Este teléfono no tiene una verificación en persona hecha en este gimnasio, así que no hay nada para quitar.',
   REAUTH_REQUIRED: 'Para cambiar tu teléfono tenés que confirmar tu contraseña. Hacelo desde tu perfil.',
   HAS_ACTIVE_MEMBERSHIP: 'El socio tiene planes activos. Dalos de baja antes de archivarlo.',
   LAST_OWNER: 'El gimnasio tiene que tener al menos un dueño.',
