@@ -142,27 +142,20 @@ export async function rotateMedicalFiles(db: SupabaseClient, { dryRun, verify }:
   return result;
 }
 
-// El test importa rotateMedicalFiles: el recorrido de la base solo corre cuando se ejecuta el script.
-// import.meta.main recién existe en Node 24.2 y el repo acepta >=24: se compara la ruta a mano.
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  const dryRun = process.argv.includes('--dry-run');
-  const verify = process.argv.includes('--verify');
+/**
+ * Columnas cifradas: recifra lo de una clave vieja y cifra los textos del staff en claro. Con `verify` solo descifra.
+ * Una fila que falla no corta las demás: vuelve en `failed` como `<tabla>:<pk>`.
+ */
+export async function rotateFields(
+  db: SupabaseClient,
+  { dryRun, verify }: { dryRun: boolean; verify: boolean },
+  targets: Target[] = TARGETS,
+) {
+  // pending: en --verify, lo que descifra bien pero sigue con una clave anterior (o en claro).
+  // changed: filas que la app modificó mientras corría el script.
+  const result = { rotated: 0, checked: 0, pending: 0, changed: 0, failed: [] as string[] };
 
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SECRET_KEY;
-  if (!url || !key) {
-    console.error('Faltan NEXT_PUBLIC_SUPABASE_URL o SUPABASE_SECRET_KEY.');
-    process.exit(1);
-  }
-
-  const db = createClient(url, key, { auth: { persistSession: false } });
-  let rotated = 0;
-  let checked = 0;
-  let pending = 0; // en --verify: lo que descifra bien pero sigue con una clave anterior
-  let changed = 0; // filas que la app modificó mientras corría el script
-  const failed: string[] = [];
-
-  for (const target of TARGETS) {
+  for (const target of targets) {
     const pk = target.pk ?? 'id';
     let lastId: string | number | null = null;
     for (;;) {
@@ -177,8 +170,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
 
       const { data, error } = await query;
       if (error) {
-        console.error(`No se pudo leer ${target.table}: ${error.message}`);
-        process.exit(1);
+        throw new Error(`No se pudo leer ${target.table}: ${error.message}`);
       }
       const rows = (data ?? []) as unknown as Record<string, string>[];
       if (rows.length === 0) break;
@@ -191,17 +183,17 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
           // En claro: en --verify cuenta como pendiente; si no, se cifra abajo (o queda, si es una marca del sistema).
           if (!isLegacyPlain(value, target.purpose)) continue;
           if (verify) {
-            pending++;
+            result.pending++;
             continue;
           }
         } else if (verify) {
           // El id de la clave puede coincidir con bytes distintos: solo descifrar prueba que la clave sirve.
           try {
             decryptField(value, target.purpose);
-            checked++;
-            if (needsRotation(value)) pending++;
+            result.checked++;
+            if (needsRotation(value)) result.pending++;
           } catch {
-            failed.push(`${target.table}:${row[pk]}`);
+            result.failed.push(`${target.table}:${row[pk]}`);
           }
           continue;
         }
@@ -216,21 +208,45 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
               .update({ [target.column]: next })
               .eq(pk, row[pk]!)
               .eq(target.column, value)
-              .select('id');
+              .select(pk);
             if (updateError) throw updateError;
             if (!updated || updated.length === 0) {
-              changed++;
+              result.changed++;
               continue;
             }
           }
-          rotated++;
+          result.rotated++;
         } catch {
-          failed.push(`${target.table}:${row[pk]}`);
+          result.failed.push(`${target.table}:${row[pk]}`);
         }
       }
       if (rows.length < BATCH) break;
     }
   }
+
+  return result;
+}
+
+// El test importa rotateMedicalFiles y rotateFields: el recorrido de la base solo corre cuando se ejecuta el script.
+// import.meta.main recién existe en Node 24.2 y el repo acepta >=24: se compara la ruta a mano.
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  const dryRun = process.argv.includes('--dry-run');
+  const verify = process.argv.includes('--verify');
+
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SECRET_KEY;
+  if (!url || !key) {
+    console.error('Faltan NEXT_PUBLIC_SUPABASE_URL o SUPABASE_SECRET_KEY.');
+    process.exit(1);
+  }
+
+  const db = createClient(url, key, { auth: { persistSession: false } });
+  const fields = await rotateFields(db, { dryRun, verify }).catch((error: Error) => {
+    console.error(error.message);
+    process.exit(1);
+  });
+  const { rotated, checked, changed, failed } = fields;
+  let { pending } = fields;
 
   const files = await rotateMedicalFiles(db, { dryRun, verify });
   failed.push(...files.failed);
