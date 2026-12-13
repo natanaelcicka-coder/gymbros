@@ -90,7 +90,7 @@ await as(`select public.upsert_my_profile('Carga', true, 't1', 'p1')`);
 const gymId = (await as(`select public.create_gym('Carga','carga','Central') as id`)).rows[0].id;
 const planId = (
   await as(
-    `select public.create_gym_plan($1,'Mensual',null,'month',1,'start_date',null,1000,current_date - 90) as id`,
+    `select public.create_gym_plan($1,'Mensual',null,'month',1,'start_date',null,200000,current_date - 90) as id`,
     [gymId],
   )
 ).rows[0].id;
@@ -104,9 +104,11 @@ await db.query(
 
 console.log('Insertando membresías…');
 await db.query(
-  `insert into public.memberships (gym_id, gym_member_id, plan_id, start_date, anchor_date)
-   select $1, m.id, $2, current_date - 90, current_date - 90 from public.gym_members m where m.gym_id = $1`,
-  [gymId, planId],
+  `insert into public.memberships (gym_id, gym_member_id, plan_id, start_date, anchor_date, periods_emitted)
+   select $1, m.id, $2, d, d, $3 from public.gym_members m
+   cross join (select (private.gym_today($1) - make_interval(months => $3))::date d) anchor
+   where m.gym_id = $1`,
+  [gymId, planId, PERIODS],
 );
 
 console.log('Insertando 60.000 cuotas…');
@@ -114,10 +116,10 @@ await db.query(
   `insert into public.invoices
      (gym_id, gym_member_id, membership_id, period_index, period_start, period_end, due_date, amount, currency, plan_price_id)
    select ms.gym_id, ms.gym_member_id, ms.id, p,
-          (date '2025-01-01' + (p || ' months')::interval)::date,
-          (date '2025-01-01' + ((p + 1) || ' months')::interval - interval '1 day')::date,
-          (date '2025-01-01' + (p || ' months')::interval + interval '9 days')::date,
-          1000, 'ARS',
+          private.period_start(ms.anchor_date, 'month', 1, p),
+          private.period_start(ms.anchor_date, 'month', 1, p + 1),
+          private.period_start(ms.anchor_date, 'month', 1, p),
+          200000, 'ARS',
           (select pp.id from public.gym_plan_prices pp where pp.plan_id = ms.plan_id order by pp.valid_from limit 1)
      from public.memberships ms
      cross join generate_series(0, $2 - 1) p
@@ -140,7 +142,7 @@ await db.query('analyze');
 const checks = [
   ['search_gym_members', `select public.search_gym_members($1,'Socio 25',null)`, [gymId]],
   ['list_debtors', `select public.list_debtors($1)`, [gymId]],
-  ['report_summary', `select public.report_summary($1, date '2025-01-01', date '2025-12-31')`, [gymId]],
+  ['report_summary', `select public.report_summary($1, current_date - 366, current_date)`, [gymId]],
 ];
 
 let failed = false;
@@ -153,7 +155,13 @@ for (const [name, sql, params] of checks) {
   if (Number.isNaN(ms)) failed = true;
 }
 
+const countInvoices = async () =>
+  (await db.query('select count(*)::int as n from public.invoices where gym_id=$1', [gymId])).rows[0].n;
+const before = await countInvoices();
 const job = await db.query(`explain (analyze, buffers) select private.job_emit_invoices()`);
+const inserted = (await countInvoices()) - before;
+console.log(`Cuotas nuevas: ${inserted} de ${MEMBERS} esperadas`);
+if (before !== MEMBERS * PERIODS || inserted !== MEMBERS) failed = true;
 const jobText = job.rows.map((row) => row['QUERY PLAN']).join('\n');
 console.log(
   `${'job_emit_invoices'.padEnd(20)} ${(/Execution Time: ([\d.]+) ms/.exec(jobText)?.[1] ?? '?').padStart(10)} ms`,
