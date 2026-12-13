@@ -171,6 +171,7 @@ export function InvoiceActions({
                   aria-label="Motivo de la anulación"
                   required
                   minLength={5}
+                  maxLength={300}
                   className={`${field} min-w-0 flex-1`}
                 />
                 <Button

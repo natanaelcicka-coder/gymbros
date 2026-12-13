@@ -5,6 +5,7 @@ vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('@/lib/supabase/server', () => ({ createClient: async () => client }));
 // Sin config de vitest el alias @/ no resuelve: se apunta al módulo real.
 vi.mock('@/lib/errors', () => import('../../lib/errors'));
+vi.mock('@gymbros/crypto', () => ({ encryptField: (text: string, purpose: string) => `cifrado:${purpose}:${text}` }));
 
 const { saveOptionAction } = await import('./roadmap');
 
@@ -41,7 +42,7 @@ describe('saveOptionAction', () => {
       p_title: 'Clases grupales',
       p_description: null,
       p_active: false,
-      p_reason: 'carga inicial',
+      p_reason: 'cifrado:staff_text:carga inicial',
     });
   });
 

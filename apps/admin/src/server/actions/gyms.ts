@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { formatDate, toAmountString } from '@gymbros/core';
+import { encryptField } from '@gymbros/crypto';
 import { z } from 'zod';
 import { toUserError } from '@/lib/errors';
 import { createClient } from '@/lib/supabase/server';
@@ -27,6 +28,8 @@ export async function gymAction(_prev: GymActionState, formData: FormData): Prom
   const { tipo, gymId, motivo = '', codigo, plan, fecha, precio, estado, beta } = parsed.data;
   // La cortesía es la única que no pide motivo (decisión del dueño, 14/11/2026).
   if (tipo !== 'cortesia' && motivo.length < 5) return { error: 'El motivo necesita al menos 5 caracteres.' };
+  // El motivo viaja y se guarda cifrado (D13); la auditoría de la Admin lo descifra al mostrarlo.
+  const reason = tipo === 'cortesia' ? '' : encryptField(motivo, 'staff_text');
   // Vacío quita la cortesía. Se revisa antes de gastar el código; el rango lo valida la base con el "hoy" del gimnasio.
   const until = fecha?.trim() || null;
   if (tipo === 'cortesia' && until && !z.iso.date().safeParse(until).success) return { error: 'Revisá la fecha.' };
@@ -43,7 +46,7 @@ export async function gymAction(_prev: GymActionState, formData: FormData): Prom
     const { data, error: rpcError } = await supabase.rpc('admin_change_gym_plan', {
       p_gym_id: gymId,
       p_plan_code: plan,
-      p_reason: motivo,
+      p_reason: reason,
     });
     error = rpcError;
     const result = data as { over_limit?: boolean; price_override_cleared?: boolean } | null;
@@ -54,7 +57,7 @@ export async function gymAction(_prev: GymActionState, formData: FormData): Prom
     if (notes.length) message = ['Plan cambiado.', ...notes].join(' ');
   } else if (tipo === 'prueba') {
     if (!fecha) return { error: 'Elegí hasta cuándo se extiende la prueba.' };
-    ({ error } = await supabase.rpc('admin_extend_trial', { p_gym_id: gymId, p_until: fecha, p_reason: motivo }));
+    ({ error } = await supabase.rpc('admin_extend_trial', { p_gym_id: gymId, p_until: fecha, p_reason: reason }));
   } else if (tipo === 'precio') {
     // Vacío quita el precio especial. "50.000" son cincuenta mil: toAmountString lo lee como en Argentina.
     let price: string | null = null;
@@ -68,14 +71,14 @@ export async function gymAction(_prev: GymActionState, formData: FormData): Prom
     ({ error } = await supabase.rpc('admin_set_price_override', {
       p_gym_id: gymId,
       p_price: price as unknown as number,
-      p_reason: motivo,
+      p_reason: reason,
     }));
     if (!error) message = price === null ? 'Se quitó el precio especial.' : 'Precio especial guardado.';
   } else if (tipo === 'beta') {
     ({ error } = await supabase.rpc('admin_set_early_access', {
       p_gym_id: gymId,
       p_enabled: beta === 'on',
-      p_reason: motivo,
+      p_reason: reason,
     }));
     if (!error) message = beta === 'on' ? 'El gimnasio está en el grupo beta.' : 'El gimnasio salió del grupo beta.';
   } else if (tipo === 'cortesia') {
@@ -97,7 +100,7 @@ export async function gymAction(_prev: GymActionState, formData: FormData): Prom
     ({ error } = await supabase.rpc('admin_set_gym_status', {
       p_gym_id: gymId,
       p_status: estado,
-      p_reason: motivo,
+      p_reason: reason,
     }));
   }
 

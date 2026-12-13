@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { roadmapOptionSchema } from '@gymbros/core';
+import { encryptField } from '@gymbros/crypto';
 import { toUserError } from '@/lib/errors';
 import { createClient } from '@/lib/supabase/server';
 
@@ -25,7 +26,8 @@ export async function saveOptionAction(_prev: RoadmapState, formData: FormData):
     p_title: title,
     p_description: description as unknown as string,
     p_active: active,
-    p_reason: reason,
+    // Texto libre del staff: viaja y se guarda cifrado (D13).
+    p_reason: encryptField(reason, 'staff_text'),
   });
   if (error)
     return {

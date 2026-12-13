@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { formatDate, gymToday, toAmountString } from '@gymbros/core';
+import { encryptField } from '@gymbros/crypto';
 import { z } from 'zod';
 import { toUserError } from '@/lib/errors';
 import { paymentResult } from '@/lib/payment-result';
@@ -138,9 +139,14 @@ export async function invoiceAction(_prev: BillingState, formData: FormData): Pr
       return result;
     }
   } else if (tipo === 'anular') {
+    // La base recibe el cifrado y no puede medir el texto: el largo se valida acá.
+    const motivo = parsed.data.motivo?.trim() ?? '';
+    if (motivo.length < 5) return { error: 'El motivo necesita al menos 5 caracteres.' };
+    if (motivo.length > 300) return { error: 'El motivo tiene hasta 300 caracteres.' };
     ({ error } = await supabase.rpc('admin_void_saas_invoice', {
       p_invoice_id: invoiceId,
-      p_reason: parsed.data.motivo ?? '',
+      // Viaja y se guarda cifrado (D13).
+      p_reason: encryptField(motivo, 'staff_text'),
     }));
   } else {
     ({ error } = await supabase.rpc('admin_set_arca_cae', {

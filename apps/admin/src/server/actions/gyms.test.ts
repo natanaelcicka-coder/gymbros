@@ -10,6 +10,7 @@ vi.mock('@/lib/supabase/server', () => ({ createClient: async () => client }));
 vi.mock('@/lib/errors', () => import('../../lib/errors'));
 vi.mock('server-only', () => ({}));
 vi.mock('@/server/reauth', () => import('../reauth'));
+vi.mock('@gymbros/crypto', () => ({ encryptField: (text: string, purpose: string) => `cifrado:${purpose}:${text}` }));
 
 const { gymAction } = await import('./gyms');
 
@@ -49,7 +50,10 @@ describe('gymAction: reautenticación con TOTP', () => {
     client.auth.mfa.challengeAndVerify.mockResolvedValue({ error: null });
     client.rpc.mockResolvedValue({ data: null, error: { code: 'P0001', message: 'FORBIDDEN', details: '' } });
     const state = await gymAction({}, form());
-    expect(client.rpc).toHaveBeenCalledWith('admin_set_gym_status', expect.objectContaining({ p_status: 'suspended' }));
+    expect(client.rpc).toHaveBeenCalledWith(
+      'admin_set_gym_status',
+      expect.objectContaining({ p_status: 'suspended', p_reason: 'cifrado:staff_text:Pidió la baja' }),
+    );
     expect(state.error).toBe('Tu rol no puede hacer esta acción.');
   });
 });
@@ -93,7 +97,7 @@ describe('gymAction: grupo beta', () => {
     expect(client.rpc).toHaveBeenLastCalledWith('admin_set_early_access', {
       p_gym_id: '11111111-1111-4111-8111-111111111111',
       p_enabled: true,
-      p_reason: 'Pidió la baja',
+      p_reason: 'cifrado:staff_text:Pidió la baja',
     });
     expect((await gymAction({}, betaForm(false))).ok).toMatch(/salió del grupo beta/);
     expect(client.rpc).toHaveBeenLastCalledWith(
