@@ -29,7 +29,7 @@ returning id as mq \gset
 set local role authenticated;
 select public.create_membership(:'gym', :'mb', :'plan', :'today'::date - 10) as ms_b \gset
 select public.create_membership(:'gym', :'mq', :'plan', :'today'::date - 10) as ms_q \gset
-select public.cancel_membership(:'gym', :'ms_b', :'today'::date + 5, 'Se muda de barrio');
+select public.cancel_membership(:'gym', :'ms_b', :'today'::date + 5, 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA');
 reset role;
 
 select private.job_end_memberships();

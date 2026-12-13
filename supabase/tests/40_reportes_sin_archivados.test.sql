@@ -28,8 +28,8 @@ returning id as md \gset
 -- (se anula la de +2) y la ficha queda archivada. Es la única deuda del gimnasio.
 set local role authenticated;
 select public.create_membership(:'gym', :'mf', :'weekly', :'today'::date - 5) as ms_f \gset
-select public.cancel_membership(:'gym', :'ms_f', :'today'::date, 'Se dio de baja');
-select public.archive_gym_member(:'gym', :'mf', 'Se dio de baja');
+select public.cancel_membership(:'gym', :'ms_f', :'today'::date, 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA');
+select public.archive_gym_member(:'gym', :'mf', 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA');
 reset role;
 
 select is((select coalesce(sum(b.balance), 0)::numeric(12,2)::text from public.invoice_balances b

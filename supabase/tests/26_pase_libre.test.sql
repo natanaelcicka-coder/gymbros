@@ -147,9 +147,9 @@ select public.grant_free_pass(:'gym', id, :'today', 6) from public.memberships
  where id in (:'ms_adel', :'ms_pausada', :'ms_se_va', :'ms_saldo');
 -- Una pausa y una baja que tapan la cuota de dentro de 5 días: esa no se cobra igual.
 select public.pause_membership(:'gym', :'ms_pausada', :'today'::date + 1, :'today'::date + 30);
-select public.cancel_membership(:'gym', :'ms_se_va', :'today'::date + 1, 'Se muda');
+select public.cancel_membership(:'gym', :'ms_se_va', :'today'::date + 1, 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA');
 -- Una baja sin pase: su cuota anulada no es de las que se pueden revivir (pase libre o pausa).
-select public.cancel_membership(:'gym', :'ms_solo_baja', :'today'::date + 1, 'Se muda');
+select public.cancel_membership(:'gym', :'ms_solo_baja', :'today'::date + 1, 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA');
 -- Paga la cuota en curso y le quedan 10000 de saldo a favor.
 select public.register_payment(:'gym', :'con_saldo', 20000, 'cash', now(), gen_random_uuid());
 select public.end_free_pass(:'gym', id) from public.memberships

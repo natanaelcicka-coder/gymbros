@@ -53,7 +53,7 @@ select ok(
   'la ficha las manda de la más nueva a la más vieja');
 
 -- Se anulan las 25 más nuevas: antes llenaban el tope de 24 y la ficha decía «0 por pagar».
-select public.void_invoice(:'gym', i.id, 'cargada por error')
+select public.void_invoice(:'gym', i.id, 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA')
   from (select id from public.invoices where membership_id = :'ms' order by due_date desc limit 25) i;
 reset role;
 

@@ -68,7 +68,7 @@ select public.create_membership(:'gym', :'sin', :'viejo', current_date + 60) as 
 select public.create_membership(:'gym', :'pausa', :'viejo', current_date - 20) as ms_pausa \gset
 select public.pause_membership(:'gym', :'ms_pausa', current_date + 1, current_date + 30);
 select public.create_membership(:'gym', :'baja', :'viejo', current_date - 20) as ms_baja \gset
-select public.cancel_membership(:'gym', :'ms_baja', current_date + 15, 'Se muda');
+select public.cancel_membership(:'gym', :'ms_baja', current_date + 15, 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA');
 select public.create_membership(:'gym', :'dup', :'viejo', current_date - 20);
 select public.create_membership(:'gym', :'dup', :'nuevo', current_date - 20);
 select public.create_membership(:'gym', :'fij', :'fijo', current_date - 10) as ms_fij \gset
@@ -209,9 +209,9 @@ select is((select count(*)::int from public.invoices i join public.memberships m
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"f1100000-0000-4000-8000-000000000001","aal":"aal2","role":"authenticated"}', true);
 -- La baja de la vieja no se corre para después (volvería a emitir el plan viejo); adelantar una baja sí se puede.
-select throws_ok(format('select public.cancel_membership(%L, %L, %L, %L)', :'gym', :'ms_con', :'eff_con'::date + 30, 'Después'),
+select throws_ok(format('select public.cancel_membership(%L, %L, %L, %L)', :'gym', :'ms_con', :'eff_con'::date + 30, 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA'),
   'P0001', 'CANCEL_ALREADY_SCHEDULED', 'la baja del cambio de plan no se posterga');
-select lives_ok(format('select public.cancel_membership(%L, %L, %L, %L)', :'gym', :'ms_baja', current_date + 10, 'Se muda antes'),
+select lives_ok(format('select public.cancel_membership(%L, %L, %L, %L)', :'gym', :'ms_baja', current_date + 10, 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA'),
   'una baja programada se puede adelantar');
 
 -- Pasar de plan no es una baja en los reportes.
