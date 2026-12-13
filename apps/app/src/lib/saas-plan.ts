@@ -123,15 +123,29 @@ export function writeBlockLabel(block: GymAccess['write_block']): string {
 type Limits = { max_active_members: number | null; max_branches: number | null; max_staff: number | null };
 type Usage = { members: number; branches: number; staff: number };
 
-/** Por qué un plan no le alcanza (la misma cuenta que choose_saas_plan), o null si le alcanza. */
-export function planTooSmallReason(plan: Limits, usage: Usage): string | null {
+/**
+ * Por qué un plan no le alcanza (la misma cuenta que choose_saas_plan), o null si le alcanza.
+ * El equipo y las sedes de más quedan (13/12/2026): frenan solo en una bajada real (tope menor que el del plan
+ * actual, `current`; null = sin tope o sin plan) y nunca al salir de la prueba. Gratis → Estándar con 7 de equipo, sí.
+ */
+export function planTooSmallReason(
+  plan: Limits,
+  usage: Usage,
+  current: Limits | null,
+  trialing = false,
+): string | null {
   if (plan.max_active_members !== null && usage.members > plan.max_active_members) {
     return `Tenés ${usage.members} socios activos: este plan permite ${plan.max_active_members}.`;
   }
-  if (plan.max_branches !== null && usage.branches > plan.max_branches) {
+  if (trialing) return null;
+  if (
+    plan.max_branches !== null &&
+    plan.max_branches < (current?.max_branches ?? Infinity) &&
+    usage.branches > plan.max_branches
+  ) {
     return `Tenés ${usage.branches} sedes activas: este plan permite ${plan.max_branches}.`;
   }
-  if (plan.max_staff !== null && usage.staff > plan.max_staff) {
+  if (plan.max_staff !== null && plan.max_staff < (current?.max_staff ?? Infinity) && usage.staff > plan.max_staff) {
     return `Tenés ${usage.staff} personas en el equipo: este plan permite ${plan.max_staff}.`;
   }
   return null;

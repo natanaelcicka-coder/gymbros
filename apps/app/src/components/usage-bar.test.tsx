@@ -19,6 +19,11 @@ describe('UsageBar', () => {
     expect(html(10)).not.toContain('cerca');
   });
 
+  it('pasado del tope nunca dice «cerca»', () => {
+    expect(html(12)).not.toContain('cerca');
+    expect(html(12, 'Tenés más personas en el equipo de las que permite el plan Estándar.')).not.toContain('cerca');
+  });
+
   it('pasado del tope usa overText, o el del tope si no hay', () => {
     expect(html(12, 'Tenés más de lo que permite el plan.')).toContain('Tenés más de lo que permite el plan.');
     expect(html(12)).toContain('Llegaste al límite');

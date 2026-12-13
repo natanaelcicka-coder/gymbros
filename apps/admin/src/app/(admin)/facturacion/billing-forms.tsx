@@ -16,25 +16,27 @@ const pill = 'h-9 rounded-full px-4';
 
 export function IssueInvoice({ gymId }: { gymId: string }) {
   const [state, action, pending] = useActionState(issueInvoiceAction, initial);
+  // Tras un error o el aviso de fechas que se pisan vuelve lo tipeado: React 19 resetea a estos defaultValue.
+  const typed = state.values;
   return (
     <form action={action} className="grid gap-4 rounded-3xl border bg-card p-5 md:grid-cols-3">
       <input type="hidden" name="gymId" value={gymId} />
       <p className="font-bold md:col-span-3">Emitir una factura</p>
       <label className="grid gap-1.5">
         <span className={labelText}>Desde</span>
-        <input type="date" name="periodStart" required className={formField} />
+        <input type="date" name="periodStart" required defaultValue={typed?.periodStart} className={formField} />
       </label>
       <label className="grid gap-1.5">
         <span className={labelText}>Hasta</span>
-        <input type="date" name="periodEnd" required className={formField} />
+        <input type="date" name="periodEnd" required defaultValue={typed?.periodEnd} className={formField} />
       </label>
       <label className="grid gap-1.5">
         <span className={labelText}>Vence</span>
-        <input type="date" name="dueDate" required className={formField} />
+        <input type="date" name="dueDate" required defaultValue={typed?.dueDate} className={formField} />
       </label>
       <label className="grid gap-1.5 md:col-span-2">
         <span className={labelText}>Monto (vacío = precio del plan, con el descuento vigente si tiene)</span>
-        <input name="amount" inputMode="decimal" className={formField} />
+        <input name="amount" inputMode="decimal" defaultValue={typed?.amount} className={formField} />
         <span className="text-xs text-muted-foreground">Escribilo como 50.000 o 50000,50.</span>
       </label>
       <div className="flex items-start md:pt-6">
@@ -47,6 +49,19 @@ export function IssueInvoice({ gymId }: { gymId: string }) {
           <DangerIcon className="mt-px size-4" />
           {state.error}
         </p>
+      )}
+      {/* Fechas que se pisan con otra factura: se emite marcando la casilla y volviendo a enviar. La casilla lleva las
+          fechas avisadas: si se cambian, el servidor vuelve a preguntar. */}
+      {state.overlap && typed && (
+        <label className="flex items-start gap-2 text-sm font-semibold md:col-span-3">
+          <input
+            type="checkbox"
+            name="confirmOverlap"
+            value={`${typed.periodStart}_${typed.periodEnd}`}
+            className="mt-0.5 size-4 shrink-0 accent-primary"
+          />
+          Sí, emitirla igual aunque se pise con la otra factura.
+        </label>
       )}
       {state.ok && (
         <p role="status" className="flex items-start gap-1.5 text-sm font-semibold text-success md:col-span-3">

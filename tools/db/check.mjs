@@ -2844,6 +2844,111 @@ await db.transaction(async (tx) => {
   await tx.rollback();
 });
 
+// Decisiones del 13/12/2026 (grupo SaaS).
+// A · Facturas de GymBrOS que se pisan: la Admin pregunta con admin_saas_invoice_overlaps (solo vigentes, extremos incluidos).
+const d13Owner = '00000000-0000-0000-0000-000000d13a01';
+await db.query(`insert into auth.users(id,email,email_confirmed_at) values ($1,'d13-a@x.com',now())`, [d13Owner]);
+await as(d13Owner, 'aal1', `select public.upsert_my_profile('Nombre', true, 't1', 'p1')`);
+const d13Gym = (await as(d13Owner, 'aal2', `select public.create_gym('Gym D13','gym-d13','Central') id`)).rows[0].id;
+await db.query(`insert into public.saas_invoices (gym_id, plan_code, period_start, period_end, due_date, amount, issued_by, voided_at, void_reason) values
+  ($1,'estandar','2026-12-01','2026-12-31','2026-12-10',30000,$2,null,null),
+  ($1,'estandar','2027-01-01','2027-01-31','2027-01-10',30000,$2,now(),'emitida por error')`, [d13Gym, finUser]);
+const d13Overlaps = async (from, to) => (await as(finUser, 'aal2', `select public.admin_saas_invoice_overlaps($1,$2,$3) r`, [d13Gym, from, to])).rows[0].r;
+const d13Edge = await d13Overlaps('2026-12-31', '2027-01-30');
+ok(d13Edge.length === 1 && d13Edge[0].period_start === '2026-12-01' && d13Edge[0].period_end === '2026-12-31',
+  'arrancar el último día de otra factura ya la pisa');
+ok((await d13Overlaps('2027-01-01', '2027-01-31')).length === 0 && (await d13Overlaps('2026-11-01', '2026-11-30')).length === 0,
+  'el mes anterior y el siguiente no se pisan (la anulada no cuenta)');
+ok((await err(() => as(sopUser, 'aal2', `select public.admin_saas_invoice_overlaps($1,'2026-12-01','2026-12-31')`, [d13Gym])))?.includes('FORBIDDEN')
+  && (await err(() => as(d13Owner, 'aal2', `select public.admin_saas_invoice_overlaps($1,'2026-12-01','2026-12-31')`, [d13Gym])))?.includes('FORBIDDEN'),
+  'las facturas que se pisan las consulta solo finanzas o superadmin');
+ok((await err(() => as(finUser, 'aal2', `select public.admin_saas_invoice_overlaps($1,'2026-12-31','2026-12-01')`, [d13Gym])))?.includes('INVALID_INPUT'),
+  'un período al revés no se consulta');
+ok(!!(await as(finUser, 'aal2', `select public.admin_issue_saas_invoice($1,'2026-12-15','2027-01-14','2026-12-20',1000) r`, [d13Gym])).rows[0].r.invoice_id,
+  'confirmada en la Admin, la factura que se pisa se emite');
+
+// B · Fin de la prueba: Max en prueba con 7 de equipo y 3 sedes pasa a Estándar. Quedan todos; no se suma nadie.
+const d13b = { owner: '00000000-0000-0000-0000-000000d13b00' };
+for (let i = 1; i <= 7; i++) d13b['s' + i] = `00000000-0000-0000-0000-000000d13b0${i}`;
+for (const [k, id] of Object.entries(d13b)) {
+  await db.query(`insert into auth.users(id,email,email_confirmed_at) values ($1,$2,now())`, [id, 'd13b-' + k + '@x.com']);
+  await as(id, 'aal1', `select public.upsert_my_profile('Nombre', true, 't1', 'p1')`);
+}
+const tpGym = (await as(d13b.owner, 'aal2', `select public.create_gym('Gym Prueba Max','gym-prueba-max','Central') id`)).rows[0].id;
+await db.query(`update public.gym_saas_subscriptions set plan_code='max', status='trialing', trial_ends_on=current_date + 3 where gym_id=$1`, [tpGym]);
+for (let i = 1; i <= 6; i++)
+  await db.query(`insert into public.gym_staff (gym_id,user_id,role) values ($1,$2,'trainer')`, [tpGym, d13b['s' + i]]);
+await as(d13b.owner, 'aal2', `select public.create_branch($1,'Norte',null)`, [tpGym]);
+await as(d13b.owner, 'aal2', `select public.create_branch($1,'Sur',null)`, [tpGym]);
+// Una invitación hecha en la prueba, todavía sin aceptar: con el plan nuevo tampoco suma.
+const tpTok = (await as(d13b.owner, 'aal2', `select public.invite_staff($1,$2,'d•••@x.com','trainer') t`, [tpGym, sha256('d13b-s7@x.com')])).rows[0].t;
+const tpChoose = (await as(d13b.owner, 'aal2', `select public.choose_saas_plan($1,'estandar') r`, [tpGym])).rows[0].r;
+ok(tpChoose.plan_code === 'estandar' && tpChoose.status === 'active', 'al terminar la prueba elige Estándar aunque tenga 7 de equipo y 3 sedes');
+const tpPlan = (await as(d13b.owner, 'aal2', `select public.my_gym_plan($1) p`, [tpGym])).rows[0].p;
+ok(tpPlan.limits.staff.used === 8 && tpPlan.limits.staff.max === 5 && tpPlan.limits.branches.used === 3 && tpPlan.limits.branches.max === 1,
+  'el equipo y las sedes quedan (7 + 1 invitación de 5; 3 sedes de 1): ' + JSON.stringify(tpPlan.limits));
+ok((await err(() => as(d13b.owner, 'aal2', `select public.invite_staff($1,$2,'n•••@x.com','trainer')`, [tpGym, sha256('d13b-nuevo@x.com')])))?.includes('STAFF_LIMIT_REACHED'),
+  'por encima del tope no se invita a nadie más');
+ok((await err(() => as(d13b.s7, 'aal1', `select public.accept_staff_invite($1)`, [tpTok])))?.includes('STAFF_INVITE_OVER_LIMIT'),
+  'ni se acepta la invitación que quedó de la prueba');
+ok((await err(() => as(d13b.owner, 'aal2', `select public.create_branch($1,'Oeste',null)`, [tpGym])))?.includes('BRANCHES_NOT_IN_PLAN'),
+  'ni se suma otra sede');
+const tpNorte = (await db.query(`select id from public.gym_branches where gym_id=$1 and name='Norte'`, [tpGym])).rows[0].id;
+await as(d13b.owner, 'aal2', `select public.update_branch($1,'Norte',null,false)`, [tpNorte]);
+ok((await err(() => as(d13b.owner, 'aal2', `select public.update_branch($1,'Norte',null,true)`, [tpNorte])))?.includes('BRANCHES_NOT_IN_PLAN'),
+  'desactivar una sede anda, pero reactivarla por encima del tope no');
+const tpS1 = (await db.query(`select id from public.gym_staff where gym_id=$1 and user_id=$2`, [tpGym, d13b.s1])).rows[0].id;
+await as(d13b.owner, 'aal2', `select public.revoke_staff($1,$2)`, [tpGym, tpS1]);
+ok((await db.query(`select status from public.gym_staff where id=$1`, [tpS1])).rows[0].status === 'revoked', 'sacar a alguien del equipo se puede');
+ok((await err(() => as(d13b.owner, 'aal2', `select public.choose_saas_plan($1,'free')`, [tpGym])))?.includes('PLAN_TOO_SMALL'),
+  'fuera de la prueba, bajar a un plan que no alcanza sigue frenando');
+
+// B · La prueba vence sola (el job la pasa a Gratis con lo de más): después puede subir a Estándar sin sacar a nadie.
+const d13j = { owner: '00000000-0000-0000-0000-000000d13e00' };
+for (let i = 1; i <= 6; i++) d13j['s' + i] = `00000000-0000-0000-0000-000000d13e0${i}`;
+for (const [k, id] of Object.entries(d13j)) {
+  await db.query(`insert into auth.users(id,email,email_confirmed_at) values ($1,$2,now())`, [id, 'd13j-' + k + '@x.com']);
+  await as(id, 'aal1', `select public.upsert_my_profile('Nombre', true, 't1', 'p1')`);
+}
+const tjGym = (await as(d13j.owner, 'aal2', `select public.create_gym('Gym Vence Solo','gym-vence-solo','Central') id`)).rows[0].id;
+await db.query(`update public.gym_saas_subscriptions set plan_code='max', status='trialing', trial_ends_on=current_date + 3 where gym_id=$1`, [tjGym]);
+for (let i = 1; i <= 6; i++)
+  await db.query(`insert into public.gym_staff (gym_id,user_id,role) values ($1,$2,'trainer')`, [tjGym, d13j['s' + i]]);
+await as(d13j.owner, 'aal2', `select public.create_branch($1,'Norte',null)`, [tjGym]);
+await as(d13j.owner, 'aal2', `select public.create_branch($1,'Sur',null)`, [tjGym]);
+await db.query(`update public.gym_saas_subscriptions set trial_ends_on = current_date - 1 where gym_id=$1`, [tjGym]);
+await db.query(`select private.job_saas_lifecycle()`);
+const tjSub = (await db.query(`select plan_code, status from public.gym_saas_subscriptions where gym_id=$1`, [tjGym])).rows[0];
+ok(tjSub.plan_code === 'free' && tjSub.status === 'active', 'la prueba que vence sola queda en Gratis');
+const tjChoose = (await as(d13j.owner, 'aal2', `select public.choose_saas_plan($1,'estandar') r`, [tjGym])).rows[0].r;
+ok(tjChoose.plan_code === 'estandar' && tjChoose.status === 'active',
+  'desde Gratis con 7 de equipo y 3 sedes sube a Estándar (no es una bajada)');
+ok((await db.query(`select count(*)::int n from public.gym_staff where gym_id=$1 and status='active'`, [tjGym])).rows[0].n === 7,
+  'y nadie sale del equipo');
+await db.query(`update public.gym_saas_subscriptions set plan_code='max', status='active' where gym_id=$1`, [tjGym]);
+ok((await err(() => as(d13j.owner, 'aal2', `select public.choose_saas_plan($1,'estandar')`, [tjGym])))?.includes('PLAN_TOO_SMALL'),
+  'Max activo → Estándar con 7 de equipo sí es una bajada y frena');
+
+// C · Invitar a una cadena: un solo código para el gimnasio que no existe, está en Gratis o en otra cadena.
+const ciOwner = '00000000-0000-0000-0000-000000d13c01';
+await db.query(`insert into auth.users(id,email,email_confirmed_at) values ($1,'d13-c@x.com',now())`, [ciOwner]);
+await as(ciOwner, 'aal1', `select public.upsert_my_profile('Nombre', true, 't1', 'p1')`);
+await as(ciOwner, 'aal2', `select public.create_gym('Ci Free','ci-free','Central')`);
+// Lo del invitado vuelve como {error} (para que cuente en el tope por hora); lo del titular, como excepción.
+const ciInvite = (slug) => err(async () => {
+  const r = (await as(cs.holder, 'aal2', `select public.invite_gym_to_chain($1,$2) r`, [csChain, slug])).rows[0].r;
+  if (r?.error) throw new Error(r.error);
+});
+ok((await ciInvite('ci-nadie'))?.includes('INVITE_NOT_POSSIBLE') && (await ciInvite('ci-free'))?.includes('INVITE_NOT_POSSIBLE'),
+  'invitar a un @usuario que no existe o a un gimnasio Gratis da el mismo error');
+const ciOther = (await as(d13b.owner, 'aal2', `select public.create_chain($1,'Otra cadena') id`, [(await db.query(
+  `update public.gym_saas_subscriptions set plan_code='max' where gym_id=$1 returning gym_id`, [tpGym])).rows[0].gym_id])).rows[0].id;
+ok(!!ciOther && (await ciInvite('gym-prueba-max'))?.includes('INVITE_NOT_POSSIBLE'), 'y a uno que está en otra cadena, también');
+ok((await ciInvite('cad-sede'))?.includes('ALREADY_EXISTS'), 'el que ya está en mi cadena sigue diciendo que ya está');
+await db.query(`delete from public.rate_limits where bucket = 'chain_invite:' || $1`, [cs.holder]);
+for (let i = 0; i < 30; i++) await ciInvite('ci-nadie');
+ok((await ciInvite('ci-nadie'))?.includes('RATE_LIMITED'), 'los intentos fallidos cuentan: el 31.º de la hora frena');
+
 console.log(`\n${pass} OK, ${fail} fallas`);
 process.exit(fail ? 1 : 0);
 

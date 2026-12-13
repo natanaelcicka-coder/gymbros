@@ -72,6 +72,9 @@ export const ERROR_MESSAGES: Record<string, string> = {
   // Cadenas y franquicias.
   GYM_IN_OTHER_CHAIN: 'Ese gimnasio ya está en una cadena. Tiene que salir de esa antes de sumarse a otra.',
   CHAIN_PLAN_FREE: 'Un gimnasio en el plan Gratis no puede estar en una cadena. Tiene que elegir un plan pago.',
+  // Invitar a la cadena no cuenta si el gimnasio no existe, está en Gratis o en otra cadena (13/12/2026).
+  INVITE_NOT_POSSIBLE:
+    'No se pudo invitar a ese gimnasio. Pedile a su dueño que revise su plan y que no esté en otra cadena.',
   CHAIN_NOT_IN_PLAN:
     'La cadena está en solo lectura: el gimnasio del titular no tiene el plan Max, está suspendido o el titular ya no es su dueño. Podés ver los números, pero no hacer cambios.',
   CHAIN_HOME_GYM:

@@ -2525,6 +2525,14 @@ export type Database = {
         };
         Returns: (Json)[];
       };
+      admin_saas_invoice_overlaps: {
+        Args: {
+          p_gym_id: string;
+          p_period_start: string;
+          p_period_end: string;
+        };
+        Returns: Json;
+      };
       admin_save_roadmap_option: {
         Args: {
           p_id: string;
