@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { AlertTriangle, CheckCircle2, XCircle } from 'lucide-react';
-import { BadgeCelebration } from '@/components/badge-celebration';
+import { AlertTriangle, Award, CheckCircle2, XCircle } from 'lucide-react';
+import { badgeLevelLabel } from '@gymbros/core';
 import { toUserError } from '@/lib/errors';
 import { createClient } from '@/lib/supabase/server';
 import { parseEarned } from '@/lib/badges';
@@ -54,8 +54,8 @@ export default async function CheckinPage({ params }: { params: Promise<{ token:
 
   const view = VIEW[(result.status as keyof typeof VIEW) ?? 'red'] ?? VIEW.red;
   const { Icon } = view;
-  // Insignias que se ganaron con este ingreso: se festejan acá mismo, encima del semáforo.
-  const earned = parseEarned(result.badges);
+  // El festejo completo y la marca de vista quedan en Inicio.
+  const earned = view === VIEW.red ? [] : parseEarned(result.badges);
 
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center gap-3 p-6 text-center">
@@ -65,6 +65,12 @@ export default async function CheckinPage({ params }: { params: Promise<{ token:
       {result.repeated && (
         <p className="text-sm text-muted-foreground">Ya habías registrado tu ingreso hace un rato.</p>
       )}
+      {earned.map(({ id, badge, level }) => (
+        <p key={id} className="flex items-center gap-2 rounded-2xl bg-muted px-4 py-3 text-sm font-semibold">
+          <Award aria-hidden className="size-5 shrink-0" />
+          Nueva insignia · {badgeLevelLabel(badge, level)}
+        </p>
+      ))}
       {view === VIEW.red && (
         <Link className="inline-flex min-h-11 items-center text-sm underline" href="/cuotas">
           Ver mis cuotas
@@ -73,7 +79,6 @@ export default async function CheckinPage({ params }: { params: Promise<{ token:
       <Link className="inline-flex min-h-11 items-center text-sm underline" href="/inicio">
         Ir a mi inicio
       </Link>
-      {result.gym_id && earned.length > 0 && <BadgeCelebration gymId={result.gym_id} earned={earned} />}
     </main>
   );
 }

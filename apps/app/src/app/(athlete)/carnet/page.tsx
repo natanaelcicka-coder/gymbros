@@ -21,7 +21,7 @@ export default async function CarnetPage() {
     <>
       {/* La barra va en modo destacado: la recepción tiene que ver de un vistazo de qué gimnasio es el carnet. */}
       <GymBar gyms={gyms} active={active} next="/carnet" prominent />
-      <main className="mx-auto flex w-full max-w-md flex-col gap-5 px-4 py-5">
+      <main className="mx-auto flex w-full max-w-md flex-col gap-5 px-4 py-3.5 md:py-5">
         <h1 className="sr-only">Carnet de {active.gym_name}</h1>
         {card ? (
           <>

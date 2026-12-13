@@ -1,5 +1,4 @@
-import Link from 'next/link';
-import { AlertTriangle, Camera, CheckCircle2, ChevronRight, Gift, XCircle } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Gift, XCircle } from 'lucide-react';
 import { formatMemberNumber, memberTenure } from '@gymbros/core';
 import { Avatar } from '@/components/avatar';
 import { LiveClock } from '@/components/live-clock';
@@ -67,7 +66,7 @@ export function MemberCard({ card }: { card: MemberCardData }) {
       aria-label={`Carnet de ${card.display_name} en ${card.gym_name}: ${status.title}`}
       // min-w-0 y grid-cols-1: sin esto, un nombre largo ensancha el carnet en vez de cortarse.
       // El borde de color repite el estado alrededor de todo el carnet, por si la banda queda tapada por un dedo.
-      className={`relative isolate grid min-w-0 grid-cols-1 gap-6 overflow-hidden rounded-3xl bg-primary p-6 text-primary-foreground shadow-lg ring-4 ring-offset-4 ring-offset-background ${style.ring}`}
+      className={`relative isolate grid min-w-0 grid-cols-1 gap-4.5 overflow-hidden rounded-3xl bg-primary p-5 md:gap-6 md:p-6 text-primary-foreground shadow-lg ring-4 ring-offset-4 ring-offset-background ${style.ring}`}
     >
       {/* Adorno: dos círculos suaves para que no sea un bloque plano. */}
       <span
@@ -127,25 +126,11 @@ export function MemberCard({ card }: { card: MemberCardData }) {
         </div>
       </div>
 
-      {!card.avatar_url && (
-        <Link
-          href="/perfil#foto"
-          className="-mt-2 flex items-center gap-3 rounded-2xl border border-dashed border-primary-foreground/30 px-4 py-3 text-sm hover:bg-primary-foreground/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-foreground"
-        >
-          <Camera aria-hidden className="size-5 shrink-0" />
-          <span className="min-w-0 flex-1">
-            <span className="block font-semibold">Subí tu foto</span>
-            <span className="block text-xs opacity-75">Así la recepción te reconoce de un vistazo.</span>
-          </span>
-          <ChevronRight aria-hidden className="size-4 shrink-0" />
-        </Link>
-      )}
-
       <dl className="grid text-sm">
         {rows.map(([label, value]) => (
           <div
             key={label}
-            className="flex items-baseline justify-between gap-4 border-t border-primary-foreground/15 py-2.5 first:border-t-0 first:pt-0"
+            className="flex items-baseline justify-between gap-4 border-t border-primary-foreground/15 py-1.75 md:py-2.5 first:border-t-0 first:pt-0"
           >
             <dt className="shrink-0 opacity-75">{label}</dt>
             <dd className="min-w-0 text-right font-semibold">{value}</dd>

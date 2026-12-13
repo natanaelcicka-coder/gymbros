@@ -91,7 +91,9 @@ export default async function InicioPage() {
   const transfers = (transferRows ?? []) as unknown as TransferOfferRow[];
   const today = card?.today ?? gymToday();
   // Un entreno por día, como las insignias: dos check-ins el mismo día no suman dos.
-  const stamps = [...new Map((recent ?? []).map((row) => [gymToday(new Date(row.created_at)), row.created_at])).values()];
+  const stamps = [
+    ...new Map((recent ?? []).map((row) => [gymToday(new Date(row.created_at)), row.created_at])).values(),
+  ];
   const weeks = weeklyCounts(stamps, today);
   const thisMonth = stamps.filter((at) => gymToday(new Date(at)).slice(0, 7) === today.slice(0, 7)).length;
   const streak = weekStreak(weeks);
@@ -154,21 +156,6 @@ export default async function InicioPage() {
             </p>
           </div>
         </div>
-        {card && !card.avatar_url && (
-          <Link href="/perfil#foto" className={`${ACTION} lg:col-span-2`}>
-            <span aria-hidden className={ICON_BOX}>
-              <Camera className="size-5" />
-            </span>
-            <span className="grid min-w-0 flex-1">
-              <span className="font-semibold">Subí tu foto de perfil</span>
-              <span className="text-xs text-muted-foreground">
-                Aparece en tu carnet y la recepción te reconoce de un vistazo.
-              </span>
-            </span>
-            <ChevronRight aria-hidden className="size-5 shrink-0 text-muted-foreground" />
-          </Link>
-        )}
-
         {transfers.map((offer) => (
           <TransferOffer key={offer.transfer_id} offer={offer} />
         ))}
@@ -284,29 +271,44 @@ export default async function InicioPage() {
                   Icon: History,
                   label: 'Último',
                   value: lastCheckin ? formatDate(gymToday(new Date(lastCheckin))).slice(0, 5) : '—',
-                  hint: lastCheckin ? formatDateTime(lastCheckin).slice(-5) : 'sin entrenamientos',
+                  hint: lastCheckin ? formatDateTime(lastCheckin).slice(-5) : 'sin visitas',
                 },
               ].map(({ Icon, label, value, hint }) => (
-                <div key={label} className="grid min-w-0 gap-1 rounded-2xl bg-muted p-3">
+                <div key={label} className="grid min-w-0 gap-1 rounded-2xl bg-muted p-2 min-[370px]:p-3">
                   <dt className="flex min-w-0 items-center gap-1 whitespace-nowrap text-xs text-muted-foreground">
                     <Icon aria-hidden className="size-3.5 shrink-0" />
                     {label}
                   </dt>
                   <dd className="grid">
                     <span className="text-2xl font-black leading-none tabular-nums">{value}</span>
-                    <span className="truncate text-xs text-muted-foreground">{hint}</span>
+                    <span className="text-xs text-muted-foreground">{hint}</span>
                   </dd>
                 </div>
               ))}
             </dl>
             {stamps.length === 0 ? (
               <p className="rounded-2xl bg-muted p-4 text-center text-sm text-muted-foreground">
-                Cuando hagas check-in con tu carnet, acá vas a ver cuántas veces viniste cada semana.
+                Escaneá con la cámara el QR de recepción. Acá vas a ver tus visitas de cada semana.
               </p>
             ) : (
               <WeekBars weeks={weeks} caption="Check-ins por semana" />
             )}
           </section>
+
+          {card && !card.avatar_url && (
+            <Link href="/perfil#foto" className={`${ACTION}`}>
+              <span aria-hidden className={ICON_BOX}>
+                <Camera className="size-5" />
+              </span>
+              <span className="grid min-w-0 flex-1">
+                <span className="font-semibold">Subí tu foto de perfil</span>
+                <span className="text-xs text-muted-foreground">
+                  Aparece en tu carnet y la recepción te reconoce de un vistazo.
+                </span>
+              </span>
+              <ChevronRight aria-hidden className="size-5 shrink-0 text-muted-foreground" />
+            </Link>
+          )}
 
           {badges && badges.badges.length > 0 && <MedalsCard badges={badges.badges} />}
 

@@ -126,7 +126,7 @@ export default async function GymLayout({
   }
 
   return (
-    <div className="flex min-h-dvh flex-col md:flex-row">
+    <div className="flex min-h-dvh flex-col md:flex-row max-md:has-[[data-kiosk]]:[&>a]:hidden max-md:has-[[data-kiosk]]:[&>div>:not(main)]:hidden">
       <a
         href="#contenido"
         className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded-md focus:bg-background focus:px-3 focus:py-2 focus:text-sm focus:shadow"
@@ -227,7 +227,7 @@ export default async function GymLayout({
           {/* Desde md: lleva a Socios, que abre con el buscador enfocado. Link y no input: lo buscado nunca va en la URL. */}
           <Link
             href={`${base}/socios`}
-            className="hidden h-10 items-center gap-2 rounded-xl border bg-muted px-3 text-sm text-muted-foreground hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:flex md:min-w-0 md:max-w-md md:flex-[1_1_16rem]"
+            className="hidden h-11 items-center gap-2 rounded-xl border bg-muted px-3 text-sm text-muted-foreground hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:flex md:min-w-0 md:max-w-md md:flex-[1_1_11rem] lg:basis-64"
           >
             <Search aria-hidden className="size-[18px] shrink-0" />
             <span className="truncate">Buscá un socio</span>
@@ -238,7 +238,7 @@ export default async function GymLayout({
           {canCharge && (
             <Link
               href={`${base}/cobros/registrar`}
-              className="hidden h-10 items-center gap-2 whitespace-nowrap rounded-full bg-brand px-4 text-sm font-bold text-brand-foreground hover:bg-brand/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background md:inline-flex"
+              className="hidden h-11 items-center gap-2 whitespace-nowrap rounded-full bg-brand px-4 text-sm font-bold text-brand-foreground hover:bg-brand/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background md:inline-flex"
             >
               <Plus aria-hidden className="size-[18px]" />
               Cobrar

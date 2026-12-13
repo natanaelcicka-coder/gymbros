@@ -89,7 +89,10 @@ export function CheckinKiosk({ branchId }: { branchId: string }) {
   return (
     // dark: el kiosco es negro fijo y los tokens claros de estado no llegan a 3:1 sobre negro.
     // En el celular tapa el chrome del panel (header y barra) sin mover la ruta.
-    <div className="dark grid min-h-dvh place-items-center gap-6 bg-[#0b0b0b] p-6 text-center text-white max-md:fixed max-md:inset-0 max-md:z-50 max-md:overflow-y-auto">
+    <div
+      data-kiosk
+      className="dark grid min-h-dvh place-items-center gap-6 bg-[#0b0b0b] p-6 text-center text-white max-md:fixed max-md:inset-0 max-md:z-50 max-md:overflow-y-auto"
+    >
       <Link
         href={`/panel/${slug}`}
         className="absolute left-4 top-[calc(1rem+env(safe-area-inset-top))] inline-flex min-h-11 items-center rounded-full border border-white/30 px-5 text-sm font-bold hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand md:hidden"

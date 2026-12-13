@@ -69,7 +69,7 @@ export default async function ProfilePage() {
         <NameForm name={profile.data?.display_name ?? ''} />
       </section>
 
-      {/* id: el carnet y el inicio traen acá con "Subí tu foto"; scroll-mt para que la barra de arriba no tape el título. */}
+      {/* id: el inicio trae acá con "Subí tu foto"; scroll-mt para que la barra de arriba no tape el título. */}
       <section id="foto" className="grid scroll-mt-24 content-start gap-2 lg:rounded-3xl lg:border lg:bg-card lg:p-6">
         <h2 className="text-lg font-medium">Foto de perfil</h2>
         <AvatarForm name={profile.data?.display_name ?? ''} url={avatarUrl} />
