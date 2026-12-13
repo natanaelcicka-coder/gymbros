@@ -8,21 +8,65 @@
 //
 // Recorre las columnas cifradas y los archivos de apto del bucket `medical`.
 // Es reanudable: cada corrida recifra solo lo que quedó con una clave vieja.
+// Antes, cifra el sexo de "Mi progreso" que quedó en claro de antes del 14/12/2026 (backfillBodySex).
+// Con --verify o --dry-run solo lo cuenta.
 // Los logs no llevan valores: solo conteos y el id de la fila que falló.
 import { pathToFileURL } from 'node:url';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { decryptField, decryptFile, encryptField, encryptFile, needsRotation, type Purpose } from '@gymbros/crypto';
 
-const TARGETS: { table: string; column: string; purpose: Purpose }[] = [
+// key: la columna que identifica la fila, si no es `id`.
+const TARGETS: { table: string; column: string; purpose: Purpose; key?: string }[] = [
   { table: 'gym_members', column: 'phone_encrypted', purpose: 'phone' },
   { table: 'gym_members', column: 'email_encrypted', purpose: 'email' },
   { table: 'user_contacts', column: 'value_encrypted', purpose: 'phone' },
   // Copia del cifrado de user_contacts; al aprobar el pedido pasa tal cual a gym_members.
   { table: 'gym_join_requests', column: 'phone_encrypted', purpose: 'phone' },
   { table: 'support_notes', column: 'body_encrypted', purpose: 'support_note' },
+  { table: 'body_measurements', column: 'payload_encrypted', purpose: 'body_measurement' },
+  { table: 'body_profiles', column: 'sex_encrypted', purpose: 'body_sex', key: 'user_id' },
 ];
 
 const BATCH = 200;
+
+/**
+ * Cifra el sexo de "Mi progreso" de las filas que todavía lo tienen en claro y vacía la columna `sex`.
+ * Idempotente: solo toca filas con `sex` y, si la fila cambió en el medio, la deja para la próxima corrida.
+ * Mismo texto que la app: '<user_id>:<female|male>' (sealBodyPayload en apps/app/src/server/body.ts).
+ */
+export async function backfillBodySex(db: SupabaseClient, { dryRun }: { dryRun: boolean }) {
+  const result = { encrypted: 0, failed: [] as string[] };
+  let lastId: string | null = null;
+  for (;;) {
+    let query = db.from('body_profiles').select('user_id, sex').not('sex', 'is', null).order('user_id').limit(BATCH);
+    if (lastId) query = query.gt('user_id', lastId);
+
+    const { data, error } = await query;
+    if (error) throw new Error(`No se pudo leer body_profiles: ${error.message}`);
+    const rows = (data ?? []) as { user_id: string; sex: string }[];
+
+    for (const row of rows) {
+      lastId = row.user_id;
+      try {
+        if (!dryRun) {
+          const { data: updated, error: updateError } = await db
+            .from('body_profiles')
+            .update({ sex_encrypted: encryptField(`${row.user_id}:${row.sex}`, 'body_sex'), sex: null })
+            .eq('user_id', row.user_id)
+            .eq('sex', row.sex)
+            .select('user_id');
+          if (updateError) throw updateError;
+          if (!updated || updated.length === 0) continue;
+        }
+        result.encrypted++;
+      } catch {
+        result.failed.push(`body_profiles:${row.user_id}`);
+      }
+    }
+    if (rows.length < BATCH) break;
+  }
+  return result;
+}
 
 /**
  * Archivos de apto: recifra los que no están con la clave activa. Con `verify` solo los abre.
@@ -104,16 +148,20 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   let changed = 0; // filas que la app modificó mientras corría el script
   const failed: string[] = [];
 
+  const sex = await backfillBodySex(db, { dryRun: dryRun || verify });
+  failed.push(...sex.failed);
+
   for (const target of TARGETS) {
+    const key = target.key ?? 'id';
     let lastId: string | null = null;
     for (;;) {
       let query = db
         .from(target.table)
-        .select(`id, ${target.column}`)
+        .select(`${key}, ${target.column}`)
         .not(target.column, 'is', null)
-        .order('id')
+        .order(key)
         .limit(BATCH);
-      if (lastId) query = query.gt('id', lastId);
+      if (lastId) query = query.gt(key, lastId);
 
       const { data, error } = await query;
       if (error) {
@@ -124,7 +172,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
       if (rows.length === 0) break;
 
       for (const row of rows) {
-        lastId = row.id;
+        lastId = row[key]!;
         const value = row[target.column];
         if (!value) continue;
         if (verify) {
@@ -134,7 +182,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
             checked++;
             if (needsRotation(value)) pending++;
           } catch {
-            failed.push(`${target.table}:${row.id}`);
+            failed.push(`${target.table}:${row[key]}`);
           }
           continue;
         }
@@ -147,9 +195,9 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
             const { data: updated, error: updateError } = await db
               .from(target.table)
               .update({ [target.column]: next })
-              .eq('id', row.id)
+              .eq(key, row[key]!)
               .eq(target.column, value)
-              .select('id');
+              .select(key);
             if (updateError) throw updateError;
             if (!updated || updated.length === 0) {
               changed++;
@@ -158,7 +206,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
           }
           rotated++;
         } catch {
-          failed.push(`${target.table}:${row.id}`);
+          failed.push(`${target.table}:${row[key]}`);
         }
       }
       if (rows.length < BATCH) break;
@@ -170,11 +218,13 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   pending += files.pending;
 
   if (verify) {
+    console.log(`Sexo de Mi progreso todavía en claro: ${sex.encrypted}`);
     console.log(`Verificados: ${checked}`);
     console.log(`Archivos de apto verificados: ${files.checked}`);
     console.log(`Pendientes de recifrar: ${pending}`);
     if (pending > 0) console.log('Siguen con una clave anterior: no la retires de FIELD_ENC_KEYS.');
   } else {
+    console.log(`${dryRun ? '[dry-run] ' : ''}Sexo de Mi progreso cifrado: ${sex.encrypted}`);
     console.log(`${dryRun ? '[dry-run] ' : ''}Recifrados: ${rotated}`);
     console.log(`${dryRun ? '[dry-run] ' : ''}Archivos de apto recifrados: ${files.rotated}`);
   }

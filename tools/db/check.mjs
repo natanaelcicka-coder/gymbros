@@ -1370,6 +1370,8 @@ const adminFns = (await db.query(`select p.proname, p.prosrc from pg_proc p
 // Calificado con public. como la guardia SQL: 'invoices' suelto es una clave JSON legítima de admin_gym_detail.
 const memberMoney = /public\.(payments|payment_allocations|payment_voids|invoices|invoice_balances|invoice_adjustments|member_credits|gym_plan_prices)\b/i;
 ok(adminFns.length >= 10 && adminFns.every((fn) => !memberMoney.test(fn.prosrc)), 'ninguna función admin_* lee el dinero de los socios');
+// Las medidas corporales son de la persona: la Admin no las lee (misma guardia que supabase/tests/00_guardias).
+ok(adminFns.every((fn) => !/public\.body_\w+/i.test(fn.prosrc)), 'ninguna función admin_* lee las medidas corporales');
 
 // T50 · Acceso de emergencia
 const adminTwo = '00000000-0000-0000-0000-0000000000a2';
@@ -1420,6 +1422,22 @@ ok((await err(() => as(U.recA, 'aal2', `select public.record_medical_clearance($
 const auditRows = (await as(U.admin, 'aal2', `select public.admin_audit_search(null,$1,100,0) r`, [gA])).rows[0].r;
 ok(auditRows.some((row) => row.actor_kind !== 'platform') && auditRows.filter((row) => row.actor_kind !== 'platform').every((row) => row.reason === null && row.metadata === null), 'la auditoría de la Admin oculta motivos y datos de los gimnasios');
 ok(auditRows.some((row) => row.actor_kind === 'platform' && row.reason !== null), 'los motivos de la plataforma se siguen viendo');
+// Quién usa "Mi progreso" es dato de salud: el consentimiento queda auditado, pero la Admin no lo ve.
+// El sexo llega cifrado (14/12/2026): el texto en claro ya no entra y en la base no queda en ninguna columna.
+ok((await err(() => as(U.athlete, 'aal1', `select public.set_my_body_sex('female')`)))?.includes('INVALID_INPUT'), 'la figura en claro se rechaza');
+ok((await err(() => as(U.athlete, 'aal1', `select public.set_my_body_sex($1)`, ['v1:k1:n:' + 'a'.repeat(191) + ':t'])))?.includes('INVALID_INPUT'), 'la figura cifrada tiene tope de largo');
+await as(U.athlete, 'aal1', `select public.set_my_body_sex('v1:k1:nf:cf:tf')`);
+ok((await db.query(`select row(sex, sex_encrypted)::text r from public.body_profiles where user_id=$1`, [U.athlete])).rows[0].r === '(,v1:k1:nf:cf:tf)', 'la figura se guarda solo cifrada');
+ok((await err(() => as(U.athlete, 'aal1', `select public.set_my_body_sex('v1:k1:nf:cf:tf')`)))?.includes('ALREADY_EXISTS'), 'con figura guardada la base siempre dice ALREADY_EXISTS (compara el servidor)');
+ok((await db.query(`select count(*)::int n from pg_proc where proname='set_my_body_sex'`)).rows[0].n === 1, 'no queda la versión vieja que recibía el sexo en claro');
+ok((await err(() => db.query(`insert into public.body_profiles (user_id) values ($1)`, [U.stranger])))?.includes('body_profiles_sex_present'), 'una figura sin sexo ni cifrado no entra');
+await db.query(`insert into public.body_profiles (user_id, sex) values ($1, 'male')`, [U.stranger]);
+ok((await as(U.stranger, 'aal1', `select sex from public.body_profiles`)).rows[0]?.sex === 'male', 'las filas viejas con el sexo en claro siguen valiendo hasta el backfill');
+await db.query(`delete from public.body_profiles where user_id=$1`, [U.stranger]);
+await as(U.athlete, 'aal1', `select public.give_my_body_consent(1::smallint)`);
+const bodyAudited = (await db.query(`select count(*)::int n from public.audit_logs where action='body.consent_given'`)).rows[0].n;
+const bodySeen = (await as(U.admin, 'aal2', `select public.admin_audit_search('body.',null,100,0) r`)).rows[0].r;
+ok(bodyAudited === 1 && bodySeen.length === 0, 'la auditoría de la Admin no muestra el consentimiento de las medidas');
 
 // 5. Pedir ingreso tiene tope y no entra en un gimnasio suspendido.
 const joiner4 = '00000000-0000-0000-0000-0000000000d4';

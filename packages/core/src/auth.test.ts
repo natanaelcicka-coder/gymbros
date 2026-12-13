@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { safeNextPath } from './url';
 import { homeFor, mfaDaysLeft, needsMfa, type Workspace } from './workspaces';
 import { signInSchema, signUpSchema } from './schemas/auth';
-import { onboardingSchema } from './schemas/profile';
+import { athleteOnboardingSchema, isOwnerOnboarding, onboardingSchema } from './schemas/profile';
 
 describe('safeNextPath', () => {
   it.each(['/panel', '/panel/gym-x/socios', '/i/abc?x=1'])('acepta %s', (path) => {
@@ -121,5 +121,24 @@ describe('esquema de onboarding', () => {
     expect(onboardingSchema.safeParse({ displayName: ' ', phone: '1', adult: true, acceptTerms: true }).success).toBe(
       false,
     );
+  });
+
+  it('la figura es obligatoria para el socio y opcional para el dueño que va a crear su gimnasio', () => {
+    const base = { displayName: 'Ana', phone: '1155555555', adult: true, acceptTerms: true };
+    expect(onboardingSchema.safeParse(base).success).toBe(true);
+    expect(onboardingSchema.safeParse({ ...base, sex: 'otro' }).success).toBe(false);
+    expect(athleteOnboardingSchema.safeParse(base).error?.issues[0]?.message).toMatch(/femenino o masculino/);
+    const ok = athleteOnboardingSchema.safeParse({ ...base, sex: 'female' });
+    expect(ok.success && ok.data.sex).toBe('female');
+  });
+
+  it.each([
+    ['/panel/nuevo', true],
+    ['/panel/nuevo?nombre=Iron&usuario=iron', true],
+    ['/panel/nuevos', false],
+    ['/j/abc', false],
+    ['', false],
+  ])('isOwnerOnboarding(%s) → %s', (next, expected) => {
+    expect(isOwnerOnboarding(next)).toBe(expected);
   });
 });

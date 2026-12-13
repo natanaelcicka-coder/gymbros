@@ -8,7 +8,7 @@ import { createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createClient } from '@supabase/supabase-js';
 // Necesita node --conditions=react-server (por 'server-only') y las claves FIELD_ENC_* en el entorno.
-import { protectPhone } from '@gymbros/crypto';
+import { encryptField, protectPhone } from '@gymbros/crypto';
 
 const FILE = new URL('../../.demo-local.json', import.meta.url);
 
@@ -163,6 +163,51 @@ const chainId = await rpc('create_chain', { p_gym_id: gymId, p_name: 'Iron Club'
 await rpc('add_own_gym_to_chain', { p_chain_id: chainId, p_gym_id: belgrano });
 await rpc('add_own_gym_to_chain', { p_chain_id: chainId, p_gym_id: caballito });
 
+// Mi progreso: figura, consentimiento y 4 mediciones viejas. La última tiene más de un mes, así se ven la evolución
+// y el cartel de "ya toca medirte". Mismo JSON y mismo propósito que la app (03 §5.14); la versión 1 del payload y
+// del consentimiento van a mano porque @gymbros/core no se puede importar desde un .mjs suelto.
+// Adelante del JSON va el id del dueño, como en sealBodyPayload (apps/app/src/server/body.ts): sin eso la app no la muestra.
+// El sexo también va cifrado, con el dueño adelante (setMyBodySex en apps/app/src/server/body.ts).
+await rpc('set_my_body_sex', { p_sex_encrypted: encryptField(`${created.user.id}:male`, 'body_sex') });
+await rpc('give_my_body_consent', { p_version: 1 });
+// "shape" son los ajustes de forma del maniquí: las cuatro zonas con sus dos niveles enteros de -2 a 2, o nada
+// (si falta una zona o un nivel, la app la toma como neutra), y adentro "extras" ("Más partes": glúteos, cadera,
+// pantorrillas y busto, un entero de -2 a 2 cada uno; sin el bloque valen 0, y en la figura masculina el busto va en
+// 0). La primera y la última la llevan: la comparación inicial contra actual muestra cada medición con su forma.
+const shape = (changes) => ({
+  chest: { muscle: 0, fat: 0 },
+  abdomen: { muscle: 0, fat: 0 },
+  arms: { muscle: 0, fat: 0 },
+  legs: { muscle: 0, fat: 0 },
+  ...changes,
+});
+const progress = [
+  { weight: 86, waist: 97, chest: 101, arm: 33, shape: shape({ abdomen: { muscle: -1, fat: 2 } }) },
+  { weight: 84.2, waist: 94.5, chest: 101.5, arm: 33.5 },
+  { weight: 82.5, waist: 92, chest: 102, arm: 34 },
+  {
+    weight: 81,
+    waist: 90,
+    chest: 103,
+    arm: 34.5,
+    shape: shape({
+      chest: { muscle: 1, fat: 0 },
+      abdomen: { muscle: 0, fat: 1 },
+      arms: { muscle: 2, fat: -1 },
+      extras: { glutes: 1, hips: 0, calves: 1, bust: 0 },
+    }),
+  },
+];
+for (const [i, measures] of progress.entries()) {
+  await rpc('log_my_body_measurement', {
+    p_payload_encrypted: encryptField(
+      `${created.user.id}:${JSON.stringify({ v: 1, height: 176, neck: 39, back: 120, ...measures })}`,
+      'body_measurement',
+    ),
+    p_measured_on: daysAgo(130 - i * 30),
+  });
+}
+
 writeFileSync(FILE, JSON.stringify({ email, password, totpSecret: enroll.totp.secret, gym: `iron-${stamp}` }, null, 2));
 console.log(`
   Cuenta de prueba (solo en tu máquina):
@@ -171,6 +216,7 @@ console.log(`
     Clave para tu app de autenticación (Google Authenticator, etc.): ${enroll.totp.secret}
     Código de ahora: ${totp(enroll.totp.secret)}  → otro cuando quieras: probar-local.cmd -Codigo
   Cadena "Iron Club" con tres gimnasios de la misma cuenta: Palermo (Max, ${people.length} socios),
-  Belgrano (Plus) y Caballito (Estándar), cada uno con socios y cobros. La cuenta también es superadmin de la Admin.
+  Belgrano (Plus) y Caballito (Estándar), cada uno con socios y cobros. La cuenta también es superadmin de la Admin
+  y tiene 4 mediciones cargadas en Mi progreso.
   Esto queda guardado en .demo-local.json.
 `);

@@ -4,18 +4,30 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { createServerClient } from '@supabase/ssr';
-import { homeFor, onboardingSchema, preferencesSchema, safeNextPath } from '@gymbros/core';
+import {
+  athleteOnboardingSchema,
+  homeFor,
+  isOwnerOnboarding,
+  onboardingSchema,
+  preferencesSchema,
+  safeNextPath,
+} from '@gymbros/core';
 import { protectPhone, rethrowConfigError } from '@gymbros/crypto';
 import { field } from '@/lib/form';
 import { createClient, getClaims } from '@/lib/supabase/server';
-import { toUserError } from '@/lib/errors';
+import { bodySexError, toUserError } from '@/lib/errors';
 import { PRIVACY_VERSION, TERMS_VERSION, acceptedAtSignup } from '@/lib/legal';
+import { setMyBodySex } from '@/server/body';
 import { getWorkspaces } from '@/server/workspaces';
 
-export type OnboardingState = { error?: string; field?: 'displayName' | 'phone' };
+export type OnboardingState = { error?: string; field?: 'displayName' | 'phone' | 'sex' };
 
 export async function completeOnboarding(_prev: OnboardingState, formData: FormData): Promise<OnboardingState> {
-  const parsed = onboardingSchema.safeParse({
+  // El dueño que viene de "Soy dueño" sigue a crear su gimnasio; el resto, a su inicio.
+  const next = safeNextPath(field(formData, 'next'), '');
+  // La figura de Mi progreso se le pide al socio; al dueño no se le muestra el campo.
+  const parsed = (isOwnerOnboarding(next) ? onboardingSchema : athleteOnboardingSchema).safeParse({
+    sex: field(formData, 'sex') || undefined,
     displayName: field(formData, 'displayName'),
     phone: field(formData, 'phone'),
     adult: formData.get('adult') === 'on',
@@ -24,10 +36,8 @@ export async function completeOnboarding(_prev: OnboardingState, formData: FormD
   });
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
-    return {
-      error: issue?.message ?? 'Revisá los datos.',
-      field: issue?.path[0] === 'phone' ? 'phone' : 'displayName',
-    };
+    const at = issue?.path[0];
+    return { error: issue?.message ?? 'Revisá los datos.', field: at === 'phone' || at === 'sex' ? at : 'displayName' };
   }
 
   let phone: { encrypted: string; hmac: string; hint: string };
@@ -56,8 +66,12 @@ export async function completeOnboarding(_prev: OnboardingState, formData: FormD
   });
   if (contact.error) return { error: toUserError(contact.error).message, field: 'phone' };
 
-  // El dueño que viene de "Soy dueño" sigue a crear su gimnasio; el resto, a su inicio.
-  const next = safeNextPath(field(formData, 'next'), '');
+  // Va al final y aparte de profiles (lo leen los gimnasios). Si falla, reintentar es seguro: las tres RPC son idempotentes.
+  if (parsed.data.sex) {
+    const error = await setMyBodySex(parsed.data.sex);
+    if (error) return { error: bodySexError(error), field: 'sex' };
+  }
+
   redirect(next || homeFor(await getWorkspaces()));
 }
 

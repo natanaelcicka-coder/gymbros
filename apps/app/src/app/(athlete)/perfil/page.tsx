@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { ChevronRight, LayoutDashboard } from 'lucide-react';
+import { ChevronRight, LayoutDashboard, Ruler } from 'lucide-react';
 import { Button } from '@gymbros/ui';
 import { ThemeSelect } from '@/components/theme-select';
 import { createClient } from '@/lib/supabase/server';
@@ -62,6 +62,24 @@ export default async function ProfilePage() {
           <ChevronRight aria-hidden className="size-5 shrink-0 text-muted-foreground" />
         </Link>
       )}
+
+      {/* Mi progreso no es pestaña: se entra por acá y por los accesos rápidos de Inicio. */}
+      <Link
+        href="/progreso"
+        className="flex min-h-11 items-center gap-3 rounded-2xl border bg-card px-4 py-2 font-semibold hover:bg-accent lg:col-span-2 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+      >
+        <span
+          aria-hidden
+          className="grid size-8 shrink-0 place-items-center rounded-lg bg-accent text-accent-foreground"
+        >
+          <Ruler className="size-4" />
+        </span>
+        <span className="grid flex-1">
+          Mi progreso
+          <span className="text-xs font-normal text-muted-foreground">Tus medidas, tu figura 3D y tu evolución</span>
+        </span>
+        <ChevronRight aria-hidden className="size-5 shrink-0 text-muted-foreground" />
+      </Link>
 
       <section className="grid content-start gap-2 lg:rounded-3xl lg:border lg:bg-card lg:p-6">
         <h2 className="text-lg font-medium">Tus datos</h2>
