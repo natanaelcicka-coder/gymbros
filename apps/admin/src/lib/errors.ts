@@ -4,6 +4,8 @@ const MESSAGES: Record<string, string> = {
   NOT_FOUND: 'No encontramos lo que buscás.',
   FORBIDDEN: 'Tu rol no puede hacer esta acción.',
   MFA_REQUIRED: 'Volvé a verificar el segundo factor.',
+  // La base pide un código del autenticador de hace menos de 5 minutos para las acciones graves.
+  REAUTH_REQUIRED: 'Por seguridad, volvé a escribir el código de tu autenticador y probá de nuevo.',
   ALREADY_EXISTS: 'Eso ya existe.',
   ALREADY_VOIDED: 'Esa factura ya estaba anulada.',
   INVOICE_HAS_PAYMENTS: 'Esa factura ya tiene pagos registrados y no se puede anular.',

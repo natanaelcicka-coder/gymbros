@@ -56,7 +56,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
       <PageHeader
         eyebrow="Personas"
         title="Auditoría"
-        description="Cada acción que toca datos queda registrada. Ves las últimas 100."
+        description="Cada acción que toca datos queda registrada durante un año; lo más viejo se borra solo. Ves las últimas 100."
       />
 
       <div className="grid gap-3">

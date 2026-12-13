@@ -34,8 +34,9 @@ function psql(sql) {
 // Las RPC solo aceptan motivos con la forma de encryptField (D13): un sobre falso alcanza, nadie lo descifra.
 const REASON = 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// amr: TOTP recién verificado (hora de 2100), que admin_set_platform_staff exige desde 20261213050003.
 const as = (user, sql) => `begin;
-select set_config('request.jwt.claims', '{"sub":"${user}","aal":"aal2","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"${user}","aal":"aal2","role":"authenticated","amr":[{"method":"totp","timestamp":4102444800}]}', true);
 set local role authenticated;
 ${sql}
 commit;`;

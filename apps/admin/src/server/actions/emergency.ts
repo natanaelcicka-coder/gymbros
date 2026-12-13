@@ -49,9 +49,7 @@ export async function openGrantAction(_prev: GrantState, formData: FormData): Pr
     p_minutes: parsed.data.minutes,
   });
   if (error)
-    return {
-      error: error.message === 'FORBIDDEN' ? 'Solo un superadmin abre accesos.' : 'No pudimos abrir el acceso.',
-    };
+    return { error: toUserError(error, 'No pudimos abrir el acceso.', { FORBIDDEN: 'Solo un superadmin abre accesos.' }) };
 
   revalidatePath('/emergencia');
   return { ok: 'Acceso abierto.' };

@@ -62,6 +62,12 @@ describe('openGrantAction', () => {
       }),
     );
   });
+
+  it('si la base no ve un código reciente, pide escribirlo de nuevo', async () => {
+    client.auth.mfa.challengeAndVerify.mockResolvedValue({ error: null });
+    client.rpc.mockResolvedValue({ data: null, error: { code: 'P0001', message: 'REAUTH_REQUIRED' } });
+    expect((await openGrantAction({}, openForm())).error).toMatch(/código de tu autenticador/);
+  });
 });
 
 describe('revealPhoneAction', () => {

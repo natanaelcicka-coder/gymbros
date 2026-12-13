@@ -14,11 +14,12 @@ insert into public.platform_staff (user_id, role) values
   ('d0000000-0000-4000-8000-000000000083', 'support'),
   ('d0000000-0000-4000-8000-000000000084', 'superadmin');
 
-\set owner '{"sub":"d0000000-0000-4000-8000-000000000081","aal":"aal2","role":"authenticated"}'
-\set fin   '{"sub":"d0000000-0000-4000-8000-000000000082","aal":"aal2","role":"authenticated"}'
-\set sop   '{"sub":"d0000000-0000-4000-8000-000000000083","aal":"aal2","role":"authenticated"}'
-\set sup   '{"sub":"d0000000-0000-4000-8000-000000000084","aal":"aal2","role":"authenticated"}'
-\set other '{"sub":"d0000000-0000-4000-8000-000000000085","aal":"aal2","role":"authenticated"}'
+-- amr: TOTP recién verificado, como después de pedir el código en la Admin (20261213050003). La hora es de 2100 para que no venza en medio del test.
+\set owner '{"sub":"d0000000-0000-4000-8000-000000000081","aal":"aal2","role":"authenticated","amr":[{"method":"totp","timestamp":4102444800}]}'
+\set fin   '{"sub":"d0000000-0000-4000-8000-000000000082","aal":"aal2","role":"authenticated","amr":[{"method":"totp","timestamp":4102444800}]}'
+\set sop   '{"sub":"d0000000-0000-4000-8000-000000000083","aal":"aal2","role":"authenticated","amr":[{"method":"totp","timestamp":4102444800}]}'
+\set sup   '{"sub":"d0000000-0000-4000-8000-000000000084","aal":"aal2","role":"authenticated","amr":[{"method":"totp","timestamp":4102444800}]}'
+\set other '{"sub":"d0000000-0000-4000-8000-000000000085","aal":"aal2","role":"authenticated","amr":[{"method":"totp","timestamp":4102444800}]}'
 
 set local role authenticated;
 select set_config('request.jwt.claims', :'owner', true);

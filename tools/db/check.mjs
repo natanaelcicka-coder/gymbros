@@ -45,11 +45,12 @@ for (const [k, id] of Object.entries(U))
     [id, k + "@x.com"],
   );
 
-// Ejecuta como un usuario (rol authenticated + claims)
-async function as(user, aal, sql, params = []) {
+// Ejecuta como un usuario (rol authenticated + claims). Con aal2 el TOTP se verificó recién (amr), como
+// pasa en la Admin después de pedir el código; `amr` cambia eso para probar private.assert_recent_totp.
+async function as(user, aal, sql, params = [], amr = aal === "aal2" ? [{ method: "totp", timestamp: Math.floor(Date.now() / 1000) }] : undefined) {
   return db.transaction(async (tx) => {
     await tx.query(`select set_config('request.jwt.claims', $1, true)`, [
-      JSON.stringify({ sub: user, aal, role: "authenticated" }),
+      JSON.stringify({ sub: user, aal, role: "authenticated", amr }),
     ]);
     await tx.query(`set local role authenticated`);
     return tx.query(sql, params);
@@ -3062,6 +3063,72 @@ ok((await err(() => asService(`update public.invoices set void_reason=$2, amount
 ok((await err(() => asService(`delete from public.payment_voids where payment_id=$1`, [p2])))?.includes('IMMUTABLE_ROW'), 'ni borra');
 ok((await err(() => db.query(`update public.payment_voids set reason=$2 where payment_id=$1`, [p2, ENC('sin la llave')])))?.includes('IMMUTABLE_ROW'),
   'fuera de la secret key, el texto de un inmutable no cambia');
+
+// Decisión del dueño (13/12/2026): audit_logs se guarda un año. La tarea nocturna borra lo de más de un año,
+// deja lo de 364 días, y fuera de ella la tabla sigue sin admitir borrados ni cambios.
+await db.query(`insert into public.audit_logs (occurred_at, actor_kind, action) values
+  (now() - interval '366 days', 'system', 'test.purga_vieja'), (now() - interval '364 days', 'system', 'test.purga_nueva')`);
+const purgeLeft = async () => (await db.query(`select array_agg(action order by action) a from public.audit_logs where action like 'test.purga_%'`)).rows[0].a;
+ok((await err(() => db.query(`delete from public.audit_logs where action = 'test.purga_vieja'`)))?.includes('IMMUTABLE_ROW'),
+  'sin la tarea, ni el dueño de la base borra auditoría vieja');
+ok((await err(() => db.transaction(async (tx) => {
+  await tx.query(`select set_config('gymbros.purge_audit_logs', 'on', true)`);
+  await tx.query(`delete from public.audit_logs where action = 'test.purga_nueva'`);
+})))?.includes('IMMUTABLE_ROW'), 'con la marca prendida igual no se borra lo de menos de un año');
+ok((await err(() => db.transaction(async (tx) => {
+  await tx.query(`select set_config('gymbros.purge_audit_logs', 'on', true)`);
+  await tx.query(`update public.audit_logs set reason = 'x' where action = 'test.purga_vieja'`);
+})))?.includes('IMMUTABLE_ROW'), 'con la marca prendida tampoco se cambia una fila');
+ok((await err(() => as(U.admin, 'aal2', `delete from public.audit_logs`)))?.includes('permission denied'),
+  'authenticated no borra auditoría');
+ok((await err(() => as(U.admin, 'aal2', `select private.job_purge_audit_logs()`)))?.includes('permission denied'),
+  'authenticated no corre la tarea de borrado');
+await db.query(`select private.job_purge_audit_logs()`);
+ok(JSON.stringify(await purgeLeft()) === JSON.stringify(['test.purga_nueva']),
+  'la tarea borra lo de más de un año y deja lo de 364 días: ' + JSON.stringify(await purgeLeft()));
+const purgeRun = (await db.query(`select ok, processed from public.job_runs where job = 'purge_audit_logs' order by id desc limit 1`)).rows[0];
+ok(purgeRun?.ok === true && purgeRun.processed >= 1, 'la tarea queda en job_runs con lo que borró');
+ok((await db.query(`select current_setting('gymbros.purge_audit_logs', true) v`)).rows[0].v !== 'on',
+  'la marca no queda prendida después de la tarea');
+
+// P2-09 / DEC-08 (13/12/2026): las 8 admin_* que piden código en pantalla exigen en la base un TOTP de hace
+// menos de 5 minutos (claim amr). Las demás admin_* siguen pidiendo solo aal2.
+const now = Math.floor(Date.now() / 1000);
+const rtGym = gA;
+const rtStatus = `select public.admin_set_gym_status($1, 'active', 'prueba de código reciente')`;
+const rtCases = [
+  [null, 'amr null'],
+  [[], 'amr vacío'],
+  [[{ method: 'password', timestamp: now }], 'solo contraseña'],
+  [[{ method: 'totp', timestamp: now - 301 }], 'TOTP de hace más de 5 minutos'],
+  [[{ method: 'totp', timestamp: String(now) }], 'timestamp que no es número'],
+  [['totp'], 'amr en formato texto (sin hora)'],
+  [{ method: 'totp', timestamp: now }, 'amr que no es una lista'],
+];
+for (const [amr, label] of rtCases)
+  ok((await err(() => as(U.admin, 'aal2', rtStatus, [rtGym], amr)))?.includes('REAUTH_REQUIRED'), `admin_set_gym_status: ${label} da REAUTH_REQUIRED`);
+ok((await err(() => as(U.admin, 'aal1', rtStatus, [rtGym], [{ method: 'totp', timestamp: now }])))?.includes('MFA_REQUIRED'),
+  'aal1 con TOTP reciente sigue dando MFA_REQUIRED');
+ok((await err(() => as(U.athlete, 'aal2', rtStatus, [rtGym])))?.includes('FORBIDDEN'), 'sin rol de plataforma, FORBIDDEN antes que el código');
+ok(!(await err(() => as(U.admin, 'aal2', rtStatus, [rtGym], [{ method: 'password', timestamp: now - 3600 }, { method: 'totp', timestamp: now - 299 }]))),
+  'TOTP de hace 4:59 pasa');
+ok(!(await err(() => as(U.admin, 'aal2', rtStatus, [rtGym], [{ method: 'mfa/totp', timestamp: now }]))), 'el nombre mfa/totp también vale');
+const rtSensitive = ['admin_change_gym_plan', 'admin_extend_trial', 'admin_set_price_override', 'admin_set_early_access',
+  'admin_set_gym_courtesy', 'admin_set_gym_status', 'admin_set_platform_staff', 'admin_open_access_grant'];
+const rtSrc = (await db.query(`select p.proname, count(*) filter (where p.prosrc like '%assert_platform_role%') apr,
+  count(*) filter (where p.prosrc like '%assert_recent_totp%') rt
+  from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname like 'admin\\_%' group by 1`)).rows;
+ok(rtSrc.length > 30 && rtSrc.every((r) => Number(r.apr) > 0), 'todas las admin_* pasan por assert_platform_role (aal2)');
+ok(JSON.stringify(rtSrc.filter((r) => Number(r.rt) > 0).map((r) => r.proname).sort()) === JSON.stringify([...rtSensitive].sort()),
+  'exactamente las 8 acciones graves exigen el código reciente: ' + rtSrc.filter((r) => Number(r.rt) > 0).map((r) => r.proname));
+// Sin amr, una lectura y una acción no grave andan igual.
+ok(!(await err(() => as(U.admin, 'aal2', `select public.admin_overview()`, [], []))), 'admin_overview no pide código reciente');
+for (const fn of rtSensitive) {
+  const args = (await db.query(`select pg_get_function_identity_arguments(p.oid) a from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = $1`, [fn])).rows[0].a.split(',').map(() => 'null');
+  ok((await err(() => as(U.admin, 'aal2', `select public.${fn}(${args.join(',')})`, [], [])))?.includes('REAUTH_REQUIRED'),
+    `${fn} sin código reciente da REAUTH_REQUIRED antes de validar`);
+}
 
 console.log(`\n${pass} OK, ${fail} fallas`);
 process.exit(fail ? 1 : 0);
