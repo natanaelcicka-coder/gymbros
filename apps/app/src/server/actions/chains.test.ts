@@ -65,8 +65,11 @@ describe('cadenas: server actions', () => {
     expect(rpc).toHaveBeenCalledWith('invite_gym_to_chain', { p_chain_id: CHAIN, p_slug: 'iron-norte' });
     expect(res.message).toMatch(/Norte/);
 
-    rpc.mockResolvedValue({ data: null, error: { code: 'P0001', message: 'NOT_FOUND' } });
-    expect((await actions.inviteGymAction({}, form({ chainId: CHAIN, slug: 'nadie' }))).error).toMatch(/@usuario/);
+    // No existe, está en Gratis o en otra cadena: un solo mensaje, sin contar cuál de las tres.
+    rpc.mockResolvedValue({ data: null, error: { code: 'P0001', message: 'INVITE_NOT_POSSIBLE' } });
+    expect((await actions.inviteGymAction({}, form({ chainId: CHAIN, slug: 'nadie' }))).error).toBe(
+      'No se pudo invitar a ese gimnasio. Pedile a su dueño que revise su plan y que no esté en otra cadena.',
+    );
   });
 
   it('aceptar una invitación exige elegir qué se comparte; rechazar no', async () => {

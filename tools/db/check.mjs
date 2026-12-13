@@ -2803,6 +2803,19 @@ ok((await db.query(`select status from public.gym_staff where id=$1`, [tpS1])).r
 ok((await err(() => as(d13b.owner, 'aal2', `select public.choose_saas_plan($1,'free')`, [tpGym])))?.includes('PLAN_TOO_SMALL'),
   'fuera de la prueba, bajar a un plan que no alcanza sigue frenando');
 
+// C · Invitar a una cadena: un solo código para el gimnasio que no existe, está en Gratis o en otra cadena.
+const ciOwner = '00000000-0000-0000-0000-000000d13c01';
+await db.query(`insert into auth.users(id,email,email_confirmed_at) values ($1,'d13-c@x.com',now())`, [ciOwner]);
+await as(ciOwner, 'aal1', `select public.upsert_my_profile('Nombre', true, 't1', 'p1')`);
+await as(ciOwner, 'aal2', `select public.create_gym('Ci Free','ci-free','Central')`);
+const ciInvite = (slug) => err(() => as(cs.holder, 'aal2', `select public.invite_gym_to_chain($1,$2)`, [csChain, slug]));
+ok((await ciInvite('ci-nadie'))?.includes('INVITE_NOT_POSSIBLE') && (await ciInvite('ci-free'))?.includes('INVITE_NOT_POSSIBLE'),
+  'invitar a un @usuario que no existe o a un gimnasio Gratis da el mismo error');
+const ciOther = (await as(d13b.owner, 'aal2', `select public.create_chain($1,'Otra cadena') id`, [(await db.query(
+  `update public.gym_saas_subscriptions set plan_code='max' where gym_id=$1 returning gym_id`, [tpGym])).rows[0].gym_id])).rows[0].id;
+ok(!!ciOther && (await ciInvite('gym-prueba-max'))?.includes('INVITE_NOT_POSSIBLE'), 'y a uno que está en otra cadena, también');
+ok((await ciInvite('cad-sede'))?.includes('ALREADY_EXISTS'), 'el que ya está en mi cadena sigue diciendo que ya está');
+
 console.log(`\n${pass} OK, ${fail} fallas`);
 process.exit(fail ? 1 : 0);
 

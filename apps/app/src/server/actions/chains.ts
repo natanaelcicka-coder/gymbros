@@ -116,11 +116,7 @@ export async function inviteGymAction(_prev: ChainState, formData: FormData): Pr
     p_chain_id: parsed.data.chainId,
     p_slug: parsed.data.slug,
   });
-  if (error) {
-    // Un @usuario que no existe no es "Algo salió mal": se dice qué pasó.
-    if (toUserError(error).code === 'NOT_FOUND') return { error: 'No encontramos un gimnasio con ese @usuario.' };
-    return { error: already(error, 'Ese gimnasio ya está en tu cadena.') };
-  }
+  if (error) return { error: already(error, 'Ese gimnasio ya está en tu cadena.') };
 
   refresh();
   const gymName = (data as { gym_name?: string } | null)?.gym_name ?? 'el gimnasio';
