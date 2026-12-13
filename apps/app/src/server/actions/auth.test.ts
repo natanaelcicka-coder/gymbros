@@ -8,6 +8,7 @@ const auth = {
   resetPasswordForEmail: vi.fn(),
   signOut: vi.fn(),
 };
+const rpc = vi.fn();
 const redirect = vi.fn((to: string) => {
   throw new Error(`redirect:${to}`);
 });
@@ -19,7 +20,7 @@ vi.mock('@gymbros/core', async (importOriginal) => ({
 vi.mock('@/lib/errors', () => import('../../lib/errors'));
 vi.mock('@/lib/form', () => import('../../lib/form'));
 vi.mock('@/lib/legal', () => import('../../lib/legal'));
-vi.mock('@/lib/supabase/server', () => ({ createClient: async () => ({ auth }) }));
+vi.mock('@/lib/supabase/server', () => ({ createClient: async () => ({ auth, rpc }) }));
 vi.mock('@/server/workspaces', () => ({ getWorkspaces: async () => [] }));
 
 const { forgotPassword, resetPassword, signIn, signOut, signOutEverywhere, signUp } = await import('./auth');
@@ -189,5 +190,35 @@ describe('cerrar sesión', () => {
 
     await expect(signOutEverywhere()).rejects.toThrow('redirect:/login');
     expect(auth.signOut).toHaveBeenLastCalledWith({ scope: 'global' });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it('borra la suscripción push de este navegador antes de cerrar la sesión', async () => {
+    rpc.mockResolvedValue({ data: null, error: null });
+    const endpoint = 'https://fcm.googleapis.com/fcm/send/abc';
+    await expect(signOut(form({ pushEndpoint: endpoint }))).rejects.toThrow('redirect:/login');
+    expect(rpc).toHaveBeenCalledWith('delete_my_push_subscription', { p_endpoint: endpoint });
+    expect(rpc.mock.invocationCallOrder[0]).toBeLessThan(auth.signOut.mock.invocationCallOrder[0]!);
+
+    await expect(signOutEverywhere(form({ pushEndpoint: endpoint }))).rejects.toThrow('redirect:/login');
+    expect(rpc).toHaveBeenCalledTimes(2);
+  });
+
+  it('un endpoint inválido no llega a la base y la sesión se cierra igual', async () => {
+    await expect(signOut(form({ pushEndpoint: 'http://inseguro' }))).rejects.toThrow('redirect:/login');
+    expect(rpc).not.toHaveBeenCalled();
+    expect(auth.signOut).toHaveBeenCalledWith({ scope: 'local' });
+  });
+
+  it('si borrar la suscripción falla, la sesión se cierra igual', async () => {
+    rpc.mockResolvedValueOnce({ data: null, error: { code: 'P0001', message: 'INVALID_INPUT' } });
+    await expect(signOut(form({ pushEndpoint: 'https://fcm.googleapis.com/fcm/send/abc' }))).rejects.toThrow(
+      'redirect:/login',
+    );
+    rpc.mockRejectedValueOnce(new Error('sin red'));
+    await expect(signOut(form({ pushEndpoint: 'https://fcm.googleapis.com/fcm/send/abc' }))).rejects.toThrow(
+      'redirect:/login',
+    );
+    expect(auth.signOut).toHaveBeenCalledTimes(2);
   });
 });

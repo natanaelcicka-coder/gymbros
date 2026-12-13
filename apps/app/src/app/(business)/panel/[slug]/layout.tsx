@@ -22,6 +22,7 @@ import { canExport } from '@/lib/gym-plan';
 import { planBanner } from '@/lib/saas-plan';
 import { createClient } from '@/lib/supabase/server';
 import { signOut } from '@/server/actions/auth';
+import { SignOutForm } from '@/components/sign-out-form';
 import { getGymPlan } from '@/server/gym-plan';
 import { getGymAccess, getWorkspaces } from '@/server/workspaces';
 import { MfaBanner } from './mfa-banner';
@@ -200,12 +201,12 @@ export default async function GymLayout({
             </Link>
           )}
           {/* El mismo cierre de sesión que "Más" en el celular. */}
-          <form action={signOut}>
+          <SignOutForm action={signOut}>
             <button type="submit" className={`${SIDE_ITEM} w-full text-left text-destructive`}>
               <LogOut aria-hidden className="size-[18px]" />
               Cerrar sesión
             </button>
-          </form>
+          </SignOutForm>
         </div>
       </aside>
 

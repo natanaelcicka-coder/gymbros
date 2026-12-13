@@ -6,6 +6,7 @@ import { initials } from '@/components/avatar';
 import { ThemeSelect } from '@/components/theme-select';
 import { createClient } from '@/lib/supabase/server';
 import { signOut } from '@/server/actions/auth';
+import { SignOutForm } from '@/components/sign-out-form';
 import { getGymPlan } from '@/server/gym-plan';
 import { getTheme } from '@/server/theme';
 import { getWorkspaces } from '@/server/workspaces';
@@ -149,12 +150,12 @@ export default async function MorePage({ params }: { params: Promise<{ slug: str
           <ThemeSelect current={theme} />
         </li>
         <li>
-          <form action={signOut}>
+          <SignOutForm action={signOut}>
             <button type="submit" className={`${ROW} w-full text-left text-destructive`}>
               <LogOut aria-hidden className="size-5 shrink-0" />
               <span className="flex-1 font-medium">Cerrar sesión</span>
             </button>
-          </form>
+          </SignOutForm>
         </li>
       </Group>
     </div>

@@ -1221,6 +1221,16 @@ ok((await db.query(`select count(*)::int n from public.push_subscriptions where 
 await as(U.ownerA, 'aal1', `select public.save_push_subscription('https://fcm.googleapis.com/fcm/send/abc',repeat('C', 60),'auth-secreto-2')`);
 ok((await db.query(`select user_id from public.push_subscriptions where endpoint='https://fcm.googleapis.com/fcm/send/abc'`)).rows[0].user_id === U.ownerA, 'el mismo endpoint cambia de dueño');
 ok((await err(() => as(U.athlete, 'aal1', `select public.save_push_subscription('http://inseguro','x','y')`)))?.includes('INVALID_INPUT'), 'rechaza endpoints que no son https');
+// 13/12 (20261213030002): cerrar sesión borra la suscripción de ese navegador, solo si es de quien cierra.
+const pushOwner = async () => (await db.query(`select user_id from public.push_subscriptions where endpoint='https://fcm.googleapis.com/fcm/send/abc'`)).rows[0]?.user_id;
+await as(U.athlete, 'aal1', `select public.delete_my_push_subscription('https://fcm.googleapis.com/fcm/send/abc')`);
+ok((await pushOwner()) === U.ownerA, 'cerrar sesión no borra el endpoint que ya es de otra cuenta');
+await as(U.ownerA, 'aal1', `select public.delete_my_push_subscription('https://fcm.googleapis.com/fcm/send/abc')`);
+ok((await pushOwner()) === undefined, 'cerrar sesión borra la suscripción de ese navegador');
+ok((await err(() => as(U.ownerA, 'aal1', `select public.delete_my_push_subscription('https://fcm.googleapis.com/fcm/send/abc')`))) === null,
+  'sin suscripción, cerrar sesión no falla');
+ok((await err(() => as(U.ownerA, 'aal1', `select public.delete_my_push_subscription('http://inseguro')`)))?.includes('INVALID_INPUT'),
+  'el endpoint se valida');
 
 ok((await err(() => as(invited, 'aal2', `select public.verify_member_phone_in_person($1,$2)`, [gA, m1id])))?.includes('FORBIDDEN'), 'el entrenador no verifica teléfonos');
 await as(U.recA, 'aal2', `select public.verify_member_phone_in_person($1,$2)`, [gA, m1id]);
