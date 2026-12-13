@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { formatDate } from '@gymbros/core';
+import { readStaffText } from '@gymbros/crypto';
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@gymbros/ui';
 import { ActionLink, EmptyState, Notice, PageHeader, Panel, TableCard } from '@/components/admin-ui';
 import { TagIcon } from '@/components/status-icons';
@@ -21,7 +22,11 @@ export default async function PromosPage() {
       ? supabase.from('saas_plans').select('code, name').eq('active', true).neq('code', 'free').order('sort_order')
       : Promise.resolve({ data: [] }),
   ]);
-  const promos = (promosResult.data as unknown as Promo[] | null) ?? [];
+  // La nota interna viaja cifrada (D13): se descifra acá, en el servidor.
+  const promos = ((promosResult.data as unknown as Promo[] | null) ?? []).map((p) => ({
+    ...p,
+    note: readStaffText(p.note),
+  }));
   const plans = (plansResult.data ?? []) as { code: string; name: string }[];
   const activeCount = promos.filter((promo) => promo.active).length;
 

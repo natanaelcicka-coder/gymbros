@@ -5,7 +5,14 @@ vi.mock('server-only', () => ({}));
 const decryptField = vi.fn();
 const assertKeyRing = vi.fn();
 class CryptoConfigError extends Error {}
-vi.mock('@gymbros/crypto', () => ({ decryptField, assertKeyRing, CryptoConfigError }));
+vi.mock('@gymbros/crypto', () => ({
+  decryptField,
+  assertKeyRing,
+  CryptoConfigError,
+  readStaffText: (v: unknown) => v,
+}));
+// Sin config de vitest el alias @/ no resuelve: se apunta al módulo real.
+vi.mock('@/server/notice-payload', () => import('../../../../server/notice-payload'));
 vi.mock('@/server/privileged/supabase-secret', () => ({ createSecretClient }));
 const captureMessage = vi.fn();
 vi.mock('@sentry/nextjs', () => ({ captureMessage, flush: vi.fn() }));

@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { toAmountString } from '@gymbros/core';
+import { encryptField } from '@gymbros/crypto';
 import { createClient } from '@/lib/supabase/server';
 import { field } from '@/lib/form';
 import { toUserError } from '@/lib/errors';
@@ -183,7 +184,8 @@ export async function cancelMembershipAction(_prev: ActionState, formData: FormD
     p_gym_id: parsed.data.gymId,
     p_membership_id: parsed.data.membershipId,
     p_effective_date: parsed.data.effectiveDate,
-    p_reason: parsed.data.reason,
+    // Texto libre del staff: viaja y se guarda cifrado (D13).
+    p_reason: encryptField(parsed.data.reason, 'staff_text'),
   });
   if (error) {
     const userError = toUserError(error);
@@ -266,7 +268,7 @@ export async function voidInvoiceAction(_prev: ActionState, formData: FormData):
   const { error } = await supabase.rpc('void_invoice', {
     p_gym_id: parsed.data.gymId,
     p_invoice_id: parsed.data.invoiceId,
-    p_reason: parsed.data.reason,
+    p_reason: encryptField(parsed.data.reason, 'staff_text'),
   });
   if (error) return { error: toUserError(error).message };
 

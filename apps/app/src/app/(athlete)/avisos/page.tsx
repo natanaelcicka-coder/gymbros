@@ -7,6 +7,7 @@ import { unreadCount } from '@/components/notification-bell';
 import { describeNotice, type NoticeKind, type NoticeRow } from '@/lib/notices';
 import { createClient } from '@/lib/supabase/server';
 import { markAllRead, openNotice } from '@/server/actions/notifications';
+import { revealNoticePayload } from '@/server/notice-payload';
 import { getWorkspaces } from '@/server/workspaces';
 
 export const metadata: Metadata = { title: 'Avisos' };
@@ -32,7 +33,7 @@ export default async function NotificationsPage() {
     // El mismo número que la campanita: contar sobre los 50 de la lista dejaba avisos viejos sin leer para siempre.
     unreadCount(),
   ]);
-  const rows = (data ?? []) as NoticeRow[];
+  const rows = ((data ?? []) as NoticeRow[]).map(revealNoticePayload);
   // El gimnasio del aviso a su slug, de los gimnasios de la persona (como staff o como socio).
   const slugs = new Map(
     [...(workspace?.memberships ?? []), ...(workspace?.staff ?? [])].map((g) => [g.gym_id, g.slug] as const),

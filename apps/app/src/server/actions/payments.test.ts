@@ -10,8 +10,9 @@ vi.mock('@gymbros/core', async (importOriginal) => ({
 vi.mock('@/lib/errors', () => import('../../lib/errors'));
 vi.mock('@/lib/form', () => import('../../lib/form'));
 vi.mock('@/lib/supabase/server', () => ({ createClient: async () => ({ rpc }) }));
+vi.mock('@gymbros/crypto', () => ({ encryptField: (text: string, purpose: string) => `cifrado:${purpose}:${text}` }));
 
-const { registerPaymentAction } = await import('./payments');
+const { registerPaymentAction, voidPaymentAction } = await import('./payments');
 
 function form(paidAt: string) {
   const data = new FormData();
@@ -60,5 +61,25 @@ describe('registrar pago', () => {
     expect(rpc).not.toHaveBeenCalled();
     await expect(registerPaymentAction({}, form('2026-11-20'))).resolves.toMatchObject({ ok: true });
     expect(paidAt()).toBe('2026-11-20T15:00:00.000Z');
+  });
+});
+
+describe('anular pago', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it('el motivo viaja cifrado, nunca en claro', async () => {
+    rpc.mockResolvedValue({ data: null, error: null });
+    const data = new FormData();
+    data.set('gymId', '11111111-1111-4111-8111-111111111111');
+    data.set('slug', 'gym');
+    data.set('memberId', '22222222-2222-4222-8222-222222222222');
+    data.set('paymentId', '33333333-3333-4333-8333-333333333333');
+    data.set('reason', '  Se cargó dos veces  ');
+    expect(await voidPaymentAction({}, data)).toEqual({ ok: true });
+    expect(rpc).toHaveBeenCalledWith('void_payment', {
+      p_gym_id: '11111111-1111-4111-8111-111111111111',
+      p_payment_id: '33333333-3333-4333-8333-333333333333',
+      p_reason: 'cifrado:staff_text:Se cargó dos veces',
+    });
   });
 });
