@@ -2734,6 +2734,13 @@ export type Database = {
         };
         Returns: Json;
       };
+      clear_member_phone_verification: {
+        Args: {
+          p_gym_id: string;
+          p_gym_member_id: string;
+        };
+        Returns: Json;
+      };
       clear_membership_pause: {
         Args: {
           p_gym_id: string;
@@ -2829,6 +2836,12 @@ export type Database = {
         Args: {
           p_gym_id: string;
           p_plan_id: string;
+        };
+        Returns: Json;
+      };
+      delete_my_push_subscription: {
+        Args: {
+          p_endpoint: string;
         };
         Returns: Json;
       };
