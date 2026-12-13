@@ -576,6 +576,9 @@ describe('los formularios que quedaban pendientes también conservan lo elegido'
     await user.click(screen.getByRole('button', { name: 'Invitar' }));
     await screen.findByText(/Invitación enviada/);
     expect(textbox('Email de la persona').value).toBe('');
+    expect(combobox('Rol').value).toBe('supervisor');
+    expect(radio(/^Todos/).checked).toBe(true);
+    expect(screen.queryByRole('checkbox', { name: 'Iron Norte' })).toBeNull();
   });
 
   it('cadena, acceso de una persona: el rol y las sedes elegidas no vuelven a las guardadas', async () => {

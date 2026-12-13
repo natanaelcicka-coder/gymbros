@@ -197,18 +197,26 @@ function AccessFields({
 export function InviteChainStaffForm({ chainId, gyms }: { chainId: string; gyms: GymOption[] }) {
   const [state, action, pending] = useActionState(inviteChainStaffAction, initial);
   const ref = useRef<HTMLFormElement>(null);
+  // reset() no toca el estado de AccessFields («Todos»/«Algunos»): se vuelve a montar con otra key.
+  const [resets, setResets] = useState(0);
   // Se vacía solo si la invitación salió: con error queda lo elegido para corregir.
   useEffect(() => {
     if (state.ok) ref.current?.reset();
   }, [state]);
   return (
-    <form ref={ref} action={action} onSubmit={keepFormValues(action)} className="grid max-w-md gap-3">
+    <form
+      ref={ref}
+      action={action}
+      onSubmit={keepFormValues(action)}
+      onReset={() => setResets((n) => n + 1)}
+      className="grid max-w-md gap-3"
+    >
       <input type="hidden" name="chainId" value={chainId} />
       <div className="grid gap-1.5">
         <Label htmlFor="chain-invite-email">Email de la persona</Label>
         <Input id="chain-invite-email" name="email" type="email" required autoComplete="off" inputMode="email" />
       </div>
-      <AccessFields idPrefix="invite" gyms={gyms} role="supervisor" allGyms gymIds={[]} />
+      <AccessFields key={resets} idPrefix="invite" gyms={gyms} role="supervisor" allGyms gymIds={[]} />
       <Feedback state={state} />
       {state.invitePath && (
         <div className="rounded-lg border p-3 text-sm">

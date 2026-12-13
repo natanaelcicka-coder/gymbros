@@ -217,12 +217,6 @@ export function MembershipActions({
   const [grantState, grantAction, granting] = useActionState(grantFreePassAction, initial);
   const [endState, endAction, ending] = useActionState(endFreePassAction, initial);
   const [cancelState, cancelAction, cancelling] = useActionState(cancelMembershipAction, initial);
-  const grantRef = useRef<HTMLFormElement>(null);
-  // Igual que al asignar: con error conserva la duración elegida y solo se vacía si el pase se dio.
-  useEffect(() => {
-    if (grantState.ok) grantRef.current?.reset();
-  }, [grantState]);
-
   const hidden = { gymId, slug, memberId, membershipId };
   // Ids únicos por membresía: un socio puede tener más de un plan en la ficha.
   const id = (name: string) => `${name}-${membershipId}`;
@@ -286,7 +280,8 @@ export function MembershipActions({
         />
       ) : (
         <ActionRow icon={Gift} title="Dar pase libre" hint="Para un sorteo o un canje: entra sin pagar.">
-          <form ref={grantRef} action={grantAction} onSubmit={keepFormValues(grantAction)} className="grid gap-3">
+          {/* Sin reset al salir bien: con el pase dado (free_until > hoy) la página muestra «Tiene un pase libre» en su lugar. */}
+          <form action={grantAction} onSubmit={keepFormValues(grantAction)} className="grid gap-3">
             <Hidden fields={hidden} />
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="grid gap-1.5">
