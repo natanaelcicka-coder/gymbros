@@ -1,7 +1,7 @@
 -- Dueños en la Admin (20261202000001): admin_gym_staff da nombre, email y datos de soporte del equipo de un
 -- gimnasio; admin_list_gyms suma el dueño (la búsqueda sigue siendo por nombre o @usuario).
 begin;
-select plan(20);
+select plan(27);
 
 insert into auth.users (id, email, email_confirmed_at, aud, role, last_sign_in_at)
 select ('d0000000-0000-4000-8000-000000000' || n)::uuid, 'duenos-' || n || '@tap.test', now(), 'authenticated',
@@ -34,11 +34,13 @@ values ('d0000000-0000-4000-8000-000000000301', 'phone', 'v1:k:n:c:t', repeat('a
 
 -- 1. Permisos.
 select ok(not has_function_privilege('anon', 'public.admin_gym_staff(uuid)', 'EXECUTE'), 'anon no ejecuta admin_gym_staff');
-select ok(not has_function_privilege('anon', 'public.admin_list_gyms(text, integer, integer)', 'EXECUTE'),
+select ok(not has_function_privilege('anon', 'public.admin_list_gyms(text, integer, integer, text)', 'EXECUTE'),
   'anon no ejecuta admin_list_gyms');
 set local role authenticated;
 select set_config('request.jwt.claims', :'owner', true);
 select throws_ok(format('select public.admin_gym_staff(%L::uuid)', :'gym'), 'P0001', 'FORBIDDEN', 'una dueña no ve el equipo desde la Admin');
+select throws_ok($$ select public.admin_list_gyms(null, 1, 0, 'inactive') $$, 'P0001', 'FORBIDDEN',
+  'las alertas de la plataforma no están disponibles para una dueña');
 select set_config('request.jwt.claims', :'sup1', true);
 select throws_ok(format('select public.admin_gym_staff(%L::uuid)', :'gym'), 'P0001', 'MFA_REQUIRED', 'sin segundo factor no hay datos');
 select set_config('request.jwt.claims', :'sup', true);
@@ -57,6 +59,19 @@ select is(:'staff'::jsonb -> 0 ->> 'phone_hint', '4321', 'del teléfono, solo lo
 select ok(not (:'staff'::jsonb -> 0 ? 'value_encrypted') and :'staff'::text not like '%v1:k:n:c:t%',
   'el teléfono cifrado no sale');
 select is(:'staff'::jsonb -> 1 ->> 'display_name', 'Rita Recepción', 'la recepcionista después');
+
+select throws_ok($$ select public.admin_list_gyms(null, 1, 0, 'otro') $$, 'P0001', 'INVALID_INPUT',
+  'no se ignora una alerta inválida');
+select is((select l.gym_id from public.admin_list_gyms('tap-duenos', 1, 0, 'inactive') l), :'gym'::uuid,
+  'el gimnasio sin ingresos aparece en la alerta y admite búsqueda');
+select is_empty($$ select * from public.admin_list_gyms('tap-duenos', 1, 1, 'inactive') $$,
+  'el desplazamiento se aplica a la lista filtrada');
+select is_empty($$ select * from public.admin_list_gyms('tap-duenos', 50, 0, 'at_limit') $$,
+  'el gimnasio vacío está por debajo del límite');
+select is_empty($$ select * from public.admin_list_gyms('tap-duenos', 50, 0, 'read_only') $$,
+  'el gimnasio nuevo no está en solo lectura');
+select is((select count(*)::int from public.admin_list_gyms(null, 200, 0, 'inactive')),
+  least(200, (public.admin_overview()->>'gyms_without_checkins_7d')::int), 'el total coincide con Inicio');
 
 -- 3. La lista: el dueño en cada fila; se busca por el gimnasio, no por el email del dueño.
 select is((select l.owner_email from public.admin_list_gyms('tap-duenos', 50, 0) l where l.gym_id = :'gym'),

@@ -2454,6 +2454,7 @@ export type Database = {
           p_search?: string;
           p_limit?: number;
           p_offset?: number;
+          p_alert?: string;
         };
         Returns: (Json)[];
       };

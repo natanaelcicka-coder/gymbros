@@ -64,14 +64,55 @@ export default async function AdminHome() {
   // Lo que puede necesitar una mano: en cero, "Todo bien"; si no, "Revisar" (siempre ícono + texto).
   const checks = [
     { label: 'Facturas vencidas', value: overview.saas_invoices_overdue, href: '/facturacion?vencidas=1' },
-    { label: 'Gimnasios al 90% del límite de socios', value: overview.gyms_at_limit, href: '/gimnasios' },
-    { label: 'Gimnasios en solo lectura por límite', value: overview.gyms_read_only_over_limit, href: '/gimnasios' },
-    { label: 'Gimnasios sin check-ins en 7 días', value: overview.gyms_without_checkins_7d, href: '/gimnasios' },
+    {
+      label: 'Gimnasios al 90% del límite de socios',
+      value: overview.gyms_at_limit,
+      href: '/gimnasios?alerta=at_limit',
+    },
+    {
+      label: 'Gimnasios en solo lectura por límite',
+      value: overview.gyms_read_only_over_limit,
+      href: '/gimnasios?alerta=read_only',
+    },
+    {
+      label: 'Gimnasios sin check-ins en 7 días',
+      value: overview.gyms_without_checkins_7d,
+      href: '/gimnasios?alerta=inactive',
+    },
     { label: 'Accesos de emergencia abiertos', value: overview.active_access_grants, href: '/emergencia' },
     { label: 'Tareas con error (últimas 24 h)', value: overview.jobs_with_error_24h, href: '/operacion' },
     { label: 'Avisos que no salieron', value: overview.failed_deliveries, href: '/operacion' },
   ];
   const pending = checks.filter((c) => c.value > 0).length;
+  const renderChecks = (ok: boolean) => (
+    <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      {checks
+        .filter((check) => (check.value === 0) === ok)
+        .map((check) => {
+          return (
+            <li key={check.label}>
+              <Link
+                href={check.href}
+                className={`flex h-full items-center gap-4 rounded-2xl border p-4 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                  ok ? 'bg-card' : 'border-warning/60 bg-card'
+                }`}
+              >
+                <span className="min-w-12 text-3xl font-black tabular-nums">{check.value}</span>
+                <span className="grid min-w-0 gap-1">
+                  <span className="text-sm font-medium leading-snug">{check.label}</span>
+                  <span
+                    className={`flex items-center gap-1 text-xs font-semibold ${ok ? 'text-success' : 'text-warning'}`}
+                  >
+                    {ok ? <OkIcon /> : <AlertIcon />}
+                    {ok ? 'Todo bien' : 'Revisar'}
+                  </span>
+                </span>
+              </Link>
+            </li>
+          );
+        })}
+    </ul>
+  );
 
   return (
     <div className="grid gap-6">
@@ -164,32 +205,15 @@ export default async function AdminHome() {
           </div>
           <ActionLink href="/estado">Ver estado del sistema</ActionLink>
         </div>
-        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {checks.map((check) => {
-            const ok = check.value === 0;
-            return (
-              <li key={check.label}>
-                <Link
-                  href={check.href}
-                  className={`flex h-full items-center gap-4 rounded-2xl border p-4 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                    ok ? 'bg-card' : 'border-warning/60 bg-card'
-                  }`}
-                >
-                  <span className="min-w-12 text-3xl font-black tabular-nums">{check.value}</span>
-                  <span className="grid min-w-0 gap-1">
-                    <span className="text-sm font-medium leading-snug">{check.label}</span>
-                    <span
-                      className={`flex items-center gap-1 text-xs font-semibold ${ok ? 'text-success' : 'text-warning'}`}
-                    >
-                      {ok ? <OkIcon /> : <AlertIcon />}
-                      {ok ? 'Todo bien' : 'Revisar'}
-                    </span>
-                  </span>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
+        {pending > 0 && renderChecks(false)}
+        {pending < checks.length && (
+          <details>
+            <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold">
+              Controles en orden ({checks.length - pending})
+            </summary>
+            {renderChecks(true)}
+          </details>
+        )}
       </section>
 
       <GrowthSection growth={growth} />
