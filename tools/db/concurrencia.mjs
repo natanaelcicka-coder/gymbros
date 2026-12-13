@@ -35,7 +35,8 @@ function psql(sql) {
 const REASON = 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // amr: TOTP recién verificado (hora de 2100), que admin_set_platform_staff exige desde 20261213050003.
-const as = (user, sql) => `begin;
+const as = (user, sql, beforeRole = '') => `begin;
+${beforeRole}
 select set_config('request.jwt.claims', '{"sub":"${user}","aal":"aal2","role":"authenticated","amr":[{"method":"totp","timestamp":4102444800}]}', true);
 set local role authenticated;
 ${sql}
@@ -175,5 +176,39 @@ const key = randomUUID();
 const [d1, d2] = await Promise.all([pay(key, ' select pg_sleep(1);'), sleep(200).then(() => pay(key))]);
 const sameKey = (await psql(`select count(*) from public.payments where idempotency_key = '${key}'`)).out;
 check(d1.ok && d2.ok && sameKey === '1', 'el mismo cobro dos veces a la vez: queda un solo pago', `${d1.out} | ${d2.out} | ${sameKey}`);
+
+// 6. La asignación tiene que releer el estado de la ficha después de esperar a que termine el archivo.
+const fresh = async () =>
+  (await psql(`insert into public.gym_members(gym_id,display_name,source)
+               values ('${gym}','Prueba','manual') returning id`)).out.split('\n')[0];
+const archiving = await fresh();
+const [archive, assign] = await Promise.all([
+  psql(as(owner, `select public.archive_gym_member('${gym}','${archiving}',null); select pg_sleep(1);`)),
+  sleep(200).then(() => alta(archiving)),
+]);
+check(archive.ok && !assign.ok && assign.out.includes('NOT_FOUND'), 'archivar y asignar no dejan una ficha archivada con plan activo', assign.out);
+
+// 7. Retener la ficha antes de anular obliga a que el ajuste espere sin bloquear la factura.
+const adjusting = await fresh();
+await psql(as(owner, `select public.create_membership('${gym}','${adjusting}','${plan}',current_date);`));
+const inv = (await psql(`select id from public.invoices where gym_member_id='${adjusting}' limit 1`)).out;
+const [cancel, adjust] = await Promise.all([
+  psql(as(owner, `select public.void_invoice('${gym}','${inv}','${REASON}');`,
+    `select id from public.gym_members where id='${adjusting}' for update; select pg_sleep(1);`)),
+  sleep(200).then(() => psql(as(owner,
+    `select public.add_invoice_adjustment('${gym}','${inv}','discount',-1,'${REASON}');`))),
+]);
+check(cancel.ok && !adjust.ok && adjust.out.includes('NOT_FOUND'), 'anular y ajustar la misma cuota no se bloquean entre sí', `${cancel.out} | ${adjust.out}`);
+
+// 8. Dos períodos distintos que se pisan exigen confirmación incluso si se intentan emitir juntos.
+const finance = randomUUID();
+await psql(`insert into auth.users(id,email,email_confirmed_at,aud,role) values ('${finance}','${finance}@tap.test',now(),'authenticated','authenticated');
+            insert into public.platform_staff(user_id,role) values ('${finance}','finance')`);
+const issue = (offset) => psql(as(finance,
+  `select public.admin_issue_saas_invoice('${gym}',current_date+${offset},current_date+30,current_date+10,1000);
+   select pg_sleep(0.7);`));
+const issues = await Promise.all([issue(0),issue(1)]);
+check(issues.filter((r) => r.ok).length === 1 && issues.some((r) => r.out.includes('INVOICE_OVERLAP')),
+  'dos emisiones simultáneas con cruce: se confirma una sola', issues.map((r) => r.out).join(' | '));
 
 process.exit(failed ? 1 : 0);
