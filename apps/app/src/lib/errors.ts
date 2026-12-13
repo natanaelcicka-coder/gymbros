@@ -66,6 +66,8 @@ export const ERROR_MESSAGES: Record<string, string> = {
   VOTES_EXHAUSTED: 'Ya usaste tus 3 votos de este trimestre. ¡Gracias!',
   PLAN_TOO_SMALL:
     'Ese plan no te alcanza: tenés más socios activos, sedes o equipo de los que permite. Elegí uno más grande.',
+  // Mi progreso: guardar medidas exige el consentimiento vigente (distinto del CONSENT_REQUIRED de las cadenas).
+  BODY_CONSENT_REQUIRED: 'Antes de guardar tus medidas tenés que aceptar cómo se usan.',
   // Cadenas y franquicias.
   GYM_IN_OTHER_CHAIN: 'Ese gimnasio ya está en una cadena. Tiene que salir de esa antes de sumarse a otra.',
   CHAIN_PLAN_FREE: 'Un gimnasio en el plan Gratis no puede estar en una cadena. Tiene que elegir un plan pago.',
@@ -82,6 +84,15 @@ const FALLBACK = 'Algo salió mal. Probá de nuevo en un momento.';
 /** redeem_promo_code devuelve los PROMO_* como { error: 'CODIGO' } (no como excepción). */
 export function promoError(code: string) {
   return toUserError({ code: 'P0001', message: code }).message;
+}
+
+/**
+ * set_my_body_sex responde ALREADY_EXISTS si la figura ya estaba elegida: el genérico "Ya existe." no dice que la
+ * figura es fija (decisión del dueño del 14/11/2026). Lo usan el alta y "Mi progreso".
+ */
+export function bodySexError(error: { message?: string; code?: string }) {
+  const { code, message } = toUserError(error);
+  return code === 'ALREADY_EXISTS' ? 'Tu figura ya quedó elegida y no se puede cambiar.' : message;
 }
 
 /** Recibe el error de supabase-js (.rpc) y devuelve { code, message } para la UI. */

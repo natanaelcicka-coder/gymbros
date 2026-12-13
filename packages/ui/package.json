@@ -5,18 +5,21 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./styles.css": "./src/styles.css"
+    "./styles.css": "./src/styles.css",
+    "./body-viewer": "./src/body3d/body-viewer.tsx"
   },
   "scripts": {
     "lint": "eslint .",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@gymbros/core": "workspace:*",
     "@radix-ui/react-label": "^2.1.7",
     "@radix-ui/react-slot": "^1.2.3",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
-    "tailwind-merge": "^3.3.1"
+    "tailwind-merge": "^3.3.1",
+    "three": "0.187.0"
   },
   "devDependencies": {
     "@gymbros/config": "workspace:*",
@@ -25,7 +28,8 @@
     "react": "19.3.0",
     "typescript": "5.9.3",
     "typescript-eslint": "^8.46.0",
-    "@eslint/js": "^9.39.0"
+    "@eslint/js": "^9.39.0",
+    "@types/three": "0.187.0"
   },
   "peerDependencies": {
     "react": "^19"

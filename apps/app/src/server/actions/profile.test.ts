@@ -17,13 +17,65 @@ vi.mock('@gymbros/crypto', () => ({
   rethrowConfigError: vi.fn(),
 }));
 
-const { changePhoneAction, savePreferencesAction } = await import('./profile');
+const { changePhoneAction, completeOnboarding, savePreferencesAction } = await import('./profile');
 
 function form(fields: Record<string, string>) {
   const data = new FormData();
   for (const [key, value] of Object.entries(fields)) data.set(key, value);
   return data;
 }
+
+describe('alta con figura', () => {
+  const base = { displayName: 'Ana', phone: '1155556666', adult: 'on', acceptTerms: 'on' };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    rpc.mockResolvedValue({ data: null, error: null });
+  });
+
+  it('al socio le exige la figura antes de ir a la base y la guarda aparte del perfil', async () => {
+    expect(await completeOnboarding({}, form(base))).toMatchObject({ field: 'sex' });
+    expect(await completeOnboarding({}, form({ ...base, next: '/j/abc', sex: 'otro' }))).toMatchObject({
+      field: 'sex',
+    });
+    expect(rpc).not.toHaveBeenCalled();
+
+    await completeOnboarding({}, form({ ...base, next: '/j/abc', sex: 'female' }));
+    expect(rpc.mock.calls.map((call) => call[0])).toEqual(['upsert_my_profile', 'set_my_phone', 'set_my_body_sex']);
+    expect(rpc).toHaveBeenLastCalledWith('set_my_body_sex', { p_sex: 'female' });
+    // El sexo no viaja a profiles.
+    expect(JSON.stringify(rpc.mock.calls[0])).not.toContain('female');
+  });
+
+  it('al dueño que va a crear su gimnasio no se la pide', async () => {
+    await completeOnboarding({}, form({ ...base, next: '/panel/nuevo?nombre=Iron' }));
+    expect(rpc.mock.calls.map((call) => call[0])).toEqual(['upsert_my_profile', 'set_my_phone']);
+  });
+
+  it('si guardar la figura falla devuelve el error traducido', async () => {
+    rpc.mockImplementation(async (name: string) =>
+      name === 'set_my_body_sex'
+        ? { data: null, error: { code: 'P0001', message: 'UNAUTHENTICATED' } }
+        : { data: null, error: null },
+    );
+    expect(await completeOnboarding({}, form({ ...base, next: '/j/abc', sex: 'male' }))).toEqual({
+      error: 'Tu sesión venció. Volvé a ingresar.',
+      field: 'sex',
+    });
+  });
+
+  it('si la figura ya estaba elegida, el error lo dice (no el genérico "Ya existe.")', async () => {
+    rpc.mockImplementation(async (name: string) =>
+      name === 'set_my_body_sex'
+        ? { data: null, error: { code: 'P0001', message: 'ALREADY_EXISTS' } }
+        : { data: null, error: null },
+    );
+    expect(await completeOnboarding({}, form({ ...base, next: '/j/abc', sex: 'female' }))).toEqual({
+      error: 'Tu figura ya quedó elegida y no se puede cambiar.',
+      field: 'sex',
+    });
+  });
+});
 
 describe('preferencias de avisos', () => {
   beforeEach(() => {

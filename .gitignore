@@ -21,6 +21,8 @@ next-env.d.ts
 supabase/.temp/
 supabase/.branches/
 vendor/
+# Filas de personas de ANSUR II (tools/body-model/README.md): se bajan aparte y nunca se suben.
+ANSUR_II_*.csv
 
 # SO y editores
 .DS_Store

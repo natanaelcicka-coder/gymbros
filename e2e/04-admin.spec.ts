@@ -134,6 +134,58 @@ test('superadmin: planes, socios del gimnasio, dos cobros parciales y salir', as
   await context.close();
 });
 
+// /modelo-3d: la vista previa de "Mi progreso" con datos de ejemplo. Mover una medida cambia el IMC sin guardar nada;
+// los ajustes de forma se mueven y vuelven a normal sin tocar los números.
+test('superadmin prueba el modelo 3D con datos de ejemplo', async ({ browser }) => {
+  const staff = await createSuperadmin();
+  const { context, page } = await signInAdmin(browser, staff);
+
+  await page.goto(`${ADMIN}/modelo-3d`);
+  await expect(page.getByRole('heading', { name: 'Modelo 3D' })).toBeVisible();
+  await expect(page.getByText('La Admin no lee las medidas de ningún socio')).toBeVisible();
+  // Los campos son controlados: se espera a que la pantalla esté viva antes de escribir.
+  await page.waitForLoadState('networkidle');
+
+  // Figura femenina de ejemplo: 162 cm y 60 kg.
+  const bmi = page.locator('dt', { hasText: 'IMC' }).locator('xpath=following-sibling::dd[1]');
+  await expect(bmi).toHaveText('22,9');
+  await page.getByRole('textbox', { name: 'Peso' }).fill('80');
+  await expect(bmi).toHaveText('30,5');
+
+  const fat = page.getByRole('slider', { name: 'Grasa de abdomen', exact: true });
+  const normal = page.getByRole('button', { name: 'Volver a normal' });
+  await expect(normal).toBeDisabled();
+  await fat.press('ArrowRight');
+  await expect(fat).toHaveAttribute('aria-valuetext', 'Más');
+  await expect(bmi).toHaveText('30,5');
+  await normal.click();
+  await expect(fat).toHaveAttribute('aria-valuetext', 'Normal');
+  await expect(normal).toBeDisabled();
+  await fat.press('ArrowLeft');
+  await expect(fat).toHaveAttribute('aria-valuetext', 'Menos');
+  // "Más partes": con la figura femenina está el busto; moverlo no cambia los números.
+  const bust = page.getByRole('slider', { name: 'Tamaño del busto', exact: true });
+  await bust.press('ArrowRight');
+  await expect(bust).toHaveAttribute('aria-valuetext', 'Más');
+  await expect(bmi).toHaveText('30,5');
+  await expectAccessible(page, 'admin: modelo 3D');
+
+  await page.getByRole('button', { name: 'Volver a los valores de ejemplo' }).click();
+  await expect(bmi).toHaveText('22,9');
+  await expect(fat).toHaveAttribute('aria-valuetext', 'Normal');
+  await expect(bust).toHaveAttribute('aria-valuetext', 'Normal');
+
+  // Cambiar de figura también arranca de cero: la de ejemplo no lleva ajustes de forma.
+  await fat.press('ArrowRight');
+  await page.getByRole('button', { name: 'Masculino' }).click();
+  await expect(fat).toHaveValue('0');
+  await expect(normal).toBeDisabled();
+  // La figura masculina no tiene busto: el control se va y quedan glúteos, cadera y pantorrillas.
+  await expect(bust).toHaveCount(0);
+  await expect(page.getByRole('slider', { name: 'Tamaño de los glúteos', exact: true })).toHaveValue('0');
+  await context.close();
+});
+
 // /estado: semáforo y los cinco chequeos se ven aunque Sentry o la app no estén conectados; usable en 375 px.
 test('superadmin ve el estado del sistema', async ({ browser }) => {
   const staff = await createSuperadmin();
