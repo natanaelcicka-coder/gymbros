@@ -15,4 +15,14 @@ begin
   delete from public.push_subscriptions s where s.endpoint = p_endpoint and s.user_id = v_uid;
 end $$;
 
+-- "Cerrar sesión en todos los dispositivos": ningún dispositivo queda con sesión, así que ninguno recibe más avisos.
+create or replace function public.delete_my_push_subscriptions()
+returns void language plpgsql security definer set search_path = '' as $$
+declare
+  v_uid uuid := (select auth.uid());
+begin
+  if v_uid is null then perform private.fail('UNAUTHENTICATED'); end if;
+  delete from public.push_subscriptions s where s.user_id = v_uid;
+end $$;
+
 call private.apply_grants();

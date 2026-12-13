@@ -187,10 +187,10 @@ describe('cerrar sesión', () => {
   it('el botón de siempre cierra solo este dispositivo; el de /perfil, todos', async () => {
     await expect(signOut()).rejects.toThrow('redirect:/login');
     expect(auth.signOut).toHaveBeenLastCalledWith({ scope: 'local' });
+    expect(rpc).not.toHaveBeenCalled();
 
     await expect(signOutEverywhere()).rejects.toThrow('redirect:/login');
     expect(auth.signOut).toHaveBeenLastCalledWith({ scope: 'global' });
-    expect(rpc).not.toHaveBeenCalled();
   });
 
   it('borra la suscripción push de este navegador antes de cerrar la sesión', async () => {
@@ -200,8 +200,19 @@ describe('cerrar sesión', () => {
     expect(rpc).toHaveBeenCalledWith('delete_my_push_subscription', { p_endpoint: endpoint });
     expect(rpc.mock.invocationCallOrder[0]).toBeLessThan(auth.signOut.mock.invocationCallOrder[0]!);
 
-    await expect(signOutEverywhere(form({ pushEndpoint: endpoint }))).rejects.toThrow('redirect:/login');
+  });
+
+  it('en todos los dispositivos borra todas las suscripciones de la cuenta, haya o no push en este navegador', async () => {
+    rpc.mockResolvedValue({ data: null, error: null });
+    await expect(
+      signOutEverywhere(form({ pushEndpoint: 'https://fcm.googleapis.com/fcm/send/abc' })),
+    ).rejects.toThrow('redirect:/login');
+    expect(rpc).toHaveBeenCalledWith('delete_my_push_subscriptions');
+    expect(rpc.mock.invocationCallOrder[0]).toBeLessThan(auth.signOut.mock.invocationCallOrder[0]!);
+
+    await expect(signOutEverywhere()).rejects.toThrow('redirect:/login');
     expect(rpc).toHaveBeenCalledTimes(2);
+    expect(rpc).not.toHaveBeenCalledWith('delete_my_push_subscription', expect.anything());
   });
 
   it('un endpoint inválido no llega a la base y la sesión se cierra igual', async () => {

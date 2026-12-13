@@ -1231,6 +1231,14 @@ ok((await err(() => as(U.ownerA, 'aal1', `select public.delete_my_push_subscript
   'sin suscripción, cerrar sesión no falla');
 ok((await err(() => as(U.ownerA, 'aal1', `select public.delete_my_push_subscription('http://inseguro')`)))?.includes('INVALID_INPUT'),
   'el endpoint se valida');
+// "Cerrar sesión en todos los dispositivos" borra todas las suscripciones de quien cierra, no las de otra cuenta.
+await as(U.ownerA, 'aal1', `select public.save_push_subscription('https://fcm.googleapis.com/fcm/send/t-celu',repeat('C', 60),'secreto-s1')`);
+await as(U.ownerA, 'aal1', `select public.save_push_subscription('https://fcm.googleapis.com/fcm/send/t-pc',repeat('C', 60),'secreto-s2')`);
+await as(U.athlete, 'aal1', `select public.save_push_subscription('https://fcm.googleapis.com/fcm/send/t-otra',repeat('C', 60),'secreto-s3')`);
+await as(U.ownerA, 'aal1', `select public.delete_my_push_subscriptions()`);
+ok((await db.query(`select string_agg(endpoint, ',') e from public.push_subscriptions where endpoint like 'https://fcm.googleapis.com/fcm/send/t-%'`)).rows[0].e === 'https://fcm.googleapis.com/fcm/send/t-otra',
+  'cerrar sesión en todos los dispositivos corta el push del celular y de la pc, y no el de otra cuenta');
+await as(U.athlete, 'aal1', `select public.delete_my_push_subscriptions()`);
 
 ok((await err(() => as(invited, 'aal2', `select public.verify_member_phone_in_person($1,$2)`, [gA, m1id])))?.includes('FORBIDDEN'), 'el entrenador no verifica teléfonos');
 await as(U.recA, 'aal2', `select public.verify_member_phone_in_person($1,$2)`, [gA, m1id]);

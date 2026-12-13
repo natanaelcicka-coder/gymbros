@@ -158,11 +158,16 @@ const pushEndpointSchema = z.string().startsWith('https://').max(1000);
 
 // El navegador ya se desuscribió (SignOutForm): acá se borra su fila para que la cuenta no le mande más avisos.
 // Va antes de cerrar la sesión porque la RPC necesita saber quién es; si falla, la sesión se cierra igual.
-async function forgetPushSubscription(supabase: Awaited<ReturnType<typeof createClient>>, formData?: FormData) {
+// everywhere: sin sesión en ningún dispositivo, se borran todas las suscripciones de la cuenta, no solo la de este.
+async function forgetPushSubscription(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  formData?: FormData,
+  everywhere = false,
+) {
   const endpoint = pushEndpointSchema.safeParse(formData?.get('pushEndpoint'));
-  if (!endpoint.success) return;
   try {
-    await supabase.rpc('delete_my_push_subscription', { p_endpoint: endpoint.data });
+    if (everywhere) await supabase.rpc('delete_my_push_subscriptions');
+    else if (endpoint.success) await supabase.rpc('delete_my_push_subscription', { p_endpoint: endpoint.data });
   } catch {
     // Sin red con la base: cerrar la sesión importa más que borrar la suscripción.
   }
@@ -178,7 +183,7 @@ export async function signOut(formData?: FormData): Promise<void> {
 
 export async function signOutEverywhere(formData?: FormData): Promise<void> {
   const supabase = await createClient();
-  await forgetPushSubscription(supabase, formData);
+  await forgetPushSubscription(supabase, formData, true);
   await supabase.auth.signOut({ scope: 'global' });
   redirect('/login');
 }
