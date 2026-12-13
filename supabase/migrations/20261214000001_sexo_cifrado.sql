@@ -6,6 +6,10 @@
 -- Transición: la columna en claro `sex` queda (ahora nullable) para las filas viejas. `pnpm rotate-keys` las cifra
 -- (idempotente) y la pone en null; la app lee las dos mientras tanto. Cuando no quede ninguna con `sex`, otra
 -- migración borra la columna.
+--
+-- Despliegue: esta migración y la app que manda p_sex_encrypted salen juntas (aplicar la migración y publicar la app
+-- enseguida). PostgREST busca la RPC por el nombre del parámetro: entre una y otra, el alta y "Elegí tu figura"
+-- fallan con PGRST202. No se deja la versión vieja en paralelo porque volvería a guardar el sexo en claro.
 
 alter table public.body_profiles
   add column sex_encrypted text check (sex_encrypted like 'v1:%'),
