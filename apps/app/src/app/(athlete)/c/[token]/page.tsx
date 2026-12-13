@@ -5,14 +5,20 @@ import { badgeLevelLabel } from '@gymbros/core';
 import { toUserError } from '@/lib/errors';
 import { createClient } from '@/lib/supabase/server';
 import { parseEarned } from '@/lib/badges';
+import { memberStatus } from '@/lib/member-status';
 
 export const metadata: Metadata = { title: 'Check-in' };
 
-type Result = { status?: string; repeated?: boolean; message?: string; gym_id?: string; badges?: unknown };
+type Result = { status?: string; repeated?: boolean; today?: string; next_due_date?: string | null; badges?: unknown };
 
 const VIEW = {
   green: { Icon: CheckCircle2, title: '¡Bienvenido!', detail: 'Al día', className: 'text-success' },
-  yellow: { Icon: AlertTriangle, title: 'Podés entrar', detail: 'Vence pronto', className: 'text-warning' },
+  yellow: {
+    Icon: AlertTriangle,
+    title: 'Podés entrar',
+    detail: 'Revisá tu cuota en el carnet.',
+    className: 'text-warning',
+  },
   // Rojo también es "sin plan" o "plan en pausa": no se le puede decir a todos que deben una cuota.
   red: {
     Icon: XCircle,
@@ -54,6 +60,15 @@ export default async function CheckinPage({ params }: { params: Promise<{ token:
 
   const view = VIEW[(result.status as keyof typeof VIEW) ?? 'red'] ?? VIEW.red;
   const { Icon } = view;
+  const detail =
+    view === VIEW.yellow && result.today && result.next_due_date
+      ? memberStatus({
+          today: result.today,
+          access_status: 'yellow',
+          next_due_date: result.next_due_date,
+          plan_name: null,
+        }).detail
+      : view.detail;
   // El festejo completo y la marca de vista quedan en Inicio.
   const earned = view === VIEW.red ? [] : parseEarned(result.badges);
 
@@ -61,7 +76,7 @@ export default async function CheckinPage({ params }: { params: Promise<{ token:
     <main className="flex min-h-dvh flex-col items-center justify-center gap-3 p-6 text-center">
       <Icon aria-hidden className={`size-20 ${view.className}`} />
       <h1 className="text-3xl font-semibold">{view.title}</h1>
-      <p className="text-lg">{view.detail}</p>
+      <p className="text-lg">{detail}</p>
       {result.repeated && (
         <p className="text-sm text-muted-foreground">Ya habías registrado tu ingreso hace un rato.</p>
       )}

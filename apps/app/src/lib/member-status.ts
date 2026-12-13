@@ -31,7 +31,7 @@ export function memberStatus(card: MemberStatusInput): MemberStatus {
   const pass = card.free_pass;
   if (card.access_status === 'green') {
     if (pass && pass.from <= card.today && card.today < pass.until) {
-      return { tone: 'ok', title: 'Pase libre', detail: `Se vuelve a cobrar el ${formatDate(pass.until)}` };
+      return { tone: 'ok', title: 'Pase libre', detail: `Tu pase libre termina el ${formatDate(pass.until)}` };
     }
     return {
       tone: 'ok',

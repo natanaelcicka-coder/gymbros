@@ -232,7 +232,7 @@ export default async function InicioPage() {
                     Tenés un pase libre
                     {freePass.from > card.today && ` desde el ${formatDate(freePass.from)}`}.
                   </span>{' '}
-                  Volvés a pagar desde el {formatDate(freePass.until)}.
+                  Termina el {formatDate(freePass.until)}.
                 </span>
               </p>
             )}

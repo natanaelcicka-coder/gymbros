@@ -50,7 +50,8 @@ test('importación de CSV con vista previa y decisiones por fila', async ({ page
 
   await page.getByRole('link', { name: 'Ver socios' }).click();
   for (const name of ['Ana Torres', 'Bruno Díaz', 'Martina Existente'])
-    await expect(page.getByRole('link', { name, exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: new RegExp(`^${name} #[0-9]{4,}$`) })).toBeVisible();
+  await expect(page.getByRole('row', { name: /Ana Torres/ })).toContainText('Al día');
   // Ana trajo plan y "pagado hasta": quedó con membresía.
   const ana = await owner.client
     .from('gym_members')

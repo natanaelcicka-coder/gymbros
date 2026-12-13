@@ -85,7 +85,7 @@ type Member = {
 const isPaused = (ms: { paused_from?: string | null; paused_until?: string | null }, today: string) =>
   !!ms.paused_from && !!ms.paused_until && ms.paused_until > today;
 
-// Vigente o programado: free_until es el primer día que se vuelve a cobrar.
+// free_until es el primer día fuera del pase.
 const hasFreePass = (ms: { free_until?: string | null }, today: string) => !!ms.free_until && ms.free_until > today;
 
 const METHOD: Record<string, string> = {
@@ -440,8 +440,7 @@ export default async function MemberPage({ params }: { params: Promise<{ slug: s
                       {hasFreePass(ms, today) && (
                         <span className="inline-flex items-center gap-1.5 rounded-full bg-brand px-2.5 py-1 text-xs font-semibold text-brand-foreground">
                           <Gift aria-hidden className="size-3.5" />
-                          Pase libre desde el {formatDate(ms.free_from!)} · vuelve a pagar el{' '}
-                          {formatDate(ms.free_until!)}
+                          Pase libre desde el {formatDate(ms.free_from!)} · termina el {formatDate(ms.free_until!)}
                         </span>
                       )}
                     </div>

@@ -13,7 +13,10 @@ describe('memberStatus', () => {
 
   it('pase libre vigente, no el programado', () => {
     const pass = { from: '2026-11-01', until: '2027-01-01' };
-    expect(memberStatus({ ...base, access_status: 'green', free_pass: pass }).title).toBe('Pase libre');
+    expect(memberStatus({ ...base, access_status: 'green', free_pass: pass })).toMatchObject({
+      title: 'Pase libre',
+      detail: 'Tu pase libre termina el 01/01/2027',
+    });
     expect(
       memberStatus({ ...base, access_status: 'green', free_pass: { from: '2026-12-01', until: '2027-01-01' } }).title,
     ).toBe('Pago al día');
