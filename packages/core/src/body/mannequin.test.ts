@@ -28,7 +28,7 @@ import {
 import { loopLength, pickLoop, signedVolume, sliceLoops, splineWeights } from './mannequin-mesh';
 import { parseBodyModel } from './mannequin-model';
 import { extraPatterns, shapePatterns } from './mannequin-shape';
-import { plausibleBody } from './plausibility';
+import { plausibleBody, simulateBody } from './plausibility';
 
 // Los 7 cuerpos del banco de pruebas del prototipo (cm y kg).
 const PRESETS = {
@@ -806,6 +806,31 @@ describe('forma por zona (músculo y grasa)', () => {
     }
     // (El busto ya no es un patrón de acá: tiene su propio campo, alisado sobre la malla.)
     expect(worst).toBeLessThan(0.35);
+  });
+
+  it.each(SEXES)('%s: simular grasa suaviza la zona y conserva la medición original', (sex) => {
+    const base = Object.freeze({ ...BODY_DEFAULTS[sex] });
+    const body = createMannequin(sex, base);
+    const initial = body.positions.slice();
+    const detail = body.detail.slice();
+    for (const zone of BODY_ZONES) {
+      const shape = shapeWith({ [zone]: { fat: 2 } });
+      const { draw } = simulateBody(sex, base, base.weight, BODY_SHAPE_NEUTRAL, shape);
+      body.deform(draw, shape);
+      const mask = mannequinZone(body.template, zone);
+      let softer = 0;
+      for (let v = 0; v < body.template.uniqueCount; v++) {
+        if (mask[v]! > 0.5 && body.detail[v]! < detail[v]! - 0.1) softer++;
+      }
+      expect(softer, zone).toBeGreaterThan(20);
+      expect(draw.weight).toBe(base.weight);
+      expect(draw.height).toBe(base.height);
+      if (zone === 'abdomen') expect(body.measure().waist).toBeGreaterThan(base.waist);
+      if (zone === 'chest') expect(body.measure().chest).toBeGreaterThan(base.chest);
+      if (zone === 'arms') expect(body.measure().arm).toBeGreaterThan(base.arm);
+    }
+    body.deform(base);
+    expect(body.positions).toEqual(initial);
   });
 
   // Las piernas no se miden: la forma cambia su volumen (hasta un 13 % del contorno en ±2).

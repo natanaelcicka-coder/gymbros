@@ -189,7 +189,7 @@ el maniquí salen de **ANSUR II** (Ejército de EE. UU., 2012; Gordon et al. 201
 a mano. Es obra del gobierno de EE. UU., de dominio público.
 
 - Los dos CSV (`ANSUR_II_MALE_Public.csv` y `ANSUR_II_FEMALE_Public.csv`) se bajan de
-  <https://www.openlab.psu.edu/ansur2/>. **No se suben al repo**: son filas de personas, aunque sean anónimas.
+  [The OPEN Design Lab, Penn State](https://www.openlab.psu.edu/datasets/ansur2/). **No se suben al repo**: son filas de personas, aunque sean anónimas.
 - Necesita Python 3 con numpy:
 
 ```sh
@@ -208,6 +208,20 @@ python -I tools/body-model/ansur-fit.py <carpeta con los CSV> <carpeta de salida
   `a` y su `b`, para las proporciones por altura). Si regenerás, copiá esos bloques tal cual.
 - Unidades: cm y kg (ANSUR viene en mm y el peso en hectogramos; el script convierte). El bíceps de ANSUR es
   flexionado: el cociente brazo/pecho ya viene con el brazo relajado estimado (`flexMinusRelaxedCm` en `constantes.ts`).
+
+## Simulación de peso y grasa
+
+En la vista normal los contornos cargados mandan. En **Simular peso y grasa**, `simulateBody` parte de esa
+figura y calcula contornos orientativos a estatura fija. Usa la relación entre el peso proyectado y el inicial
+elevada a un exponente distinto por zona. Los `weightPowers` de `anthro.ts` salen de
+`relations.expected_from_height_weight.*.b.weight` de `coeficientes.json`. Para el brazo se corrige la diferencia
+entre flexionado y relajado antes y después de escalar. Por encima de `ranges.bmi.p99.5` se amortigua la
+extrapolación de los contornos. La cadera y las piernas conservan los límites de `plausibleBody`.
+
+Los pasos de grasa de pecho, abdomen y brazos cambian contorno y relieve en la simulación. En las piernas el
+patrón ya cambia el volumen. Son ajustes visuales. La muestra militar de ANSUR describe diferencias entre
+personas y no predice la evolución individual. Los cambios se descartan al cerrar y no pasan al formulario,
+los cálculos de composición, el historial ni el servidor.
 
 ## Créditos
 

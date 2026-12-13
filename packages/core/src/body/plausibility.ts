@@ -5,6 +5,7 @@ import {
   BODY_WITH_ARTICLE,
   type BodyMeasures,
   type BodySex,
+  type BodyShape,
 } from '../schemas/body';
 import { ANSUR, ansurPredict } from './anthro';
 
@@ -144,6 +145,42 @@ export function plausibleBody(
   const notices = [...byKey.values(), ...proportions];
   for (const n of notices) n.value = d[n.key];
   return { draw: d, shapeWeight: d.weight, notices };
+}
+
+/** Solo para explorar la silueta. Siempre parte del mismo cuerpo, nunca de la proyección anterior. */
+export function simulateBody(
+  sex: BodySex,
+  measures: BodyMeasures,
+  weight: number,
+  initial: BodyShape,
+  shape: BodyShape,
+) {
+  const base = plausibleBody(sex, measures).draw;
+  const target = Number.isFinite(weight) ? clamp(weight, limits('weight')) : base.weight;
+  // Fuera del percentil 99,5 del IMC de la muestra, amortiguamos la extrapolación hacia el tope del modelo.
+  // Escalar sin freno hasta 250 kg levantaba los hombros en punta y estiraba el pecho hacia delante.
+  const h2 = (base.height / 100) ** 2;
+  const start = Math.max(base.weight, (sex === 'male' ? 39.64 : 36.05) * h2);
+  const room = ANSUR.guards.bmiEff[1] * h2 - start;
+  const excess = target - start;
+  const projected = excess > 0 ? start + (excess * room) / (excess + room) : target;
+  // Al dividir las curvas a la misma altura se cancelan el intercepto y la estatura.
+  const ratio = projected / base.weight;
+  const power = ANSUR[sex].weightPowers;
+  const flex = sex === 'male' ? 2.5 : 1;
+  // En la simulación también cambia el contorno. En la medición real la cinta siempre manda.
+  // Son pasos visuales, no porcentajes de grasa. Las piernas ya ganan volumen con el patrón de la malla.
+  const fullness = (zone: 'chest' | 'abdomen' | 'arms', step: number) =>
+    1 + step * (shape[zone].fat - initial[zone].fat);
+  return plausibleBody(sex, {
+    height: base.height,
+    weight: target,
+    neck: base.neck * ratio ** power.neck,
+    chest: base.chest * ratio ** power.chest * fullness('chest', 0.03),
+    waist: base.waist * ratio ** power.waist * fullness('abdomen', 0.05),
+    arm: ((base.arm + flex) * ratio ** power.arm - flex) * fullness('arms', 0.04),
+    back: base.back * ratio ** power.back,
+  });
 }
 
 const NUM = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 1 });

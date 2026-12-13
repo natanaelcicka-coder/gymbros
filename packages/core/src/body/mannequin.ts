@@ -863,7 +863,7 @@ function* buildTemplate(sex: BodySex, M: BodyModel): Generator<void, MannequinTe
     XC[v] = xcAt(y);
     ZC[v] = zcAt(y);
     // Entre los muslos: margen mínimo para que no se crucen al engordar.
-    MCL[v] = WA[v] === 0 ? 0.004 * smoothstep(yCrotch, yCrotch - 0.04, y) : 0;
+    MCL[v] = WA[v] === 0 ? INNER_GAP * smoothstep(yCrotch, yCrotch - 0.04, y) : 0;
     BF0[v] = bellF(y, 0);
     BF1[v] = bellF(y, 1);
     BX[v] = bellX(y);
@@ -1595,6 +1595,7 @@ const ARM_STEP = 0.005;
 const BUST_KEEP = 0.5;
 // Medio ancho (m, en la plantilla) de la franja del costado donde se mezclan el factor de fondo de adelante y el de atrás.
 const SEAM = 0.035;
+const INNER_GAP = 0.004; // transición de contacto entre los muslos, en metros
 
 /**
  * Busto que dan las medidas en la figura femenina (el nivel de "Busto", de 0 a 0,8): lo que el pecho pasa al tórax.
@@ -1943,8 +1944,10 @@ export function createMannequin(sexIn: BodySex, measures?: BodyMeasures, shape?:
     const Cx0 = cBase + mix(0.5, 1.05, lam) * cE;
     const Cx = Cx0 * narrow ** 0.3;
     const CxA = Cx0 * narrow;
-    const Czf = cBase + mix(1.5, 0.9, lam) * cE;
-    const Czb = cBase + mix(0.65, 1.15, lam) * cE;
+    // Un tórax voluminoso gana profundidad también hacia atrás. Todo al frente formaba una repisa.
+    const depth = mix(lam, 0.55, st.belly);
+    const Czf = cBase + mix(1.5, 0.9, depth) * cE;
+    const Czb = cBase + mix(0.65, 1.15, depth) * cE;
     // Panza: hasta la cintura "magra" crece pareja; lo que sobra va casi todo hacia adelante, algo a los costados y poco atrás.
     const lean = 0.5 * (C + st.hipLean);
     const base = Math.min(f.waist, lean);
@@ -2168,7 +2171,10 @@ export function createMannequin(sexIn: BodySex, measures?: BodyMeasures, shape?:
         const s = 2 * v;
         const zA = ZI[s]!;
         const zB = ZI[s + 1]!;
-        let d = LM[zA]! * HM[s]! + LF[zA]! * HF[s]! + LM[zB]! * HM[s + 1]! + LF[zB]! * HF[s + 1]!;
+        const fat = LF[zA]! * HF[s]! + LF[zB]! * HF[s + 1]!;
+        // La grasa también cubre las venas y estrías del mapa de normales, incluso en brazos sin relieve geométrico.
+        if (withDetail && fat > 0) D[v] = D[v]! * (1 - 0.55 * smoothstep(0, 0.012, fat));
+        let d = LM[zA]! * HM[s]! + LM[zB]! * HM[s + 1]! + fat;
         if (extrasOn) {
           const e = SHAPE_EXTRAS * v;
           d += LX[0]! * HX[e]! + LX[1]! * HX[e + 1]! + LX[2]! * HX[e + 2]! + bustRing * HB[v]!;
@@ -2254,7 +2260,11 @@ export function createMannequin(sexIn: BodySex, measures?: BodyMeasures, shape?:
         }
       }
       const m = MCL[v]!;
-      if (m > 0 && x < m) x = m * Math.exp((x - m) / m);
+      if (m > 0) {
+        // Al ensanchar la cadera el lado interno del muslo también se llena, sin cruzar el eje.
+        if (sx > sb && x0 < 0.08 && xc < 0.08) x -= (sx - sb) * (0.08 - x0) * (1 - xc / 0.08) * (m / INNER_GAP);
+        if (x < m) x = m * Math.exp((x - m) / m);
+      }
       const wa = WA[v]!;
       if (wa > 0) {
         // Brazo: escala a lo largo y radial alrededor de su eje; después todo gira alrededor del hombro un ángulo

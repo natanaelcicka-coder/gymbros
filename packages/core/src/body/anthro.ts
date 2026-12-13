@@ -3,6 +3,8 @@
 export const ANSUR = {
   guards: { statureEvalCm: [145, 205], bmiEff: [15, 50], clampSd: 3.5, neckScale: [0.75, 1.3] },
   male: {
+    // Exponentes de peso de expectedFromHeightWeight, a estatura fija (bíceps flexionado).
+    weightPowers: { neck: 0.350976, chest: 0.508421, arm: 0.548539, waist: 0.727709, back: 0.283705 },
     lengthByStature: {
       leg: { a: -1.8024, b: { stature: 1.2073 } },
       vertexSuprasternale: { a: -0.066241, b: { stature: 0.68185 } },
@@ -41,6 +43,7 @@ export const ANSUR = {
     },
   },
   female: {
+    weightPowers: { neck: 0.304893, chest: 0.523263, arm: 0.631602, waist: 0.718632, back: 0.258692 },
     lengthByStature: {
       leg: { a: -1.9041, b: { stature: 1.2298 } },
       vertexSuprasternale: { a: -0.10231, b: { stature: 0.68703 } },

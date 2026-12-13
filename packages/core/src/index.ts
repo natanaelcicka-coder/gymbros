@@ -8,7 +8,7 @@ export * from './schemas/owner-report';
 export * from './schemas/roadmap';
 export * from './schemas/body';
 export * from './body/composition';
-export { bodyNoticeText, plausibleBody, type BodyNotice, type BodyNoticeKind } from './body/plausibility';
+export { bodyNoticeText, plausibleBody, simulateBody, type BodyNotice, type BodyNoticeKind } from './body/plausibility';
 export * from './body/reminder';
 export { homeFor, mfaDaysLeft, needsMfa, type Workspace } from './workspaces';
 export { safeNextPath } from './url';

@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { BODY_DEFAULTS, BODY_LIMITS, BODY_STORED_LIMITS, type BodyMeasures, type BodySex } from '../schemas/body';
-import { BACK_FIGURE_BAND, bodyNoticeText, plausibleBody, type BodyNotice } from './plausibility';
+import {
+  BODY_DEFAULTS,
+  BODY_LIMITS,
+  BODY_SHAPE_NEUTRAL,
+  BODY_STORED_LIMITS,
+  type BodyMeasures,
+  type BodySex,
+} from '../schemas/body';
+import { BACK_FIGURE_BAND, bodyNoticeText, plausibleBody, simulateBody, type BodyNotice } from './plausibility';
 
 type Key = keyof BodyMeasures;
 const KEYS = Object.keys(BODY_LIMITS) as Key[];
@@ -9,6 +16,34 @@ const M = BODY_DEFAULTS.male;
 const F = BODY_DEFAULTS.female;
 // Base del dueño (capturas del 15/11/2026; la espalda es la de BODY_DEFAULTS).
 const OWNER: BodyMeasures = { height: 180, weight: 65.7, neck: 41, chest: 100, arm: 33, waist: 88, back: 118 };
+
+describe('simulación de peso', () => {
+  it.each([
+    ['male', M, 164],
+    ['female', F, 155],
+    ['male', OWNER, 164],
+  ] as const)(
+    '%s: cambia los contornos a ritmos distintos y llega a los extremos sin perder la base',
+    (sex, base, high) => {
+      const project = (kg: number) => simulateBody(sex, base, kg, BODY_SHAPE_NEUTRAL, BODY_SHAPE_NEUTRAL);
+      expect(project(base.weight).draw).toEqual(base);
+      const up = project(base.weight + 10).draw;
+      expect(up.waist / base.waist).toBeGreaterThan(up.chest / base.chest);
+      expect(up.chest / base.chest).toBeGreaterThan(up.back / base.back);
+      expect(project(250).draw.waist).toBeGreaterThan(project(high).draw.waist);
+      expect(project(250).notices.some((n) => n.key === 'weight')).toBe(true);
+      expect(project(Number.NaN).draw).toEqual(base);
+      let last = 0;
+      for (let kg = 35; kg <= 250; kg++) {
+        const { draw } = project(kg);
+        expect(draw.height).toBe(base.height);
+        expect(draw.waist).toBeGreaterThanOrEqual(last);
+        expect(plausibleBody(sex, draw).draw).toEqual(draw);
+        last = draw.waist;
+      }
+    },
+  );
+});
 
 // Cuerpos reales del centro: ninguno puede ver un aviso. Los de las colas conjuntas pueden ver 'figure' (AT_FIGURE_LIMIT).
 const REAL: [string, BodySex, BodyMeasures][] = [
