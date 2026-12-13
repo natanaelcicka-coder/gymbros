@@ -4,6 +4,7 @@ import {
   ActivityIcon,
   BuildingIcon,
   ClipboardIcon,
+  CubeIcon,
   GlobeIcon,
   HomeIcon,
   LayersIcon,
@@ -79,6 +80,8 @@ export const GROUPS: { title: string; items: AdminNavItem[] }[] = [
     items: [
       { href: '/estado', label: 'Estado', icon: ActivityIcon, tab: OPS, roles: OPS },
       { href: '/operacion', label: 'Operación', icon: WrenchIcon, roles: OPS },
+      // Vista previa de "Mi progreso" con datos de ejemplo: no lee nada, la ve todo el equipo.
+      { href: '/modelo-3d', label: 'Modelo 3D', icon: CubeIcon },
       { href: '/emergencia', label: 'Emergencia', icon: ShieldIcon, roles: ['superadmin'] },
     ],
   },
