@@ -15,7 +15,8 @@ import 'server-only';
 import { createCipheriv, createDecipheriv, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { parsePhoneNumberWithError } from 'libphonenumber-js/max';
 
-export type Purpose = 'phone' | 'email' | 'medical_file' | 'support_note';
+// staff_text: textos libres del staff (nota de un pago, motivos de baja, anulación, archivo y acceso, nota de un código).
+export type Purpose = 'phone' | 'email' | 'medical_file' | 'support_note' | 'staff_text';
 
 const KEY_ID_RE = /^[a-z0-9]{1,16}$/;
 const FILE_MAGIC = Buffer.from('GBF1');
@@ -99,6 +100,35 @@ export function decryptField(value: string, purpose: Purpose): string {
   decipher.setAAD(aad(purpose));
   decipher.setAuthTag(fromB64u(tag));
   return Buffer.concat([decipher.update(fromB64u(ct)), decipher.final()]).toString('utf8');
+}
+
+// Mismo formato que exige private.is_staff_text en la base: nonce de 12 bytes y tag de 16, en base64url.
+const ENVELOPE_RE = /^v1:[a-z0-9]{1,16}:[A-Za-z0-9_-]{16}:[A-Za-z0-9_-]+:[A-Za-z0-9_-]{22}$/;
+
+/** ¿Tiene forma de valor cifrado por encryptField? (no prueba que descifre) */
+export function isEncryptedField(value: string): boolean {
+  return ENVELOPE_RE.test(value);
+}
+
+/** Texto libre del staff listo para la RPC: recortado y cifrado; vacío es null. */
+export function encryptStaffText(value: string | null | undefined): string | null {
+  const text = value?.trim();
+  return text ? encryptField(text, 'staff_text') : null;
+}
+
+/**
+ * Texto libre del staff para mostrar. Lo viejo puede seguir en claro hasta correr `pnpm encrypt-staff-text`:
+ * lo que no tiene forma de cifrado se muestra tal cual.
+ */
+export function readStaffText(value: unknown): string | null {
+  if (typeof value !== 'string' || !value) return null;
+  if (!isEncryptedField(value)) return value;
+  try {
+    return decryptField(value, 'staff_text');
+  } catch (error) {
+    rethrowConfigError(error);
+    return '(no se pudo descifrar)';
+  }
 }
 
 /** ¿Hay que recifrar este valor con la clave activa? (para el job de rotación) */

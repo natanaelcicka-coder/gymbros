@@ -8,10 +8,13 @@ import {
   decryptFile,
   encryptField,
   encryptFile,
+  encryptStaffText,
+  isEncryptedField,
   needsRotation,
   normalizeEmail,
   normalizePhone,
   protectPhone,
+  readStaffText,
   rethrowConfigError,
 } from './index';
 
@@ -137,5 +140,27 @@ describe('crypto', () => {
     expect(p.encrypted).toMatch(/^v1:/);
     expect(p.hmac).toMatch(/^[0-9a-f]{64}$/);
     expect(p.hint).toMatch(/^[0-9]{4}$/);
+  });
+
+  it('textos del staff: se cifran recortados, vacío es null, y la lectura tolera lo viejo en claro', () => {
+    const enc = encryptStaffText('  Se muda de barrio  ')!;
+    expect(isEncryptedField(enc)).toBe(true);
+    expect(enc.length).toBeLessThanOrEqual(64 + Math.ceil((300 * 16) / 3));
+    expect(readStaffText(enc)).toBe('Se muda de barrio');
+    expect(encryptStaffText('   ')).toBeNull();
+    expect(encryptStaffText(undefined)).toBeNull();
+    // Datos de antes del cifrado y marcas del sistema ("Pausa del plan") se muestran como están.
+    expect(readStaffText('Pausa del plan')).toBe('Pausa del plan');
+    expect(readStaffText('v1:texto con dos puntos')).toBe('v1:texto con dos puntos');
+    expect(readStaffText(null)).toBeNull();
+    expect(readStaffText(42)).toBeNull();
+    // Un cifrado de otro propósito no se muestra: no se mueve un teléfono a un motivo.
+    expect(readStaffText(encryptField('+5491112345678', 'phone'))).toBe('(no se pudo descifrar)');
+  });
+
+  it('el tope de la base alcanza para 300 caracteres de 4 bytes', () => {
+    const enc = encryptStaffText('😀'.repeat(300))!;
+    expect(isEncryptedField(enc)).toBe(true);
+    expect(enc.length).toBeLessThanOrEqual(64 + Math.ceil((300 * 16) / 3));
   });
 });
