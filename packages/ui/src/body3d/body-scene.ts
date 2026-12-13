@@ -861,6 +861,18 @@ export function createBodyScene(options: Options): BodyScene {
     const atLimit = event.deltaY < 0 ? zoom <= MIN_ZOOM + 1e-3 : zoom >= 1 - 1e-3;
     if (!engaged || atLimit) event.stopPropagation();
   };
+  // Si el navegador interpreta el giro como desplazamiento con inercia, consume el primer toque en los botones.
+  let origin: Touch | undefined;
+  const onTouchStart = (event: TouchEvent) => {
+    origin = event.touches.length === 1 ? event.touches[0] : undefined;
+  };
+  const onTouchMove = (event: TouchEvent) => {
+    const finger = event.touches[0];
+    if (!origin || !finger || !event.cancelable) return;
+    if (Math.abs(finger.clientX - origin.clientX) > Math.abs(finger.clientY - origin.clientY)) event.preventDefault();
+  };
+  canvas.addEventListener('touchstart', onTouchStart, { passive: true });
+  canvas.addEventListener('touchmove', onTouchMove, { passive: false });
   controls.addEventListener('change', invalidate);
   controls.addEventListener('start', onStart);
   controls.addEventListener('end', onEnd);
@@ -935,6 +947,8 @@ export function createBodyScene(options: Options): BodyScene {
       darkScheme.removeEventListener('change', applyTheme);
       reducedMotion.removeEventListener('change', applyMotion);
       root.removeEventListener('wheel', onWheel, { capture: true });
+      canvas.removeEventListener('touchstart', onTouchStart);
+      canvas.removeEventListener('touchmove', onTouchMove);
       canvas.removeEventListener('webglcontextlost', onLost);
       canvas.removeEventListener('webglcontextrestored', onRestored);
       controls.dispose();

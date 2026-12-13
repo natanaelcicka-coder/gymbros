@@ -212,7 +212,9 @@ python -I tools/body-model/ansur-fit.py <carpeta con los CSV> <carpeta de salida
 ## Simulación de peso y grasa
 
 En la vista normal los contornos cargados mandan. En **Simular peso y grasa**, `simulateBody` parte de esa
-figura y calcula contornos orientativos a estatura fija. Usa la relación entre el peso proyectado y el inicial
+figura y calcula contornos orientativos a estatura fija. Si los contornos limitan el peso dibujado, el cambio
+relativo del control se aplica sobre ese peso. Así, al abrir o reiniciar, ambas figuras coinciden.
+Usa la relación entre el peso proyectado y el inicial
 elevada a un exponente distinto por zona. Los `weightPowers` de `anthro.ts` salen de
 `relations.expected_from_height_weight.*.b.weight` de `coeficientes.json`. Para el brazo se corrige la diferencia
 entre flexionado y relajado antes y después de escalar. Por encima de `ranges.bmi.p99.5` se amortigua la

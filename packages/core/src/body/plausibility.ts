@@ -156,14 +156,17 @@ export function simulateBody(
   shape: BodyShape,
 ) {
   const base = plausibleBody(sex, measures).draw;
-  const target = Number.isFinite(weight) ? clamp(weight, limits('weight')) : base.weight;
+  const entered = Number.isFinite(measures.weight) ? clamp(measures.weight, limits('weight')) : base.weight;
+  const target = Number.isFinite(weight) ? clamp(weight, limits('weight')) : entered;
+  // Si los contornos limitan el peso dibujado, al abrir y al reiniciar la figura debe seguir siendo la original.
+  const relative = base.weight * (target / entered);
   // Fuera del percentil 99,5 del IMC de la muestra, amortiguamos la extrapolación hacia el tope del modelo.
   // Escalar sin freno hasta 250 kg levantaba los hombros en punta y estiraba el pecho hacia delante.
   const h2 = (base.height / 100) ** 2;
   const start = Math.max(base.weight, (sex === 'male' ? 39.64 : 36.05) * h2);
   const room = ANSUR.guards.bmiEff[1] * h2 - start;
-  const excess = target - start;
-  const projected = excess > 0 ? start + (excess * room) / (excess + room) : target;
+  const excess = relative - start;
+  const projected = excess > 0 ? start + (excess * room) / (excess + room) : relative;
   // Al dividir las curvas a la misma altura se cancelan el intercepto y la estatura.
   const ratio = projected / base.weight;
   const power = ANSUR[sex].weightPowers;

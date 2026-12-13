@@ -132,7 +132,8 @@ function BodyViewport({
   className,
   children,
   simulation = false,
-}: BodyViewerProps & { children: ReactNode; simulation?: boolean }) {
+  viewRevision = 0,
+}: BodyViewerProps & { children: ReactNode; simulation?: boolean; viewRevision?: number }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const hostRef = useRef<HTMLDivElement>(null);
   const initialTagRef = useRef<HTMLSpanElement>(null);
@@ -152,6 +153,11 @@ function BodyViewport({
     propsRef.current = { sex, measures, shape, compare, view, highlight };
     sceneRef.current?.update(propsRef.current);
   }, [sex, measures, shape, compare, view, highlight]);
+
+  // El giro manual cambia la cámara aunque el botón de vista siga seleccionado.
+  useEffect(() => {
+    if (viewRevision) sceneRef.current?.resetView();
+  }, [viewRevision]);
 
   useEffect(() => {
     const root = rootRef.current;
@@ -380,6 +386,11 @@ function Simulation({ sex, measures, shape = BODY_SHAPE_NEUTRAL, view = 'front' 
   const [typing, setTyping] = useState<string | null>(null);
   const [draft, setDraft] = useState(shape);
   const [angle, setAngle] = useState(view);
+  const [viewRevision, setViewRevision] = useState(0);
+  function selectView(next: typeof angle) {
+    if (next === angle) setViewRevision((n) => n + 1);
+    else setAngle(next);
+  }
   const [compare, setCompare] = useState(false);
   const [zone, setZone] = useState<BodyZone | null>(null);
   const { draw, notices } = simulateBody(sex, measures, weight, shape, draft);
@@ -396,6 +407,7 @@ function Simulation({ sex, measures, shape = BODY_SHAPE_NEUTRAL, view = 'front' 
           shape={draft}
           simulation
           view={angle}
+          viewRevision={viewRevision}
           compare={compare ? { mode: 'side', measures, shape } : null}
           highlight={zone}
           label={`Figura 3D simulada con ${number.format(draw.weight)} kg${compare ? ', junto a la figura base' : ''}.`}
@@ -415,7 +427,7 @@ function Simulation({ sex, measures, shape = BODY_SHAPE_NEUTRAL, view = 'front' 
                 variant={angle === key ? 'brand' : 'ghost'}
                 className="rounded-full px-2 text-xs max-[360px]:px-1.5 lg:px-3 lg:text-sm"
                 aria-pressed={angle === key}
-                onClick={() => setAngle(key)}
+                onClick={() => selectView(key)}
               >
                 {label}
               </Button>
@@ -559,9 +571,11 @@ function Simulation({ sex, measures, shape = BODY_SHAPE_NEUTRAL, view = 'front' 
           className="rounded-full"
           onClick={() => {
             setWeight(start);
+            setTyping(null);
             setDraft(shape);
+            setZone(null);
             setCompare(false);
-            setAngle(view);
+            selectView(view);
           }}
         >
           Reiniciar simulación

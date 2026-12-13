@@ -294,6 +294,21 @@ test('en el celular, la figura sigue a la vista al cargar y el resultado de guar
     await launch.tap();
     const dialog = page.getByRole('dialog');
     await expect(dialog.locator('[data-status="ready"]')).toBeVisible();
+    // Tras girar, el primer toque debe activar el botón sin esperar a que termine la inercia del navegador.
+    const canvas = dialog.locator('canvas');
+    const box = (await canvas.boundingBox())!;
+    const session = await context.newCDPSession(page);
+    const drag = (type: 'touchStart' | 'touchMove', offset: number) =>
+      session.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints: [{ x: box.x + box.width / 2 + offset, y: box.y + box.height / 2 }],
+      });
+    await drag('touchStart', -45);
+    for (let x = -30; x <= 45; x += 15) await drag('touchMove', x);
+    await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await dialog.getByRole('button', { name: 'Perfil' }).tap();
+    await expect(dialog.locator('[data-status="ready"]')).toHaveAttribute('data-view', 'side');
+    await session.detach();
     await dialog.getByRole('slider', { name: 'Peso simulado' }).fill('110');
     await dialog.getByRole('slider', { name: 'Grasa de abdomen' }).press('ArrowRight');
     await dialog.getByRole('button', { name: 'Comparar' }).tap();

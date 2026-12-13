@@ -19,6 +19,23 @@ const OWNER: BodyMeasures = { height: 180, weight: 65.7, neck: 41, chest: 100, a
 
 describe('simulación de peso', () => {
   it.each([
+    ['male', { ...M, weight: 164 }],
+    ['female', { ...F, weight: 155 }],
+    ['male', { ...OWNER, weight: 35 }],
+    ['female', { ...F, weight: 35 }],
+  ] as const)('%s: abrir y reiniciar conserva la figura aunque el peso no cierre', (sex, input) => {
+    const base = plausibleBody(sex, input).draw;
+    expect(base.weight).not.toBe(input.weight);
+    const project = (kg: number) => simulateBody(sex, input, kg, BODY_SHAPE_NEUTRAL, BODY_SHAPE_NEUTRAL).draw;
+    expect(project(input.weight)).toEqual(base);
+    expect(project(Number.NaN)).toEqual(base);
+    const step = project(input.weight + 0.1);
+    expect(step.waist).toBeGreaterThan(base.waist);
+    for (const key of KEYS) expect(Math.abs(step[key] - base[key])).toBeLessThan(0.5);
+    expect(project(input.weight)).toEqual(base);
+  });
+
+  it.each([
     ['male', M, 164],
     ['female', F, 155],
     ['male', OWNER, 164],
