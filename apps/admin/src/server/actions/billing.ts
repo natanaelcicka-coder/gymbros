@@ -63,6 +63,9 @@ export async function issueInvoiceAction(_prev: BillingState, formData: FormData
     });
     if (error) return failed(error);
     const overlaps = (data as { period_start: string; period_end: string }[] | null) ?? [];
+    // Mismo inicio que una vigente: la RPC no la emite nunca (ALREADY_EXISTS), así que no se pide confirmar.
+    if (overlaps.some((i) => i.period_start === values.periodStart))
+      return failed({ code: 'P0001', message: 'ALREADY_EXISTS' });
     if (overlaps.length > 0) {
       const dates = overlaps.map((i) => `${formatDate(i.period_start)} – ${formatDate(i.period_end)}`).join(', ');
       return {

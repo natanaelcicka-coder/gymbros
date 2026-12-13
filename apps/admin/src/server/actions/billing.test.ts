@@ -91,15 +91,29 @@ describe('issueInvoiceAction: facturas que se pisan', () => {
 
   it('confirmando esas mismas fechas, emite', async () => {
     rpcs(december);
-    const state = await issueInvoiceAction({}, issue({ confirmOverlap: '2026-12-01_2026-12-31' }));
+    const state = await issueInvoiceAction(
+      {},
+      issue({ periodStart: '2026-12-15', periodEnd: '2027-01-14', confirmOverlap: '2026-12-15_2027-01-14' }),
+    );
     expect(state.ok).toBe('Factura emitida.');
     expect(issuedCalls()).toHaveLength(1);
   });
 
   it('una confirmación de otras fechas no sirve: vuelve a preguntar', async () => {
     rpcs(december);
-    const state = await issueInvoiceAction({}, issue({ confirmOverlap: '2026-11-01_2026-11-30' }));
+    const state = await issueInvoiceAction(
+      {},
+      issue({ periodStart: '2026-12-15', periodEnd: '2027-01-14', confirmOverlap: '2026-11-01_2026-11-30' }),
+    );
     expect(state.overlap).toBe(true);
+    expect(issuedCalls()).toHaveLength(0);
+  });
+
+  it('con el mismo inicio que una vigente no pide confirmar: esa nunca se emite', async () => {
+    rpcs(december);
+    const state = await issueInvoiceAction({}, issue({ periodEnd: '2027-01-14' }));
+    expect(state.error).toBe('Ya hay una factura para ese período.');
+    expect(state.overlap).toBeUndefined();
     expect(issuedCalls()).toHaveLength(0);
   });
 
