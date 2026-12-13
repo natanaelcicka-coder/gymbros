@@ -9,6 +9,7 @@ import { Resend } from 'resend';
 import { sendNotification, WebPushError } from 'web-push';
 import { assertKeyRing, CryptoConfigError, decryptField } from '@gymbros/crypto';
 import { renderEmail } from '@gymbros/core/notifications';
+import { revealNoticePayload } from '@/server/notice-payload';
 import { createSecretClient } from '@/server/privileged/supabase-secret';
 
 export const runtime = 'nodejs';
@@ -111,7 +112,7 @@ async function deliverEmail(db: Db, d: Delivery): Promise<Result> {
   if (!(await wantsChannel(db, d.user_id, 'email'))) return { status: 'skipped' };
   const to = await recipientEmail(db, d);
   if (!to) return { status: 'skipped' };
-  const msg = renderEmail(d.template, d.payload); // { subject, text, html } — sin datos de salud
+  const msg = renderEmail(d.template, revealNoticePayload(d).payload); // { subject, text, html } — sin datos de salud
   const resend = new Resend(process.env.RESEND_API_KEY);
   // Corte a los 10 s: un Resend colgado no puede comerse el lote. La idempotencyKey cubre el reintento.
   const { data, error } = await Promise.race([

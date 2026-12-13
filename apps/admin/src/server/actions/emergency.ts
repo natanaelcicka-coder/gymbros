@@ -1,6 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { encryptField } from '@gymbros/crypto';
 import { z } from 'zod';
 import { toUserError } from '@/lib/errors';
 import { createClient } from '@/lib/supabase/server';
@@ -43,7 +44,8 @@ export async function openGrantAction(_prev: GrantState, formData: FormData): Pr
     p_target_user_id: targetUserId as unknown as string,
     // Solo "contact": nada lee un acceso "gym_detail" y abrirlo igual les avisaba a los dueños.
     p_data_scope: 'contact',
-    p_reason: parsed.data.reason,
+    // Viaja y se guarda cifrado (D13); el aviso a los dueños lleva el mismo cifrado.
+    p_reason: encryptField(parsed.data.reason, 'staff_text'),
     p_minutes: parsed.data.minutes,
   });
   if (error)

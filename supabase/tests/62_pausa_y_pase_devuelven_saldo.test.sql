@@ -105,7 +105,7 @@ reset role;
 select is((select status from public.invoice_balances where invoice_id = :'inv_c'), 'open',
   'sin saldo, la cuota revivida queda pendiente');
 set local role authenticated;
-select lives_ok(format('select public.void_invoice(%L, %L, %L)', :'gym', :'inv_c', 'No se cobra'),
+select lives_ok(format('select public.void_invoice(%L, %L, %L)', :'gym', :'inv_c', 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA'),
   'la cuota revivida sin pagar se puede anular aunque tenga imputaciones que se compensan');
 reset role;
 select ok(pg_temp.books_close(:'mc'), 'la plata cierra después de anularla');

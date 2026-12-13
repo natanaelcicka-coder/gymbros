@@ -3,7 +3,14 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
-import { decryptField, normalizeEmail, protectEmail, protectPhone, rethrowConfigError } from '@gymbros/crypto';
+import {
+  decryptField,
+  encryptStaffText,
+  normalizeEmail,
+  protectEmail,
+  protectPhone,
+  rethrowConfigError,
+} from '@gymbros/crypto';
 import { createClient } from '@/lib/supabase/server';
 import { field } from '@/lib/form';
 import { toUserError } from '@/lib/errors';
@@ -113,7 +120,8 @@ export async function archiveMemberAction(_prev: MemberFormState, formData: Form
   const { error } = await supabase.rpc('archive_gym_member', {
     p_gym_id: parsed.data.gymId,
     p_member_id: parsed.data.memberId,
-    p_reason: parsed.data.reason,
+    // Opcional; si viene, viaja y se guarda cifrado (D13).
+    p_reason: encryptStaffText(parsed.data.reason) as unknown as string,
   });
   if (error) return { error: toUserError(error).message };
 

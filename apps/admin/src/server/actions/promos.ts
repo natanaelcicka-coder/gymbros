@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { gymToday } from '@gymbros/core';
+import { encryptStaffText } from '@gymbros/crypto';
 import { z } from 'zod';
 import { toUserError } from '@/lib/errors';
 import { PROMO_CODE_RE } from '@/lib/saas';
@@ -65,7 +66,8 @@ export async function createPromoAction(_prev: PromoState, formData: FormData): 
     p_discount_months: (isFree ? null : d.discountMonths) as unknown as number,
     p_expires_on: d.expiresOn as unknown as string,
     p_max_redemptions: d.maxRedemptions as unknown as number,
-    p_note: d.note as unknown as string,
+    // Nota interna opcional: viaja y se guarda cifrada (D13).
+    p_note: encryptStaffText(d.note) as unknown as string,
   });
   if (error)
     return {

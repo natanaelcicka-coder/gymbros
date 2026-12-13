@@ -47,7 +47,7 @@ set local role authenticated;
 select public.create_membership(:'gym', :'mc', :'weekly', :'today'::date - 20) as ms_c \gset
 select public.create_membership(:'gym', :'md', :'weekly', :'today'::date - 10);
 select public.register_payment(:'gym', :'mc', 100000, 'cash', now(), gen_random_uuid());
-select throws_ok(format($$ select public.cancel_membership(%L, %L, %L, 'Se muda de barrio') $$, :'gym', :'ms_c', :'today'),
+select throws_ok(format($$ select public.cancel_membership(%L, %L, %L, 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA') $$, :'gym', :'ms_c', :'today'),
   'P0001', 'INVOICE_HAS_PAYMENTS', 'la baja ya no deja viva la cuota posterior con pago parcial');
 reset role;
 -- Lo que escribía cancel_membership antes de 20261208000001 (la cuota de +1 no se anulaba por el pago).

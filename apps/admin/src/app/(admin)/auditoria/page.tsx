@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { formatDateTime } from '@gymbros/core';
+import { readStaffText } from '@gymbros/crypto';
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@gymbros/ui';
 import { ActionLink, EmptyState, FilterChips, Notice, PageHeader, SearchBar, TableCard } from '@/components/admin-ui';
 import { AlertIcon, ClockIcon } from '@/components/status-icons';
@@ -47,7 +48,8 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
     p_offset: 0,
   });
 
-  const rows = (data as unknown as Row[] | null) ?? [];
+  // Los motivos de un acceso de emergencia llegan cifrados (D13); los demás, en claro.
+  const rows = ((data as unknown as Row[] | null) ?? []).map((row) => ({ ...row, reason: readStaffText(row.reason) }));
 
   return (
     <div className="grid gap-6">

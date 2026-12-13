@@ -31,6 +31,8 @@ function psql(sql) {
     child.stdin.end(sql);
   });
 }
+// Las RPC solo aceptan motivos con la forma de encryptField (D13): un sobre falso alcanza, nadie lo descifra.
+const REASON = 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const as = (user, sql) => `begin;
 select set_config('request.jwt.claims', '{"sub":"${user}","aal":"aal2","role":"authenticated"}', true);
@@ -94,7 +96,7 @@ const invoice = (
   await psql(`select id from public.invoices where gym_member_id = '${winner}' order by period_start limit 1`)
 ).out;
 const [voided, paid] = await Promise.all([
-  psql(as(owner, `select public.void_invoice('${gym}', '${invoice}', 'anulada en la prueba'); select pg_sleep(1.5);`)),
+  psql(as(owner, `select public.void_invoice('${gym}', '${invoice}', '${REASON}'); select pg_sleep(1.5);`)),
   sleep(300).then(() =>
     psql(as(owner, `select public.register_payment('${gym}', '${winner}', 30000, 'cash', now(), gen_random_uuid());`)),
   ),
@@ -158,9 +160,9 @@ const [covering, spare] = (
   await psql(`select string_agg(p.id::text, ' ' order by exists (select 1 from public.payment_allocations pa where pa.payment_id = p.id) desc)
                 from public.payments p where p.gym_member_id = '${other}'`)
 ).out.split(' ');
-await psql(as(owner, `select public.void_payment('${gym}', '${spare}', 'sobraba en la prueba');`));
+await psql(as(owner, `select public.void_payment('${gym}', '${spare}', '${REASON}');`));
 const [annulled, charged] = await Promise.all([
-  psql(as(owner, `select public.void_payment('${gym}', '${covering}', 'anulado en la prueba'); select pg_sleep(1.5);`)),
+  psql(as(owner, `select public.void_payment('${gym}', '${covering}', '${REASON}'); select pg_sleep(1.5);`)),
   sleep(300).then(() => pay(randomUUID())),
 ]);
 check(annulled.ok && charged.ok, 'anular un pago mientras entra otro cobro: terminan bien los dos', `${annulled.out} | ${charged.out}`);

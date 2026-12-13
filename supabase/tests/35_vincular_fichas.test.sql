@@ -134,7 +134,7 @@ select is((select metadata ->> 'phone_cleared' from public.audit_logs
 -- También con la ficha archivada. Sin cuenta no hay nada que desvincular, y la socia real puede recibir su invitación.
 set local role authenticated;
 select set_config('request.jwt.claims', :'duena', true);
-select lives_ok(format('select public.archive_gym_member(%L, %L, %L)', :'gym', :'marta_ficha', 'Se fue otra vez'),
+select lives_ok(format('select public.archive_gym_member(%L, %L, %L)', :'gym', :'marta_ficha', 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA'),
   'Marta se vuelve a ir');
 select lives_ok(format('select public.unlink_gym_member(%L, %L, null)', :'gym', :'marta_ficha'),
   'una ficha archivada también se desvincula');

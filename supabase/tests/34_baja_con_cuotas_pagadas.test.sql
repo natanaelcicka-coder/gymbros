@@ -34,9 +34,9 @@ select public.create_membership(:'gym', :'mv', :'weekly', :'today'::date - 20) a
 
 -- Pago completo: 120000 paga las cuatro, también la de +1.
 select public.register_payment(:'gym', :'mf', 120000, 'cash', now(), gen_random_uuid());
-select throws_ok(format($$ select public.cancel_membership(%L, %L, %L, 'Se muda de barrio') $$, :'gym', :'ms_f', :'today'),
+select throws_ok(format($$ select public.cancel_membership(%L, %L, %L, 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA') $$, :'gym', :'ms_f', :'today'),
   'P0001', 'INVOICE_HAS_PAYMENTS', 'no se da de baja desde hoy si la cuota de +1 ya está paga');
-select lives_ok(format($$ select public.cancel_membership(%L, %L, %L, 'Se muda de barrio') $$, :'gym', :'ms_f', :'today'::date + 8),
+select lives_ok(format($$ select public.cancel_membership(%L, %L, %L, 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA') $$, :'gym', :'ms_f', :'today'::date + 8),
   'la baja después del período pagado sí se puede');
 reset role;
 select is((select status from public.invoice_balances where membership_id = :'ms_f' and period_start = :'today'::date + 1),
@@ -45,7 +45,7 @@ select is((select status from public.invoice_balances where membership_id = :'ms
 -- Pago parcial: 100000 paga las tres primeras y 10000 de la de +1.
 set local role authenticated;
 select public.register_payment(:'gym', :'mp', 100000, 'cash', now(), gen_random_uuid());
-select throws_ok(format($$ select public.cancel_membership(%L, %L, %L, 'Se muda de barrio') $$, :'gym', :'ms_p', :'today'),
+select throws_ok(format($$ select public.cancel_membership(%L, %L, %L, 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA') $$, :'gym', :'ms_p', :'today'),
   'P0001', 'INVOICE_HAS_PAYMENTS', 'tampoco si la cuota de +1 tiene un pago parcial');
 reset role;
 select is((select cancel_effective_date from public.memberships where id = :'ms_p'), null,
@@ -54,8 +54,8 @@ select is((select cancel_effective_date from public.memberships where id = :'ms_
 -- Pago anulado: no cuenta. La baja desde hoy anda y anula la cuota de +1.
 set local role authenticated;
 select public.register_payment(:'gym', :'mv', 100000, 'cash', now(), gen_random_uuid()) as pay_v \gset
-select public.void_payment(:'gym', :'pay_v', 'cargado por error');
-select lives_ok(format($$ select public.cancel_membership(%L, %L, %L, 'Se muda de barrio') $$, :'gym', :'ms_v', :'today'),
+select public.void_payment(:'gym', :'pay_v', 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA');
+select lives_ok(format($$ select public.cancel_membership(%L, %L, %L, 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA') $$, :'gym', :'ms_v', :'today'),
   'con el pago anulado la baja desde hoy sí se puede');
 reset role;
 select isnt((select voided_at from public.invoices where membership_id = :'ms_v' and period_start = :'today'::date + 1), null,
@@ -73,7 +73,7 @@ select :'gym', :'ma', 60000, g.currency, 'cash', now() - interval '1 day', 'd000
   from public.gyms g where g.id = :'gym';
 set local role authenticated;
 select public.create_membership(:'gym', :'ma', :'weekly', :'today'::date - 6) as ms_a \gset
-select lives_ok(format($$ select public.cancel_membership(%L, %L, %L, 'Se muda de barrio') $$, :'gym', :'ms_a', :'today'),
+select lives_ok(format($$ select public.cancel_membership(%L, %L, %L, 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA') $$, :'gym', :'ms_a', :'today'),
   'la cuota de +1 pagada sola con saldo a favor no frena la baja');
 reset role;
 select is((select void_reason from public.invoices where membership_id = :'ms_a' and period_start = :'today'::date + 1),
@@ -94,14 +94,14 @@ insert into public.gym_members (gym_id, display_name, email_encrypted, email_hma
 values (:'gym', 'Baja adelantada', 'v1:x', repeat('c', 64), 'b•••@mail.com', 'manual', 'active') returning id as mn \gset
 set local role authenticated;
 select public.create_membership(:'gym', :'mn', :'weekly', :'today'::date) as ms_n \gset
-select public.cancel_membership(:'gym', :'ms_n', :'today'::date + 30, 'Se muda en un mes');
-select public.cancel_membership(:'gym', :'ms_n', :'today'::date + 10, 'Se muda antes');
+select public.cancel_membership(:'gym', :'ms_n', :'today'::date + 30, 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA');
+select public.cancel_membership(:'gym', :'ms_n', :'today'::date + 10, 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA');
 reset role;
 select is((select count(*)::int from public.notification_deliveries
             where gym_member_id = :'mn' and template = 'membership_cancelled.v1'), 2,
   'adelantar la baja le vuelve a avisar al socio');
 set local role authenticated;
-select public.cancel_membership(:'gym', :'ms_n', :'today'::date + 10, 'Se muda antes');
+select public.cancel_membership(:'gym', :'ms_n', :'today'::date + 10, 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA');
 reset role;
 select is((select count(*)::int from public.notification_deliveries
             where gym_member_id = :'mn' and template = 'membership_cancelled.v1'), 2,

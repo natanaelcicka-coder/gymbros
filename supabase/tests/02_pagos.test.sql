@@ -45,12 +45,12 @@ select public.register_payment(:'gym', :'member', :'rest', 'transfer', now(), ge
 select is((select credit::numeric from public.member_credits where gym_member_id = :'member'), 5000::numeric, 'saldo a favor 5000');
 
 -- Anulación: reabre la cuota y no se repite.
-select public.void_payment(:'gym', :'p2', 'cargado por error');
+select public.void_payment(:'gym', :'p2', 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA');
 select is((select count(*)::int from public.invoice_balances where gym_member_id = :'member' and status = 'paid'), 1,
           'anular reabre las cuotas que había cubierto');
 select is((select coalesce(sum(credit), 0)::numeric from public.member_credits where gym_member_id = :'member'), 0::numeric,
           'y se lleva el saldo a favor');
-select throws_like(format($$ select public.void_payment(%L, %L, 'otra vez') $$, :'gym', :'p2'),
+select throws_like(format($$ select public.void_payment(%L, %L, 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA') $$, :'gym', :'p2'),
                    '%ALREADY_VOIDED%', 'no se anula dos veces');
 
 -- Ajustes (20261209020005): el monto va con dos decimales; menos de un centavo no llega al check de la tabla.
@@ -65,7 +65,7 @@ select throws_ok(format($$ select public.add_invoice_adjustment(%L, %L, 'discoun
 select set_config('request.jwt.claims', '{"sub":"d0000000-0000-4000-8000-000000000002","aal":"aal2","role":"authenticated"}', true);
 select throws_ok(format($$ select public.register_payment(%L, %L, 30000, 'cash', now(), gen_random_uuid()) $$, :'gym', :'member'),
                  'P0001', 'FORBIDDEN', 'el entrenador no registra cobros');
-select throws_ok(format($$ select public.void_payment(%L, %L, 'no corresponde') $$, :'gym', :'p1'),
+select throws_ok(format($$ select public.void_payment(%L, %L, 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA') $$, :'gym', :'p1'),
                  'P0001', 'FORBIDDEN', 'el entrenador no anula pagos');
 reset role;
 

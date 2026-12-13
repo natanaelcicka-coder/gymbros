@@ -64,6 +64,8 @@ async function err(fn) {
   }
 }
 const H = (c) => c.repeat(64);
+// Sobre cifrado de prueba con la forma de encryptField: los textos libres del staff llegan cifrados (D13).
+const ENC = (text) => `v1:k1:${"A".repeat(16)}:${Buffer.from(text).toString("base64url")}:${"A".repeat(22)}`;
 
 // Perfiles
 for (const u of [U.ownerA, U.ownerB, U.recA, U.athlete, U.admin])
@@ -382,7 +384,7 @@ ok(
 await as(
   U.recA,
   "aal2",
-  `select public.void_payment($1,$2,'cargado por error')`,
+  `select public.void_payment($1,$2,'${ENC("cargado por error")}')`,
   [gA, p2],
 );
 inv = (
@@ -398,7 +400,7 @@ ok(
 ok(
   (
     await err(() =>
-      as(U.recA, "aal2", `select public.void_payment($1,$2,'otra vez')`, [
+      as(U.recA, "aal2", `select public.void_payment($1,$2,'${ENC("otra vez")}')`, [
         gA,
         p2,
       ]),
@@ -738,7 +740,7 @@ await db.transaction(async (tx) => {
   const estado = async () => (await tx.query(`select status, ended_at from public.memberships where id=$1`, [ms2])).rows[0];
   await tx.query(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify({ sub: U.recA, aal: 'aal2', role: 'authenticated' })]);
   await tx.query(`set local role authenticated`);
-  await tx.query(`select public.cancel_membership($1,$2,current_date + 5,'Se muda de barrio')`, [gA, ms2]);
+  await tx.query(`select public.cancel_membership($1,$2,current_date + 5,'${ENC("Se muda de barrio")}')`, [gA, ms2]);
   await tx.query(`reset role`);
   await tx.query(`select private.job_end_memberships()`);
   ok((await estado()).status === 'active', 'la baja programada no se cierra antes de su fecha');
@@ -1027,11 +1029,11 @@ await as(U.recA, 'aal2', `select public.set_gym_member_phone($1,$2,null,null,nul
 ok((await db.query(`select phone_hint from public.gym_members where id=$1`, [r11.gym_member_id])).rows[0].phone_hint === null, 'null en los tres borra el teléfono');
 ok((await err(() => as(U.recA, 'aal2', `select public.set_gym_member_phone($1,$2,'v1:k:n:c:t',null,'1234')`, [gA, r11.gym_member_id])))?.includes('INVALID_INPUT'), 'cifrado sin hmac se rechaza');
 
-ok((await err(() => as(U.recA, 'aal2', `select public.archive_gym_member($1,$2,'no viene más')`, [gA, m1id])))?.includes('HAS_ACTIVE_MEMBERSHIP'), 'no se archiva con membresía activa');
+ok((await err(() => as(U.recA, 'aal2', `select public.archive_gym_member($1,$2,'${ENC("no viene más")}')`, [gA, m1id])))?.includes('HAS_ACTIVE_MEMBERSHIP'), 'no se archiva con membresía activa');
 // Auditoría 4 (menor · 20261209050008): un motivo más largo que el tope de la auditoría da INVALID_INPUT, no un error crudo.
 ok((await err(() => as(U.recA, 'aal2', `select public.archive_gym_member($1,$2,$3)`, [gA, r11.gym_member_id, 'x'.repeat(501)])))?.includes('INVALID_INPUT'),
   'archivar con un motivo de más de 500 caracteres da INVALID_INPUT');
-await as(U.recA, 'aal2', `select public.archive_gym_member($1,$2,'duplicado')`, [gA, r11.gym_member_id]);
+await as(U.recA, 'aal2', `select public.archive_gym_member($1,$2,'${ENC("duplicado")}')`, [gA, r11.gym_member_id]);
 ok((await db.query(`select status from public.gym_members where id=$1`, [r11.gym_member_id])).rows[0].status === 'archived', 'archiva la ficha');
 await as(U.recA, 'aal2', `select public.unarchive_gym_member($1,$2)`, [gA, r11.gym_member_id]);
 ok((await db.query(`select status from public.gym_members where id=$1`, [r11.gym_member_id])).rows[0].status === 'active', 'desarchiva la ficha');
@@ -1065,7 +1067,7 @@ ok(approved.status === 'approved' && !!approved.gym_member_id, 'la recepción ap
 ok((await db.query(`select source, user_id from public.gym_members where id=$1`, [approved.gym_member_id])).rows[0].source === 'join_request', 'la ficha queda con source join_request');
 ok((await err(() => as(joiner, 'aal1', `select public.request_join($1,false)`, [second])))?.includes('ALREADY_LINKED'), 'ya vinculado no puede volver a pedir');
 // Auditoría 3 #6: dado de baja (ficha archivada), vuelve a pedir; aprobarlo reactiva su ficha en vez de crear otra.
-await as(U.recA, 'aal2', `select public.archive_gym_member($1,$2,'se fue')`, [gA, approved.gym_member_id]);
+await as(U.recA, 'aal2', `select public.archive_gym_member($1,$2,'${ENC("se fue")}')`, [gA, approved.gym_member_id]);
 ok((await as(joiner, 'aal1', `select public.request_join($1,false) r`, [second])).rows[0].r.status === 'pending', 'con la ficha archivada puede volver a pedir');
 const backReq = (await db.query(`select id from public.gym_join_requests where gym_id=$1 and user_id=$2 and status='pending'`, [gA, joiner])).rows[0].id;
 ok((await as(U.recA, 'aal2', `select public.resolve_join_request($1,$2,'approve') r`, [gA, backReq])).rows[0].r.gym_member_id === approved.gym_member_id, 'aprobarlo devuelve su ficha de antes');
@@ -1089,7 +1091,7 @@ ok((await err(() => as(U.ownerB, 'aal2', `select public.resolve_join_request($1,
 await as(joiner3, 'aal1', `select public.request_join($1,false)`, [second]);
 const req3b = (await db.query(`select id from public.gym_join_requests where gym_id=$1 and user_id=$2 and status='pending'`, [gA, joiner3])).rows[0].id;
 const taken = (await as(U.recA, 'aal2', `select public.resolve_join_request($1,$2,'approve') r`, [gA, req3b])).rows[0].r.gym_member_id;
-await as(U.recA, 'aal2', `select public.archive_gym_member($1,$2,'reclamo')`, [gA, taken]);
+await as(U.recA, 'aal2', `select public.archive_gym_member($1,$2,'${ENC("reclamo")}')`, [gA, taken]);
 const seesTaken = async () => (await as(joiner3, 'aal1', `select count(*)::int n from public.gym_members where id=$1`, [taken])).rows[0].n;
 ok((await seesTaken()) === 1, 'archivada, la cuenta vinculada la sigue viendo');
 ok((await err(() => as(U.recA, 'aal2', `select public.unlink_gym_member($1,$2,null)`, [gA, taken])))?.includes('FORBIDDEN'), 'recepción no desvincula');
@@ -1360,7 +1362,7 @@ const msCancel = (await db.query(`select ms.id from public.memberships ms where 
   and not exists (select 1 from public.payment_allocations pa join public.invoices i on i.id = pa.invoice_id where i.membership_id = ms.id) limit 1`, [gA])).rows[0].id;
 const beforeCancel = (await db.query(`select count(*)::int n from public.invoices where membership_id=$1`, [msCancel])).rows[0].n;
 ok((await err(() => as(U.recA, 'aal2', `select public.cancel_membership($1,$2,current_date,'no')`, [gA, msCancel])))?.includes('INVALID_INPUT'), 'la baja pide un motivo');
-await as(U.recA, 'aal2', `select public.cancel_membership($1,$2,current_date,'se mudó')`, [gA, msCancel]);
+await as(U.recA, 'aal2', `select public.cancel_membership($1,$2,current_date,'${ENC("se mudó")}')`, [gA, msCancel]);
 ok((await db.query(`select status from public.memberships where id=$1`, [msCancel])).rows[0].status === 'ended', 'la baja con fecha de hoy termina la membresía');
 ok((await db.query(`select count(*)::int n from public.invoices where membership_id=$1`, [msCancel])).rows[0].n === beforeCancel, 'las cuotas ya emitidas no se borran');
 // Una cuota desde la fecha de baja con pagos vivos frena la baja: si no, queda abierta para siempre y se lleva los pagos siguientes.
@@ -1369,9 +1371,9 @@ const msPaid = (await db.query(`select i.membership_id as id from public.invoice
     and exists (select 1 from public.payment_allocations pa where pa.invoice_id = i.id
                   and not exists (select 1 from public.payment_voids v where v.payment_id = pa.payment_id)) limit 1`, [gA])).rows[0];
 if (msPaid) {
-  ok((await err(() => as(U.recA, 'aal2', `select public.cancel_membership($1,$2,current_date,'se mudó')`, [gA, msPaid.id])))?.includes('INVOICE_HAS_PAYMENTS'), 'la baja no deja viva una cuota posterior con pagos');
+  ok((await err(() => as(U.recA, 'aal2', `select public.cancel_membership($1,$2,current_date,'${ENC("se mudó")}')`, [gA, msPaid.id])))?.includes('INVOICE_HAS_PAYMENTS'), 'la baja no deja viva una cuota posterior con pagos');
   // Después de esa cuota sí (y el aviso de abajo le llega: tiene cuenta).
-  await as(U.recA, 'aal2', `select public.cancel_membership($1,$2,current_date + 1,'se mudó')`, [gA, msPaid.id]);
+  await as(U.recA, 'aal2', `select public.cancel_membership($1,$2,current_date + 1,'${ENC("se mudó")}')`, [gA, msPaid.id]);
 } else { ok(false, 'falta una cuota de hoy en adelante con pagos para probar la baja'); }
 ok((await db.query(`select count(*)::int n from public.notification_deliveries where template='membership_cancelled.v1'`)).rows[0].n >= 1, 'avisa al socio de la baja');
 ok((await err(() => as(U.ownerB, 'aal2', `select public.cancel_membership($1,$2,current_date,'x')`, [gA, msCancel])))?.includes('FORBIDDEN'), 'B no da de baja membresías ajenas');
@@ -1380,7 +1382,7 @@ const creditMember = (await db.query(`insert into public.gym_members (gym_id, di
 await as(U.recA, 'aal2', `select public.register_payment($1,$2,50000,'cash',now(),gen_random_uuid())`, [gA, creditMember]);
 const creditMs = (await as(U.recA, 'aal2', `select public.create_membership($1,$2,$3,current_date) id`, [gA, creditMember, plan])).rows[0].id;
 ok((await db.query(`select status from public.invoice_balances where membership_id=$1`, [creditMs])).rows[0].status === 'paid', 'el saldo a favor paga solo la cuota del alta');
-await as(U.recA, 'aal2', `select public.cancel_membership($1,$2,current_date,'se arrepintió')`, [gA, creditMs]);
+await as(U.recA, 'aal2', `select public.cancel_membership($1,$2,current_date,'${ENC("se arrepintió")}')`, [gA, creditMs]);
 const creditAfter = (await db.query(`select (select status from public.invoice_balances where membership_id=$1) st,
   (select credit::text from public.member_credits where gym_member_id=$2) credit,
   (select count(*)::int from public.payment_allocations pa join public.invoices i on i.id = pa.invoice_id where pa.amount < 0 and i.voided_at is null) loose`, [creditMs, creditMember])).rows[0];
@@ -1420,7 +1422,7 @@ await as(U.recA, 'aal2', `select public.clear_membership_pause($1,$2)`, [gA, crV
 credSt = await creditState(crV);
 ok(credSt.st === 'open' && credSt.credit === '0.00' && credSt.books, 'sin saldo, la cuota revivida queda pendiente: ' + JSON.stringify(credSt));
 const cvInv = (await db.query(`select id from public.invoices where membership_id=$1`, [crV.ms])).rows[0].id;
-ok((await err(() => as(U.ownerA, 'aal2', `select public.void_invoice($1,$2,'no se cobra')`, [gA, cvInv]))) === null, 'y se puede anular: lo imputado neto es cero');
+ok((await err(() => as(U.ownerA, 'aal2', `select public.void_invoice($1,$2,'${ENC("no se cobra")}')`, [gA, cvInv]))) === null, 'y se puede anular: lo imputado neto es cero');
 // Con un pago cargado a mano para esa cuota, las dos siguen frenando.
 const cmMember = (await db.query(`insert into public.gym_members (gym_id, display_name, source, status) values ($1,'Pagó a mano','manual','active') returning id`, [gA])).rows[0].id;
 const cmMs = (await as(U.recA, 'aal2', `select public.create_membership($1,$2,$3,current_date) id`, [gA, cmMember, plan])).rows[0].id;
@@ -1434,10 +1436,10 @@ const noticeMember = (await db.query(`insert into public.gym_members (gym_id, di
   values ($1,'Baja adelantada','v1:x',$2,'b•••@mail.com','manual','active') returning id`, [gA, createHash('sha256').update('baja-adelantada').digest('hex')])).rows[0].id;
 const noticeMs = (await as(U.recA, 'aal2', `select public.create_membership($1,$2,$3,current_date) id`, [gA, noticeMember, plan])).rows[0].id;
 const cancelNotices = async () => (await db.query(`select count(*)::int n from public.notification_deliveries where gym_member_id=$1 and template='membership_cancelled.v1'`, [noticeMember])).rows[0].n;
-await as(U.recA, 'aal2', `select public.cancel_membership($1,$2,current_date + 40,'se muda en un mes')`, [gA, noticeMs]);
-await as(U.recA, 'aal2', `select public.cancel_membership($1,$2,current_date + 20,'se muda antes')`, [gA, noticeMs]);
+await as(U.recA, 'aal2', `select public.cancel_membership($1,$2,current_date + 40,'${ENC("se muda en un mes")}')`, [gA, noticeMs]);
+await as(U.recA, 'aal2', `select public.cancel_membership($1,$2,current_date + 20,'${ENC("se muda antes")}')`, [gA, noticeMs]);
 ok((await cancelNotices()) === 2, 'adelantar la baja le vuelve a avisar al socio');
-await as(U.recA, 'aal2', `select public.cancel_membership($1,$2,current_date + 20,'se muda antes')`, [gA, noticeMs]);
+await as(U.recA, 'aal2', `select public.cancel_membership($1,$2,current_date + 20,'${ENC("se muda antes")}')`, [gA, noticeMs]);
 ok((await cancelNotices()) === 2, 'repetir la misma fecha no duplica el aviso');
 
 // T32 · Cuotas: descuento, corrección y anulación
@@ -1454,7 +1456,7 @@ ok((await db.query(`select count(*)::int n from public.audit_logs where action='
 
 const freeInv = (await db.query(`select i.id from public.invoices i where i.gym_id=$1 and i.voided_at is null and not exists (select 1 from public.payment_allocations pa where pa.invoice_id=i.id) limit 1`, [gA])).rows[0];
 if (freeInv) {
-  await as(U.ownerA, 'aal2', `select public.void_invoice($1,$2,'cargada por error')`, [gA, freeInv.id]);
+  await as(U.ownerA, 'aal2', `select public.void_invoice($1,$2,'${ENC("cargada por error")}')`, [gA, freeInv.id]);
   ok((await db.query(`select voided_at from public.invoices where id=$1`, [freeInv.id])).rows[0].voided_at !== null, 'anula una cuota sin pagos');
 } else { ok(false, 'falta una cuota sin pagos para probar void_invoice'); }
 
@@ -1462,7 +1464,7 @@ const paidInv = (await db.query(`select pa.invoice_id as id from public.payment_
   where pa.gym_id=$1 and not exists (select 1 from public.payment_voids v where v.payment_id = pa.payment_id)
     and not exists (select 1 from public.invoices i where i.id = pa.invoice_id and i.voided_at is not null) limit 1`, [gA])).rows[0];
 if (paidInv) {
-  ok((await err(() => as(U.ownerA, 'aal2', `select public.void_invoice($1,$2,'motivo de prueba')`, [gA, paidInv.id])))?.includes('INVOICE_HAS_PAYMENTS'), 'no se anula una cuota con pagos');
+  ok((await err(() => as(U.ownerA, 'aal2', `select public.void_invoice($1,$2,'${ENC("motivo de prueba")}')`, [gA, paidInv.id])))?.includes('INVOICE_HAS_PAYMENTS'), 'no se anula una cuota con pagos');
 } else { ok(false, 'falta una cuota con pagos vivos para probar INVOICE_HAS_PAYMENTS'); }
 
 // T34 · Avisos: marcar como leídos
@@ -1937,9 +1939,9 @@ await db.query(`insert into auth.users(id,email,email_confirmed_at) values ($1,'
 await db.query(`insert into public.platform_staff(user_id,role) values ($1,'superadmin')`, [adminTwo]);
 ok((await err(() => as(sopUser, 'aal2', `select public.admin_open_access_grant($1,null,'contact','necesito revisar el caso',15)`, [gA])))?.includes('FORBIDDEN'), 'soporte no abre accesos de emergencia');
 ok((await err(() => as(U.admin, 'aal2', `select public.admin_open_access_grant($1,null,'contact','corto',15)`, [gA])))?.includes('INVALID_INPUT'), 'el motivo del acceso pide 10 caracteres');
-ok((await err(() => as(U.admin, 'aal2', `select public.admin_open_access_grant($1,null,'contact','necesito revisar el caso',90)`, [gA])))?.includes('INVALID_INPUT'), 'el acceso dura como mucho 60 minutos');
+ok((await err(() => as(U.admin, 'aal2', `select public.admin_open_access_grant($1,null,'contact','${ENC("necesito revisar el caso")}',90)`, [gA])))?.includes('INVALID_INPUT'), 'el acceso dura como mucho 60 minutos');
 
-const grantId = (await as(U.admin, 'aal2', `select public.admin_open_access_grant($1,null,'contact','el gimnasio no puede entrar al panel',30) g`, [gA])).rows[0].g;
+const grantId = (await as(U.admin, 'aal2', `select public.admin_open_access_grant($1,null,'contact','${ENC("el gimnasio no puede entrar al panel")}',30) g`, [gA])).rows[0].g;
 ok(!!grantId, 'abre un acceso de emergencia');
 ok((await db.query(`select count(*)::int n from public.notifications where template='support_access.v1' and user_id=$1`, [U.ownerA])).rows[0].n >= 1, 'avisa a los dueños del gimnasio');
 const revealed = (await as(U.admin, 'aal2', `select public.admin_reveal_user_phone($1,$2) p`, [grantId, U.athlete])).rows[0].p;
@@ -1949,7 +1951,7 @@ ok((await err(() => as(adminTwo, 'aal2', `select public.admin_close_access_grant
 await as(U.admin, 'aal2', `select public.admin_close_access_grant($1)`, [grantId]);
 ok((await err(() => as(U.admin, 'aal2', `select public.admin_reveal_user_phone($1,$2)`, [grantId, U.athlete])))?.includes('FORBIDDEN'), 'cerrado el acceso, no se puede ver el teléfono');
 
-const expiredGrant = (await as(U.admin, 'aal2', `select public.admin_open_access_grant($1,null,'contact','prueba de vencimiento',5) g`, [gA])).rows[0].g;
+const expiredGrant = (await as(U.admin, 'aal2', `select public.admin_open_access_grant($1,null,'contact','${ENC("prueba de vencimiento")}',5) g`, [gA])).rows[0].g;
 await db.query(`update public.admin_access_grants
   set starts_at = now() - interval '10 minutes', expires_at = now() - interval '1 minute' where id=$1`, [expiredGrant]);
 ok((await err(() => as(U.admin, 'aal2', `select public.admin_reveal_user_phone($1,$2)`, [expiredGrant, U.athlete])))?.includes('FORBIDDEN'), 'a los 60 minutos el acceso deja de servir solo');
@@ -2146,7 +2148,7 @@ ok((await liveInvoices(fixedMs)) >= 1, 'un plan de día fijo creado hoy da de al
 const monthly = (await as(U.ownerA, 'aal2', `select public.create_gym_plan($1,'Mensual auditoría',null,'month',1,'start_date',null,10000,current_date - 30) id`, [gA])).rows[0].id;
 const cancelMs = (await as(U.recA, 'aal2', `select public.create_membership($1,$2,$3,current_date - 25) id`, [gA, await newMember('Se va'), monthly])).rows[0].id;
 ok((await liveInvoices(cancelMs)) === 2, 'con 7 días de anticipación ya salió la cuota del período siguiente');
-await as(U.recA, 'aal2', `select public.cancel_membership($1,$2,current_date,'se mudó')`, [gA, cancelMs]);
+await as(U.recA, 'aal2', `select public.cancel_membership($1,$2,current_date,'${ENC("se mudó")}')`, [gA, cancelMs]);
 ok((await liveInvoices(cancelMs)) === 1, 'la baja anula la cuota sin pagos del período siguiente y deja la del período en curso');
 const pauseMs = (await as(U.recA, 'aal2', `select public.create_membership($1,$2,$3,current_date - 25) id`, [gA, await newMember('Se pausa'), monthly])).rows[0].id;
 await as(U.recA, 'aal2', `select public.pause_membership($1,$2,current_date + 1,current_date + 40)`, [gA, pauseMs]);
@@ -2234,7 +2236,7 @@ for (const t of ['audit_logs', 'saas_payments', 'gym_status_events'])
 
 const archivedMember = await newMember('Archivada con invitación');
 const archivedToken = (await as(U.recA, 'aal2', `select public.create_member_invite($1,$2) t`, [gA, archivedMember])).rows[0].t;
-await as(U.recA, 'aal2', `select public.archive_gym_member($1,$2,'se dio de baja')`, [gA, archivedMember]);
+await as(U.recA, 'aal2', `select public.archive_gym_member($1,$2,'${ENC("se dio de baja")}')`, [gA, archivedMember]);
 ok((await err(() => as(U.ownerB, 'aal1', `select public.accept_member_invite($1)`, [archivedToken])))?.includes('TOKEN_INVALID'), 'la invitación de una ficha archivada ya no vincula');
 
 await db.query(`update public.memberships set paused_from = current_date - 20, paused_until = current_date - 10 where id=$1`, [pauseMs]);
@@ -2248,7 +2250,7 @@ ok((await err(() => as(U.recA, 'aal2', `select public.pause_membership($1,$2,cur
 const debtMember = await newMember('Debe muchas cuotas');
 const debtMs = (await as(U.recA, 'aal2', `select public.create_membership($1,$2,$3,current_date - 25) id`, [gA, debtMember, monthly])).rows[0].id;
 const debtInvoices = (await db.query(`select id from public.invoices where membership_id=$1 order by period_index`, [debtMs])).rows;
-await as(U.ownerA, 'aal2', `select public.void_invoice($1,$2,'cargada por error')`, [gA, debtInvoices[1].id]);
+await as(U.ownerA, 'aal2', `select public.void_invoice($1,$2,'${ENC("cargada por error")}')`, [gA, debtInvoices[1].id]);
 const debtSums = async () =>
   (await db.query(`select coalesce(sum(amount) filter (where voided_at is null),0)::numeric(12,2)::text live,
                           coalesce(sum(amount),0)::numeric(12,2)::text total
@@ -2276,7 +2278,7 @@ const debtInList = (await as(U.recA, 'aal2', `select public.search_gym_members($
 ok(Number(debtInList.balance_due) === Number(debtMany.balance_due), 'la deuda de la ficha coincide con la de la lista');
 // Con las 25 más nuevas anuladas, las abiertas viejas no quedan tapadas por el tope de 24 (antes: «0 por pagar»).
 for (const { id } of (await db.query(`select invoice_id id from public.invoice_balances where gym_member_id=$1 and status='open' order by due_date desc limit 25`, [debtMember])).rows)
-  await as(U.ownerA, 'aal2', `select public.void_invoice($1,$2,'cargada por error')`, [gA, id]);
+  await as(U.ownerA, 'aal2', `select public.void_invoice($1,$2,'${ENC("cargada por error")}')`, [gA, id]);
 const debtVoided = await debtFicha();
 const debtVoidedOpen = await debtOpenIds();
 ok(debtVoidedOpen.length === debtManyOpen.length - 25 && JSON.stringify(fichaOpenIds(debtVoided)) === JSON.stringify(debtVoidedOpen)
@@ -2489,7 +2491,7 @@ ok((await err(() => as(finUser, 'aal2', `select public.admin_list_access_grants(
 ok((await err(() => as(sopUser, 'aal1', `select public.admin_list_access_grants()`)))?.includes('MFA_REQUIRED'), 'ver los accesos pide MFA');
 const covGrantsBefore = (await as(sopUser, 'aal2', `select public.admin_list_access_grants() g`)).rows[0].g;
 ok(covGrantsBefore.every((g) => g.id !== grantId && g.id !== expiredGrant), 'los accesos cerrados o vencidos no aparecen');
-const covGrant = (await as(U.admin, 'aal2', `select public.admin_open_access_grant($1,$2,'contact','escenario de cobertura del listado',10) g`, [gA, U.athlete])).rows[0].g;
+const covGrant = (await as(U.admin, 'aal2', `select public.admin_open_access_grant($1,$2,'contact','${ENC("escenario de cobertura del listado")}',10) g`, [gA, U.athlete])).rows[0].g;
 const covGrants = (await as(sopUser, 'aal2', `select public.admin_list_access_grants() g`)).rows[0].g;
 const covGrantRow = covGrants.find((g) => g.id === covGrant);
 ok(covGrants.length === covGrantsBefore.length + 1 && covGrantRow?.gym_id === gA && covGrantRow.target_user_id === U.athlete && covGrantRow.data_scope === 'contact'
@@ -2513,7 +2515,7 @@ const pfGym2 = (await as(pfOther, 'aal2', `select public.create_gym('Gym Promo 2
 const pfSub = async (g = pfGym) => (await db.query(`select s.*, s.trial_ends_on = private.gym_today(s.gym_id) + 30 as trial30,
   s.over_limit_since = private.gym_today(s.gym_id) as over_today from public.gym_saas_subscriptions s where gym_id=$1`, [g])).rows[0];
 
-const pfMax = (await as(finUser, 'aal2', `select public.admin_create_promo_code('pf-max30','free_days','max',30,null,null,null,1,'piloto') r`)).rows[0].r.id;
+const pfMax = (await as(finUser, 'aal2', `select public.admin_create_promo_code('pf-max30','free_days','max',30,null,null,null,1,'${ENC("piloto")}') r`)).rows[0].r.id;
 await as(U.admin, 'aal2', `select public.admin_create_promo_code('PF-20OFF','percent_off',null,null,20,3,null,null,null)`);
 ok(!!pfMax, 'finanzas crea un código de días gratis');
 ok((await err(() => as(sopUser, 'aal2', `select public.admin_create_promo_code('PF-SOP','percent_off',null,null,10,1,null,null,null)`)))?.includes('FORBIDDEN'), 'soporte no crea códigos');
@@ -2593,7 +2595,7 @@ ok((await err(() => as(pfOwner, 'aal2', `select public.change_staff_role($1,$2,'
 await as(pfOwner, 'aal2', `select public.revoke_staff($1,$2)`, [pfGym, pfRecRow]);
 ok((await db.query(`select status from public.gym_staff where id=$1`, [pfRecRow])).rows[0].status === 'revoked', 'en solo lectura se puede sacar a alguien del equipo');
 const pfMs = (await db.query(`select id from public.memberships where gym_id=$1 and status='active' limit 1`, [pfGym])).rows[0].id;
-await as(pfOwner, 'aal2', `select public.cancel_membership($1,$2,current_date,'baja para bajar al límite')`, [pfGym, pfMs]);
+await as(pfOwner, 'aal2', `select public.cancel_membership($1,$2,current_date,'${ENC("baja para bajar al límite")}')`, [pfGym, pfMs]);
 ok((await as(pfOwner, 'aal2', `select public.my_gym_access($1) a`, [pfGym])).rows[0].a.write_block === null, 'dar de baja un plan lo destraba al instante');
 
 // "Elegí tu plan"
@@ -2999,6 +3001,67 @@ ok((await ciInvite('cad-sede'))?.includes('ALREADY_EXISTS'), 'el que ya está en
 await db.query(`delete from public.rate_limits where bucket = 'chain_invite:' || $1`, [cs.holder]);
 for (let i = 0; i < 30; i++) await ciInvite('ci-nadie');
 ok((await ciInvite('ci-nadie'))?.includes('RATE_LIMITED'), 'los intentos fallidos cuentan: el 31.º de la hora frena');
+
+// D13 (20261213040001): los textos libres del staff llegan cifrados. La RPC rechaza el texto en claro y un
+// cifrado demasiado largo; la tabla, la auditoría y el aviso guardan el cifrado tal cual.
+const d13Plain = 'se cobró dos veces el mismo mes';
+const d13Ms = (await db.query(`select id from public.memberships where gym_id=$1 and status='active' and cancel_effective_date is null limit 1`, [gA])).rows[0].id;
+const d13Rejects = [
+  [U.recA, `select public.void_payment($1, gen_random_uuid(), $2)`, [gA, d13Plain], 'anular un pago'],
+  [U.ownerA, `select public.void_invoice($1, gen_random_uuid(), $2)`, [gA, d13Plain], 'anular una cuota'],
+  [U.recA, `select public.cancel_membership($1, $2, current_date + 1, $3)`, [gA, d13Ms, d13Plain], 'dar de baja'],
+  [U.recA, `select public.archive_gym_member($1, gen_random_uuid(), $2)`, [gA, d13Plain], 'archivar una ficha'],
+  [U.recA, `select public.register_payment($1, gen_random_uuid(), 100, 'cash', now(), gen_random_uuid(), null, $2)`, [gA, d13Plain], 'la nota de un pago'],
+  [U.admin, `select public.admin_open_access_grant($1, null, 'contact', $2, 10)`, [gA, d13Plain], 'abrir un acceso de emergencia'],
+  [U.admin, `select public.admin_create_promo_code('D13-NOTA', 'percent_off', null, null, 10, 1, null, null, $1)`, [d13Plain], 'la nota de un código'],
+];
+for (const [user, sql, params, label] of d13Rejects) {
+  ok((await err(() => as(user, 'aal2', sql, params)))?.includes('INVALID_INPUT'), `${label}: rechaza el texto en claro`);
+  const tooLong = ENC('x'.repeat(2100));
+  ok((await err(() => as(user, 'aal2', sql, params.map((v) => (v === d13Plain ? tooLong : v)))))?.includes('INVALID_INPUT'),
+    `${label}: rechaza un cifrado más largo que el tope`);
+}
+ok((await err(() => as(U.recA, 'aal2', `select public.void_payment($1, gen_random_uuid(), $2)`, [gA, 'v1:k1:corto:corto:corto'])))?.includes('INVALID_INPUT'),
+  'un texto que solo empieza con v1: no pasa por cifrado');
+const d13Void = (await db.query(`select reason from public.payment_voids where payment_id=$1`, [p2])).rows[0].reason;
+ok(d13Void === ENC('cargado por error'), 'el motivo de la anulación se guarda cifrado, tal cual llega');
+ok((await db.query(`select reason from public.audit_logs where action='payment.void' and target_id=$1`, [p2])).rows[0].reason === d13Void,
+  'la auditoría guarda el mismo cifrado, no el texto');
+const d13Clear = (await db.query(`select count(*)::int n from public.audit_logs
+  where action in ('payment.void','invoice.void','membership.cancel','member.archive','admin.access_grant','admin.reveal_phone')
+    and reason is not null and not private.is_staff_text(reason, 500)`)).rows[0].n;
+ok(d13Clear === 0, `ninguna auditoría de estos motivos queda en claro (${d13Clear})`);
+const d13Notices = (await db.query(`select count(*)::int n, count(*) filter (where private.is_staff_text(payload->>'reason', 500))::int enc
+  from (select payload from public.notifications where template='support_access.v1'
+        union all select payload from public.notification_deliveries where template='support_access.v1' and payload ? 'reason') x`)).rows[0];
+ok(d13Notices.n > 0 && d13Notices.enc === d13Notices.n, 'el aviso y el mail de acceso de soporte llevan el motivo cifrado');
+ok((await db.query(`select note from public.promo_codes where code='PF-MAX30'`)).rows[0].note === ENC('piloto'), 'la nota del código se guarda cifrada');
+// Inmutables: solo la secret key (service_role) cambia el texto, solo hacia un cifrado y sin tocar nada más.
+const d13Inv = (await db.query(`select id from public.invoices where gym_id=$1 and voided_at is not null and void_reason like 'v1:%' limit 1`, [gA])).rows[0].id;
+const asService = (sql, params = []) => db.transaction(async (tx) => { await tx.query(`set local role service_role`); return tx.query(sql, params); });
+ok((await err(() => asService(`update public.payment_voids set reason=$2 where payment_id=$1`, [p2, ENC('recifrado')]))) === null
+  && (await db.query(`select reason from public.payment_voids where payment_id=$1`, [p2])).rows[0].reason === ENC('recifrado'),
+  'la herramienta de llaves recifra el motivo de una anulación');
+ok((await err(() => asService(`update public.audit_logs set reason=$2 where action='payment.void' and target_id=$1`, [p2, ENC('recifrado')]))) === null,
+  'y el de la auditoría');
+const d13Other = (await db.query(`select id from public.audit_logs where reason is not null
+  and action not in ('payment.void','invoice.void','membership.cancel','member.archive','admin.access_grant','admin.reveal_phone') limit 1`)).rows[0]?.id;
+ok(d13Other && (await err(() => asService(`update public.audit_logs set reason=$2 where id=$1`, [d13Other, ENC('reescrito')])))?.includes('IMMUTABLE_ROW'),
+  'pero el motivo de otra acción de la auditoría sigue sin cambiar, ni con la secret key');
+ok((await err(() => asService(`update public.invoices set void_reason=$2 where id=$1`, [d13Inv, ENC('recifrado')]))) === null,
+  'y el de una cuota anulada');
+ok((await err(() => asService(`update public.payment_voids set reason='en claro de nuevo' where payment_id=$1`, [p2])))?.includes('IMMUTABLE_ROW'),
+  'pero no vuelve a poner texto en claro');
+ok((await err(() => asService(`update public.payment_voids set reason=$2, voided_by=$3 where payment_id=$1`, [p2, ENC('otro'), U.ownerA])))?.includes('IMMUTABLE_ROW'),
+  'ni cambia otra columna junto con el texto');
+ok((await err(() => asService(`update public.payments set amount=1 where id=$1`, [p1])))?.includes('IMMUTABLE_ROW'), 'el pago sigue inmutable');
+ok((await err(() => asService(`update public.payments set notes=$2 where id=$1`, [p1, ENC('nota nueva')])))?.includes('IMMUTABLE_ROW'),
+  'ni agrega una nota que no estaba');
+ok((await err(() => asService(`update public.invoices set void_reason=$2, amount=1 where id=$1`, [d13Inv, ENC('otro')])))?.includes('IMMUTABLE_ROW'),
+  'ni toca el monto de una cuota anulada');
+ok((await err(() => asService(`delete from public.payment_voids where payment_id=$1`, [p2])))?.includes('IMMUTABLE_ROW'), 'ni borra');
+ok((await err(() => db.query(`update public.payment_voids set reason=$2 where payment_id=$1`, [p2, ENC('sin la llave')])))?.includes('IMMUTABLE_ROW'),
+  'fuera de la secret key, el texto de un inmutable no cambia');
 
 console.log(`\n${pass} OK, ${fail} fallas`);
 process.exit(fail ? 1 : 0);

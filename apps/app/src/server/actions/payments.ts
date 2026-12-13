@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
+import { encryptField } from '@gymbros/crypto';
 import { gymToday, toAmountString } from '@gymbros/core';
 import { createClient } from '@/lib/supabase/server';
 import { field } from '@/lib/form';
@@ -87,7 +88,8 @@ export async function voidPaymentAction(_prev: PaymentState, formData: FormData)
   const { error } = await supabase.rpc('void_payment', {
     p_gym_id: parsed.data.gymId,
     p_payment_id: parsed.data.paymentId,
-    p_reason: parsed.data.reason,
+    // Texto libre del staff: viaja y se guarda cifrado (D13).
+    p_reason: encryptField(parsed.data.reason, 'staff_text'),
   });
   if (error) return { error: toUserError(error).message };
 

@@ -5,6 +5,7 @@ vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('@/lib/errors', () => import('../../lib/errors'));
 vi.mock('@/lib/form', () => import('../../lib/form'));
 vi.mock('@/lib/supabase/server', () => ({ createClient: async () => ({ rpc }) }));
+vi.mock('@gymbros/crypto', () => ({ encryptField: (text: string, purpose: string) => `cifrado:${purpose}:${text}` }));
 
 const { cancelMembershipAction, grantFreePassAction, pauseMembershipAction } = await import('./memberships');
 
@@ -51,7 +52,7 @@ describe('baja', () => {
       p_gym_id: GYM,
       p_membership_id: MS,
       p_effective_date: '2026-12-01',
-      p_reason: 'Se muda',
+      p_reason: 'cifrado:staff_text:Se muda',
     });
   });
 });

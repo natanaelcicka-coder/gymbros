@@ -6,9 +6,12 @@ vi.mock('next/navigation', () => ({ redirect: vi.fn() }));
 vi.mock('@/lib/errors', () => import('../../lib/errors'));
 vi.mock('@/lib/form', () => import('../../lib/form'));
 vi.mock('@/lib/supabase/server', () => ({ createClient: async () => ({ rpc }) }));
-vi.mock('@gymbros/crypto', () => ({ decryptField: vi.fn(() => '1155556666') }));
+vi.mock('@gymbros/crypto', () => ({
+  decryptField: vi.fn(() => '1155556666'),
+  encryptStaffText: (text: string) => (text.trim() ? `cifrado:${text.trim()}` : null),
+}));
 
-const { revealPhoneAction } = await import('./members');
+const { archiveMemberAction, revealPhoneAction } = await import('./members');
 
 describe('ver el teléfono completo', () => {
   beforeEach(() => vi.clearAllMocks());
@@ -24,6 +27,32 @@ describe('ver el teléfono completo', () => {
       p_gym_id: gymId,
       p_gym_member_id: memberId,
       p_kind: 'phone',
+    });
+  });
+});
+
+describe('archivar', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it('el motivo opcional viaja cifrado; vacío va como null', async () => {
+    rpc.mockResolvedValue({ data: null, error: null });
+    const [gymId, memberId] = [crypto.randomUUID(), crypto.randomUUID()];
+    const archive = (reason: string) => {
+      const data = new FormData();
+      for (const [key, value] of Object.entries({ gymId, slug: 'gym', memberId, reason })) data.set(key, value);
+      return archiveMemberAction({}, data);
+    };
+    expect(await archive('Se mudó')).toEqual({ ok: true });
+    expect(rpc).toHaveBeenLastCalledWith('archive_gym_member', {
+      p_gym_id: gymId,
+      p_member_id: memberId,
+      p_reason: 'cifrado:Se mudó',
+    });
+    await archive('   ');
+    expect(rpc).toHaveBeenLastCalledWith('archive_gym_member', {
+      p_gym_id: gymId,
+      p_member_id: memberId,
+      p_reason: null,
     });
   });
 });

@@ -72,8 +72,8 @@ insert into public.gym_members (gym_id, display_name, source, status, email_encr
 values (:'gym', 'Se fue', 'manual', 'active', 'v1:k:n:c:t', repeat('e', 64), 'e@x') returning id as m_gone \gset
 set local role authenticated;
 select public.create_membership(:'gym', :'m_gone', :'weekly', :'today'::date - 2) as ms_gone \gset
-select public.cancel_membership(:'gym', :'ms_gone', :'today'::date, 'Se dio de baja');
-select public.archive_gym_member(:'gym', :'m_gone', 'Se dio de baja');
+select public.cancel_membership(:'gym', :'ms_gone', :'today'::date, 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA');
+select public.archive_gym_member(:'gym', :'m_gone', 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA');
 reset role;
 update public.gym_settings set late_fee_type = 'fixed', late_fee_value = 1000, late_fee_after_days = 0 where gym_id = :'gym';
 alter table public.invoices disable trigger invoices_guard;

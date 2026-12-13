@@ -59,13 +59,13 @@ select lives_ok(format('select public.cancel_member_transfer(%L)', :'pase'), 're
 reset role;
 select is((select status from public.member_transfers where id = :'pase'), 'cancelled', 'y queda cancelado');
 
--- Motivo de archivar: el tope es el de audit_logs.reason (500).
+-- Motivo de archivar: llega cifrado (D13, 20261213040001); en claro da INVALID_INPUT.
 set local role authenticated;
 select set_config('request.jwt.claims', :'recepcion', true);
 select throws_ok(format('select public.archive_gym_member(%L, %L, %L)', :'origen', :'archivar', repeat('x', 501)),
-  'P0001', 'INVALID_INPUT', 'un motivo de más de 500 caracteres da INVALID_INPUT');
-select lives_ok(format('select public.archive_gym_member(%L, %L, %L)', :'origen', :'archivar', repeat('x', 500)),
-  'con 500 archiva');
+  'P0001', 'INVALID_INPUT', 'un motivo en claro da INVALID_INPUT');
+select lives_ok(format('select public.archive_gym_member(%L, %L, %L)', :'origen', :'archivar', 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA'),
+  'con el motivo cifrado archiva');
 reset role;
 select is((select status from public.gym_members where id = :'archivar'), 'archived', 'la ficha quedó archivada');
 

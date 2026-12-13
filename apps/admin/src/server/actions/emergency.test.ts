@@ -11,6 +11,7 @@ vi.mock('@/server/privileged/break-glass', () => ({ revealPhone: (value: string)
 // Sin config de vitest el alias @/ no resuelve: se apunta a los módulos reales.
 vi.mock('@/lib/errors', () => import('../../lib/errors'));
 vi.mock('@/server/reauth', () => import('../reauth'));
+vi.mock('@gymbros/crypto', () => ({ encryptField: (text: string, purpose: string) => `cifrado:${purpose}:${text}` }));
 
 const { openGrantAction, revealPhoneAction } = await import('./emergency');
 
@@ -54,7 +55,11 @@ describe('openGrantAction', () => {
     expect(await openGrantAction({}, data)).toEqual({ ok: 'Acceso abierto.' });
     expect(client.rpc).toHaveBeenCalledWith(
       'admin_open_access_grant',
-      expect.objectContaining({ p_gym_id: GYM, p_data_scope: 'contact' }),
+      expect.objectContaining({
+        p_gym_id: GYM,
+        p_data_scope: 'contact',
+        p_reason: 'cifrado:staff_text:El dueño pidió ayuda por teléfono',
+      }),
     );
   });
 });

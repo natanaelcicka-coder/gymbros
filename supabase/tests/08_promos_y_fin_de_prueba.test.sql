@@ -40,7 +40,7 @@ select ok(not has_function_privilege('authenticated', 'private.job_saas_lifecycl
 -- Alta de códigos: superadmin y finanzas sí; soporte no.
 set local role authenticated;
 select set_config('request.jwt.claims', :'sup', true);
-select public.admin_create_promo_code(' tap-max30 ', 'free_days', 'max', 30, 50, 6, null, 1, 'Piloto') ->> 'id' as max30 \gset
+select public.admin_create_promo_code(' tap-max30 ', 'free_days', 'max', 30, 50, 6, null, 1, 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA') ->> 'id' as max30 \gset
 select set_config('request.jwt.claims', :'fin', true);
 select lives_ok($$ select public.admin_create_promo_code('TAP-20OFF', 'percent_off', null, null, 20, 3, null, null, null) $$,
   'finanzas crea un código de descuento');
@@ -243,7 +243,7 @@ select throws_ok(format($$ select public.change_staff_role(%L, %L, 'trainer') $$
   'P0001', 'GYM_OVER_LIMIT', 'en solo lectura no se cambia un rol');
 select lives_ok(format($$ select public.revoke_staff(%L, %L) $$, :'gym', :'equipo'),
   'en solo lectura se puede sacar a alguien del equipo');
-select lives_ok(format($$ select public.cancel_membership(%L, %L, %L, 'Baja para bajar al límite') $$, :'gym',
+select lives_ok(format($$ select public.cancel_membership(%L, %L, %L, 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA') $$, :'gym',
                        (select ms.id from public.memberships ms where ms.gym_id = :'gym' and ms.status = 'active' limit 1), :'today'),
   'en solo lectura se pueden dar de baja planes');
 select is(public.my_gym_access(:'gym') ->> 'write_block', null, 'al bajar al límite se destraba al instante');

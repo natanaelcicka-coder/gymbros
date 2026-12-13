@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { readStaffText } from '@gymbros/crypto';
 import { EmptyState, Notice, PageHeader, Panel } from '@/components/admin-ui';
 import { ShieldIcon } from '@/components/status-icons';
 import { requirePlatformStaff } from '@/server/guard';
@@ -23,7 +24,11 @@ export default async function EmergencyPage() {
   const { supabase, platformRole } = await requirePlatformStaff();
   const grantsResult = await supabase.rpc('admin_list_access_grants');
 
-  const grants = (grantsResult.data as unknown as Grant[] | null) ?? [];
+  // El motivo viaja cifrado (D13): se descifra acá y al navegador llega el texto.
+  const grants = ((grantsResult.data as unknown as Grant[] | null) ?? []).map((g) => ({
+    ...g,
+    reason: readStaffText(g.reason) ?? '',
+  }));
   // Solo los propios: admin_reveal_user_phone rechaza los accesos que abrió otra persona.
   const contactGrants = grants.filter((grant) => grant.data_scope === 'contact' && grant.mine);
 
