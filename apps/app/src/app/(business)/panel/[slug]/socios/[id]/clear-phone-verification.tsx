@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState, useId, useRef, useState } from 'react';
+import { useActionState, useEffect, useId, useRef, useState } from 'react';
 import { Button } from '@gymbros/ui';
 import { clearPhoneVerificationAction, type MemberFormState } from '@/server/actions/members';
 
@@ -19,6 +19,10 @@ export function ClearPhoneVerification({ gymId, slug, memberId }: { gymId: strin
     if (result.ok) setConfirming(false);
     return result;
   }, initial);
+  // Al salir bien se desmonta el formulario que tenía el foco: vuelve al botón (ya montado tras el commit).
+  useEffect(() => {
+    if (state.ok) trigger.current?.focus();
+  }, [state]);
 
   return (
     <div className="grid gap-2">
