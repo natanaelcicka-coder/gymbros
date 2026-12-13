@@ -810,6 +810,7 @@ export type Database = {
         inactivity_alert_days: number;
         updated_at: string;
         late_fees_from: string | null;
+        late_fee_percent_base: string;
         };
         Insert: {
         gym_id?: string;
@@ -822,6 +823,7 @@ export type Database = {
         inactivity_alert_days?: number;
         updated_at?: string;
         late_fees_from?: string | null;
+        late_fee_percent_base?: string;
         };
         Update: {
         gym_id?: string;
@@ -834,6 +836,7 @@ export type Database = {
         inactivity_alert_days?: number;
         updated_at?: string;
         late_fees_from?: string | null;
+        late_fee_percent_base?: string;
         };
         Relationships: [];
       };
@@ -3481,6 +3484,7 @@ export type Database = {
           p_late_fee_value: number;
           p_late_fee_after_days: number;
           p_inactivity_alert_days: number;
+          p_late_fee_percent_base?: string;
         };
         Returns: Json;
       };

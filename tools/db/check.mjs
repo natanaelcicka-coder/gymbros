@@ -1906,9 +1906,12 @@ ok((await db.query(`select count(*)::int n from public.audit_logs where action='
 
 // Revisión externa · arreglos 1 a 7
 // 1. Los filtros "deuda" y "apto" van en SQL: cuentan sobre todos los socios, no sobre la página.
+// 20261213010001: solo lo vencido, con la excepción de las cuotas posteriores a la baja (como Morosos).
 const debtSql = (await db.query(`select count(*)::int n from public.gym_members m
   where m.gym_id=$1 and m.status='active' and exists (select 1 from public.invoice_balances b
-    where b.gym_member_id=m.id and b.status in ('open','partial') and b.balance > 0)`, [gA])).rows[0].n;
+    where b.gym_member_id=m.id and b.status in ('open','partial') and b.balance > 0 and b.due_date < private.gym_today($1)
+      and not exists (select 1 from public.memberships ms where ms.id=b.membership_id
+                        and ms.cancel_effective_date is not null and b.period_start >= ms.cancel_effective_date))`, [gA])).rows[0].n;
 const debtRows = (await as(U.recA, 'aal2', `select public.search_gym_members($1,null,null,'active',100,0,'deuda') r`, [gA])).rows[0].r;
 ok(debtRows.length === debtSql && debtRows.every((row) => Number(row.balance_due) > 0), 'el filtro de deuda trae a todos los que deben y solo a ellos');
 const onePerPage = (await as(U.recA, 'aal2', `select public.search_gym_members($1,null,null,'active',1,1,'deuda') r`, [gA])).rows[0].r;
@@ -2218,6 +2221,7 @@ ok(debtManyOpen.length > 24 && JSON.stringify(fichaOpenIds(debtMany)) === JSON.s
    && debtMany.balance_due === debtManySums.live && Number(debtManySums.live) === Number(debtOne.live) + 3000,
   'con más de 24 cuotas abiertas la ficha las trae todas y la deuda las suma: ' + fichaOpenIds(debtMany).length + ' de ' + debtManyOpen.length);
 const debtInList = (await as(U.recA, 'aal2', `select public.search_gym_members($1,'Debe muchas cuotas',null) r`, [gA])).rows[0].r[0];
+// Todas sus cuotas abiertas ya vencieron: el saldo de la ficha y la deuda vencida de la lista coinciden.
 ok(Number(debtInList.balance_due) === Number(debtMany.balance_due), 'la deuda de la ficha coincide con la de la lista');
 // Con las 25 más nuevas anuladas, las abiertas viejas no quedan tapadas por el tope de 24 (antes: «0 por pagar»).
 for (const { id } of (await db.query(`select invoice_id id from public.invoice_balances where gym_member_id=$1 and status='open' order by due_date desc limit 25`, [debtMember])).rows)
@@ -2743,6 +2747,102 @@ const lpLeft = (await db.query(`select array_agg(dedupe_key order by dedupe_key)
   where dedupe_key like 'limpieza:%'`)).rows[0].k;
 ok(JSON.stringify(lpLeft) === JSON.stringify(['limpieza:fallida-nueva', 'limpieza:nueva', 'limpieza:pendiente-vieja']),
   'la limpieza borra la bandeja y los fallidos de más de 180 días y deja la cola: ' + JSON.stringify(lpLeft));
+
+// Decisiones del dueño 13/12 (20261213010001..3): deuda vencida en Socios, Pendiente sin archivados y base del recargo.
+await db.transaction(async (tx) => {
+  const asTx = async (user, sql, params = []) => {
+    await tx.query(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify({ sub: user, aal: 'aal2', role: 'authenticated' })]);
+    await tx.query(`set local role authenticated`);
+    const r = await tx.query(sql, params);
+    await tx.query(`reset role`);
+    return r;
+  };
+  // El savepoint deshace también el rol: el error no deja la transacción abortada ni con el rol puesto.
+  const errTx = async (user, sql, params = []) => {
+    await tx.query(`savepoint e`);
+    try { await asTx(user, sql, params); await tx.query(`release savepoint e`); return null; }
+    catch (e) { await tx.query(`rollback to savepoint e`); return e.message; }
+  };
+  // Socio con una cuota de $10.000 vencida hace 10 días y otra de $10.000 que vence en 5.
+  const d13Member = async (name) => {
+    const member = (await tx.query(`insert into public.gym_members (gym_id, display_name, source, status) values ($1,$2,'manual','active') returning id`, [gA, name])).rows[0].id;
+    const ms = (await tx.query(`insert into public.memberships (gym_id, gym_member_id, plan_id, start_date, anchor_date)
+      values ($1,$2,$3,current_date - 10,current_date - 10) returning id`, [gA, member, monthly])).rows[0].id;
+    await tx.query(`select private.emit_invoices_for_membership($1)`, [ms]);
+    await tx.query(`alter table public.invoices disable trigger invoices_guard`);
+    await tx.query(`update public.invoices set amount = 10000, created_at = now() - interval '10 days' where membership_id=$1`, [ms]);
+    await tx.query(`alter table public.invoices enable trigger invoices_guard`);
+    return { member, ms };
+  };
+  const today = (await tx.query(`select private.gym_today($1) d`, [gA])).rows[0].d;
+  const due = await d13Member('D13 Debe vencido');
+  await tx.query(`insert into public.invoices (gym_id,gym_member_id,membership_id,period_index,period_start,period_end,due_date,amount,currency,plan_price_id)
+    select i.gym_id,i.gym_member_id,i.membership_id,90,current_date + 5,current_date + 34,current_date + 5,10000,i.currency,i.plan_price_id
+      from public.invoices i where i.membership_id=$1 and i.period_index=0`, [due.ms]);
+  const notYet = await d13Member('D13 No vencido');
+  await tx.query(`alter table public.invoices disable trigger invoices_guard`);
+  await tx.query(`update public.invoices set due_date = current_date + 3 where membership_id=$1`, [notYet.ms]);
+  await tx.query(`alter table public.invoices enable trigger invoices_guard`);
+  const afterCancel = await d13Member('D13 Después de la baja');
+  await tx.query(`update public.memberships set cancel_effective_date = current_date - 10 where id=$1`, [afterCancel.ms]);
+
+  // A. Socios: la columna y el filtro cuentan solo lo vencido; la ficha sigue con todo el saldo.
+  const listed = (await asTx(U.recA, `select public.search_gym_members($1,'D13',null,'active',100,0,null) r`, [gA])).rows[0].r;
+  const row = (name) => listed.find((x) => x.display_name === name);
+  ok(Number(row('D13 Debe vencido').balance_due) === 10000 && Number(row('D13 No vencido').balance_due) === 0
+     && Number(row('D13 Después de la baja').balance_due) === 0,
+    'la deuda de la lista suma solo lo vencido y no la cuota posterior a la baja: ' + listed.map((x) => x.balance_due).join(','));
+  const filtered = (await asTx(U.recA, `select public.search_gym_members($1,'D13',null,'active',100,0,'deuda') r`, [gA])).rows[0].r;
+  ok(filtered.length === 1 && filtered[0].display_name === 'D13 Debe vencido', 'el filtro «Con deuda» trae solo al que tiene algo vencido');
+  const ficha = (await asTx(U.recA, `select public.get_gym_member($1,$2) r`, [gA, due.member])).rows[0].r;
+  ok(Number(ficha.balance_due) === 20000, 'la ficha muestra todo el saldo pendiente, vencido o no');
+  const debtors = (await asTx(U.recA, `select public.list_debtors($1) r`, [gA])).rows[0].r.items.filter((x) => x.display_name.startsWith('D13'));
+  ok(debtors.length === 1 && Number(debtors[0].overdue_total) === Number(row('D13 Debe vencido').balance_due), 'y la deuda de la lista coincide con Morosos');
+
+  // B. Pendiente: no cuenta fichas archivadas.
+  const pending = async () => Number((await tx.query(`select private.gym_report($1,$2,$2) r`, [gA, today])).rows[0].r.pending_total);
+  const before = await pending();
+  await tx.query(`update public.gym_members set status='archived' where id=$1`, [due.member]);
+  const after = await pending();
+  ok(before - after === 20000, 'archivar la ficha saca su saldo de «Pendiente»: ' + before + ' → ' + after);
+  ok(Number((await asTx(U.recA, `select public.get_gym_member($1,$2) r`, [gA, due.member])).rows[0].r.balance_due) === 20000,
+    'la deuda del archivado se sigue viendo en su ficha');
+  await tx.query(`update public.gym_members set status='active' where id=$1`, [due.member]);
+
+  // C. Base del recargo en porcentaje: solo el dueño, validada y auditada.
+  const settings = `select public.update_gym_settings($1,7,5,7,'percent',10,0,21,$2)`;
+  ok((await errTx(U.recA, settings, [gA, 'balance']))?.includes('FORBIDDEN'), 'la recepción no cambia la base del recargo');
+  ok((await errTx(U.ownerA, settings, [gA, 'saldo']))?.includes('INVALID_INPUT'), 'una base desconocida se rechaza');
+  await asTx(U.ownerA, settings, [gA, 'balance']);
+  const savedBase = async () => (await tx.query(`select late_fee_percent_base b from public.gym_settings where gym_id=$1`, [gA])).rows[0].b;
+  const audited = (await tx.query(`select metadata from public.audit_logs where action='gym.settings' and gym_id=$1 order by occurred_at desc, id desc limit 1`, [gA])).rows[0].metadata;
+  ok((await savedBase()) === 'balance' && audited.late_fee_percent_base === 'balance' && audited.late_fee_percent_base_before === 'invoice',
+    'el dueño elige «sobre lo que todavía debe» y queda auditado: ' + JSON.stringify(audited));
+  await asTx(U.ownerA, `select public.update_gym_settings($1,7,5,7,'percent',10,0,21)`, [gA]);
+  ok((await savedBase()) === 'balance', 'guardar sin la base (la app anterior) no la pisa');
+
+  // Cuota de $10.000; uno pagó $6.666,67 (debe $3.333,33) y otro la pagó entera. Recargo 10 %, sin gracia.
+  const partial = await d13Member('D13 Pagó una parte');
+  const paidAll = await d13Member('D13 Pagó todo');
+  await asTx(U.recA, `select public.register_payment($1,$2,6666.67,'cash',now(),gen_random_uuid())`, [gA, partial.member]);
+  await asTx(U.recA, `select public.register_payment($1,$2,10000,'cash',now(),gen_random_uuid())`, [gA, paidAll.member]);
+  await tx.query(`update public.gym_settings set late_fees_from = null where gym_id=$1`, [gA]);
+  const fee = async (ms) =>
+    (await tx.query(`select coalesce(sum(a.amount),0)::text s, count(*)::int n from public.invoice_adjustments a join public.invoices i on i.id=a.invoice_id
+                      where i.membership_id=$1 and a.kind='late_fee'`, [ms])).rows[0];
+  await tx.query(`savepoint fees`);
+  await tx.query(`update public.gym_settings set late_fee_percent_base='invoice' where gym_id=$1`, [gA]);
+  await tx.query(`select private.job_apply_late_fees()`);
+  const onInvoice = await fee(partial.ms);
+  ok(onInvoice.n === 1 && Number(onInvoice.s) === 1000, 'sobre la cuota completa, el 10 % de $10.000 es $1.000 aunque haya pagado una parte: ' + onInvoice.s);
+  ok((await fee(paidAll.ms)).n === 0, 'la cuota pagada no lleva recargo');
+  await tx.query(`rollback to savepoint fees`);
+  await tx.query(`select private.job_apply_late_fees()`);
+  const onBalance = await fee(partial.ms);
+  ok(onBalance.n === 1 && onBalance.s === '333.33', 'sobre lo que debe, el 10 % de $3.333,33 es $333,33 (redondeo a centavos): ' + onBalance.s);
+  ok((await fee(paidAll.ms)).n === 0, 'con base «saldo» y saldo cero no hay recargo');
+  await tx.rollback();
+});
 
 console.log(`\n${pass} OK, ${fail} fallas`);
 process.exit(fail ? 1 : 0);

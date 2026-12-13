@@ -43,10 +43,10 @@ export function MemberTable({
               {/* Tope de ancho: "Vencida / sin plan" baja de renglón y el nombre no queda cortado en las filas rojas. */}
               <span className="grid max-w-[45%] shrink-0 justify-items-end gap-0.5 text-right">
                 <AccessBadge status={row.access_status} />
-                {/* El entrenador recibe balance_due en null: no ve la deuda, igual que en la tabla. */}
+                {/* Solo lo vencido, como Morosos. El entrenador recibe balance_due en null: no ve la deuda. */}
                 {hasDebt(row) && (
                   <span className="whitespace-nowrap text-sm font-semibold tabular-nums">
-                    <span className="sr-only">Deuda: </span>
+                    <span className="sr-only">Deuda vencida: </span>
                     {formatMoney(row.balance_due!)}
                   </span>
                 )}
@@ -64,7 +64,7 @@ export function MemberTable({
               <TableHead className={th}>Socio</TableHead>
               <TableHead className={th}>Acceso</TableHead>
               <TableHead className={th}>Teléfono</TableHead>
-              <TableHead className={`${th} text-right`}>Deuda</TableHead>
+              <TableHead className={`${th} text-right`}>Deuda vencida</TableHead>
               <TableHead className={th}>Último ingreso</TableHead>
             </TableRow>
           </TableHeader>

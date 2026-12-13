@@ -84,7 +84,7 @@ El panel y la Admin funcionan **como app en el celular**, igual que la parte del
 
 **Tema:** "Tema: Claro / Oscuro / Automático" en `/perfil` (sección **Apariencia**) y en **Más** del panel y de la Admin. **Por defecto, Claro**; Automático sigue al celular. Se guarda en la cookie `gb-theme` (sin datos personales) y el color de la barra del sistema sigue al tema.
 
-**Socios:** arriba de la lista, las pastillas **Todos · Al día · Vence pronto · Vencida** (ícono + texto, como el semáforo) filtran por el estado de acceso en la base (`search_gym_members` con `p_filter`), así la paginación no pierde socios; viajan en la URL como `?filtro=green|yellow|red`. En el celular la lista son tarjetas (nombre, número, semáforo y deuda; la deuda no la ve el entrenador) e "Importar planilla" queda solo en escritorio. Morosos y En riesgo también pasan a tarjetas, sin teléfono (sigue detrás de "Ver completo" en la ficha).
+**Socios:** arriba de la lista, las pastillas **Todos · Al día · Vence pronto · Vencida** (ícono + texto, como el semáforo) filtran por el estado de acceso en la base (`search_gym_members` con `p_filter`), así la paginación no pierde socios; viajan en la URL como `?filtro=green|yellow|red`. En el celular la lista son tarjetas (nombre, número, semáforo y deuda vencida, la misma cuenta que Morosos; la deuda no la ve el entrenador) e "Importar planilla" queda solo en escritorio. Morosos y En riesgo también pasan a tarjetas, sin teléfono (sigue detrás de "Ver completo" en la ficha).
 
 **Cobrar:** sin socio elegido, `/cobros/registrar` muestra "¿A quién le cobrás?" con el buscador enfocado; cada resultado lleva a `?socio=<uuid>` (nada de texto buscado en la URL). Con socio, el monto va grande, los medios de pago en una grilla de botones con su radio visible y **Confirmar cobro** queda fijo arriba de la barra. **Registrar otro** vuelve al buscador. En la ficha del socio, **Check-in manual** y **Cobrar** quedan fijos abajo.
 
@@ -109,7 +109,7 @@ Cada paso se tilda solo cuando está hecho.
 
 ### 2.2 Recepción: llega un socio a pagar (≤ 4 toques)
 
-Panel → buscador siempre visible arriba ("Buscar socio por nombre o teléfono") → resultado con semáforo y deuda → **Cobrar** → monto sugerido (la deuda total) → medio (botones grandes: Efectivo, Transferencia, Mercado Pago del gimnasio, Tarjeta, Otro) → **Confirmar cobro** → "Listo. Cobro registrado" + comprobante + "Registrar otro".
+Panel → buscador siempre visible arriba ("Buscar socio por nombre o teléfono") → resultado con semáforo y deuda → **Cobrar** → monto sugerido (todo el saldo pendiente, vencido o no) → medio (botones grandes: Efectivo, Transferencia, Mercado Pago del gimnasio, Tarjeta, Otro) → **Confirmar cobro** → "Listo. Cobro registrado" + comprobante + "Registrar otro".
 
 En el celular: pestaña **Cobrar** → "¿A quién le cobrás?" (buscador enfocado) → socio → monto → medio → **Confirmar cobro**; "Registrar otro" vuelve al buscador.
 
