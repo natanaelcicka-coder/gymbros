@@ -12,7 +12,7 @@ const td = 'px-3.5 py-3';
 
 /**
  * Sin 'use client': la usan la página (servidor) y el buscador (cliente).
- * En el celular, una tarjeta con filas divididas; desde md, la tabla con encabezado en mayúsculas chicas. `href` decide a dónde lleva cada socio
+ * En el celular, una tarjeta con filas divididas; desde lg, la tabla con encabezado en mayúsculas chicas. `href` decide a dónde lleva cada socio
  * (la ficha, o Cobrar cuando el buscador se usa para elegir).
  */
 export function MemberTable({
@@ -27,29 +27,35 @@ export function MemberTable({
   return (
     <>
       {/* Una sola tarjeta con filas divididas; el foco va hacia adentro porque el overflow-hidden taparía un anillo de afuera. */}
-      <ul className="divide-y overflow-hidden rounded-2xl border bg-card text-card-foreground md:hidden">
+      <ul className="divide-y overflow-hidden rounded-2xl border bg-card text-card-foreground lg:hidden">
         {rows.map((row) => (
           // Mismo fondo rojo suave que la tabla de escritorio: ayuda visual, el estado igual se lee con ícono y texto.
           <li key={row.gym_member_id} className={row.access_status === 'red' ? 'bg-destructive/5' : undefined}>
             <Link
               href={href(row.gym_member_id)}
-              className="flex min-h-16 items-center gap-3 px-4 py-2.5 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+              className="grid min-h-16 grid-cols-[auto_1fr] items-center gap-x-3 gap-y-1 px-3 py-3 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
             >
-              <Avatar name={row.display_name} url={avatars[row.gym_member_id]} />
-              <span className="grid min-w-0 flex-1 gap-0.5">
-                <span className="truncate font-semibold">{row.display_name}</span>
+              <Avatar className="row-span-2" name={row.display_name} url={avatars[row.gym_member_id]} />
+              <span className="flex min-w-0 items-baseline justify-between gap-2">
+                <span className="wrap-anywhere font-semibold">{row.display_name}</span>
                 <span className="font-mono text-xs text-muted-foreground">{formatMemberNumber(row.member_number)}</span>
               </span>
-              {/* Tope de ancho: "Vencida / sin plan" baja de renglón y el nombre no queda cortado en las filas rojas. */}
-              <span className="grid max-w-[45%] shrink-0 justify-items-end gap-0.5 text-right">
+              <span className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1">
                 <AccessBadge status={row.access_status} />
                 {/* Solo lo vencido, como Morosos. El entrenador recibe balance_due en null: no ve la deuda. */}
                 {hasDebt(row) && (
-                  <span className="whitespace-nowrap text-sm font-semibold tabular-nums">
+                  <span className="text-sm wrap-anywhere font-semibold tabular-nums">
                     <span className="sr-only">Deuda vencida: </span>
                     {formatMoney(row.balance_due!)}
                   </span>
                 )}
+              </span>
+              <span className="col-start-2 hidden flex-wrap gap-x-3 text-xs text-muted-foreground md:flex">
+                {row.linked && <span>Tiene app</span>}
+                {row.phone_hint && <span>Tel. •••• {row.phone_hint}</span>}
+                <span>
+                  Último ingreso: {row.last_checkin_at ? formatDate(gymToday(new Date(row.last_checkin_at))) : '—'}
+                </span>
               </span>
             </Link>
           </li>
@@ -57,7 +63,7 @@ export function MemberTable({
       </ul>
 
       {/* El anillo va en el marco: el overflow-hidden de las esquinas taparía el foco del contenedor que se desliza. */}
-      <div className="hidden overflow-hidden rounded-2xl border bg-card text-card-foreground has-[[data-slot=table-container]:focus-visible]:ring-2 has-[[data-slot=table-container]:focus-visible]:ring-ring md:block">
+      <div className="hidden overflow-hidden rounded-2xl border bg-card text-card-foreground has-[[data-slot=table-container]:focus-visible]:ring-2 has-[[data-slot=table-container]:focus-visible]:ring-ring lg:block">
         <Table>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
@@ -78,18 +84,16 @@ export function MemberTable({
                 <TableCell className={td}>
                   <span className="flex items-center gap-3">
                     <Avatar name={row.display_name} url={avatars[row.gym_member_id]} className="size-9 text-xs" />
-                    <span className="grid gap-0.5">
-                      <Link
-                        className="rounded-sm font-semibold underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
-                        href={href(row.gym_member_id)}
-                      >
-                        {row.display_name}
-                      </Link>
+                    <Link
+                      href={href(row.gym_member_id)}
+                      className="grid min-h-11 content-center gap-0.5 rounded-sm font-semibold underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      {row.display_name}
                       <span className="text-xs text-muted-foreground">
                         <span className="font-mono">{formatMemberNumber(row.member_number)}</span>
                         {row.linked && <span> · tiene app</span>}
                       </span>
-                    </span>
+                    </Link>
                   </span>
                 </TableCell>
                 <TableCell className={td}>

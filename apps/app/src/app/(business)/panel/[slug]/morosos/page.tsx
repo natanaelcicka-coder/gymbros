@@ -92,14 +92,14 @@ export default async function DebtorsPage({ params }: { params: Promise<{ slug: 
             {/* En el celular, una lista; el teléfono no se muestra: sigue en la ficha, detrás del "ver completo" auditado. */}
             <ul
               aria-label="Socios con cuotas vencidas"
-              className="divide-y overflow-hidden rounded-2xl border bg-card md:hidden"
+              className="divide-y overflow-hidden rounded-2xl border bg-card lg:hidden"
             >
               {debtors.items.map((debtor) => (
                 <li key={debtor.gym_member_id} className="grid gap-3 bg-destructive/5 px-4 py-3 text-card-foreground">
-                  <div className="flex items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-3">
                     {/* Avatar y nombre dentro del link: toque de 44 px y la fila se lee como tocable. */}
                     <Link
-                      className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="flex min-h-11 min-w-0 flex-[1_0_10rem] items-center gap-3 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       href={`/panel/${slug}/socios/${debtor.gym_member_id}`}
                     >
                       <span
@@ -109,7 +109,7 @@ export default async function DebtorsPage({ params }: { params: Promise<{ slug: 
                         {initials(debtor.display_name)}
                       </span>
                       <span className="grid min-w-0 gap-0.5">
-                        <span className="truncate font-semibold">{debtor.display_name}</span>
+                        <span className="wrap-anywhere font-semibold">{debtor.display_name}</span>
                         <span className="text-xs text-muted-foreground">
                           Vencida desde el {formatDate(debtor.oldest_due_date)} ({debtor.days_overdue}{' '}
                           {debtor.days_overdue === 1 ? 'día' : 'días'})
@@ -134,7 +134,7 @@ export default async function DebtorsPage({ params }: { params: Promise<{ slug: 
               ))}
             </ul>
 
-            <div className="hidden md:block">
+            <div className="hidden min-w-0 lg:block">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -165,7 +165,7 @@ export default async function DebtorsPage({ params }: { params: Promise<{ slug: 
                         <div className="flex flex-wrap items-center gap-2">
                           <CopyNotice text={notice(debtor)} />
                           <Link
-                            className="rounded-md bg-primary px-2.5 py-1 text-xs text-primary-foreground"
+                            className="inline-flex min-h-11 items-center rounded-md bg-primary px-2.5 py-1 text-xs text-primary-foreground"
                             href={`/panel/${slug}/cobros/registrar?socio=${debtor.gym_member_id}`}
                           >
                             Cobrar<span className="sr-only"> a {debtor.display_name}</span>

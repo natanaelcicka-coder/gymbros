@@ -373,7 +373,6 @@ Esfuerzo estimado: entre 2,5 y 3 días de agente.
 
 **Queda afuera** (son tareas aparte)
 
-- El Inicio "Hoy" de 05 §3: necesita la RPC `panel_today`, porque `report_summary` es solo para el dueño.
 - La Admin instalable (manifest, `appleWebApp.capable`, matcher del proxy): depende de un bypass de Cloudflare Access que configura el dueño y de probar Access en una PWA standalone de iOS.
 - Hoja "Más" con `<dialog>`, confirmaciones con `<dialog>` en lugar de `window.confirm`, View Transitions y `statusBarStyle 'black-translucent'`.
 - `/perfil` como subpantallas, sacar los links-ancla y los "Atajos" de `/inicio`, y las filas de cuota con semáforo en `/cuotas` y `/g/[slug]`.

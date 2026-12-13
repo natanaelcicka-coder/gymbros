@@ -94,8 +94,8 @@ export default async function PlansPage({ params }: { params: Promise<{ slug: st
         ) : (
           // relative: el sr-only de la cabecera es absoluto; sin esto estira la página en el celular.
           <div className="relative overflow-x-auto rounded-xl border bg-card">
-            <table className="w-full min-w-[640px] text-sm">
-              <thead>
+            <table className="w-full text-sm max-lg:block lg:min-w-[640px]">
+              <thead className="max-lg:sr-only">
                 <tr className="border-b bg-muted text-left">
                   <th className="p-3">Plan</th>
                   <th className="whitespace-nowrap p-3 text-right">Precio vigente</th>
@@ -106,11 +106,13 @@ export default async function PlansPage({ params }: { params: Promise<{ slug: st
                   </th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="max-lg:block">
                 {rows.map((plan) => (
-                  <tr key={plan.id} className="border-b last:border-0">
-                    <td className="min-w-36 p-3">
-                      {/* En el celular la tabla se desliza y el botón Editar queda a la derecha: el nombre también lleva. */}
+                  <tr
+                    key={plan.id}
+                    className="border-b last:border-0 max-lg:grid max-lg:grid-cols-2 max-lg:gap-3 max-lg:p-4 max-lg:[&>td]:p-0"
+                  >
+                    <td className="min-w-0 p-3 wrap-anywhere lg:min-w-36">
                       <Link
                         href={`/panel/${slug}/planes/${plan.id}`}
                         className="font-medium underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -121,10 +123,16 @@ export default async function PlansPage({ params }: { params: Promise<{ slug: st
                         {periodLabel(plan.period_unit, plan.period_count)}
                       </span>
                     </td>
-                    <td className="p-3 text-right tabular-nums">
+                    <td className="min-w-0 p-3 wrap-anywhere tabular-nums max-lg:row-start-2 lg:text-right">
+                      <span aria-hidden className="block text-xs text-muted-foreground lg:hidden">
+                        Precio vigente
+                      </span>
                       {plan.current ? formatMoney(plan.current.amount) : '—'}
                     </td>
-                    <td className="p-3">
+                    <td className="min-w-0 p-3 wrap-anywhere max-lg:row-start-2">
+                      <span aria-hidden className="block text-xs text-muted-foreground lg:hidden">
+                        Próximo precio
+                      </span>
                       {plan.next ? (
                         <>
                           <span className="block tabular-nums">{formatMoney(plan.next.amount)}</span>
@@ -136,7 +144,7 @@ export default async function PlansPage({ params }: { params: Promise<{ slug: st
                         '—'
                       )}
                     </td>
-                    <td className="p-3">
+                    <td className="p-3 max-lg:col-start-2 max-lg:row-start-1 max-lg:text-right">
                       <span
                         className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium ${plan.active ? 'bg-accent' : 'bg-muted text-muted-foreground'}`}
                       >
@@ -144,12 +152,12 @@ export default async function PlansPage({ params }: { params: Promise<{ slug: st
                         {plan.active ? 'Activo' : 'Inactivo'}
                       </span>
                     </td>
-                    <td className="p-3">
-                      <div className="flex flex-wrap items-start justify-end gap-2">
+                    <td className="min-w-0 p-3 max-lg:col-span-full">
+                      <div className="flex flex-wrap items-start gap-2 lg:justify-end max-lg:[&_button]:min-h-11">
                         <Link
                           href={`/panel/${slug}/planes/${plan.id}`}
                           aria-label={`Editar ${plan.name}`}
-                          className="inline-flex h-9 items-center rounded-md border bg-background px-3 text-sm font-medium hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          className="inline-flex min-h-11 items-center rounded-md border bg-background px-3 text-sm font-medium hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
                           Editar
                         </Link>

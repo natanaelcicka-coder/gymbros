@@ -30,7 +30,7 @@
 | `/equipo/aceptar/[token]`                                 | staff                                                      | Aceptar la invitación al equipo                                                                        |
 | `/panel`                                                  | staff                                                      | Elegir gimnasio (o redirige si hay uno solo)                                                           |
 | `/panel/nuevo`                                            | logueado (código si ya activó el MFA)                      | Crear gimnasio                                                                                         |
-| `/panel/[slug]`                                           | staff                                                      | **Hoy** (inicio del panel)                                                                             |
+| `/panel/[slug]`                                           | staff                                                      | **Inicio** del panel                                                                                   |
 | `/panel/[slug]/socios` · `/nuevo` · `/importar` · `/[id]` | dueño, recepción (entrenador: solo lista y ficha reducida) | Socios, con filtro por semáforo (`?filtro=`, §1, «En el celular»)                                      |
 | `/panel/[slug]/cobros/registrar`                          | dueño, recepción                                           | Registrar cobro; sin `?socio=`, el buscador "¿A quién le cobrás?"                                      |
 | `/panel/[slug]/morosos` · `/en-riesgo`                    | dueño, recepción                                           | Listas para actuar                                                                                     |
@@ -164,18 +164,13 @@ Al lado, **Cobrar** abre el flujo 2.2.
 
 ---
 
-## 3. Inicio del panel ("Hoy")
+## 3. Inicio del panel
 
-Tarjetas (sin gráficos):
+El dueño ve un **resumen mensual** (decisión del 13/12/2026). Socios activos, cobrado en el mes, saldo pendiente y cuotas vencidas. El saldo pendiente incluye lo vencido. El gráfico compara los últimos seis meses, incluido el mes en curso hasta hoy. Desde acá puede ir a Reportes y a Morosos.
 
-- Ingresos de hoy (check-ins);
-- Cobrado hoy (dueño y recepción);
-- Cuotas que vencen hoy;
-- Socios con cuota vencida;
-- Aptos que vencen en 30 días;
-- Solicitudes pendientes.
+En el celular, el acceso al QR abre el check-in de recepción. Con actividad, la búsqueda y el cobro quedan en las barras de navegación y «Primeros pasos» muestra el avance y se puede desplegar. Sin socios ni ingresos, la guía se abre de entrada.
 
-Debajo: los últimos 10 check-ins y los últimos 10 cobros. El entrenador solo ve los check-ins.
+Recepción y entrenador conservan sus accesos por rol. El resumen mensual es exclusivo del dueño.
 
 ---
 

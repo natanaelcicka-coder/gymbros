@@ -78,28 +78,41 @@ export default async function ReportsPage({
 
       <div className="flex flex-wrap items-end gap-3 text-sm">
         <Link
-          className={`rounded-md border px-2.5 py-1 ${isThisMonth ? 'bg-accent font-medium' : 'hover:bg-accent'}`}
+          className={`inline-flex min-h-11 items-center rounded-md border px-3 ${isThisMonth ? 'bg-accent font-medium' : 'hover:bg-accent'}`}
           href={base}
+          aria-current={isThisMonth || undefined}
         >
           Este mes
         </Link>
         <Link
-          className={`rounded-md border px-2.5 py-1 ${isPreviousMonth ? 'bg-accent font-medium' : 'hover:bg-accent'}`}
+          className={`inline-flex min-h-11 items-center rounded-md border px-3 ${isPreviousMonth ? 'bg-accent font-medium' : 'hover:bg-accent'}`}
+          aria-current={isPreviousMonth || undefined}
           href={`${base}?desde=${previousMonth.from}&hasta=${previousMonth.to}`}
         >
           Mes pasado
         </Link>
-        <form method="get" className="flex flex-wrap items-end gap-2">
-          <label className="grid gap-1">
+        <form
+          method="get"
+          className="grid w-full min-w-0 items-end gap-2 text-sm min-[360px]:grid-cols-2 lg:w-auto lg:grid-cols-[1fr_1fr_auto]"
+        >
+          <label className="grid min-w-0 gap-1">
             Desde
-            <input name="desde" type="date" defaultValue={from} className="h-8 rounded-md border px-2 text-sm" />
+            <input
+              name="desde"
+              type="date"
+              defaultValue={from}
+              className="h-11 w-full min-w-0 rounded-md border px-2"
+            />
           </label>
-          <label className="grid gap-1">
+          <label className="grid min-w-0 gap-1">
             Hasta
-            <input name="hasta" type="date" defaultValue={to} className="h-8 rounded-md border px-2 text-sm" />
+            <input name="hasta" type="date" defaultValue={to} className="h-11 w-full min-w-0 rounded-md border px-2" />
           </label>
-          <button type="submit" className="h-8 rounded-md border px-3 text-sm">
-            Ver
+          <button
+            type="submit"
+            className="col-span-full min-h-11 rounded-md border px-3 font-semibold hover:bg-muted lg:col-auto"
+          >
+            Ver período
           </button>
         </form>
       </div>
