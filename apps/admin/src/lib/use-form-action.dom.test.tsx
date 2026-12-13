@@ -19,11 +19,13 @@ vi.mock('@/server/actions/team', () => actions('setPlatformStaffAction'));
 vi.mock('@/server/actions/gyms', () => actions('gymAction'));
 vi.mock('@/server/actions/roadmap', () => actions('saveOptionAction'));
 vi.mock('@/server/actions/emergency', () => actions('openGrantAction', 'closeGrantAction', 'revealPhoneAction'));
+vi.mock('@/server/actions/billing', () => actions('invoiceAction', 'issueInvoiceAction'));
 
 import { PlatformStaffForm } from '@/app/(admin)/equipo/team-form';
 import { GymActions } from '@/app/(admin)/gimnasios/[id]/gym-actions';
 import { OptionForm } from '@/app/(admin)/votos/option-forms';
 import { RevealPhone } from '@/app/(admin)/emergencia/emergency-forms';
+import { InvoiceActions } from '@/app/(admin)/facturacion/billing-forms';
 
 const GYM = '00000000-0000-0000-0000-000000000001';
 
@@ -123,5 +125,27 @@ describe('Admin: las casillas y selects conservan lo elegido cuando la acción d
 
     expect((await submitAndFail(user, form, 'Ver teléfono')).get('grantId')).toBe('g2');
     expect(combobox(/Acceso vigente/).value).toBe('g2');
+  });
+
+  it('facturación: el cobro conserva el medio y el monto, y el reintento manda lo elegido con la misma clave', async () => {
+    const user = userEvent.setup();
+    render(<InvoiceActions invoiceId={GYM} status="pending" hasPayments={false} />);
+    const form = formOf(combobox('Medio de pago'));
+    await user.selectOptions(combobox('Medio de pago'), 'cash');
+    await user.type(screen.getByRole('textbox', { name: 'Monto cobrado' }), '50000');
+
+    const first = await submitAndFail(user, form, 'Cobrar');
+    expect(combobox('Medio de pago').value).toBe('cash');
+    expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Monto cobrado' }).value).toBe('50000');
+
+    result.mockImplementationOnce(async () => ({ ok: 'Cobro registrado.' }));
+    await user.click(within(form).getByRole('button', { name: 'Cobrar' }));
+    await within(form).findByText('Cobro registrado.');
+    const retry = result.mock.lastCall![1];
+    expect([retry.get('medio'), retry.get('monto')]).toEqual(['cash', '50000']);
+    // Misma clave: el reintento tras un error no se cuenta como otro cobro.
+    expect(retry.get('clave')).toBe(first.get('clave'));
+    expect(combobox('Medio de pago').value).toBe('transfer');
+    expect((form.elements.namedItem('clave') as HTMLInputElement).value).not.toBe(first.get('clave'));
   });
 });
