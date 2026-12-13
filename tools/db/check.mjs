@@ -1234,6 +1234,39 @@ await as(joiner3, 'aal1', `select public.set_my_phone('v1:k:n:c:t',$1,'5678')`, 
 await db.query(`update public.user_contacts set verified_at=now(), verification_method='staff_in_person' where user_id=$1 and kind='phone'`, [joiner3]);
 await as(joiner2, 'aal1', `select public.set_my_phone('v1:k:n:c:t',$1,'5678')`, [H('7')]);
 ok((await err(() => as(U.recA, 'aal2', `select public.verify_member_phone_in_person($1,$2)`, [gA, r11.gym_member_id])))?.includes('PHONE_TAKEN'), 'teléfono verificado en otra cuenta da PHONE_TAKEN');
+// 13/12 (20261213030001): el dueño quita la verificación en persona que hizo su gimnasio; la de otro, no.
+const clearPhone = (user, gym, member) => as(user, 'aal2', `select public.clear_member_phone_verification($1,$2)`, [gym, member]);
+ok((await err(() => clearPhone(U.ownerA, gA, r11.gym_member_id)))?.includes('PHONE_NOT_VERIFIED_HERE'),
+  'una verificación que no hizo este gimnasio no se quita');
+const athHmac = (await db.query(`select value_hmac h from public.user_contacts where user_id=$1 and kind='phone'`, [U.athlete])).rows[0].h;
+await db.query(`update public.user_contacts set value_hmac=$2 where user_id=$1 and kind='phone'`, [joiner2, athHmac]);
+ok((await err(() => as(U.recA, 'aal2', `select public.verify_member_phone_in_person($1,$2)`, [gA, r11.gym_member_id])))?.includes('PHONE_TAKEN'),
+  'el número que la recepción verificó en otra cuenta traba al dueño real');
+ok((await err(() => clearPhone(U.recA, gA, m1id)))?.includes('FORBIDDEN'), 'la recepción no quita verificaciones');
+ok((await err(() => clearPhone(invited, gA, m1id)))?.includes('FORBIDDEN'), 'el entrenador tampoco');
+ok((await err(() => clearPhone(U.ownerB, gA, m1id)))?.includes('FORBIDDEN'), 'el dueño de otro gimnasio no la quita');
+// A esta altura B ya no admite cambios: cualquiera de los dos rechazos sirve; pgTAP 69 prueba NOT_FOUND con B activo.
+ok(/NOT_FOUND|GYM_NOT_WRITABLE/.test(await err(() => clearPhone(U.ownerB, gB, m1id))), 'ni pasando la ficha de A como si fuera de su gimnasio');
+await db.query(`update public.user_contacts set verification_method='sms_otp' where user_id=$1 and kind='phone'`, [U.athlete]);
+ok((await err(() => clearPhone(U.ownerA, gA, m1id)))?.includes('PHONE_NOT_VERIFIED_HERE'), 'la que hizo la persona sola no se quita');
+await db.query(`update public.user_contacts set verification_method='staff_in_person' where user_id=$1 and kind='phone'`, [U.athlete]);
+// Desde la ficha del dueño real del número (la que da PHONE_TAKEN) se quita la de la otra cuenta.
+await clearPhone(U.ownerA, gA, r11.gym_member_id);
+ok((await db.query(`select verified_at from public.user_contacts where user_id=$1 and kind='phone'`, [U.athlete])).rows[0].verified_at === null,
+  'el dueño quita la verificación de la otra cuenta');
+const unverifyLog = (await db.query(`select target_id, metadata from public.audit_logs where action='contact.unverify_in_person'`)).rows;
+ok(unverifyLog.length === 1 && unverifyLog[0].target_id === m1id && unverifyLog[0].metadata.requested_from === r11.gym_member_id,
+  'queda auditado con UUIDs: la ficha verificada y desde cuál se pidió');
+await as(U.recA, 'aal2', `select public.verify_member_phone_in_person($1,$2)`, [gA, r11.gym_member_id]);
+ok(!!(await db.query(`select verified_at from public.user_contacts where user_id=$1 and kind='phone'`, [joiner2])).rows[0].verified_at,
+  'después, el dueño real del número queda con su teléfono verificado');
+// Y desde la ficha de la cuenta verificada, la propia.
+await clearPhone(U.ownerA, gA, r11.gym_member_id);
+ok((await db.query(`select verified_at from public.user_contacts where user_id=$1 and kind='phone'`, [joiner2])).rows[0].verified_at === null,
+  'el dueño quita la verificación de la ficha que abrió');
+ok((await err(() => clearPhone(U.ownerA, gA, r11.gym_member_id)))?.includes('PHONE_NOT_VERIFIED_HERE'), 'sin verificación no hay nada que quitar');
+await as(U.recA, 'aal2', `select public.verify_member_phone_in_person($1,$2)`, [gA, m1id]);
+await db.query(`update public.user_contacts set value_hmac=$2 where user_id=$1 and kind='phone'`, [joiner2, H('7')]);
 const unlinked = (await db.query(`select id from public.gym_members where gym_id=$1 and display_name='Importado Uno'`, [gA])).rows[0].id;
 ok((await err(() => as(U.recA, 'aal2', `select public.verify_member_phone_in_person($1,$2)`, [gA, unlinked])))?.includes('INVALID_INPUT'), 'ficha sin cuenta no se puede verificar');
 // Revisión 21/11 (20261209050005): cambiar un teléfono ya cargado pide haber entrado con contraseña hace menos de 5 minutos.

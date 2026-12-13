@@ -31,6 +31,7 @@ import { memberAvatarUrls } from '@/server/avatars';
 import { getGymPlan } from '@/server/gym-plan';
 import { getWorkspaces } from '@/server/workspaces';
 import { ArchiveMember } from './archive-member';
+import { ClearPhoneVerification } from './clear-phone-verification';
 import { MemberInvite } from './member-invite';
 import { ManualCheckin } from './manual-checkin';
 import { MedicalForm } from './medical-form';
@@ -339,6 +340,9 @@ export default async function MemberPage({ params }: { params: Promise<{ slug: s
                   {member.phone_hint && <RevealPhone gymId={gym.gym_id} memberId={member.gym_member_id} />}
                   {member.linked && member.phone_hint && (
                     <VerifyPhone gymId={gym.gym_id} memberId={member.gym_member_id} />
+                  )}
+                  {isOwner && member.linked && member.phone_hint && (
+                    <ClearPhoneVerification gymId={gym.gym_id} slug={slug} memberId={member.gym_member_id} />
                   )}
                 </div>
                 <div className="flex min-w-0 flex-wrap items-center gap-2 rounded-2xl bg-muted p-3">
