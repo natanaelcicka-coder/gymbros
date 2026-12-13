@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import {
   decryptField,
+  encryptField,
   encryptStaffText,
   normalizeEmail,
   protectEmail,
@@ -164,7 +165,8 @@ export async function unlinkMemberAction(_prev: MemberFormState, formData: FormD
   const { error } = await supabase.rpc('unlink_gym_member', {
     p_gym_id: parsed.data.gymId,
     p_member_id: parsed.data.memberId,
-    p_reason: parsed.data.reason,
+    // Opcional; si viene, viaja y se guarda cifrado (D13).
+    p_reason: encryptStaffText(parsed.data.reason) as unknown as string,
   });
   if (error) return { error: toUserError(error).message };
 
@@ -242,7 +244,8 @@ export async function setMemberNumberAction(_prev: MemberFormState, formData: Fo
     p_gym_id: parsed.data.gymId,
     p_member_id: parsed.data.memberId,
     p_number: number,
-    p_reason: parsed.data.reason,
+    // Texto libre del staff: viaja y se guarda cifrado (D13).
+    p_reason: encryptField(parsed.data.reason, 'staff_text'),
   });
   if (error) return { error: toUserError(error).message };
 

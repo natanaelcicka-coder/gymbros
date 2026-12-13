@@ -48,7 +48,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
     p_offset: 0,
   });
 
-  // Los motivos de un acceso de emergencia llegan cifrados (D13); los demás, en claro.
+  // Los motivos del equipo llegan cifrados (D13); lo viejo y las marcas del sistema, en claro.
   const rows = ((data as unknown as Row[] | null) ?? []).map((row) => ({ ...row, reason: readStaffText(row.reason) }));
 
   return (

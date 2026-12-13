@@ -114,8 +114,8 @@ select throws_ok(format('select public.unlink_gym_member(%L, %L, null)', :'gym_b
   'ni pasando la ficha ajena como si fuera de su gimnasio');
 select set_config('request.jwt.claims', :'duena', true);
 select throws_ok(format('select public.unlink_gym_member(%L, %L, %L)', :'gym', :'socia', repeat('x', 301)),
-  'P0001', 'INVALID_INPUT', 'el motivo tiene un tope');
-select lives_ok(format('select public.unlink_gym_member(%L, %L, %L)', :'gym', :'socia', 'No reconoce la cuenta'),
+  'P0001', 'INVALID_INPUT', 'el motivo llega cifrado: el texto en claro se rechaza');
+select lives_ok(format('select public.unlink_gym_member(%L, %L, %L)', :'gym', :'socia', 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA'),
   'la dueña desvincula la ficha');
 select set_config('request.jwt.claims', :'atacante', true);
 select is((select count(*)::int from public.gym_members where id = :'socia'), 0, 'la cuenta ya no ve la ficha');

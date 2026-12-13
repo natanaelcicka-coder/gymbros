@@ -877,7 +877,7 @@ ok(
 await as(
   U.admin,
   "aal2",
-  `select public.admin_set_gym_status($1,'suspended','Falta de pago SaaS')`,
+  `select public.admin_set_gym_status($1,'suspended','${ENC("Falta de pago SaaS")}')`,
   [gB],
 );
 ok(
@@ -1097,7 +1097,7 @@ const seesTaken = async () => (await as(joiner3, 'aal1', `select count(*)::int n
 ok((await seesTaken()) === 1, 'archivada, la cuenta vinculada la sigue viendo');
 ok((await err(() => as(U.recA, 'aal2', `select public.unlink_gym_member($1,$2,null)`, [gA, taken])))?.includes('FORBIDDEN'), 'recepción no desvincula');
 ok((await err(() => as(U.ownerB, 'aal2', `select public.unlink_gym_member($1,$2,null)`, [gA, taken])))?.includes('FORBIDDEN'), 'el dueño de otro gimnasio no desvincula');
-await as(U.ownerA, 'aal2', `select public.unlink_gym_member($1,$2,'no es su cuenta')`, [gA, taken]);
+await as(U.ownerA, 'aal2', `select public.unlink_gym_member($1,$2,'${ENC("no es su cuenta")}')`, [gA, taken]);
 ok((await seesTaken()) === 0, 'desvinculada, la cuenta ya no la ve');
 // Revisión 28/11 (20261209140001): se borra el teléfono que copió la cuenta (aunque después lo cambie); el de recepción queda.
 const ulUser = '00000000-0000-0000-0000-000000005002';
@@ -1445,14 +1445,14 @@ ok((await cancelNotices()) === 2, 'repetir la misma fecha no duplica el aviso');
 
 // T32 · Cuotas: descuento, corrección y anulación
 const invRow = (await db.query(`select invoice_id from public.invoice_balances where gym_id=$1 and status in ('open','partial') order by due_date limit 1`, [gA])).rows[0];
-await as(U.ownerA, 'aal2', `select public.add_invoice_adjustment($1,$2,'discount',-1000,'descuento del mes')`, [gA, invRow.invoice_id]);
+await as(U.ownerA, 'aal2', `select public.add_invoice_adjustment($1,$2,'discount',-1000,'${ENC("descuento del mes")}')`, [gA, invRow.invoice_id]);
 ok((await db.query(`select count(*)::int n from public.invoice_adjustments where invoice_id=$1 and kind='discount'`, [invRow.invoice_id])).rows[0].n === 1, 'aplica un descuento');
-ok((await err(() => as(U.ownerA, 'aal2', `select public.add_invoice_adjustment($1,$2,'discount',-999999,'error')`, [gA, invRow.invoice_id])))?.includes('DISCOUNT_EXCEEDS_BALANCE'), 'el descuento no puede superar el saldo');
-ok((await err(() => as(U.ownerA, 'aal2', `select public.add_invoice_adjustment($1,$2,'discount',100,'error')`, [gA, invRow.invoice_id])))?.includes('INVALID_INPUT'), 'un descuento positivo se rechaza');
+ok((await err(() => as(U.ownerA, 'aal2', `select public.add_invoice_adjustment($1,$2,'discount',-999999,'${ENC("error")}')`, [gA, invRow.invoice_id])))?.includes('DISCOUNT_EXCEEDS_BALANCE'), 'el descuento no puede superar el saldo');
+ok((await err(() => as(U.ownerA, 'aal2', `select public.add_invoice_adjustment($1,$2,'discount',100,'${ENC("error")}')`, [gA, invRow.invoice_id])))?.includes('INVALID_INPUT'), 'un descuento positivo se rechaza');
 // Auditoría 4: menos de un centavo, más de dos decimales o un monto enorme daban el error crudo de Postgres (o se redondeaban).
 for (const bad of ['0.004', '-0.004', '100.005', '99999999999'])
-  ok((await err(() => as(U.ownerA, 'aal2', `select public.add_invoice_adjustment($1,$2,'correction',$3,'error')`, [gA, invRow.invoice_id, bad])))?.includes('INVALID_INPUT'), 'un ajuste de ' + bad + ' se rechaza con INVALID_INPUT');
-ok((await err(() => as(U.recA, 'aal2', `select public.add_invoice_adjustment($1,$2,'correction',100,'error')`, [gA, invRow.invoice_id])))?.includes('FORBIDDEN'), 'la recepción no ajusta cuotas');
+  ok((await err(() => as(U.ownerA, 'aal2', `select public.add_invoice_adjustment($1,$2,'correction',$3,'${ENC("error")}')`, [gA, invRow.invoice_id, bad])))?.includes('INVALID_INPUT'), 'un ajuste de ' + bad + ' se rechaza con INVALID_INPUT');
+ok((await err(() => as(U.recA, 'aal2', `select public.add_invoice_adjustment($1,$2,'correction',100,'${ENC("error")}')`, [gA, invRow.invoice_id])))?.includes('FORBIDDEN'), 'la recepción no ajusta cuotas');
 ok((await db.query(`select count(*)::int n from public.audit_logs where action='invoice.adjust' and metadata ? 'amount'`)).rows[0].n === 0, 'la auditoría no guarda montos');
 
 const freeInv = (await db.query(`select i.id from public.invoices i where i.gym_id=$1 and i.voided_at is null and not exists (select 1 from public.payment_allocations pa where pa.invoice_id=i.id) limit 1`, [gA])).rows[0];
@@ -1765,32 +1765,32 @@ await db.query(`insert into auth.users(id,email,email_confirmed_at) values ($1,'
 await db.query(`insert into public.platform_staff(user_id,role) values ($1,'finance'),($2,'support')`, [finUser, sopUser]);
 
 const planBefore = (await db.query(`select plan_code from public.gym_saas_subscriptions where gym_id=$1`, [gA])).rows[0].plan_code;
-const planChange = (await as(finUser, 'aal2', `select public.admin_change_gym_plan($1,'plus','subió de plan el piloto') r`, [gA])).rows[0].r;
+const planChange = (await as(finUser, 'aal2', `select public.admin_change_gym_plan($1,'plus','${ENC("subió de plan el piloto")}') r`, [gA])).rows[0].r;
 ok(planChange.plan_code === 'plus' && planChange.over_limit === false, 'finanzas cambia el plan y avisa si se pasa del límite');
-ok((await err(() => as(sopUser, 'aal2', `select public.admin_change_gym_plan($1,'free','motivo suficientemente largo')`, [gA])))?.includes('FORBIDDEN'), 'soporte no cambia planes');
-ok((await err(() => as(finUser, 'aal2', `select public.admin_change_gym_plan($1,'plus','abc')`, [gA])))?.includes('INVALID_INPUT'), 'el cambio de plan pide motivo');
-ok((await err(() => as(finUser, 'aal2', `select public.admin_change_gym_plan($1,'no-existe','motivo suficientemente largo')`, [gA])))?.includes('NOT_FOUND'), 'rechaza un plan inexistente');
+ok((await err(() => as(sopUser, 'aal2', `select public.admin_change_gym_plan($1,'free','${ENC("motivo suficientemente largo")}')`, [gA])))?.includes('FORBIDDEN'), 'soporte no cambia planes');
+ok((await err(() => as(finUser, 'aal2', `select public.admin_change_gym_plan($1,'plus','abc')`, [gA])))?.includes('INVALID_INPUT'), 'el cambio de plan pide motivo (cifrado)');
+ok((await err(() => as(finUser, 'aal2', `select public.admin_change_gym_plan($1,'no-existe','${ENC("motivo suficientemente largo")}')`, [gA])))?.includes('NOT_FOUND'), 'rechaza un plan inexistente');
 
-ok((await err(() => as(sopUser, 'aal2', `select public.admin_extend_trial($1, current_date + 15, 'extiende la prueba')`, [gA])))?.includes('NOT_IN_TRIAL'), 'solo se extiende una prueba en curso');
+ok((await err(() => as(sopUser, 'aal2', `select public.admin_extend_trial($1, current_date + 15, '${ENC("extiende la prueba")}')`, [gA])))?.includes('NOT_IN_TRIAL'), 'solo se extiende una prueba en curso');
 await db.query(`update public.gym_saas_subscriptions set status='trialing' where gym_id=$1`, [gA]);
-await as(sopUser, 'aal2', `select public.admin_extend_trial($1, current_date + 15, 'extiende la prueba')`, [gA]);
+await as(sopUser, 'aal2', `select public.admin_extend_trial($1, current_date + 15, '${ENC("extiende la prueba")}')`, [gA]);
 ok((await db.query(`select trial_ends_on from public.gym_saas_subscriptions where gym_id=$1`, [gA])).rows[0].trial_ends_on !== null, 'soporte extiende la prueba');
-ok((await err(() => as(sopUser, 'aal2', `select public.admin_extend_trial($1, current_date - 1, 'fecha vieja')`, [gA])))?.includes('INVALID_INPUT'), 'la prueba no vence en el pasado');
+ok((await err(() => as(sopUser, 'aal2', `select public.admin_extend_trial($1, current_date - 1, '${ENC("fecha vieja")}')`, [gA])))?.includes('INVALID_INPUT'), 'la prueba no vence en el pasado');
 
-ok((await err(() => as(sopUser, 'aal2', `select public.admin_set_price_override($1, 1000, 'precio especial del piloto')`, [gA])))?.includes('FORBIDDEN'), 'soporte no fija precios');
-await as(finUser, 'aal2', `select public.admin_set_price_override($1, 30000, 'precio especial del piloto')`, [gA]);
+ok((await err(() => as(sopUser, 'aal2', `select public.admin_set_price_override($1, 1000, '${ENC("precio especial del piloto")}')`, [gA])))?.includes('FORBIDDEN'), 'soporte no fija precios');
+await as(finUser, 'aal2', `select public.admin_set_price_override($1, 30000, '${ENC("precio especial del piloto")}')`, [gA]);
 ok((await db.query(`select price_override from public.gym_saas_subscriptions where gym_id=$1`, [gA])).rows[0].price_override === '30000.00', 'finanzas fija un precio especial');
-ok((await err(() => as(finUser, 'aal2', `select public.admin_set_price_override($1, -5, 'precio negativo no vale')`, [gA])))?.includes('INVALID_INPUT'), 'el precio especial no es negativo');
+ok((await err(() => as(finUser, 'aal2', `select public.admin_set_price_override($1, -5, '${ENC("precio negativo no vale")}')`, [gA])))?.includes('INVALID_INPUT'), 'el precio especial no es negativo');
 // Auditoría 4, B13: el precio especial es del plan para el que se negoció. Con el mismo plan queda; con otro, se borra.
-const samePlan = (await as(finUser, 'aal2', `select public.admin_change_gym_plan($1,'plus','termina la prueba en su plan') r`, [gA])).rows[0].r;
+const samePlan = (await as(finUser, 'aal2', `select public.admin_change_gym_plan($1,'plus','${ENC("termina la prueba en su plan")}') r`, [gA])).rows[0].r;
 ok(samePlan.price_override_cleared === false && (await db.query(`select price_override from public.gym_saas_subscriptions where gym_id=$1`, [gA])).rows[0].price_override === '30000.00',
   'confirmar el mismo plan desde la Admin no toca el precio especial');
-const otherPlan = (await as(finUser, 'aal2', `select public.admin_change_gym_plan($1,'estandar','baja de plan acordada') r`, [gA])).rows[0].r;
+const otherPlan = (await as(finUser, 'aal2', `select public.admin_change_gym_plan($1,'estandar','${ENC("baja de plan acordada")}') r`, [gA])).rows[0].r;
 ok(otherPlan.price_override_cleared === true && (await db.query(`select price_override from public.gym_saas_subscriptions where gym_id=$1`, [gA])).rows[0].price_override === null,
   'cambiar el plan desde la Admin borra el precio especial del plan anterior y lo avisa');
 ok((await db.query(`select metadata from public.audit_logs where action='admin.gym_plan' and gym_id=$1 order by id desc limit 1`, [gA])).rows[0].metadata.price_override_cleared === 30000,
   'el precio especial que se borró queda en la auditoría');
-await as(finUser, 'aal2', `select public.admin_set_price_override($1, null, 'vuelve al precio de lista')`, [gA]);
+await as(finUser, 'aal2', `select public.admin_set_price_override($1, null, '${ENC("vuelve al precio de lista")}')`, [gA]);
 
 ok((await db.query(`select count(*)::int n from public.audit_logs where action='admin.gym_plan' and actor_kind='platform'`)).rows[0].n >= 1, 'las acciones de la Admin se auditan como plataforma');
 await db.query(`update public.gym_saas_subscriptions set plan_code=$2, price_override=null, trial_ends_on=null, status='active' where gym_id=$1`, [gA, planBefore]);
@@ -1841,12 +1841,12 @@ const partialList = (await as(U.admin, 'aal2', `select public.admin_list_saas_in
 ok(partialList.some((row) => row.invoice_id === invoiceId), 'la lista filtra por estado');
 
 // Auditoría 4, B14: una factura con pagos no se anula (los pagos no se borran); una sin pagos, sí.
-ok((await err(() => as(finUser, 'aal2', `select public.admin_void_saas_invoice($1,'factura de prueba mal emitida')`, [invoiceId])))?.includes('INVOICE_HAS_PAYMENTS'), 'una factura con pagos no se anula');
+ok((await err(() => as(finUser, 'aal2', `select public.admin_void_saas_invoice($1,'${ENC("factura de prueba mal emitida")}')`, [invoiceId])))?.includes('INVOICE_HAS_PAYMENTS'), 'una factura con pagos no se anula');
 ok((await db.query(`select status from public.saas_invoice_balances where invoice_id=$1`, [invoiceId])).rows[0].status === 'partial', 'y sigue vigente con su pago');
 const unpaidInvoice = (await as(finUser, 'aal2', `select public.admin_issue_saas_invoice($1,'2001-04-01','2001-04-30','2001-05-10',5000) r`, [gA])).rows[0].r.invoice_id;
-await as(finUser, 'aal2', `select public.admin_void_saas_invoice($1,'factura de prueba mal emitida')`, [unpaidInvoice]);
+await as(finUser, 'aal2', `select public.admin_void_saas_invoice($1,'${ENC("factura de prueba mal emitida")}')`, [unpaidInvoice]);
 ok((await db.query(`select voided_at is not null v from public.saas_invoices where id=$1`, [unpaidInvoice])).rows[0].v === true, 'anula la factura sin pagos');
-ok((await err(() => as(finUser, 'aal2', `select public.admin_void_saas_invoice($1,'otra vez el mismo motivo')`, [unpaidInvoice])))?.includes('ALREADY_VOIDED'), 'no anula dos veces');
+ok((await err(() => as(finUser, 'aal2', `select public.admin_void_saas_invoice($1,'${ENC("otra vez el mismo motivo")}')`, [unpaidInvoice])))?.includes('ALREADY_VOIDED'), 'no anula dos veces');
 ok((await db.query(`select status from public.saas_invoice_balances where invoice_id=$1`, [unpaidInvoice])).rows[0].status === 'void', 'la vista marca la factura anulada');
 // Las facturas anuladas con pagos de antes de este arreglo siguen existiendo: los tramos de abajo usan una.
 await db.query(`update public.saas_invoices set voided_at = now(), void_reason = 'anulada con pagos antes de 20261209040004' where id=$1`, [invoiceId]);
@@ -1879,10 +1879,10 @@ await db.query(`update public.saas_plans set price_since = current_date - 90 whe
 await as(U.admin, 'aal2', `select public.admin_update_saas_plan('estandar', 100, 5, 1, 10, $1, 'mismo precio, sin cambio')`, [planPriceBefore]);
 ok((await db.query(`select price_since = current_date - 90 x from public.saas_plans where code='estandar'`)).rows[0].x === true, 'guardar el plan con el mismo precio no mueve la fecha');
 ok((await psAmount(await psIssue(-30, -1))) === planPriceBefore, 'con el precio vigente desde antes, el mes pasado sale solo');
-await as(finUser, 'aal2', `select public.admin_set_price_override($1, 40000, 'precio especial acordado')`, [psGym]);
+await as(finUser, 'aal2', `select public.admin_set_price_override($1, 40000, '${ENC("precio especial acordado")}')`, [psGym]);
 ok((await err(() => psIssue(-59, -31)))?.includes('PLAN_CHANGED_IN_PERIOD'), 'un período anterior al precio especial no sale solo con ese precio');
 await psSince(60);
-await as(finUser, 'aal2', `select public.admin_set_price_override($1, 40000, 'el mismo precio especial')`, [psGym]);
+await as(finUser, 'aal2', `select public.admin_set_price_override($1, 40000, '${ENC("el mismo precio especial")}')`, [psGym]);
 ok((await db.query(`select current_period_start = current_date - 60 x from public.gym_saas_subscriptions where gym_id=$1`, [psGym])).rows[0].x === true, 'guardar el mismo precio especial no arranca el período');
 await db.query(`update public.saas_plans set price_since = current_date where code='estandar'`);
 ok((await psAmount(await psIssue(-59, -31))) === '40000.00', 'con precio especial vigente, el cambio del precio de lista no frena la factura');
@@ -2017,11 +2017,11 @@ const createdNum = (await as(U.recA, 'aal2', `select public.create_gym_member($1
 ok((await db.query(`select member_number from public.gym_members where id=$1`, [createdNum.gym_member_id])).rows[0].member_number === nextA, 'el alta toma el siguiente número');
 ok((await db.query(`select next_member_number n from public.gyms where id=$1`, [gA])).rows[0].n === nextA + 1, 'el contador avanza');
 
-ok((await err(() => as(U.recA, 'aal2', `select public.set_member_number($1,$2,500,'número del papel')`, [gA, createdNum.gym_member_id])))?.includes('FORBIDDEN'), 'la recepción no cambia números');
-ok((await err(() => as(U.ownerA, 'aal2', `select public.set_member_number($1,$2,1,'número del papel')`, [gA, createdNum.gym_member_id])))?.includes('MEMBER_NUMBER_TAKEN'), 'no repite un número en uso');
-await as(U.ownerA, 'aal2', `select public.set_member_number($1,$2,500,'número del papel')`, [gA, createdNum.gym_member_id]);
+ok((await err(() => as(U.recA, 'aal2', `select public.set_member_number($1,$2,500,'${ENC("número del papel")}')`, [gA, createdNum.gym_member_id])))?.includes('FORBIDDEN'), 'la recepción no cambia números');
+ok((await err(() => as(U.ownerA, 'aal2', `select public.set_member_number($1,$2,1,'${ENC("número del papel")}')`, [gA, createdNum.gym_member_id])))?.includes('MEMBER_NUMBER_TAKEN'), 'no repite un número en uso');
+await as(U.ownerA, 'aal2', `select public.set_member_number($1,$2,500,'${ENC("número del papel")}')`, [gA, createdNum.gym_member_id]);
 ok((await db.query(`select next_member_number n from public.gyms where id=$1`, [gA])).rows[0].n === 501, 'cambiar a un número alto corre el contador');
-ok((await err(() => as(U.ownerB, 'aal2', `select public.set_member_number($1,$2,600,'ajeno')`, [gA, createdNum.gym_member_id])))?.includes('FORBIDDEN'), 'B no toca números de A');
+ok((await err(() => as(U.ownerB, 'aal2', `select public.set_member_number($1,$2,600,'${ENC("ajeno")}')`, [gA, createdNum.gym_member_id])))?.includes('FORBIDDEN'), 'B no toca números de A');
 const byNumber = (await as(U.recA, 'aal2', `select public.search_gym_members($1,'#500',null) r`, [gA])).rows[0].r;
 ok(byNumber.length === 1 && byNumber[0].member_number === 500, 'busca por número con o sin #');
 ok((await as(U.recA, 'aal2', `select public.search_gym_members($1,'5',null) r`, [gA])).rows[0].r.every((row) => row.member_number === 5), 'un número de un dígito busca por número');
@@ -2192,7 +2192,7 @@ ok((await err(() => as(U.ownerA, 'aal2', `select public.preview_price_increase($
 ok(!!(await as(U.ownerA, 'aal2', `select public.schedule_price_increase($1,array[$2]::uuid[],10,current_date + 8,1,false) r`, [gA, monthly])).rows[0].r, 'después de la ventana sí se programa');
 
 const bigNumber = await newMember('Número máximo');
-await as(U.ownerA, 'aal2', `select public.set_member_number($1,$2,9999999,'el de papel')`, [gA, bigNumber]);
+await as(U.ownerA, 'aal2', `select public.set_member_number($1,$2,9999999,'${ENC("el de papel")}')`, [gA, bigNumber]);
 const afterMax = await newMember('Después del máximo');
 ok((await db.query(`select member_number from public.gym_members where id=$1`, [afterMax])).rows[0].member_number < 9999999, 'con el 9999999 cargado se puede seguir dando de alta');
 
@@ -2313,7 +2313,7 @@ ok((await db.query(`select status from public.notification_deliveries where id=$
 const reissueSql = `select public.admin_issue_saas_invoice($1,'2001-07-01','2001-07-31','2001-08-10',1000) r`;
 const reissueFirst = (await as(finUser, 'aal2', reissueSql, [gA])).rows[0].r.invoice_id;
 ok((await err(() => as(finUser, 'aal2', reissueSql, [gA])))?.includes('ALREADY_EXISTS'), 'con una vigente el período no se repite');
-await as(finUser, 'aal2', `select public.admin_void_saas_invoice($1,'factura de prueba mal emitida')`, [reissueFirst]);
+await as(finUser, 'aal2', `select public.admin_void_saas_invoice($1,'${ENC("factura de prueba mal emitida")}')`, [reissueFirst]);
 const reissueSecond = (await as(finUser, 'aal2', reissueSql, [gA])).rows[0].r.invoice_id;
 ok(!!reissueSecond && reissueSecond !== reissueFirst, 'después de anular se vuelve a emitir el mismo período');
 ok((await err(() => as(finUser, 'aal2', reissueSql, [gA])))?.includes('ALREADY_EXISTS'), 'y la segunda vigente vuelve a bloquear');
@@ -2622,12 +2622,12 @@ await as(pfOwner, 'aal2', `select public.create_gym('Gym Promo B','gym-promo-b',
 ok((await err(() => as(pfOwner, 'aal2', `select public.choose_saas_plan($1,'free')`, [pfGym])))?.includes('FREE_PLAN_ALREADY_USED'), 'no vuelve a Free con otro gimnasio en Free');
 await db.query(`update public.gym_saas_subscriptions set plan_code='max', status='trialing', trial_ends_on=current_date + 5 where gym_id=$1`, [pfGym2]);
 ok((await err(() => as(pfOther, 'aal2', `select public.create_gym('Gym Promo 2B','gym-promo-2b','Central')`)))?.includes('FREE_PLAN_ALREADY_USED'), 'con una prueba en curso no crea otro gimnasio en Free');
-await as(finUser, 'aal2', `select public.admin_change_gym_plan($1,'plus','acordó pagar el plan')`, [pfGym2]);
+await as(finUser, 'aal2', `select public.admin_change_gym_plan($1,'plus','${ENC("acordó pagar el plan")}')`, [pfGym2]);
 pfS = await pfSub(pfGym2);
 ok(pfS.plan_code === 'plus' && pfS.status === 'active' && pfS.trial_ends_on === null, 'el plan que pone la Admin termina la prueba');
 
 // Admin: prueba, ficha, códigos y embudo.
-ok((await err(() => as(sopUser, 'aal2', `select public.admin_extend_trial($1, current_date + 5, 'extiende la prueba')`, [pfGym])))?.includes('NOT_IN_TRIAL'), 'no extiende la prueba de un gimnasio fuera de prueba');
+ok((await err(() => as(sopUser, 'aal2', `select public.admin_extend_trial($1, current_date + 5, '${ENC("extiende la prueba")}')`, [pfGym])))?.includes('NOT_IN_TRIAL'), 'no extiende la prueba de un gimnasio fuera de prueba');
 const pfDetail = (await as(sopUser, 'aal2', `select public.admin_gym_detail($1) d`, [pfGym])).rows[0].d;
 ok(pfDetail.promos.length === 2 && pfDetail.discount_percent === 20 && pfDetail.write_block === null, 'la ficha muestra códigos, descuento y bloqueo');
 const pfList = (await as(sopUser, 'aal2', `select public.admin_list_promo_codes() l`)).rows[0].l;
@@ -2682,7 +2682,7 @@ const clMax = async () => (await as(U.admin, 'aal2', `select public.admin_overvi
 const clMaxBefore = await clMax();
 await db.query(`insert into public.notification_deliveries (gym_id, user_id, channel, template, dedupe_key) values ($1, $2, 'email', 'test.v1', 'cierre:en-cola')`, [clGym, clOwner]);
 await db.query(`insert into public.notification_deliveries (gym_id, user_id, channel, template, dedupe_key) values ($1, $2, 'email', 'support_access.v1', 'cierre:soporte')`, [clGym, clOwner]);
-await as(U.admin, 'aal2', `select public.admin_set_gym_status($1,'closed','el gimnasio cerró')`, [clGym]);
+await as(U.admin, 'aal2', `select public.admin_set_gym_status($1,'closed','${ENC("el gimnasio cerró")}')`, [clGym]);
 ok((await db.query(`select $1::numeric - $2::numeric = (select monthly_price from public.saas_plans where code = 'max') x`,
   [clBefore, await clMrr()])).rows[0].x === true, 'cerrar un Max baja el ingreso mensual justo su precio');
 ok((await clMax()) === clMaxBefore - 1, 'y deja de contarse en "Gimnasios por plan"');
@@ -2696,7 +2696,7 @@ await db.query(`update public.gym_saas_subscriptions set plan_code = 'free' wher
 ok(!!(await as(clOwner, 'aal2', `select public.create_gym('Gym Vuelve','gym-vuelve','Central') id`)).rows[0].id,
   'con su gimnasio Gratis cerrado, el dueño empieza otro');
 // Auditoría 4 (hallazgo del 21/11): reabrir el cerrado dejaría al dueño con dos gimnasios Gratis.
-const clReopen = (to) => err(() => as(U.admin, 'aal2', `select public.admin_set_gym_status($1,$2,'el gimnasio vuelve')`, [clGym, to]));
+const clReopen = (to) => err(() => as(U.admin, 'aal2', `select public.admin_set_gym_status($1,$2,'${ENC("el gimnasio vuelve")}')`, [clGym, to]));
 ok((await clReopen('active'))?.includes('FREE_PLAN_ALREADY_USED') && (await clReopen('suspended'))?.includes('FREE_PLAN_ALREADY_USED'),
   'un cerrado en Gratis no se reabre si el dueño ya usa su lugar Gratis en otro gimnasio');
 await db.query(`update public.gym_saas_subscriptions set plan_code = 'estandar' where gym_id=$1`, [clGym]);
@@ -3046,7 +3046,9 @@ ok((await err(() => asService(`update public.payment_voids set reason=$2 where p
 ok((await err(() => asService(`update public.audit_logs set reason=$2 where action='payment.void' and target_id=$1`, [p2, ENC('recifrado')]))) === null,
   'y el de la auditoría');
 const d13Other = (await db.query(`select id from public.audit_logs where reason is not null
-  and action not in ('payment.void','invoice.void','membership.cancel','member.archive','admin.access_grant','admin.reveal_phone') limit 1`)).rows[0]?.id;
+  and action not in ('payment.void','invoice.void','membership.cancel','member.archive','admin.access_grant','admin.reveal_phone',
+    'member.unlink','member.number','admin.gym_plan','admin.gym_trial','admin.gym_price','admin.early_access','admin.gym_status',
+    'admin.saas_invoice_void','admin.roadmap_option') limit 1`)).rows[0]?.id;
 ok(d13Other && (await err(() => asService(`update public.audit_logs set reason=$2 where id=$1`, [d13Other, ENC('reescrito')])))?.includes('IMMUTABLE_ROW'),
   'pero el motivo de otra acción de la auditoría sigue sin cambiar, ni con la secret key');
 ok((await err(() => asService(`update public.invoices set void_reason=$2 where id=$1`, [d13Inv, ENC('recifrado')]))) === null,
@@ -3063,6 +3065,54 @@ ok((await err(() => asService(`update public.invoices set void_reason=$2, amount
 ok((await err(() => asService(`delete from public.payment_voids where payment_id=$1`, [p2])))?.includes('IMMUTABLE_ROW'), 'ni borra');
 ok((await err(() => db.query(`update public.payment_voids set reason=$2 where payment_id=$1`, [p2, ENC('sin la llave')])))?.includes('IMMUTABLE_ROW'),
   'fuera de la secret key, el texto de un inmutable no cambia');
+
+// D13 (20261213070001): los motivos que faltaban, con el mismo patrón. Cada RPC rechaza el texto en claro y un
+// cifrado demasiado largo; la tabla y la auditoría guardan el cifrado; la secret key solo lo recifra.
+const d13bRejects = [
+  [U.ownerA, `select public.add_invoice_adjustment($1, gen_random_uuid(), 'discount', -1, $2)`, [gA, d13Plain], 'ajustar una cuota'],
+  [U.ownerA, `select public.set_member_number($1, gen_random_uuid(), 777, $2)`, [gA, d13Plain], 'cambiar el número de socio'],
+  [U.ownerA, `select public.unlink_gym_member($1, gen_random_uuid(), $2)`, [gA, d13Plain], 'desvincular una cuenta'],
+  [U.admin, `select public.admin_change_gym_plan($1, 'plus', $2)`, [gA, d13Plain], 'cambiar el plan'],
+  [U.admin, `select public.admin_extend_trial($1, current_date + 5, $2)`, [gA, d13Plain], 'extender la prueba'],
+  [U.admin, `select public.admin_set_price_override($1, 1000, $2)`, [gA, d13Plain], 'fijar un precio especial'],
+  [U.admin, `select public.admin_set_early_access($1, true, $2)`, [gA, d13Plain], 'sumar al grupo beta'],
+  [U.admin, `select public.admin_set_gym_status($1, 'active', $2)`, [gA, d13Plain], 'cambiar el estado'],
+  [U.admin, `select public.admin_void_saas_invoice(gen_random_uuid(), $1)`, [d13Plain], 'anular una factura SaaS'],
+  [U.admin, `select public.admin_save_roadmap_option(null, 'Opción D13', null, false, $1)`, [d13Plain], 'guardar una opción de votos'],
+];
+for (const [user, sql, params, label] of d13bRejects) {
+  ok((await err(() => as(user, 'aal2', sql, params)))?.includes('INVALID_INPUT'), `${label}: rechaza el texto en claro`);
+  ok((await err(() => as(user, 'aal2', sql, params.map((v) => (v === d13Plain ? ENC('x'.repeat(2100)) : v)))))?.includes('INVALID_INPUT'),
+    `${label}: rechaza un cifrado más largo que el tope`);
+}
+const d13bActions = ['member.unlink', 'member.number', 'admin.gym_plan', 'admin.gym_trial', 'admin.gym_price', 'admin.early_access',
+  'admin.gym_status', 'admin.saas_invoice_void', 'admin.roadmap_option'];
+const d13bAudit = (await db.query(`select count(*)::int n, count(*) filter (where not private.is_staff_text(reason, 500))::int plain
+  from public.audit_logs where action = any($1) and reason is not null`, [d13bActions])).rows[0];
+ok(d13bAudit.n >= 7 && d13bAudit.plain === 0, `ninguna auditoría de los motivos nuevos queda en claro (${d13bAudit.plain} de ${d13bAudit.n})`);
+const d13bTables = (await db.query(`select
+  (select count(*) from public.invoice_adjustments where created_by is not null and not private.is_staff_text(reason, 300))::int adj,
+  (select count(*) from public.invoice_adjustments where created_by is not null)::int adj_n,
+  (select count(*) from public.gym_status_events where not private.is_staff_text(reason, 500))::int st,
+  -- Las facturas SaaS anuladas a mano más arriba (texto viejo en claro) no pasan por la RPC: se miran las de la RPC.
+  (select count(*) from public.saas_invoices where void_reason = $1)::int si`, [ENC('factura de prueba mal emitida')])).rows[0];
+ok(d13bTables.adj_n > 0 && d13bTables.adj + d13bTables.st === 0 && d13bTables.si >= 2,
+  'ajustes, historial de estados y facturas SaaS anuladas guardan el cifrado: ' + JSON.stringify(d13bTables));
+ok((await db.query(`select reason from public.audit_logs where action='member.number' order by occurred_at desc limit 1`)).rows[0].reason === ENC('el de papel'),
+  'la auditoría del número de socio guarda el cifrado tal cual llega');
+const d13bAdj = (await db.query(`select id from public.invoice_adjustments where created_by is not null limit 1`)).rows[0].id;
+const d13bStatus = (await db.query(`select id from public.gym_status_events limit 1`)).rows[0].id;
+const d13bAuditRow = (await db.query(`select id from public.audit_logs where action='admin.gym_status' and reason is not null limit 1`)).rows[0].id;
+ok((await err(() => asService(`update public.invoice_adjustments set reason=$2 where id=$1`, [d13bAdj, ENC('recifrado')]))) === null
+  && (await err(() => asService(`update public.gym_status_events set reason=$2 where id=$1`, [d13bStatus, ENC('recifrado')]))) === null
+  && (await err(() => asService(`update public.audit_logs set reason=$2 where id=$1`, [d13bAuditRow, ENC('recifrado')]))) === null,
+  'la herramienta de llaves recifra el motivo de un ajuste, de un cambio de estado y su auditoría');
+ok((await err(() => asService(`update public.invoice_adjustments set reason='en claro' where id=$1`, [d13bAdj])))?.includes('IMMUTABLE_ROW')
+  && (await err(() => asService(`update public.invoice_adjustments set reason=$2, amount=-2 where id=$1`, [d13bAdj, ENC('otro')])))?.includes('IMMUTABLE_ROW')
+  && (await err(() => asService(`delete from public.gym_status_events where id=$1`, [d13bStatus])))?.includes('IMMUTABLE_ROW'),
+  'pero no pone texto en claro, no toca el monto y no borra');
+ok((await err(() => db.query(`update public.gym_status_events set reason=$2 where id=$1`, [d13bStatus, ENC('sin la llave')])))?.includes('IMMUTABLE_ROW'),
+  'fuera de la secret key, el historial de estados no cambia');
 
 // Decisión del dueño (13/12/2026): audit_logs se guarda un año. La tarea nocturna borra lo de más de un año,
 // deja lo de 364 días, y fuera de ella la tabla sigue sin admitir borrados ni cambios.
@@ -3095,7 +3145,7 @@ ok((await db.query(`select current_setting('gymbros.purge_audit_logs', true) v`)
 // menos de 5 minutos (claim amr). Las demás admin_* siguen pidiendo solo aal2.
 const now = Math.floor(Date.now() / 1000);
 const rtGym = gA;
-const rtStatus = `select public.admin_set_gym_status($1, 'active', 'prueba de código reciente')`;
+const rtStatus = `select public.admin_set_gym_status($1, 'active', '${ENC("prueba de código reciente")}')`;
 const rtCases = [
   [null, 'amr null'],
   [[], 'amr vacío'],

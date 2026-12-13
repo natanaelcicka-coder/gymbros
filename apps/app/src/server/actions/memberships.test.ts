@@ -7,7 +7,8 @@ vi.mock('@/lib/form', () => import('../../lib/form'));
 vi.mock('@/lib/supabase/server', () => ({ createClient: async () => ({ rpc }) }));
 vi.mock('@gymbros/crypto', () => ({ encryptField: (text: string, purpose: string) => `cifrado:${purpose}:${text}` }));
 
-const { cancelMembershipAction, grantFreePassAction, pauseMembershipAction } = await import('./memberships');
+const { adjustInvoiceAction, cancelMembershipAction, grantFreePassAction, pauseMembershipAction } =
+  await import('./memberships');
 
 const [GYM, MEMBER, MS] = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()];
 const form = (fields: Record<string, string>) => {
@@ -76,5 +77,35 @@ describe('pausa', () => {
     rpc.mockResolvedValue({ data: null, error: { code: 'P0001', message: 'INVOICE_HAS_PAYMENTS' } });
     const state = await pauseMembershipAction({}, form({ from: '2026-12-01', until: '2026-12-31' }));
     expect(state.error).toMatch(/arranque después/);
+  });
+});
+
+describe('ajuste de cuota', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it('el motivo viaja cifrado y el descuento con signo negativo', async () => {
+    rpc.mockResolvedValue({ data: null, error: null });
+    const INV = crypto.randomUUID();
+    const state = await adjustInvoiceAction(
+      {},
+      form({ invoiceId: INV, kind: 'discount', amount: '1.000', reason: ' Promo de verano ' }),
+    );
+    expect(state).toEqual({ ok: true });
+    expect(rpc).toHaveBeenCalledWith('add_invoice_adjustment', {
+      p_gym_id: GYM,
+      p_invoice_id: INV,
+      p_kind: 'discount',
+      p_amount: '-1000.00',
+      p_reason: 'cifrado:staff_text:Promo de verano',
+    });
+  });
+
+  it('sin motivo no va a la base', async () => {
+    const state = await adjustInvoiceAction(
+      {},
+      form({ invoiceId: crypto.randomUUID(), kind: 'discount', amount: '10', reason: ' ' }),
+    );
+    expect(state.error).toMatch(/motivo/);
+    expect(rpc).not.toHaveBeenCalled();
   });
 });

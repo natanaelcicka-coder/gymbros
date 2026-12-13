@@ -6,6 +6,7 @@ vi.mock('@/lib/supabase/server', () => ({ createClient: async () => client }));
 // Sin config de vitest el alias @/ no resuelve: se apunta a los módulos reales.
 vi.mock('@/lib/errors', () => import('../../lib/errors'));
 vi.mock('@/lib/payment-result', () => import('../../lib/payment-result'));
+vi.mock('@gymbros/crypto', () => ({ encryptField: (text: string, purpose: string) => `cifrado:${purpose}:${text}` }));
 
 const { invoiceAction, issueInvoiceAction } = await import('./billing');
 
@@ -132,5 +133,29 @@ describe('issueInvoiceAction: período que toca una cortesía', () => {
       'Ese período toca una cortesía y no se cobra. Si igual querés emitir la factura, escribí el monto a mano (puede ser 0).',
     );
     expect(client.rpc).toHaveBeenCalledWith('admin_issue_saas_invoice', expect.objectContaining({ p_amount: null }));
+  });
+});
+
+describe('invoiceAction: anular', () => {
+  const voidForm = (motivo: string) => {
+    const data = new FormData();
+    data.set('tipo', 'anular');
+    data.set('invoiceId', '11111111-1111-4111-8111-111111111111');
+    data.set('motivo', motivo);
+    return data;
+  };
+
+  it('el motivo viaja cifrado', async () => {
+    expect(await invoiceAction({}, voidForm(' Emitida dos veces '))).toEqual({ ok: 'Listo.' });
+    expect(client.rpc).toHaveBeenCalledWith('admin_void_saas_invoice', {
+      p_invoice_id: '11111111-1111-4111-8111-111111111111',
+      p_reason: 'cifrado:staff_text:Emitida dos veces',
+    });
+  });
+
+  it('la base no mide el cifrado: el largo se valida antes', async () => {
+    expect((await invoiceAction({}, voidForm('  no  '))).error).toBe('El motivo necesita al menos 5 caracteres.');
+    expect((await invoiceAction({}, voidForm('x'.repeat(301)))).error).toBe('El motivo tiene hasta 300 caracteres.');
+    expect(client.rpc).not.toHaveBeenCalled();
   });
 });

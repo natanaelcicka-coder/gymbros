@@ -238,7 +238,8 @@ export async function adjustInvoiceAction(_prev: ActionState, formData: FormData
     p_invoice_id: parsed.data.invoiceId,
     p_kind: parsed.data.kind,
     p_amount: amount as unknown as number,
-    p_reason: parsed.data.reason,
+    // El socio ve solo el monto del ajuste; el motivo es interno: viaja y se guarda cifrado (D13).
+    p_reason: encryptField(parsed.data.reason, 'staff_text'),
   });
   if (error) return { error: toUserError(error).message };
 

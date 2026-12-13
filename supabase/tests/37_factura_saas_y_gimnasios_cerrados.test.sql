@@ -51,14 +51,14 @@ update public.gym_saas_subscriptions set plan_code = 'estandar' where gym_id = :
 -- #4. El Max baja a Estándar hoy desde la Admin: el mes pasado ya no sale con el precio de Estándar.
 set local role authenticated;
 select set_config('request.jwt.claims', :'fin', true);
-select lives_ok(format($$ select public.admin_change_gym_plan(%L, 'max', 'mismo plan, sin cambio') $$, :'g_max'),
+select lives_ok(format($$ select public.admin_change_gym_plan(%L, 'max', 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA') $$, :'g_max'),
   'la Admin confirma el mismo plan');
 reset role;
 select is((select current_period_start from public.gym_saas_subscriptions where gym_id = :'g_max'), :'today'::date - 60,
   'poner el mismo plan no arranca el período de nuevo');
 set local role authenticated;
 select set_config('request.jwt.claims', :'fin', true);
-select is(public.admin_change_gym_plan(:'g_max', 'estandar', 'baja de plan acordada') ->> 'plan_code', 'estandar',
+select is(public.admin_change_gym_plan(:'g_max', 'estandar', 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA') ->> 'plan_code', 'estandar',
   'la Admin lo baja a Estándar hoy');
 reset role;
 select is((select current_period_start from public.gym_saas_subscriptions where gym_id = :'g_max'), :'today'::date,
@@ -96,16 +96,16 @@ select lives_ok(format('select public.admin_issue_saas_invoice(%L, %L, %L, %L, 0
 -- #15. Suspender no cambia el ingreso mensual; cerrar lo baja justo el precio del gimnasio.
 select set_config('request.jwt.claims', :'sup', true);
 select public.admin_overview() ->> 'mrr' as mrr0 \gset
-select public.admin_set_gym_status(:'g_cie', 'suspended', 'deuda con GymBrOS');
+select public.admin_set_gym_status(:'g_cie', 'suspended', 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA');
 select is(public.admin_overview() ->> 'mrr', :'mrr0', 'un suspendido sigue sumando al ingreso mensual');
-select public.admin_set_gym_status(:'g_cie', 'closed', 'el gimnasio cerró');
+select public.admin_set_gym_status(:'g_cie', 'closed', 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA');
 select is(:'mrr0'::numeric - (public.admin_overview() ->> 'mrr')::numeric, :'p_max'::numeric,
   'cerrar un Max baja el ingreso mensual justo su precio');
 
 -- #15. En cortesía: cerrarlo lo saca del contador.
 select is(public.admin_set_gym_courtesy(:'g_ct', :'today'::date + 10) ->> 'plan_name', 'Max', 'le da la cortesía');
 select public.admin_overview() ->> 'gyms_in_courtesy' as ct0 \gset
-select public.admin_set_gym_status(:'g_ct', 'closed', 'el gimnasio cerró');
+select public.admin_set_gym_status(:'g_ct', 'closed', 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA');
 select is((public.admin_overview() ->> 'gyms_in_courtesy')::int, :'ct0'::int - 1, 'cerrado ya no cuenta en cortesía');
 reset role;
 
@@ -119,19 +119,19 @@ values (:'g_max', :'m1', :'plan', :'today', :'today');
 set local role authenticated;
 select set_config('request.jwt.claims', :'sup', true);
 select public.admin_overview() ->> 'gyms_at_limit' as at0 \gset
-select public.admin_set_gym_status(:'g_max', 'closed', 'el gimnasio cerró');
+select public.admin_set_gym_status(:'g_max', 'closed', 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA');
 select is((public.admin_overview() ->> 'gyms_at_limit')::int, :'at0'::int - 1, 'cerrado ya no cuenta como al límite');
 reset role;
 
 -- #15. El lugar Gratis: el gimnasio en prueba lo ocupa aunque esté suspendido; cerrado, lo libera.
 set local role authenticated;
 select set_config('request.jwt.claims', :'sup', true);
-select public.admin_set_gym_status(:'g_free', 'suspended', 'deuda con GymBrOS');
+select public.admin_set_gym_status(:'g_free', 'suspended', 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA');
 select set_config('request.jwt.claims', :'o_free', true);
 select throws_ok($$ select public.create_gym('Tap Saas Free B', 'tap-saas-free-b', 'Central') $$,
   'P0001', 'FREE_PLAN_ALREADY_USED', 'con el gimnasio suspendido no crea otro en Gratis');
 select set_config('request.jwt.claims', :'sup', true);
-select public.admin_set_gym_status(:'g_free', 'closed', 'el gimnasio cerró');
+select public.admin_set_gym_status(:'g_free', 'closed', 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA');
 select set_config('request.jwt.claims', :'o_free', true);
 select lives_ok($$ select public.create_gym('Tap Saas Free B', 'tap-saas-free-b', 'Central') $$,
   'con el gimnasio cerrado vuelve a empezar en Gratis');
