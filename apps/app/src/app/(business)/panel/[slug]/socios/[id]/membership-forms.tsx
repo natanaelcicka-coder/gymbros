@@ -1,9 +1,10 @@
 'use client';
 
-import { useActionState, type ComponentType, type ReactNode } from 'react';
+import { useActionState, useEffect, useRef, type ComponentType, type ReactNode } from 'react';
 import { ChevronDown, CirclePause, CirclePlay, Gift, UserX } from 'lucide-react';
 import { monthsBefore } from '@gymbros/core';
 import { Button, Input, Label } from '@gymbros/ui';
+import { keepFormValues } from '@/components/keep-form-values';
 import {
   adjustInvoiceAction,
   assignPlanAction,
@@ -150,8 +151,13 @@ export function AssignPlanForm({
   today: string;
 }) {
   const [state, action, pending] = useActionState(assignPlanAction, initial);
+  const ref = useRef<HTMLFormElement>(null);
+  // keepFormValues evita que React lo vacíe con un error; se vacía solo si se asignó, para no asignarlo dos veces.
+  useEffect(() => {
+    if (state.ok) ref.current?.reset();
+  }, [state]);
   return (
-    <form action={action} className="grid gap-3">
+    <form ref={ref} action={action} onSubmit={keepFormValues(action)} className="grid gap-3">
       <Hidden fields={{ gymId, slug, memberId }} />
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="grid gap-1.5">
@@ -211,6 +217,11 @@ export function MembershipActions({
   const [grantState, grantAction, granting] = useActionState(grantFreePassAction, initial);
   const [endState, endAction, ending] = useActionState(endFreePassAction, initial);
   const [cancelState, cancelAction, cancelling] = useActionState(cancelMembershipAction, initial);
+  const grantRef = useRef<HTMLFormElement>(null);
+  // Igual que al asignar: con error conserva la duración elegida y solo se vacía si el pase se dio.
+  useEffect(() => {
+    if (grantState.ok) grantRef.current?.reset();
+  }, [grantState]);
 
   const hidden = { gymId, slug, memberId, membershipId };
   // Ids únicos por membresía: un socio puede tener más de un plan en la ficha.
@@ -275,7 +286,7 @@ export function MembershipActions({
         />
       ) : (
         <ActionRow icon={Gift} title="Dar pase libre" hint="Para un sorteo o un canje: entra sin pagar.">
-          <form action={grantAction} className="grid gap-3">
+          <form ref={grantRef} action={grantAction} onSubmit={keepFormValues(grantAction)} className="grid gap-3">
             <Hidden fields={hidden} />
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="grid gap-1.5">
@@ -357,6 +368,11 @@ export function InvoiceActions({
 }) {
   const [adjustState, adjustAction, adjusting] = useActionState(adjustInvoiceAction, initial);
   const [voidState, voidAction, voiding] = useActionState(voidInvoiceAction, initial);
+  const adjustRef = useRef<HTMLFormElement>(null);
+  // Con error conserva el tipo de ajuste; si se aplicó se vacía, para que un segundo clic no lo aplique dos veces.
+  useEffect(() => {
+    if (adjustState.ok) adjustRef.current?.reset();
+  }, [adjustState]);
 
   const hidden = { gymId, slug, memberId, invoiceId };
   const id = (name: string) => `${name}-${invoiceId}`;
@@ -371,7 +387,7 @@ export function InvoiceActions({
         />
       </summary>
       <div className="mt-2 grid w-72 max-w-full gap-4 whitespace-normal">
-        <form action={adjustAction} className="grid gap-2">
+        <form ref={adjustRef} action={adjustAction} onSubmit={keepFormValues(adjustAction)} className="grid gap-2">
           <Hidden fields={hidden} />
           <div className="grid grid-cols-2 gap-2">
             <div className="grid gap-1.5">

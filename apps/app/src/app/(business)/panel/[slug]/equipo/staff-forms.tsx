@@ -1,8 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { useActionState } from 'react';
+import { useActionState, useEffect, useRef } from 'react';
 import { Button, Input, Label } from '@gymbros/ui';
+import { keepFormValues } from '@/components/keep-form-values';
 import {
   changeRoleAction,
   inviteStaffAction,
@@ -30,6 +31,11 @@ function Feedback({ state }: { state: StaffState }) {
 /** limitText: al tope del plan va el aviso en lugar del formulario (el link de una invitación recién hecha se sigue viendo). */
 export function InviteStaffForm({ gymId, slug, limitText }: { gymId: string; slug: string; limitText: string | null }) {
   const [state, action, pending] = useActionState(inviteStaffAction, initial);
+  const ref = useRef<HTMLFormElement>(null);
+  // Se vacía solo si la invitación salió: con error queda lo cargado para corregir.
+  useEffect(() => {
+    if (state.ok) ref.current?.reset();
+  }, [state]);
   if (limitText && !state.invitePath) {
     return (
       <div className="grid max-w-md gap-2 rounded-lg border p-3 text-sm">
@@ -46,7 +52,7 @@ export function InviteStaffForm({ gymId, slug, limitText }: { gymId: string; slu
     );
   }
   return (
-    <form action={action} className="grid max-w-md gap-3">
+    <form ref={ref} action={action} onSubmit={keepFormValues(action)} className="grid max-w-md gap-3">
       <input type="hidden" name="gymId" value={gymId} />
       <input type="hidden" name="slug" value={slug} />
       <div className="grid gap-1.5">
@@ -114,7 +120,7 @@ export function StaffRow({
         {isSelf && <span className="text-xs text-muted-foreground">(vos)</span>}
       </div>
       <div className="flex flex-wrap items-end gap-2">
-        <form action={roleAction} className="flex items-end gap-2">
+        <form action={roleAction} onSubmit={keepFormValues(roleAction)} className="flex items-end gap-2">
           <input type="hidden" name="gymId" value={gymId} />
           <input type="hidden" name="slug" value={slug} />
           <input type="hidden" name="staffId" value={staffId} />

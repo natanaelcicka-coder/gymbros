@@ -3,6 +3,7 @@
 import { useActionState } from 'react';
 import { ArrowRightLeft, Bell, CheckCircle2, ChevronDown, Clock } from 'lucide-react';
 import { Button, Card, CardContent, CardHeader, CardTitle, Label } from '@gymbros/ui';
+import { keepFormValues } from '@/components/keep-form-values';
 import { cancelTransferAction, requestTransferAction, type TransferState } from '@/server/actions/transfers';
 import type { PendingTransfer, TransferTarget } from './transfer-targets';
 
@@ -104,7 +105,7 @@ export function TransferMember({
             className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180 motion-reduce:transition-none"
           />
         </summary>
-        <form action={request} className="grid gap-4 border-t p-3 text-sm">
+        <form action={request} onSubmit={keepFormValues(request)} className="grid gap-4 border-t p-3 text-sm">
           <input type="hidden" name="gymId" value={gymId} />
           <input type="hidden" name="slug" value={slug} />
           <input type="hidden" name="memberId" value={memberId} />

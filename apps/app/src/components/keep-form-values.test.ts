@@ -5,21 +5,6 @@ import { describe, expect, it } from 'vitest';
 
 const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-// Formularios con casilla, radio o select que todavía se resetean con un error (auditoría 4, A2). Son de otros
-// arreglos: al corregir uno, se saca de acá. No se suma ninguno nuevo.
-const PENDING = [
-  'app/(business)/panel/[slug]/cadena/gym-chain-forms.tsx',
-  'app/(business)/panel/[slug]/equipo/staff-forms.tsx',
-  'app/(business)/panel/[slug]/planes/plan-row-actions.tsx',
-  'app/(business)/panel/[slug]/planes/[planId]/edit-forms.tsx',
-  'app/(business)/panel/[slug]/socios/[id]/membership-forms.tsx',
-  'app/(business)/panel/[slug]/socios/[id]/transfer-member.tsx',
-  'app/(business)/panel/[slug]/solicitudes/request-forms.tsx',
-  'app/(public)/signup/signup-form.tsx',
-  'app/cadena/[id]/chain-forms.tsx',
-  'app/onboarding/onboarding-form.tsx',
-];
-
 const tsxFiles = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
     entry.isDirectory()
@@ -50,10 +35,9 @@ describe('formularios que no pierden lo elegido cuando la acción falla', () => 
     expect(resettableForms('<form action={action}><input name="city" /></form>')).toEqual([]);
   });
 
-  it('ningún formulario de la app con casilla, radio o select se resetea (salvo los pendientes anotados)', () => {
+  it('ningún formulario de la app con casilla, radio o select se resetea', () => {
     const found = tsxFiles(SRC).flatMap((file) => {
       const relative = path.relative(SRC, file).replaceAll('\\', '/');
-      if (PENDING.includes(relative)) return [];
       return resettableForms(readFileSync(file, 'utf8')).map((line) => `${relative}:${line}`);
     });
     expect(found).toEqual([]);

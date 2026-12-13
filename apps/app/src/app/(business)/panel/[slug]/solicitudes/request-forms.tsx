@@ -3,6 +3,7 @@
 import { useActionState } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { Button } from '@gymbros/ui';
+import { keepFormValues } from '@/components/keep-form-values';
 import { resolveJoinRequestAction, type InviteState } from '@/server/actions/invites';
 import type { Suggestion } from './suggestions';
 
@@ -44,7 +45,7 @@ export function JoinRequestRow({
           </span>
         </p>
       )}
-      <form action={action} className="flex flex-wrap items-end gap-2">
+      <form action={action} onSubmit={keepFormValues(action)} className="flex flex-wrap items-end gap-2">
         <input type="hidden" name="gymId" value={gymId} />
         <input type="hidden" name="slug" value={slug} />
         <input type="hidden" name="requestId" value={requestId} />

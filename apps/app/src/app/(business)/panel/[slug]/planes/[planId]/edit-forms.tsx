@@ -2,6 +2,7 @@
 
 import { useActionState } from 'react';
 import { Button, Input, Label } from '@gymbros/ui';
+import { keepFormValues } from '@/components/keep-form-values';
 import { editPlanAction, setPlanPriceAction, type PlanState } from '@/server/actions/plans';
 
 const initial: PlanState = {};
@@ -21,7 +22,7 @@ export function EditPlanForm({
 }) {
   const [state, action, pending] = useActionState(editPlanAction, initial);
   return (
-    <form action={action} className="grid gap-4">
+    <form action={action} onSubmit={keepFormValues(action)} className="grid gap-4">
       <input type="hidden" name="gymId" value={gymId} />
       <input type="hidden" name="planId" value={plan.id} />
       <input type="hidden" name="slug" value={slug} />

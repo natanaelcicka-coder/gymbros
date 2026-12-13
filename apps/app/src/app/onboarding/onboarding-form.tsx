@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useActionState } from 'react';
 import { Button, Input, Label } from '@gymbros/ui';
+import { keepFormValues } from '@/components/keep-form-values';
 import { completeOnboarding, type OnboardingState } from '@/server/actions/profile';
 
 const initial: OnboardingState = {};
@@ -21,7 +22,7 @@ export function OnboardingForm({
   const [state, action, pending] = useActionState(completeOnboarding, initial);
 
   return (
-    <form action={action} className="grid gap-4">
+    <form action={action} onSubmit={keepFormValues(action)} className="grid gap-4">
       <input type="hidden" name="next" value={next} />
       <div className="grid gap-1.5">
         <Label htmlFor="displayName">Tu nombre</Label>
