@@ -2744,6 +2744,33 @@ const lpLeft = (await db.query(`select array_agg(dedupe_key order by dedupe_key)
 ok(JSON.stringify(lpLeft) === JSON.stringify(['limpieza:fallida-nueva', 'limpieza:nueva', 'limpieza:pendiente-vieja']),
   'la limpieza borra la bandeja y los fallidos de más de 180 días y deja la cola: ' + JSON.stringify(lpLeft));
 
+// Decisión del dueño (13/12/2026): audit_logs se guarda un año. La tarea nocturna borra lo de más de un año,
+// deja lo de 364 días, y fuera de ella la tabla sigue sin admitir borrados ni cambios.
+await db.query(`insert into public.audit_logs (occurred_at, actor_kind, action) values
+  (now() - interval '366 days', 'system', 'test.purga_vieja'), (now() - interval '364 days', 'system', 'test.purga_nueva')`);
+const purgeLeft = async () => (await db.query(`select array_agg(action order by action) a from public.audit_logs where action like 'test.purga_%'`)).rows[0].a;
+ok((await err(() => db.query(`delete from public.audit_logs where action = 'test.purga_vieja'`)))?.includes('IMMUTABLE_ROW'),
+  'sin la tarea, ni el dueño de la base borra auditoría vieja');
+ok((await err(() => db.transaction(async (tx) => {
+  await tx.query(`select set_config('gymbros.purge_audit_logs', 'on', true)`);
+  await tx.query(`delete from public.audit_logs where action = 'test.purga_nueva'`);
+})))?.includes('IMMUTABLE_ROW'), 'con la marca prendida igual no se borra lo de menos de un año');
+ok((await err(() => db.transaction(async (tx) => {
+  await tx.query(`select set_config('gymbros.purge_audit_logs', 'on', true)`);
+  await tx.query(`update public.audit_logs set reason = 'x' where action = 'test.purga_vieja'`);
+})))?.includes('IMMUTABLE_ROW'), 'con la marca prendida tampoco se cambia una fila');
+ok((await err(() => as(U.admin, 'aal2', `delete from public.audit_logs`)))?.includes('permission denied'),
+  'authenticated no borra auditoría');
+ok((await err(() => as(U.admin, 'aal2', `select private.job_purge_audit_logs()`)))?.includes('permission denied'),
+  'authenticated no corre la tarea de borrado');
+await db.query(`select private.job_purge_audit_logs()`);
+ok(JSON.stringify(await purgeLeft()) === JSON.stringify(['test.purga_nueva']),
+  'la tarea borra lo de más de un año y deja lo de 364 días: ' + JSON.stringify(await purgeLeft()));
+const purgeRun = (await db.query(`select ok, processed from public.job_runs where job = 'purge_audit_logs' order by id desc limit 1`)).rows[0];
+ok(purgeRun?.ok === true && purgeRun.processed >= 1, 'la tarea queda en job_runs con lo que borró');
+ok((await db.query(`select current_setting('gymbros.purge_audit_logs', true) v`)).rows[0].v !== 'on',
+  'la marca no queda prendida después de la tarea');
+
 console.log(`\n${pass} OK, ${fail} fallas`);
 process.exit(fail ? 1 : 0);
 

@@ -49,6 +49,7 @@ export const SCHEDULED_JOBS: { job: string; label: string; maxAgeMs: number }[] 
   { job: 'owner_reports', label: 'Informe al dueño', maxAgeMs: 26 * HOUR },
   { job: 'cash_alerts', label: 'Alertas de caja', maxAgeMs: 26 * HOUR },
   { job: 'auto_notices', label: 'Avisos automáticos', maxAgeMs: 26 * HOUR },
+  { job: 'purge_audit_logs', label: 'Borrar auditoría de más de un año', maxAgeMs: 26 * HOUR },
 ];
 
 /**
