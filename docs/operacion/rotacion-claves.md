@@ -1,6 +1,12 @@
 # Rotar las claves de cifrado
 
-Se rotan los teléfonos (fichas, contactos y pedidos de ingreso), los emails de las fichas, las notas de soporte y los **archivos del apto físico** (bucket `medical` de Storage). Todo con el mismo script.
+Se rotan los teléfonos (fichas, contactos y pedidos de ingreso), los emails de las fichas, las notas de soporte, los textos libres del staff (motivos y notas, ver abajo) y los **archivos del apto físico** (bucket `medical` de Storage). Todo con el mismo script.
+
+## Una sola vez al publicar 20261213040001: cifrar los textos del staff que quedaron en claro
+
+Desde esa migración, la nota de un pago, los motivos de anular un pago o una cuota, de dar de baja, de archivar una ficha y de un acceso de emergencia, y la nota de un código de promoción se guardan cifrados (también en la auditoría). Lo anterior quedó en claro: la base no tiene la llave para cifrarlo. Correr el mismo script **sin cambiar ninguna clave** (con las variables del paso 2 y la activa de siempre), primero con `--dry-run` y después sin. Solo cifra lo que está en claro; es idempotente. `--verify` cuenta lo que siga en claro como pendiente.
+
+Quedan en claro a propósito las marcas que anota el sistema (`Baja del plan`, `Pausa del plan`, `Pase libre`, `Cambio de plan`): la lógica las compara. Mientras tanto la app y la Admin muestran tal cual lo que no tiene forma de cifrado. Los avisos de acceso de soporte viejos (bandeja y mails) no se tocan: la limpieza diaria los borra a los 180 días.
 
 ## 1. Preparar la clave nueva
 
@@ -33,7 +39,7 @@ pnpm rotate-keys -- --dry-run
 
 Sin `--dry-run` recifra de verdad. Se puede cortar y volver a correr: solo toca las filas y los archivos que todavía están con una clave vieja. Los logs muestran las cantidades (**Recifrados: N** y **Archivos de apto recifrados: N**) y, si algo falla, `tabla:id` (nunca el valor). Una falla no corta el resto: el script sigue, lista lo que falló y termina con error.
 
-Qué toca: `gym_members.phone_encrypted`, `gym_members.email_encrypted`, `user_contacts.value_encrypted`, `gym_join_requests.phone_encrypted`, `support_notes.body_encrypted` y cada archivo de `medical_clearances.file_path` (lo baja, lo descifra, lo cifra con la clave activa y lo vuelve a subir en la misma ruta).
+Qué toca: `gym_members.phone_encrypted`, `gym_members.email_encrypted`, `user_contacts.value_encrypted`, `gym_join_requests.phone_encrypted`, `support_notes.body_encrypted`, los textos del staff (`payments.notes`, `payment_voids.reason`, `invoices.void_reason`, `memberships.cancel_reason`, `admin_access_grants.reason`, `promo_codes.note` y el `reason` de esas acciones en `audit_logs`; pagos, anulaciones, cuotas anuladas y auditoría siguen inmutables: la base solo deja cambiar ese texto con la secret key y hacia un cifrado) y cada archivo de `medical_clearances.file_path` (lo baja, lo descifra, lo cifra con la clave activa y lo vuelve a subir en la misma ruta).
 
 Si algo falla, casi siempre falta esa clave en `FIELD_ENC_KEYS`: no la borres hasta que el script termine sin errores. Un `medical_clearances:<id>` que sigue fallando con todas las claves puestas es un archivo que no se pudo bajar o que está dañado: revisalo antes de seguir. Si dice `(no se pudo bajar)`, el problema no es la clave: el archivo no está en Storage.
 

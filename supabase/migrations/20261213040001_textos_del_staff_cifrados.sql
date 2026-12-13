@@ -3,7 +3,7 @@
 -- acceso de emergencia, y la nota de un código de promoción llegan cifrados por el servidor (@gymbros/crypto,
 -- propósito staff_text), igual que las notas de soporte. Las RPC rechazan lo que no tiene forma de sobre
 -- cifrado: nadie guarda texto en claro llamándolas directo. La auditoría guarda el mismo cifrado.
--- Lo viejo en claro lo cifra `pnpm encrypt-staff-text` (la llave no está en la base); hasta entonces la
+-- Lo viejo en claro lo cifra `pnpm rotate-keys` (la llave no está en la base); hasta entonces la
 -- lectura muestra lo que no tiene forma de cifrado tal cual. Las marcas del sistema ("Pausa del plan",
 -- "Pase libre", "Baja del plan", "Cambio de plan") siguen en claro: la lógica las compara.
 

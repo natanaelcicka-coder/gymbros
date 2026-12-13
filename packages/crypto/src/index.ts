@@ -117,7 +117,7 @@ export function encryptStaffText(value: string | null | undefined): string | nul
 }
 
 /**
- * Texto libre del staff para mostrar. Lo viejo puede seguir en claro hasta correr `pnpm encrypt-staff-text`:
+ * Texto libre del staff para mostrar. Lo viejo puede seguir en claro hasta correr `pnpm rotate-keys`:
  * lo que no tiene forma de cifrado se muestra tal cual.
  */
 export function readStaffText(value: unknown): string | null {

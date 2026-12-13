@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { beforeEach, test } from 'node:test';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { _resetKeyRing, decryptFile, encryptFile } from '@gymbros/crypto';
-import { rotateMedicalFiles } from './rotate.mts';
+import { _resetKeyRing, decryptField, decryptFile, encryptField, encryptFile } from '@gymbros/crypto';
+import { isLegacyPlain, nextValue, rotateMedicalFiles } from './rotate.mts';
 
 const KEYS = { vieja: randomBytes(32).toString('base64'), nueva: randomBytes(32).toString('base64') };
 const PLAIN = Buffer.from('%PDF-1.7 apto de prueba');
@@ -111,4 +111,27 @@ test('--verify avisa lo pendiente sin escribir, y falla si la clave del archivo 
   const retired = await rotateMedicalFiles(db, { dryRun: false, verify: true });
   assert.deepEqual(retired.failed, ['medical_clearances:a-rota (no se pudo bajar)', 'medical_clearances:b-vieja']);
   assert.equal(retired.checked, 1);
+});
+
+test('textos del staff: cifra lo viejo en claro, deja las marcas del sistema y lo ya cifrado con la clave activa', () => {
+  useKeys('nueva');
+  const plain = nextValue('Se muda de barrio', 'staff_text');
+  assert.ok(plain);
+  assert.equal(decryptField(plain, 'staff_text'), 'Se muda de barrio');
+  // Idempotente: lo que ya está cifrado con la activa no se toca.
+  assert.equal(nextValue(plain, 'staff_text'), null);
+  assert.equal(nextValue('Pausa del plan', 'staff_text'), null);
+  assert.equal(isLegacyPlain('Pausa del plan', 'staff_text'), false);
+  assert.equal(isLegacyPlain('Se muda', 'staff_text'), true);
+  // Un teléfono no es texto del staff: nunca se cifra "por estar en claro".
+  assert.equal(isLegacyPlain('+5491112345678', 'phone'), false);
+});
+
+test('textos del staff: lo cifrado con una clave vieja se recifra con la activa', () => {
+  useKeys('vieja');
+  const old = encryptField('Error de carga', 'staff_text');
+  useKeys('nueva');
+  const next = nextValue(old, 'staff_text');
+  assert.ok(next?.startsWith('v1:nueva:'));
+  assert.equal(decryptField(next!, 'staff_text'), 'Error de carga');
 });
