@@ -7,6 +7,7 @@ const MESSAGES: Record<string, string> = {
   // La base pide un código del autenticador de hace menos de 5 minutos para las acciones graves.
   REAUTH_REQUIRED: 'Por seguridad, volvé a escribir el código de tu autenticador y probá de nuevo.',
   ALREADY_EXISTS: 'Eso ya existe.',
+  INVOICE_OVERLAP: 'Hay otra factura en esas fechas. Revisá el período y volvé a intentar.',
   ALREADY_VOIDED: 'Esa factura ya estaba anulada.',
   INVOICE_HAS_PAYMENTS: 'Esa factura ya tiene pagos registrados y no se puede anular.',
   PAYMENT_EXCEEDS_BALANCE: 'El pago supera el saldo de la factura.',

@@ -2665,7 +2665,7 @@ ok(ctDrop === true && ctAfter.gyms_in_courtesy === 1 && JSON.stringify(ctAfter.g
   'en cortesía no suma al ingreso mensual, el tablero la cuenta y gimnasios por plan no cambia');
 const ctInvSql = `select public.admin_issue_saas_invoice($1, current_date + 1, current_date + 20, current_date + 10`;
 ok((await err(() => as(finUser, 'aal2', ctInvSql + `)`, [pfGym])))?.includes('GYM_IN_COURTESY'), 'una factura que toca la cortesía no se emite sin monto');
-ok(!!(await as(finUser, 'aal2', ctInvSql + `, 0) r`, [pfGym])).rows[0].r.invoice_id, 'con el monto escrito a mano sí se emite');
+ok(!!(await as(finUser, 'aal2', ctInvSql + `, 0, true) r`, [pfGym])).rows[0].r.invoice_id, 'con monto manual y cruce confirmado sí se emite');
 ok((await as(pfOwner, 'aal2', `select public.redeem_promo_code($1,'PF-20OFF') r`, [pfGym])).rows[0].r.error === 'PROMO_ALREADY_ACTIVE', 'en cortesía no se canjean códigos');
 ok((await as(U.admin, 'aal2', `select public.admin_set_gym_courtesy($1, null) r`, [pfGym])).rows[0].r.courtesy_until === null
   && (await as(pfOwner, 'aal2', `select public.my_gym_plan($1) p`, [pfGym])).rows[0].p.plan_code === 'estandar', 'al quitarla vuelve en el acto a su plan');
@@ -2918,7 +2918,9 @@ ok((await err(() => as(sopUser, 'aal2', `select public.admin_saas_invoice_overla
   'las facturas que se pisan las consulta solo finanzas o superadmin');
 ok((await err(() => as(finUser, 'aal2', `select public.admin_saas_invoice_overlaps($1,'2026-12-31','2026-12-01')`, [d13Gym])))?.includes('INVALID_INPUT'),
   'un período al revés no se consulta');
-ok(!!(await as(finUser, 'aal2', `select public.admin_issue_saas_invoice($1,'2026-12-15','2027-01-14','2026-12-20',1000) r`, [d13Gym])).rows[0].r.invoice_id,
+ok((await err(() => as(finUser, 'aal2', `select public.admin_issue_saas_invoice($1,'2026-12-15','2027-01-14','2026-12-20',1000)`, [d13Gym])))?.includes('INVOICE_OVERLAP'),
+  'la emisión sin confirmación frena el cruce aunque otra persona haya emitido recién');
+ok(!!(await as(finUser, 'aal2', `select public.admin_issue_saas_invoice($1,'2026-12-15','2027-01-14','2026-12-20',1000,true) r`, [d13Gym])).rows[0].r.invoice_id,
   'confirmada en la Admin, la factura que se pisa se emite');
 
 // B · Fin de la prueba: Max en prueba con 7 de equipo y 3 sedes pasa a Estándar. Quedan todos; no se suma nadie.

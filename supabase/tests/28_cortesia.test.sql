@@ -231,8 +231,8 @@ select throws_ok(format('select public.admin_issue_saas_invoice(%L, %L, %L, %L)'
   'P0001', 'GYM_IN_COURTESY', 'un período que pisa el primer día tampoco');
 select throws_ok(format('select public.admin_issue_saas_invoice(%L, %L, %L, %L)', :'gym', :'today'::date + 30, :'today'::date + 50, :'today'::date + 40),
   'P0001', 'GYM_IN_COURTESY', 'ni uno que pisa el último día');
-select (public.admin_issue_saas_invoice(:'gym', :'today'::date - 40, :'today'::date - 1, :'today'::date + 5)) ->> 'invoice_id' as inv_before \gset
-select (public.admin_issue_saas_invoice(:'gym', :'today'::date + 6, :'today'::date + 20, :'today'::date + 15, 0)) ->> 'invoice_id' as inv_zero \gset
+select (public.admin_issue_saas_invoice(:'gym', :'today'::date - 40, :'today'::date - 1, :'today'::date + 5, null, true)) ->> 'invoice_id' as inv_before \gset
+select (public.admin_issue_saas_invoice(:'gym', :'today'::date + 6, :'today'::date + 20, :'today'::date + 15, 0, true)) ->> 'invoice_id' as inv_zero \gset
 reset role;
 select is((select plan_code || ':' || amount from public.saas_invoices where id = :'inv_before'),
           'estandar:' || :'p_estandar', 'el período anterior a la cortesía se emite con el plan y el precio propios');
@@ -385,7 +385,7 @@ set local role authenticated;
 select set_config('request.jwt.claims', :'fin', true);
 select throws_ok(format('select public.admin_issue_saas_invoice(%L, %L, %L, %L)', :'gym', :'today'::date - 12, :'today'::date - 6, :'today'::date + 15),
   'P0001', 'GYM_IN_COURTESY', 'los días de una cortesía terminada siguen sin facturarse en automático');
-select lives_ok(format('select public.admin_issue_saas_invoice(%L, %L, %L, %L)', :'gym', :'today', :'today'::date + 30, :'today'::date + 15),
+select lives_ok(format('select public.admin_issue_saas_invoice(%L, %L, %L, %L, null, true)', :'gym', :'today', :'today'::date + 30, :'today'::date + 15),
   'el período posterior a la cortesía se factura sin escribir el monto');
 -- 12 (sigue). Terminada la cortesía, los códigos vuelven a funcionar.
 select set_config('request.jwt.claims', :'owner', true);

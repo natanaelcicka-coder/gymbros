@@ -2422,6 +2422,7 @@ export type Database = {
           p_period_end: string;
           p_due_date: string;
           p_amount?: number;
+          p_confirm_overlap?: boolean;
         };
         Returns: Json;
       };

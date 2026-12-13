@@ -2,7 +2,7 @@
 -- emitir con admin_saas_invoice_overlaps, que solo ve facturas vigentes del mismo gimnasio y es de plataforma.
 begin;
 set timezone = 'America/Argentina/Buenos_Aires';
-select plan(11);
+select plan(12);
 
 insert into auth.users (id, email, email_confirmed_at, aud, role) values
   ('f6600000-0000-4000-8000-000000000001', 'sup-uno@tap.test', now(), 'authenticated', 'authenticated'),
@@ -53,8 +53,9 @@ select throws_ok(format('select public.admin_saas_invoice_overlaps(%L, %L, %L)',
 select throws_ok(format('select public.admin_saas_invoice_overlaps(%L, null, %L)', :'g1', '2026-12-01'),
   'P0001', 'INVALID_INPUT', 'sin fechas no hay consulta');
 
--- Emitir igual sigue siendo válido en la base: la confirmación la pide la Admin.
-select lives_ok(format('select public.admin_issue_saas_invoice(%L, %L, %L, %L, 1000)', :'g1', '2026-12-15', '2027-01-14', '2026-12-20'),
+select throws_ok(format('select public.admin_issue_saas_invoice(%L, %L, %L, %L, 1000)', :'g1', '2026-12-15', '2027-01-14', '2026-12-20'),
+  'P0001', 'INVOICE_OVERLAP', 'sin confirmar no se emite');
+select lives_ok(format('select public.admin_issue_saas_invoice(%L, %L, %L, %L, 1000, true)', :'g1', '2026-12-15', '2027-01-14', '2026-12-20'),
   'confirmada en la Admin, la factura que se pisa se emite');
 
 -- Solo plataforma (finanzas o superadmin) y con 2FA.

@@ -148,7 +148,7 @@ select (public.admin_issue_saas_invoice(:'gym', :'today', :'today'::date + 30, :
 select (public.admin_issue_saas_invoice(:'gym', :'today'::date + 200, :'today'::date + 230, :'today'::date + 210)) ->> 'invoice_id' as inv2 \gset
 -- 3 meses son 3 facturas mensuales: la del aniversario va a precio de lista.
 select (public.admin_issue_saas_invoice(:'gym', (:'today'::date + interval '2 months')::date,
-          (:'today'::date + interval '3 months')::date, :'today'::date + 70)) ->> 'invoice_id' as inv_last \gset
+          (:'today'::date + interval '3 months')::date - 1, :'today'::date + 70)) ->> 'invoice_id' as inv_last \gset
 select (public.admin_issue_saas_invoice(:'gym', (:'today'::date + interval '3 months')::date,
           (:'today'::date + interval '4 months')::date, :'today'::date + 100)) ->> 'invoice_id' as inv_after \gset
 -- Un período de antes del canje pide el monto (20261209040011): un código nuevo pisa las fechas del anterior.

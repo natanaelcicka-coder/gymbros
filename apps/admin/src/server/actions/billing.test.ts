@@ -71,9 +71,13 @@ const rpcs = (
   overlaps: unknown[],
   issued: { data: unknown; error: unknown } = { data: { invoice_id: 'x' }, error: null },
 ) =>
-  client.rpc.mockImplementation(async (name: string) =>
-    name === 'admin_saas_invoice_overlaps' ? { data: overlaps, error: null } : issued,
-  );
+  client.rpc.mockImplementation(async (name: string, args) => {
+    if (name === 'admin_saas_invoice_overlaps') return { data: overlaps, error: null };
+    if (overlaps.length && !args.p_confirm_overlap) {
+      return { data: null, error: { code: 'P0001', message: 'INVOICE_OVERLAP' } };
+    }
+    return issued;
+  });
 const issuedCalls = () => client.rpc.mock.calls.filter(([name]) => name === 'admin_issue_saas_invoice');
 
 describe('issueInvoiceAction: facturas que se pisan', () => {
@@ -87,7 +91,7 @@ describe('issueInvoiceAction: facturas que se pisan', () => {
     );
     expect(state.overlap).toBe(true);
     expect(state.values).toMatchObject({ periodStart: '2026-12-15', periodEnd: '2027-01-14', dueDate: '2026-12-10' });
-    expect(issuedCalls()).toHaveLength(0);
+    expect(issuedCalls()[0]?.[1].p_confirm_overlap).toBe(false);
   });
 
   it('confirmando esas mismas fechas, emite', async () => {
@@ -97,6 +101,7 @@ describe('issueInvoiceAction: facturas que se pisan', () => {
       issue({ periodStart: '2026-12-15', periodEnd: '2027-01-14', confirmOverlap: '2026-12-15_2027-01-14' }),
     );
     expect(state.ok).toBe('Factura emitida.');
+    expect(issuedCalls()[0]?.[1].p_confirm_overlap).toBe(true);
     expect(issuedCalls()).toHaveLength(1);
   });
 
@@ -107,15 +112,15 @@ describe('issueInvoiceAction: facturas que se pisan', () => {
       issue({ periodStart: '2026-12-15', periodEnd: '2027-01-14', confirmOverlap: '2026-11-01_2026-11-30' }),
     );
     expect(state.overlap).toBe(true);
-    expect(issuedCalls()).toHaveLength(0);
+    expect(issuedCalls()[0]?.[1].p_confirm_overlap).toBe(false);
   });
 
   it('con el mismo inicio que una vigente no pide confirmar: esa nunca se emite', async () => {
-    rpcs(december);
+    rpcs([], { data: null, error: { code: 'P0001', message: 'ALREADY_EXISTS' } });
     const state = await issueInvoiceAction({}, issue({ periodEnd: '2027-01-14' }));
     expect(state.error).toBe('Ya hay una factura para ese período.');
     expect(state.overlap).toBeUndefined();
-    expect(issuedCalls()).toHaveLength(0);
+    expect(client.rpc).toHaveBeenCalledTimes(1);
   });
 
   it('sin otra factura en esas fechas, emite sin preguntar', async () => {
