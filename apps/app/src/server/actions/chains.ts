@@ -117,9 +117,12 @@ export async function inviteGymAction(_prev: ChainState, formData: FormData): Pr
     p_slug: parsed.data.slug,
   });
   if (error) return { error: already(error, 'Ese gimnasio ya está en tu cadena.') };
+  const result = data as { gym_name?: string; error?: string } | null;
+  // Lo del invitado vuelve como {error} (no como excepción) para que el intento cuente en el tope por hora.
+  if (result?.error) return { error: toUserError({ code: 'P0001', message: result.error }).message };
 
   refresh();
-  const gymName = (data as { gym_name?: string } | null)?.gym_name ?? 'el gimnasio';
+  const gymName = result?.gym_name ?? 'el gimnasio';
   return {
     ok: true,
     message: `Invitamos a ${gymName}. Su dueño la ve en "Cadena", en el panel de su gimnasio, y elige qué comparte.`,

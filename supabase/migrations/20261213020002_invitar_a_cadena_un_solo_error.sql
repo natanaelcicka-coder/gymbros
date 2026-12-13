@@ -1,6 +1,8 @@
 -- Decisión del dueño (13/12/2026): invitar a una cadena no revela nada del gimnasio invitado. Que no exista, que esté
 -- en el plan Gratis o en otra cadena falla igual (INVITE_NOT_POSSIBLE): con tres errores distintos se podía averiguar
 -- el plan y la cadena de cualquier @usuario. Lo del titular (permisos, su plan, el tope por hora) sigue específico.
+-- Esos tres casos devuelven {error} en vez de lanzar: una excepción deshace el rate_limit y los intentos fallidos
+-- no sumarían al tope de 30 por hora (mismo arreglo que redeem_promo_code).
 
 -- Copia de 20261203000001_cadenas.sql: solo cambian los tres códigos del invitado.
 create or replace function public.invite_gym_to_chain(p_chain_id uuid, p_slug text)
@@ -17,11 +19,11 @@ begin
   if v_slug !~ '^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$' then perform private.fail('INVALID_INPUT', 'slug'); end if;
 
   select g.* into v_gym from public.gyms g where g.slug = v_slug and g.status = 'active';
-  if not found then perform private.fail('INVITE_NOT_POSSIBLE'); end if;
-  if private.gym_plan_code(v_gym.id) = 'free' then perform private.fail('INVITE_NOT_POSSIBLE'); end if;
+  if not found then return jsonb_build_object('error', 'INVITE_NOT_POSSIBLE'); end if;
+  if private.gym_plan_code(v_gym.id) = 'free' then return jsonb_build_object('error', 'INVITE_NOT_POSSIBLE'); end if;
   select cg.chain_id into v_other from public.chain_gyms cg where cg.gym_id = v_gym.id;
   if v_other = p_chain_id then perform private.fail('ALREADY_EXISTS', 'chain_gym'); end if;
-  if v_other is not null then perform private.fail('INVITE_NOT_POSSIBLE'); end if;
+  if v_other is not null then return jsonb_build_object('error', 'INVITE_NOT_POSSIBLE'); end if;
 
   -- Reinvitar devuelve la pendiente (no duplica).
   insert into public.chain_gym_invites (chain_id, gym_id, invited_by)

@@ -2808,13 +2808,20 @@ const ciOwner = '00000000-0000-0000-0000-000000d13c01';
 await db.query(`insert into auth.users(id,email,email_confirmed_at) values ($1,'d13-c@x.com',now())`, [ciOwner]);
 await as(ciOwner, 'aal1', `select public.upsert_my_profile('Nombre', true, 't1', 'p1')`);
 await as(ciOwner, 'aal2', `select public.create_gym('Ci Free','ci-free','Central')`);
-const ciInvite = (slug) => err(() => as(cs.holder, 'aal2', `select public.invite_gym_to_chain($1,$2)`, [csChain, slug]));
+// Lo del invitado vuelve como {error} (para que cuente en el tope por hora); lo del titular, como excepción.
+const ciInvite = (slug) => err(async () => {
+  const r = (await as(cs.holder, 'aal2', `select public.invite_gym_to_chain($1,$2) r`, [csChain, slug])).rows[0].r;
+  if (r?.error) throw new Error(r.error);
+});
 ok((await ciInvite('ci-nadie'))?.includes('INVITE_NOT_POSSIBLE') && (await ciInvite('ci-free'))?.includes('INVITE_NOT_POSSIBLE'),
   'invitar a un @usuario que no existe o a un gimnasio Gratis da el mismo error');
 const ciOther = (await as(d13b.owner, 'aal2', `select public.create_chain($1,'Otra cadena') id`, [(await db.query(
   `update public.gym_saas_subscriptions set plan_code='max' where gym_id=$1 returning gym_id`, [tpGym])).rows[0].gym_id])).rows[0].id;
 ok(!!ciOther && (await ciInvite('gym-prueba-max'))?.includes('INVITE_NOT_POSSIBLE'), 'y a uno que está en otra cadena, también');
 ok((await ciInvite('cad-sede'))?.includes('ALREADY_EXISTS'), 'el que ya está en mi cadena sigue diciendo que ya está');
+await db.query(`delete from public.rate_limits where bucket = 'chain_invite:' || $1`, [cs.holder]);
+for (let i = 0; i < 30; i++) await ciInvite('ci-nadie');
+ok((await ciInvite('ci-nadie'))?.includes('RATE_LIMITED'), 'los intentos fallidos cuentan: el 31.º de la hora frena');
 
 console.log(`\n${pass} OK, ${fail} fallas`);
 process.exit(fail ? 1 : 0);

@@ -1,9 +1,9 @@
 -- Invitar a una cadena (20261213020002): que el gimnasio no exista, esté en Gratis, en otra cadena o cerrado da el
--- mismo INVITE_NOT_POSSIBLE, así no se averigua el plan ni la cadena de un @usuario ajeno. Lo del titular (permisos,
--- su plan) sigue con su código, y el tope de 30 invitaciones por hora se mantiene.
+-- mismo {"error": "INVITE_NOT_POSSIBLE"}, así no se averigua el plan ni la cadena de un @usuario ajeno. Lo del titular (permisos,
+-- su plan) sigue con su código, y el tope de 30 por hora se mantiene y cuenta también los intentos fallidos.
 begin;
 set timezone = 'America/Argentina/Buenos_Aires';
-select plan(10);
+select plan(11);
 
 insert into auth.users (id, email, email_confirmed_at, aud, role)
 select ('f6700000-0000-4000-8000-00000000000' || n)::uuid, 'inv-cad-' || n || '@tap.test', now(), 'authenticated', 'authenticated'
@@ -48,13 +48,13 @@ select set_config('request.jwt.claims', :'holdX', true);
 select public.create_chain(:'x', 'Cadena X') as chain_x \gset
 
 select set_config('request.jwt.claims', :'holder', true);
-select throws_ok(format('select public.invite_gym_to_chain(%L, %L)', :'chain', 'tap-inv-nadie'), 'P0001', 'INVITE_NOT_POSSIBLE',
+select is(public.invite_gym_to_chain(:'chain', 'tap-inv-nadie') ->> 'error', 'INVITE_NOT_POSSIBLE',
   'un @usuario que no existe');
-select throws_ok(format('select public.invite_gym_to_chain(%L, %L)', :'chain', 'tap-inv-free'), 'P0001', 'INVITE_NOT_POSSIBLE',
+select is(public.invite_gym_to_chain(:'chain', 'tap-inv-free') ->> 'error', 'INVITE_NOT_POSSIBLE',
   'un gimnasio en Gratis: el mismo código');
-select throws_ok(format('select public.invite_gym_to_chain(%L, %L)', :'chain', 'tap-inv-x'), 'P0001', 'INVITE_NOT_POSSIBLE',
+select is(public.invite_gym_to_chain(:'chain', 'tap-inv-x') ->> 'error', 'INVITE_NOT_POSSIBLE',
   'un gimnasio en otra cadena: el mismo código');
-select throws_ok(format('select public.invite_gym_to_chain(%L, %L)', :'chain', 'tap-inv-cerrado'), 'P0001', 'INVITE_NOT_POSSIBLE',
+select is(public.invite_gym_to_chain(:'chain', 'tap-inv-cerrado') ->> 'error', 'INVITE_NOT_POSSIBLE',
   'un gimnasio cerrado: el mismo código');
 select throws_ok(format('select public.invite_gym_to_chain(%L, %L)', :'chain', 'tap-inv-casa'), 'P0001', 'ALREADY_EXISTS',
   'el que ya está en mi cadena sigue diciendo que ya está');
@@ -82,6 +82,15 @@ select is((select count(public.invite_gym_to_chain(:'chain', 'tap-inv-plus')) fr
   'hasta 30 por hora se invita');
 select throws_ok(format('select public.invite_gym_to_chain(%L, %L)', :'chain', 'tap-inv-plus'), 'P0001', 'RATE_LIMITED',
   'la 31.ª de la hora frena');
+
+-- Los intentos fallidos también cuentan: probar @usuarios ajenos frena en el 31.º.
+reset role;
+delete from public.rate_limits where bucket = 'chain_invite:f6700000-0000-4000-8000-000000000001';
+set local role authenticated;
+select set_config('request.jwt.claims', :'holder', true);
+select count(public.invite_gym_to_chain(:'chain', 'tap-inv-nadie')) from generate_series(1, 30);
+select throws_ok(format('select public.invite_gym_to_chain(%L, %L)', :'chain', 'tap-inv-nadie'), 'P0001', 'RATE_LIMITED',
+  '30 intentos fallidos en la hora: el 31.º frena');
 
 select * from finish();
 rollback;

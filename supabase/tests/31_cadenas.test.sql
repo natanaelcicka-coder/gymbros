@@ -114,7 +114,7 @@ select is(public.my_chains() -> 0 ->> 'role', 'holder', 'quien la crea queda com
 select lives_ok(format('select public.add_own_gym_to_chain(%L, %L)', :'chain_a', :'a2'), 'suma un gimnasio propio');
 select throws_ok(format('select public.add_own_gym_to_chain(%L, %L)', :'chain_a', :'b'), 'P0001', 'FORBIDDEN',
   'un gimnasio ajeno no entra directo');
-select throws_ok(format('select public.invite_gym_to_chain(%L, %L)', :'chain_a', '@tap-cad-f'), 'P0001', 'INVITE_NOT_POSSIBLE',
+select is(public.invite_gym_to_chain(:'chain_a', '@tap-cad-f') ->> 'error', 'INVITE_NOT_POSSIBLE',
   'un gimnasio Free no puede entrar');
 select public.invite_gym_to_chain(:'chain_a', '@TAP-CAD-B') ->> 'invite_id' as inv_b \gset
 select is(public.invite_gym_to_chain(:'chain_a', 'tap-cad-b') ->> 'invite_id', :'inv_b', 'reinvitar devuelve la misma');
@@ -149,7 +149,7 @@ select is(jsonb_array_length(public.my_chain_gym_invites(:'b')), 0, 'la otra inv
 select throws_ok(format('select public.resolve_chain_gym_invite(%L, true, %L)', :'inv_bx', 'members'), 'P0001', 'NOT_FOUND',
   'y ya no se puede aceptar');
 select set_config('request.jwt.claims', :'holdX', true);
-select throws_ok(format('select public.invite_gym_to_chain(%L, %L)', :'chain_x', 'tap-cad-b'), 'P0001', 'INVITE_NOT_POSSIBLE',
+select is(public.invite_gym_to_chain(:'chain_x', 'tap-cad-b') ->> 'error', 'INVITE_NOT_POSSIBLE',
   'un gimnasio en una sola cadena');
 reset role;
 select throws_ok(format($$ insert into public.chain_gyms (chain_id, gym_id, share_level, added_by)

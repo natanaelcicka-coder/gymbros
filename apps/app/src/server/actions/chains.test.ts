@@ -66,7 +66,7 @@ describe('cadenas: server actions', () => {
     expect(res.message).toMatch(/Norte/);
 
     // No existe, está en Gratis o en otra cadena: un solo mensaje, sin contar cuál de las tres.
-    rpc.mockResolvedValue({ data: null, error: { code: 'P0001', message: 'INVITE_NOT_POSSIBLE' } });
+    rpc.mockResolvedValue({ data: { error: 'INVITE_NOT_POSSIBLE' }, error: null });
     expect((await actions.inviteGymAction({}, form({ chainId: CHAIN, slug: 'nadie' }))).error).toBe(
       'No se pudo invitar a ese gimnasio. Pedile a su dueño que revise su plan y que no esté en otra cadena.',
     );
