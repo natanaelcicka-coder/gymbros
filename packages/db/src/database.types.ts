@@ -2845,6 +2845,10 @@ export type Database = {
         };
         Returns: Json;
       };
+      delete_my_push_subscriptions: {
+        Args: never;
+        Returns: Json;
+      };
       edit_gym_plan: {
         Args: {
           p_gym_id: string;
