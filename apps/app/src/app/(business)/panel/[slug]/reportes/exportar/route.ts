@@ -81,7 +81,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
     const { data, error } = await supabase.rpc('export_members', { p_gym_id: gym.gym_id });
     if (error) return new Response(toUserError(error).message, { status: 400 });
     const members = (data as unknown as MemberRow[] | null) ?? [];
-    fields = ['Nombre', 'Teléfono', 'Email', 'Estado', 'Alta', 'Plan', 'Deuda', 'Último ingreso'];
+    fields = ['Nombre', 'Teléfono', 'Email', 'Estado', 'Alta', 'Plan', 'Saldo pendiente', 'Último ingreso'];
     rows = members.map((member) => [
       member.display_name,
       plain(member.phone_encrypted, 'phone'),

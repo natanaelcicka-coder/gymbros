@@ -103,7 +103,7 @@ test('dueño de punta a punta y socio con check-in por QR', async ({ browser }: 
   await expect(tablet.getByText(/activo · desde/i)).toBeVisible();
   await expect(tablet.getByRole('list', { name: 'Cuotas' }).getByText('abierta', { exact: true })).toBeVisible();
   await tablet.goto(`${APP}/panel/${slug}/cobros/registrar?socio=${memberId}`);
-  await expect(tablet.getByText(/Deuda total: \$\s?30\.000/)).toBeVisible();
+  await expect(tablet.getByText(/Saldo pendiente: \$\s?30\.000/)).toBeVisible();
   await expectAccessible(tablet, 'registrar cobro');
   // Un error no resetea el formulario: monto, medio y fecha quedan como los dejó la recepción.
   const suggestedDate = await tablet.getByLabel('Fecha').inputValue();

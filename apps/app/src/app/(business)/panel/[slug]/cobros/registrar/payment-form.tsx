@@ -94,7 +94,7 @@ export function PaymentForm({
         <div className="grid min-w-0 flex-1 gap-1">
           <span className="truncate font-medium">{memberName}</span>
           <span className="text-sm text-muted-foreground">
-            Deuda total: <span className="whitespace-nowrap">{hasDebt ? formatMoney(debt) : 'sin deuda'}</span>
+            Saldo pendiente: <span className="whitespace-nowrap">{hasDebt ? formatMoney(debt) : 'nada pendiente'}</span>
           </span>
         </div>
         <Link
@@ -115,7 +115,9 @@ export function PaymentForm({
           defaultValue={hasDebt ? debt.replace('.', ',') : ''}
           className="h-16 rounded-2xl border bg-card px-4 text-3xl! font-semibold tabular-nums md:h-11 md:rounded-md md:bg-transparent md:px-3 md:text-lg! md:font-normal"
         />
-        <span className="text-xs text-muted-foreground">Sugerido: la deuda total. Podés cambiarlo.</span>
+        <span className="text-xs text-muted-foreground">
+          Sugerido: todo el saldo pendiente, vencido o no. Podés cambiarlo.
+        </span>
       </label>
 
       <fieldset className="grid gap-2">
