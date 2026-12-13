@@ -393,10 +393,22 @@ describe('getMyBody', () => {
     expect((await getMyBody()).sex).toBe('female');
   });
 
+  it('una figura guardada que no se puede leer no cuenta como "sin elegir": la pantalla no ofrece elegirla', async () => {
+    // Cifrado de otra persona, o uno que ninguna clave de FIELD_ENC_KEYS abre (se retiró antes de terminar la rotación).
+    for (const sex_encrypted of [encryptField(`${OTHER}:female`, 'body_sex'), 'v1:t1:no:es:valido']) {
+      profile({ sex: null, sex_encrypted, consent_version: BODY_CONSENT_VERSION });
+      expect(await getMyBody()).toMatchObject({ sex: null, sexUnreadable: true });
+    }
+    // Legible, cifrada o en claro (filas de antes del 14/12/2026): no.
+    profile({ sex: 'male', sex_encrypted: null });
+    expect(await getMyBody()).toMatchObject({ sex: 'male', sexUnreadable: false });
+  });
+
   it('sin perfil: sin figura, sin consentimiento y recordatorio cada 1 mes', async () => {
     profile(null);
     expect(await getMyBody()).toEqual({
       sex: null,
+      sexUnreadable: false,
       consented: false,
       reminderMonths: 1,
       entries: [],
@@ -426,6 +438,7 @@ describe('getMyBody', () => {
     const { v: _v, ...measures } = PAYLOAD;
     expect(await getMyBody()).toEqual({
       sex: 'female',
+      sexUnreadable: false,
       consented: true,
       reminderMonths: 2,
       entries: [

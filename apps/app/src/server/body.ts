@@ -23,6 +23,8 @@ export type BodyEntry = {
 
 export type MyBody = {
   sex: BodySex | null;
+  /** Hay figura guardada pero no se pudo leer (clave que falta, cifrado ajeno): no se ofrece elegir otra. */
+  sexUnreadable: boolean;
   consented: boolean;
   reminderMonths: BodyReminderMonths;
   /** De más vieja a más nueva. */
@@ -113,8 +115,11 @@ export const getMyBody = cache(async (): Promise<MyBody> => {
   }
   entries.reverse();
 
+  const sex = readBodySex(profile.data, claims?.sub);
   return {
-    sex: readBodySex(profile.data, claims?.sub),
+    sex,
+    // La base exige sex o sex_encrypted en cada fila: fila sin figura legible es una figura que no se pudo leer.
+    sexUnreadable: profile.data !== null && sex === null,
     // Igualdad estricta: la base no sabe cuál es la versión vigente del texto (03 §5.14).
     consented: profile.data?.consent_version === BODY_CONSENT_VERSION,
     reminderMonths: profile.data?.reminder_months === 2 ? 2 : 1,

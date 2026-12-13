@@ -1,10 +1,11 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { BellRing, CalendarPlus, LockKeyhole } from 'lucide-react';
+import { BellRing, CalendarPlus, LockKeyhole, TriangleAlert } from 'lucide-react';
 import { formatDate, gymToday, isBodyCheckDue, nextBodyCheckDate } from '@gymbros/core';
 import { cn } from '@gymbros/ui';
 import { GymBar } from '@/components/gym-bar';
 import { getActiveGym } from '@/server/active-gym';
+import { SUPPORT_EMAIL } from '@/lib/support';
 import { getMyBody } from '@/server/body';
 import { ConsentForm, ReminderForm, SexChoice, WithdrawForm } from './body-forms';
 import { BodyHistory } from './body-history';
@@ -39,7 +40,24 @@ export default async function ProgresoPage() {
           <h1 className="text-2xl font-bold">Mi progreso</h1>
         </div>
 
-        {sex === null ? (
+        {sex === null && body.sexUnreadable ? (
+          // La figura no se cambia (la RPC da ALREADY_EXISTS): ofrecer elegirla dejaría a la persona trabada en un error.
+          <section aria-labelledby="figura-ilegible" className={CARD}>
+            <h2 id="figura-ilegible" className="flex items-center gap-3 text-lg font-semibold">
+              <span
+                aria-hidden
+                className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent text-accent-foreground"
+              >
+                <TriangleAlert className="size-5" />
+              </span>
+              No pudimos leer tu figura
+            </h2>
+            <p className="text-sm leading-relaxed">
+              Tu figura está guardada, pero ahora no la podemos leer y no se puede volver a elegir. Escribinos a{' '}
+              {SUPPORT_EMAIL} y lo revisamos.
+            </p>
+          </section>
+        ) : sex === null ? (
           <section aria-labelledby="figura-elegir" className={CARD}>
             <div className="grid gap-1">
               <h2 id="figura-elegir" className="text-lg font-semibold">
