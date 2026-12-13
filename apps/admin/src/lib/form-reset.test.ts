@@ -11,6 +11,8 @@ const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const REBUILT_FROM_STATE: Record<string, number> = {
   'app/(admin)/planes/plan-forms.tsx': 1,
   'app/(admin)/promociones/promo-forms.tsx': 1,
+  // Emitir factura: las fechas y el monto vuelven de state.values; la casilla de fechas que se pisan aparece recién con el aviso.
+  'app/(admin)/facturacion/billing-forms.tsx': 1,
 };
 
 const tsxFiles = (dir: string): string[] =>

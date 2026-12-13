@@ -166,15 +166,20 @@ describe('las casillas y selects conservan lo elegido cuando la acción devuelve
           invoice_lead_days: 5,
           late_fee_type: 'none',
           late_fee_value: '0',
+          late_fee_percent_base: 'invoice',
           late_fee_after_days: 10,
           inactivity_alert_days: 14,
         }}
       />,
     );
     await user.selectOptions(combobox('Tipo'), 'percent');
+    const onBalance = screen.getByRole('radio', { name: 'Lo que el socio todavía debe' }) as HTMLInputElement;
+    await user.click(onBalance);
 
-    expect((await submitAndFail(user, 'Guardar')).get('lateFeeType')).toBe('percent');
+    const sent = await submitAndFail(user, 'Guardar');
+    expect([sent.get('lateFeeType'), sent.get('lateFeePercentBase')]).toEqual(['percent', 'balance']);
     expect(combobox('Tipo').value).toBe('percent');
+    expect(onBalance.checked).toBe(true);
   });
 
   it('configuración: la sede desactivada sigue desactivada', async () => {
