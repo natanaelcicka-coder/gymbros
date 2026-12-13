@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const rpc = vi.fn();
+const single = vi.fn();
+const query = { select: vi.fn().mockReturnThis(), eq: vi.fn().mockReturnThis(), single };
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 // gymToday es el real: la fecha del cobro se compara con el día de hoy en la zona del gimnasio.
 vi.mock('@gymbros/core', async (importOriginal) => ({
@@ -9,7 +11,7 @@ vi.mock('@gymbros/core', async (importOriginal) => ({
 }));
 vi.mock('@/lib/errors', () => import('../../lib/errors'));
 vi.mock('@/lib/form', () => import('../../lib/form'));
-vi.mock('@/lib/supabase/server', () => ({ createClient: async () => ({ rpc }) }));
+vi.mock('@/lib/supabase/server', () => ({ createClient: async () => ({ rpc, from: () => query }) }));
 vi.mock('@gymbros/crypto', () => ({ encryptField: (text: string, purpose: string) => `cifrado:${purpose}:${text}` }));
 
 const { registerPaymentAction, voidPaymentAction } = await import('./payments');
@@ -29,6 +31,7 @@ function form(paidAt: string) {
 describe('registrar pago', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    single.mockResolvedValue({ data: null, error: {} });
     rpc.mockResolvedValue({ data: '44444444-4444-4444-8444-444444444444', error: null });
   });
   afterEach(() => vi.useRealTimers());
@@ -39,6 +42,20 @@ describe('registrar pago', () => {
   it.each(['hoy', '2026-02-30', '2026-11-12T10:00'])('rechaza la fecha %s sin llamar a la base', async (paidAt) => {
     await expect(registerPaymentAction({}, form(paidAt))).resolves.toEqual({ error: 'Elegí la fecha del cobro.' });
     expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it('en un reintento muestra lo guardado y acota el comprobante al gimnasio, socio y pago', async () => {
+    at('2026-11-20T18:00:00Z');
+    const receipt = { amount: '850.50', method: 'transfer', paid_at: '2026-11-09T15:00:00Z' };
+    single.mockResolvedValueOnce({ data: receipt });
+    const data = form('2026-11-10');
+    const state = await registerPaymentAction({}, data);
+    expect(state).toMatchObject({ ok: true, receipt });
+    expect(query.eq.mock.calls).toEqual([
+      ['gym_id', data.get('gymId')],
+      ['gym_member_id', data.get('memberId')],
+      ['id', state.paymentId],
+    ]);
   });
 
   it('un día anterior se guarda al mediodía de Argentina de ese día', async () => {

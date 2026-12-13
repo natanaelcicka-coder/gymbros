@@ -8,7 +8,12 @@ import { createClient } from '@/lib/supabase/server';
 import { field } from '@/lib/form';
 import { toUserError } from '@/lib/errors';
 
-export type PaymentState = { error?: string; ok?: boolean; paymentId?: string };
+export type PaymentState = {
+  error?: string;
+  ok?: boolean;
+  paymentId?: string;
+  receipt?: { amount: string; method: string; paid_at: string } | null;
+};
 
 const METHODS = ['cash', 'transfer', 'mercadopago_gym', 'card', 'other'] as const;
 
@@ -63,7 +68,15 @@ export async function registerPaymentAction(_prev: PaymentState, formData: FormD
   if (error) return { error: toUserError(error).message };
 
   revalidatePath(`/panel/${parsed.data.slug}/socios/${parsed.data.memberId}`);
-  return { ok: true, paymentId: data as unknown as string };
+  // Un reintento puede recuperar un pago anterior. Si falla esta lectura, el cobro igual quedó registrado.
+  const { data: receipt } = await supabase
+    .from('payments')
+    .select('amount::text, method, paid_at')
+    .eq('gym_id', parsed.data.gymId)
+    .eq('gym_member_id', parsed.data.memberId)
+    .eq('id', data)
+    .single();
+  return { ok: true, paymentId: data, receipt };
 }
 
 export async function voidPaymentAction(_prev: PaymentState, formData: FormData): Promise<PaymentState> {
