@@ -2788,6 +2788,10 @@ ok((await err(() => asService(`update public.payment_voids set reason=$2 where p
   'la herramienta de llaves recifra el motivo de una anulación');
 ok((await err(() => asService(`update public.audit_logs set reason=$2 where action='payment.void' and target_id=$1`, [p2, ENC('recifrado')]))) === null,
   'y el de la auditoría');
+const d13Other = (await db.query(`select id from public.audit_logs where reason is not null
+  and action not in ('payment.void','invoice.void','membership.cancel','member.archive','admin.access_grant','admin.reveal_phone') limit 1`)).rows[0]?.id;
+ok(d13Other && (await err(() => asService(`update public.audit_logs set reason=$2 where id=$1`, [d13Other, ENC('reescrito')])))?.includes('IMMUTABLE_ROW'),
+  'pero el motivo de otra acción de la auditoría sigue sin cambiar, ni con la secret key');
 ok((await err(() => asService(`update public.invoices set void_reason=$2 where id=$1`, [d13Inv, ENC('recifrado')]))) === null,
   'y el de una cuota anulada');
 ok((await err(() => asService(`update public.payment_voids set reason='en claro de nuevo' where payment_id=$1`, [p2])))?.includes('IMMUTABLE_ROW'),

@@ -4,7 +4,7 @@
 -- hacia otro cifrado.
 begin;
 set timezone = 'America/Argentina/Buenos_Aires';
-select plan(22);
+select plan(23);
 
 insert into auth.users (id, email, email_confirmed_at, aud, role) values
   ('d0000000-0000-4000-8000-000000000721', 'cifrado-duena@tap.test', now(), 'authenticated', 'authenticated'),
@@ -78,7 +78,11 @@ select is((select count(*)::int from public.notifications
               and gym_id = :'gym'), 0, 'el aviso a la dueña lleva el cifrado, no el texto');
 
 -- Inmutables: la secret key recifra; nada más cambia.
+insert into public.audit_logs (actor_kind, action, gym_id, reason)
+values ('platform', 'gym.suspend', :'gym', 'Falta de pago confirmada') returning id as otra_auditoria \gset
 set local role service_role;
+select throws_like(format('update public.audit_logs set reason = %L where id = %L', :'sobre', :'otra_auditoria'),
+  '%IMMUTABLE_ROW%', 'el motivo de otra acción de la auditoría no cambia, ni con la secret key');
 select lives_ok(format('update public.payment_voids set reason = %L where payment_id = %L',
                        'v1:k2:BBBBBBBBBBBBBBBB:bW90aXZv:BBBBBBBBBBBBBBBBBBBBBB', :'pago'),
   'la herramienta de llaves recifra el motivo de una anulación');

@@ -39,13 +39,15 @@ alter table public.audit_logs drop constraint audit_logs_reason_check,
 -- -----------------------------------------------------------------------------
 -- 3. Pagos, anulaciones, auditoría y cuotas anuladas son inmutables. La única excepción: la herramienta de
 --    llaves (secret key = rol service_role) cifra un texto viejo en claro o lo recifra con la llave nueva.
---    Solo cambia esa columna, solo si ya tenía valor y solo hacia un sobre cifrado.
+--    Solo cambia esa columna, solo si ya tenía valor y solo hacia un sobre cifrado. Argumentos: la columna y,
+--    en la auditoría, las acciones cuyo motivo es un texto del staff (las demás siguen sin cambiar nunca).
 -- -----------------------------------------------------------------------------
 create or replace function private.forbid_change_except_staff_text()
 returns trigger language plpgsql set search_path = '' as $$
 begin
   if tg_op = 'UPDATE' and current_user = 'service_role'
      and to_jsonb(old) ->> tg_argv[0] is not null
+     and (tg_nargs = 1 or to_jsonb(old) ->> 'action' = any (tg_argv[1:tg_nargs - 1]))
      and private.is_staff_text(to_jsonb(new) ->> tg_argv[0], 500)
      and (to_jsonb(new) - tg_argv[0]) = (to_jsonb(old) - tg_argv[0]) then
     return new;
@@ -61,8 +63,10 @@ drop trigger payment_voids_immutable on public.payment_voids;
 create trigger payment_voids_immutable before update or delete on public.payment_voids
   for each row execute function private.forbid_change_except_staff_text('reason');
 drop trigger audit_logs_immutable on public.audit_logs;
+-- Las mismas acciones que recorre tools/keys/rotate.mts.
 create trigger audit_logs_immutable before update or delete on public.audit_logs
-  for each row execute function private.forbid_change_except_staff_text('reason');
+  for each row execute function private.forbid_change_except_staff_text('reason', 'payment.void', 'invoice.void',
+    'membership.cancel', 'member.archive', 'admin.access_grant', 'admin.reveal_phone');
 
 -- Copia de 20261209020001: suma la misma excepción para el motivo de una cuota anulada.
 create or replace function private.invoices_guard()
