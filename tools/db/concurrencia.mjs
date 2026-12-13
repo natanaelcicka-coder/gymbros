@@ -32,8 +32,9 @@ function psql(sql) {
   });
 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// amr: TOTP recién verificado (hora de 2100), que admin_set_platform_staff exige desde 20261213050003.
 const as = (user, sql) => `begin;
-select set_config('request.jwt.claims', '{"sub":"${user}","aal":"aal2","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"${user}","aal":"aal2","role":"authenticated","amr":[{"method":"totp","timestamp":4102444800}]}', true);
 set local role authenticated;
 ${sql}
 commit;`;
