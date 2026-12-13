@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { appHref } from '@/lib/app-href';
 import { ArrowRight } from 'lucide-react';
@@ -19,9 +19,7 @@ export function LandingNav({ items, cta }: { items: Item[]; cta: string }) {
   const [active, setActive] = useState<string | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
-  const [pill, setPill] = useState<{ left: number; width: number } | null>(null);
   const progress = useRef<HTMLDivElement>(null);
-  const links = useRef(new Map<string, HTMLAnchorElement>());
 
   // Scroll: estado de la cápsula y barra de progreso (por ref, sin re-render en cada píxel).
   useEffect(() => {
@@ -66,19 +64,6 @@ export function LandingNav({ items, cta }: { items: Item[]; cta: string }) {
 
   // El indicador se mueve al link con mouse; si no hay, al de la sección visible.
   const target = hovered ?? active;
-  const measure = useCallback(() => {
-    const el = target ? links.current.get(target) : null;
-    if (!el) return setPill(null);
-    // Con decimales: offsetLeft/offsetWidth redondean y la pastilla quedaba medio píxel corrida.
-    const box = el.getBoundingClientRect();
-    const list = el.closest('ul')!.getBoundingClientRect();
-    setPill({ left: box.left - list.left, width: box.width });
-  }, [target]);
-  useLayoutEffect(() => {
-    measure();
-    window.addEventListener('resize', measure);
-    return () => window.removeEventListener('resize', measure);
-  }, [measure]);
 
   // Panel del celular: Escape cierra y el foco vuelve al botón.
   const toggle = useRef<HTMLButtonElement>(null);
@@ -115,35 +100,27 @@ export function LandingNav({ items, cta }: { items: Item[]; cta: string }) {
           />
         </Link>
 
-        {/* Escritorio: cápsula con indicador deslizante */}
+        {/* El fondo y el texto cambian juntos para conservar el contraste al pasar de sección. */}
         <nav
           aria-label="Secciones"
           className="relative hidden rounded-full border border-white/10 bg-white/[0.04] p-1 md:block"
           onMouseLeave={() => setHovered(null)}
         >
-          {/* La pastilla vive en la misma lista que mide los links: así queda a 4 px parejos en los cuatro lados. */}
-          <ul className="relative flex items-center">
-            <li
-              aria-hidden
-              className="pointer-events-none absolute inset-y-0 rounded-full bg-[#c8f032] shadow-[0_0_14px_-6px_#c8f032] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
-              style={{ left: pill?.left ?? 0, width: pill?.width ?? 0, opacity: pill ? 1 : 0 }}
-            />
+          <ul className="flex items-center">
             {items.map((item) => {
               const lit = target === item.href;
               return (
                 <li key={item.href}>
                   <a
-                    ref={(el) => {
-                      if (el) links.current.set(item.href, el);
-                      else links.current.delete(item.href);
-                    }}
                     href={item.href}
                     aria-current={active === item.href ? 'location' : undefined}
                     onMouseEnter={() => setHovered(item.href)}
                     onFocus={() => setHovered(item.href)}
                     onBlur={() => setHovered(null)}
-                    className={`relative block rounded-full px-4 py-2 text-sm font-semibold transition-colors duration-200 ${FOCUS} ${
-                      lit ? 'text-[#0b0b0b]' : 'text-white/75 hover:text-white'
+                    className={`relative block rounded-full px-4 py-2 text-sm font-semibold transition-shadow motion-reduce:transition-none ${FOCUS} ${
+                      lit
+                        ? 'bg-[#c8f032] text-[#0b0b0b] shadow-[0_0_14px_-6px_#c8f032]'
+                        : 'text-white/75 hover:text-white'
                     }`}
                   >
                     {item.label}
@@ -159,7 +136,7 @@ export function LandingNav({ items, cta }: { items: Item[]; cta: string }) {
             href={appHref('/empezar')}
             tabIndex={pastHero ? undefined : -1}
             aria-hidden={pastHero ? undefined : true}
-            className={`group hidden h-10 items-center gap-1.5 rounded-full bg-[#c8f032] px-4 text-sm font-bold text-[#0b0b0b] transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[#d6f55c] motion-reduce:transition-none lg:inline-flex ${FOCUS} ${
+            className={`group hidden h-11 items-center gap-1.5 rounded-full bg-[#c8f032] px-4 text-sm font-bold text-[#0b0b0b] transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[#d6f55c] motion-reduce:transition-none lg:inline-flex ${FOCUS} ${
               pastHero ? 'translate-y-0 opacity-100' : 'pointer-events-none -translate-y-3 opacity-0'
             }`}
           >
@@ -168,7 +145,7 @@ export function LandingNav({ items, cta }: { items: Item[]; cta: string }) {
           </Link>
           <Link
             href={appHref('/login')}
-            className={`inline-flex h-10 items-center rounded-full border border-white/25 px-5 text-sm font-bold text-white transition-colors hover:border-white/50 hover:bg-white/10 ${FOCUS}`}
+            className={`inline-flex h-11 items-center rounded-full border border-white/25 px-5 text-sm font-bold text-white transition-colors hover:border-white/50 hover:bg-white/10 ${FOCUS}`}
           >
             Ingresar
           </Link>
@@ -179,7 +156,7 @@ export function LandingNav({ items, cta }: { items: Item[]; cta: string }) {
             aria-controls="menu-celular"
             aria-label={open ? 'Cerrar el menú' : 'Abrir el menú'}
             onClick={() => setOpen((v) => !v)}
-            className={`relative grid size-10 place-items-center rounded-full border border-white/25 text-white md:hidden ${FOCUS}`}
+            className={`relative grid size-11 place-items-center rounded-full border border-white/25 text-white md:hidden ${FOCUS}`}
           >
             {[0, 1].map((line) => (
               <span

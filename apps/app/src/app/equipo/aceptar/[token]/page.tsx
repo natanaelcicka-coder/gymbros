@@ -14,8 +14,8 @@ export default async function AcceptInvitePage({ params }: { params: Promise<{ t
       <div className="grid gap-1">
         <h1 className="text-2xl font-semibold">Te invitaron al equipo</h1>
         <p className="text-sm text-muted-foreground">
-          Aceptá con la cuenta del email invitado. Después te vamos a pedir activar la verificación en dos pasos para
-          entrar al panel.
+          Aceptá con la cuenta del email invitado. La verificación en dos pasos es obligatoria a los 14 días de sumarte
+          al equipo o desde que la actives, si lo hacés antes.
         </p>
       </div>
       <AcceptInviteForm token={token} />

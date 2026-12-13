@@ -22,7 +22,7 @@ import {
   Users,
   Wallet,
 } from 'lucide-react';
-import { Highlight } from '@gymbros/ui';
+import { cn, Highlight } from '@gymbros/ui';
 import { whatsappUrl, type LandingIcon } from '@gymbros/core';
 import { ComingSoon } from '@/components/coming-soon';
 import { LandingNav } from '@/components/landing-nav';
@@ -149,10 +149,22 @@ export default async function Home() {
             <Link href={appHref('/empezar')} className={`${BTN} ${LIME} hover:bg-[#d6f55c]`}>
               {c.hero.primaryCta} <ArrowRight aria-hidden className="size-4" />
             </Link>
-            <Link href={appHref('/buscar')} className={`${BTN} bg-white/10 text-white backdrop-blur hover:bg-white/20`}>
+            <Link
+              prefetch={false}
+              href={appHref('/buscar')}
+              className={`${BTN} bg-white/10 text-white backdrop-blur hover:bg-white/20`}
+            >
               {c.hero.secondaryCta}
             </Link>
           </div>
+          {c.pricing.plans.length > 0 && (
+            <a
+              href="#precios"
+              className="mt-2 inline-flex min-h-11 w-full items-center justify-center rounded-md text-sm font-bold text-white underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-brand sm:w-auto"
+            >
+              Ver planes y precios
+            </a>
+          )}
         </div>
       </section>
 
@@ -305,6 +317,9 @@ export default async function Home() {
             <p className="mx-auto max-w-lg leading-relaxed text-muted-foreground">
               <Highlight text={c.pricing.lead} />
             </p>
+            <p className="text-sm font-medium">
+              Primero creá tu gimnasio gratis. Después elegí el plan desde el panel, en Plan GymBrOS.
+            </p>
           </div>
           <ul className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {c.pricing.plans.map((p, i) => (
@@ -339,9 +354,12 @@ export default async function Home() {
                 )}
                 <Link
                   href={appHref('/empezar')}
-                  className={`${BTN} bg-primary text-primary-foreground hover:bg-primary/90`}
+                  className={cn(
+                    BTN,
+                    'h-auto min-h-12 bg-primary px-3 py-2 text-center whitespace-normal text-primary-foreground hover:bg-primary/90',
+                  )}
                 >
-                  Elegir {p.name}
+                  Crear mi gimnasio gratis
                 </Link>
               </li>
             ))}

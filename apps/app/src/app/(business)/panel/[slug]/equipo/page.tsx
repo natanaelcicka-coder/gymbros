@@ -44,7 +44,8 @@ export default async function StaffPage({ params }: { params: Promise<{ slug: st
       <div className="grid gap-1">
         <h1 className="text-2xl font-semibold">Equipo</h1>
         <p className="text-sm text-muted-foreground">
-          Cada persona entra con su propia cuenta y activa la verificación en dos pasos.
+          Cada persona entra con su propia cuenta. La verificación en dos pasos es obligatoria a los 14 días del alta o
+          desde que la active, si lo hace antes.
         </p>
       </div>
 

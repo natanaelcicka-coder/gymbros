@@ -19,6 +19,17 @@ test('precios: Max muestra "Próximamente" y Free no incluye importar socios', a
   await page.goto(`${APP}/#precios`);
   const card = (name: string) =>
     page.locator('#precios li').filter({ has: page.getByRole('heading', { name, exact: true }) });
+  await page.setViewportSize({ width: 1024, height: 768 });
+  const create = page.locator('#precios').getByRole('link', { name: 'Crear mi gimnasio gratis' });
+  await expect(create).toHaveCount(4);
+  for (const link of await create.all()) {
+    await expect(link).toHaveAttribute('href', '/empezar');
+    await expect
+      .poll(() =>
+        link.evaluate((el) => el.getBoundingClientRect().right <= el.closest('li')!.getBoundingClientRect().right),
+      )
+      .toBe(true);
+  }
   await expect(card('Max').getByText('Próximamente')).toBeVisible();
   await expect(card('Free')).toBeVisible();
   await expect(card('Free').getByText('Importar socios', { exact: false })).toHaveCount(0);

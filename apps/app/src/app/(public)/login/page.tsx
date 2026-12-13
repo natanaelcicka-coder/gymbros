@@ -52,11 +52,11 @@ export default async function LoginPage({
             replace
             scroll={false}
             aria-current={as === value ? 'page' : undefined}
-            className={`rounded-full px-3 py-2 text-center outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring ${
+            className={`inline-flex min-h-11 items-center justify-center rounded-full px-2 py-2 text-center outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring ${
               as === value ? 'bg-foreground text-background' : 'text-muted-foreground hover:text-foreground'
             }`}
           >
-            {value === 'gimnasio' ? 'Dueño del gym' : 'Soy socio'}
+            {value === 'gimnasio' ? 'Dueño o equipo' : 'Soy socio'}
           </Link>
         ))}
       </nav>
