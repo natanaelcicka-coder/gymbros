@@ -2744,6 +2744,29 @@ const lpLeft = (await db.query(`select array_agg(dedupe_key order by dedupe_key)
 ok(JSON.stringify(lpLeft) === JSON.stringify(['limpieza:fallida-nueva', 'limpieza:nueva', 'limpieza:pendiente-vieja']),
   'la limpieza borra la bandeja y los fallidos de más de 180 días y deja la cola: ' + JSON.stringify(lpLeft));
 
+// Decisiones del 13/12/2026 (grupo SaaS).
+// A · Facturas de GymBrOS que se pisan: la Admin pregunta con admin_saas_invoice_overlaps (solo vigentes, extremos incluidos).
+const d13Owner = '00000000-0000-0000-0000-000000d13a01';
+await db.query(`insert into auth.users(id,email,email_confirmed_at) values ($1,'d13-a@x.com',now())`, [d13Owner]);
+await as(d13Owner, 'aal1', `select public.upsert_my_profile('Nombre', true, 't1', 'p1')`);
+const d13Gym = (await as(d13Owner, 'aal2', `select public.create_gym('Gym D13','gym-d13','Central') id`)).rows[0].id;
+await db.query(`insert into public.saas_invoices (gym_id, plan_code, period_start, period_end, due_date, amount, issued_by, voided_at, void_reason) values
+  ($1,'estandar','2026-12-01','2026-12-31','2026-12-10',30000,$2,null,null),
+  ($1,'estandar','2027-01-01','2027-01-31','2027-01-10',30000,$2,now(),'emitida por error')`, [d13Gym, finUser]);
+const d13Overlaps = async (from, to) => (await as(finUser, 'aal2', `select public.admin_saas_invoice_overlaps($1,$2,$3) r`, [d13Gym, from, to])).rows[0].r;
+const d13Edge = await d13Overlaps('2026-12-31', '2027-01-30');
+ok(d13Edge.length === 1 && d13Edge[0].period_start === '2026-12-01' && d13Edge[0].period_end === '2026-12-31',
+  'arrancar el último día de otra factura ya la pisa');
+ok((await d13Overlaps('2027-01-01', '2027-01-31')).length === 0 && (await d13Overlaps('2026-11-01', '2026-11-30')).length === 0,
+  'el mes anterior y el siguiente no se pisan (la anulada no cuenta)');
+ok((await err(() => as(sopUser, 'aal2', `select public.admin_saas_invoice_overlaps($1,'2026-12-01','2026-12-31')`, [d13Gym])))?.includes('FORBIDDEN')
+  && (await err(() => as(d13Owner, 'aal2', `select public.admin_saas_invoice_overlaps($1,'2026-12-01','2026-12-31')`, [d13Gym])))?.includes('FORBIDDEN'),
+  'las facturas que se pisan las consulta solo finanzas o superadmin');
+ok((await err(() => as(finUser, 'aal2', `select public.admin_saas_invoice_overlaps($1,'2026-12-31','2026-12-01')`, [d13Gym])))?.includes('INVALID_INPUT'),
+  'un período al revés no se consulta');
+ok(!!(await as(finUser, 'aal2', `select public.admin_issue_saas_invoice($1,'2026-12-15','2027-01-14','2026-12-20',1000) r`, [d13Gym])).rows[0].r.invoice_id,
+  'confirmada en la Admin, la factura que se pisa se emite');
+
 console.log(`\n${pass} OK, ${fail} fallas`);
 process.exit(fail ? 1 : 0);
 

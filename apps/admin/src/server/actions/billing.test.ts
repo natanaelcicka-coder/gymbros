@@ -54,15 +54,66 @@ describe('invoiceAction: fecha del pago', () => {
   });
 });
 
+const issue = (extra: Record<string, string> = {}) => {
+  const data = new FormData();
+  data.set('gymId', '11111111-1111-4111-8111-111111111111');
+  data.set('periodStart', '2026-12-01');
+  data.set('periodEnd', '2026-12-31');
+  data.set('dueDate', '2026-12-10');
+  data.set('amount', '');
+  for (const [key, value] of Object.entries(extra)) data.set(key, value);
+  return data;
+};
+
+/** La consulta de facturas que se pisan devuelve `overlaps`; la emisión, `issued`. */
+const rpcs = (
+  overlaps: unknown[],
+  issued: { data: unknown; error: unknown } = { data: { invoice_id: 'x' }, error: null },
+) =>
+  client.rpc.mockImplementation(async (name: string) =>
+    name === 'admin_saas_invoice_overlaps' ? { data: overlaps, error: null } : issued,
+  );
+const issuedCalls = () => client.rpc.mock.calls.filter(([name]) => name === 'admin_issue_saas_invoice');
+
+describe('issueInvoiceAction: facturas que se pisan', () => {
+  const december = [{ period_start: '2026-12-01', period_end: '2026-12-31' }];
+
+  it('sin confirmar no emite: avisa con las fechas de la otra y devuelve lo tipeado', async () => {
+    rpcs(december);
+    const state = await issueInvoiceAction({}, issue({ periodStart: '2026-12-15', periodEnd: '2027-01-14' }));
+    expect(state.error).toBe(
+      'Ya hay una factura de este gimnasio en esas fechas (01/12/2026 – 31/12/2026). ¿Emitirla igual?',
+    );
+    expect(state.overlap).toBe(true);
+    expect(state.values).toMatchObject({ periodStart: '2026-12-15', periodEnd: '2027-01-14', dueDate: '2026-12-10' });
+    expect(issuedCalls()).toHaveLength(0);
+  });
+
+  it('confirmando esas mismas fechas, emite', async () => {
+    rpcs(december);
+    const state = await issueInvoiceAction({}, issue({ confirmOverlap: '2026-12-01_2026-12-31' }));
+    expect(state.ok).toBe('Factura emitida.');
+    expect(issuedCalls()).toHaveLength(1);
+  });
+
+  it('una confirmación de otras fechas no sirve: vuelve a preguntar', async () => {
+    rpcs(december);
+    const state = await issueInvoiceAction({}, issue({ confirmOverlap: '2026-11-01_2026-11-30' }));
+    expect(state.overlap).toBe(true);
+    expect(issuedCalls()).toHaveLength(0);
+  });
+
+  it('sin otra factura en esas fechas, emite sin preguntar', async () => {
+    rpcs([]);
+    expect((await issueInvoiceAction({}, issue())).ok).toBe('Factura emitida.');
+    expect(issuedCalls()).toHaveLength(1);
+  });
+});
+
 describe('issueInvoiceAction: período que toca una cortesía', () => {
   it('sin monto no emite y explica cómo emitirla igual', async () => {
-    const data = new FormData();
-    data.set('gymId', '11111111-1111-4111-8111-111111111111');
-    data.set('periodStart', '2026-12-01');
-    data.set('periodEnd', '2026-12-31');
-    data.set('dueDate', '2026-12-10');
-    data.set('amount', '');
-    client.rpc.mockResolvedValue({ data: null, error: { code: 'P0001', message: 'GYM_IN_COURTESY' } });
+    const data = issue();
+    rpcs([], { data: null, error: { code: 'P0001', message: 'GYM_IN_COURTESY' } });
     expect((await issueInvoiceAction({}, data)).error).toBe(
       'Ese período toca una cortesía y no se cobra. Si igual querés emitir la factura, escribí el monto a mano (puede ser 0).',
     );
