@@ -3006,6 +3006,7 @@ export type Database = {
       list_debtors: {
         Args: {
           p_gym_id: string;
+          p_limit?: number;
         };
         Returns: Json;
       };
@@ -3107,6 +3108,12 @@ export type Database = {
           p_percent: number;
           p_valid_from: string;
           p_round_to?: number;
+        };
+        Returns: Json;
+      };
+      previous_month_collections: {
+        Args: {
+          p_gym_id: string;
         };
         Returns: Json;
       };

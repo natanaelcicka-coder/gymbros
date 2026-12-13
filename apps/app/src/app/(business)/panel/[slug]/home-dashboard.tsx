@@ -65,13 +65,10 @@ function lastSixMonths(today: string) {
     const y = Math.floor(index / 12);
     const m = (index % 12) + 1;
     const prefix = `${y}-${String(m).padStart(2, '0')}`;
-    // Día 0 del mes siguiente = último día de este mes.
-    const last = String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, '0');
     const mid = new Date(Date.UTC(y, m - 1, 15));
     const short = MONTH_SHORT.format(mid).replace('.', '');
     return {
       from: `${prefix}-01`,
-      to: i === 5 ? today : `${prefix}-${last}`,
       label: short.charAt(0).toUpperCase() + short.slice(1),
       name: MONTH_LONG.format(mid),
     };
@@ -214,25 +211,28 @@ export async function HomeDashboard({
     );
   }
 
-  const months = lastSixMonths(gymToday());
-  const supabase = await createClient();
-  const [reports, debtorsRes] = await Promise.all([
-    Promise.all(months.map((m) => supabase.rpc('report_summary', { p_gym_id: gymId, p_from: m.from, p_to: m.to }))),
-    supabase.rpc('list_debtors', { p_gym_id: gymId }),
-  ]);
-  const series = reports.map((res) => (res.error ? null : (res.data as unknown as Report | null)));
-  const current = series[5];
-  const previous = series[4];
-  const chartOk = series.every(Boolean);
-  const debtors = debtorsRes.error ? null : ((debtorsRes.data as unknown as Debtors | null) ?? null);
+  const today = gymToday();
+  const months = lastSixMonths(today);
   const thisMonth = months[5]!;
+  const supabase = await createClient();
+  const [report, history, debtorsRes] = await Promise.all([
+    supabase.rpc('report_summary', { p_gym_id: gymId, p_from: thisMonth.from, p_to: today }),
+    supabase.rpc('previous_month_collections', { p_gym_id: gymId }),
+    supabase.rpc('list_debtors', { p_gym_id: gymId, p_limit: 5 }),
+  ]);
+  const current = report.error ? null : (report.data as unknown as Report | null);
+  const totals = history.error ? null : (history.data as Record<string, string> | null);
+  const series = months.map((m) => (m === thisMonth ? current?.collected : totals ? (totals[m.from] ?? '0') : null));
+  const previous = series[4];
+  const chartOk = current && totals;
+  const debtors = debtorsRes.error ? null : ((debtorsRes.data as unknown as Debtors | null) ?? null);
   // Con importes largos, dos columnas evitan partir la cifra entre renglones.
   const wideAmounts =
     current &&
     [current.collected, current.pending_total, current.overdue_total].some((value) => formatMoney(value).length > 13);
 
   // atajo: el monto se pasa a número solo para la altura en px de la barra (presentación, no cuentas de plata).
-  const amounts = series.map((r) => Number(r?.collected ?? 0));
+  const amounts = series.map((amount) => Number(amount ?? 0));
   const max = Math.max(...amounts);
   const barHeight = (value: number) => (max > 0 ? Math.max(4, Math.round((value / max) * 180)) : 4);
 
@@ -268,7 +268,7 @@ export async function HomeDashboard({
           </li>
           <li>
             <Kpi icon={Banknote} label={`Cobrado en ${thisMonth.name}`} value={formatMoney(current.collected)}>
-              <span>{previous ? `Mes pasado: ${formatMoney(previous.collected)}` : 'Sin datos del mes pasado'}</span>
+              <span>{previous ? `Mes pasado: ${formatMoney(previous)}` : 'Sin datos del mes pasado'}</span>
             </Kpi>
           </li>
           <li className="max-md:order-last">
@@ -327,7 +327,7 @@ export async function HomeDashboard({
                   <span className={`text-xs ${i === 5 ? 'font-bold text-foreground' : 'text-muted-foreground'}`}>
                     {m.label}
                   </span>
-                  <span className="sr-only">: {formatMoney(series[i]!.collected)}</span>
+                  <span className="sr-only">: {formatMoney(series[i]!)}</span>
                 </li>
               ))}
             </ol>
@@ -371,7 +371,7 @@ export async function HomeDashboard({
               </p>
             ) : (
               <ul>
-                {debtors.items.slice(0, 5).map((debtor) => (
+                {debtors.items.map((debtor) => (
                   <li
                     key={debtor.gym_member_id}
                     className="relative flex items-center gap-3 border-b py-3 last:border-b-0 max-md:-mx-5 max-md:bg-destructive/5 max-md:px-5"
