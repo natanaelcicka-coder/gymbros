@@ -159,7 +159,9 @@ describe('planTooSmallReason', () => {
     );
   });
   it('null es sin límite, y el límite justo alcanza', () => {
-    expect(planTooSmallReason({ max_active_members: null, max_branches: null, max_staff: null }, usage, max)).toBeNull();
+    expect(
+      planTooSmallReason({ max_active_members: null, max_branches: null, max_staff: null }, usage, max),
+    ).toBeNull();
     expect(planTooSmallReason({ max_active_members: 40, max_branches: 2, max_staff: 4 }, usage, max)).toBeNull();
   });
 });
