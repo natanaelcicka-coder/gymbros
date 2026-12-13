@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { requireProfile } from '@/server/workspaces';
-import { AcceptChainInviteForm } from './accept-form';
+import { AcceptInviteForm } from '@/components/accept-invite-form';
+import { acceptChainStaffInviteAction } from '@/server/actions/chains';
 
 export const metadata: Metadata = { title: 'Invitación a una cadena' };
 
@@ -18,7 +19,7 @@ export default async function AcceptChainInvitePage({ params }: { params: Promis
           de sus socios). Después te vamos a pedir activar la verificación en dos pasos.
         </p>
       </div>
-      <AcceptChainInviteForm token={token} />
+      <AcceptInviteForm token={token} acceptAction={acceptChainStaffInviteAction} />
       <Link className="text-sm underline" href="/inicio">
         Ahora no
       </Link>

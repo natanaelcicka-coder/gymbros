@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import { requireProfile } from '@/server/workspaces';
 import Link from 'next/link';
-import { AcceptInviteForm } from './accept-form';
+import { AcceptInviteForm } from '@/components/accept-invite-form';
+import { acceptInviteAction } from '@/server/actions/staff';
 
 export const metadata: Metadata = { title: 'Invitación al equipo' };
 
@@ -18,7 +19,7 @@ export default async function AcceptInvitePage({ params }: { params: Promise<{ t
           al equipo o desde que la actives, si lo hacés antes.
         </p>
       </div>
-      <AcceptInviteForm token={token} />
+      <AcceptInviteForm token={token} acceptAction={acceptInviteAction} />
       <Link className="text-sm underline" href="/inicio">
         Ahora no
       </Link>
