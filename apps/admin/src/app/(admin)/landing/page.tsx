@@ -34,14 +34,15 @@ export default async function LandingPage() {
           </>
         }
         actions={
-          publicUrl && (
+          publicUrl &&
+          platformRole !== 'superadmin' && (
             <a
               href={`${publicUrl}/`}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex w-fit items-center gap-2 rounded-full border bg-card px-4 py-2 text-sm font-semibold transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              className="inline-flex min-h-11 w-fit items-center gap-2 rounded-full border bg-card px-4 py-2 text-sm font-semibold transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
             >
-              Ver la página
+              Ver la página publicada
               <span className="sr-only"> (se abre en otra pestaña)</span>
               <svg
                 aria-hidden

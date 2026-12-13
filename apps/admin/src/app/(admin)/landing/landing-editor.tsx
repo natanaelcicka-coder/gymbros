@@ -1,6 +1,6 @@
 'use client';
 
-import { startTransition, useActionState, useId, useState, useTransition } from 'react';
+import { startTransition, useActionState, useEffect, useId, useState, useTransition } from 'react';
 import { LANDING_DEFAULT, LANDING_ICONS, type LandingContent, type LandingIcon } from '@gymbros/core';
 import { cn } from '@gymbros/ui';
 import { Notice } from '@/components/admin-ui';
@@ -39,7 +39,27 @@ export function LandingEditor({
   publicUrl?: string;
 }) {
   const [c, setC] = useState(initial);
-  const [state, action, pending] = useActionState<LandingState, FormData>(saveLandingAction, {});
+  const content = JSON.stringify(c);
+  const [published, setPublished] = useState(() => JSON.stringify(initial));
+  const dirty = content !== published;
+  const [state, action, pending] = useActionState<LandingState, FormData>(async (prev, data) => {
+    const result = await saveLandingAction(prev, data);
+    if (result.ok) setPublished(String(data.get('content')));
+    if (result.section) {
+      const section = document.getElementById(result.section)?.closest('details');
+      if (section) {
+        section.open = true;
+        section.querySelector('summary')?.focus();
+      }
+    }
+    return result;
+  }, {});
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
   const edit: Edit = (fn) =>
     setC((prev) => {
       const draft = structuredClone(prev);
@@ -55,28 +75,35 @@ export function LandingEditor({
         const data = new FormData(e.currentTarget);
         startTransition(() => action(data));
       }}
-      className="grid gap-6"
+      onInvalidCapture={(event) => {
+        const section = (event.target as HTMLElement).closest('details');
+        if (section) section.open = true;
+      }}
+      className="grid min-w-0 grid-cols-1 gap-3"
     >
-      <input type="hidden" name="content" value={JSON.stringify(c)} />
-      <Notice tone="info">
-        <div className="grid gap-2">
-          <p>
-            Para resaltar una palabra o frase en <span className="font-semibold text-highlight">naranja</span>,
-            escribila entre asteriscos. Funciona en los títulos y textos de la página; no en botones, títulos lima, la
-            franja ni en Buscadores.
-          </p>
-          <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <code className="rounded-md bg-muted px-2 py-0.5 text-xs">Arrancás en *una tarde*</code>
-            <span aria-hidden>→</span>
-            <span className="sr-only">se ve así:</span>
-            <span className="font-bold">
-              Arrancás en <span className="text-highlight">una tarde</span>
-            </span>
-          </p>
-        </div>
-      </Notice>
+      <input type="hidden" name="content" value={content} />
+      <details className="px-2">
+        <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold">Cómo resaltar texto</summary>
+        <Notice tone="info">
+          <div className="grid gap-2">
+            <p>
+              Para resaltar una palabra o frase en <span className="font-semibold text-highlight">naranja</span>,
+              escribila entre asteriscos. Funciona en los títulos y textos de la página. Quedan afuera los botones, los
+              títulos lima, la franja y Buscadores.
+            </p>
+            <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <code className="rounded-md bg-muted px-2 py-0.5 text-xs">Arrancás en *una tarde*</code>
+              <span aria-hidden>→</span>
+              <span className="sr-only">se ve así:</span>
+              <span className="font-bold">
+                Arrancás en <span className="text-highlight">una tarde</span>
+              </span>
+            </p>
+          </div>
+        </Notice>
+      </details>
 
-      <Section n={1} title="Buscadores y pestaña del navegador">
+      <Section n={1} id="meta" title="Buscadores y pestaña del navegador">
         <Text label="Título" value={c.meta.title} max={90} onChange={(v) => edit((d) => void (d.meta.title = v))} />
         <Text
           label="Descripción"
@@ -87,7 +114,7 @@ export function LandingEditor({
         />
       </Section>
 
-      <Section n={2} title="Portada">
+      <Section n={2} id="hero" title="Portada">
         <Text
           label="Etiqueta de arriba"
           value={c.hero.eyebrow}
@@ -131,7 +158,7 @@ export function LandingEditor({
         />
       </Section>
 
-      <Section n={3} title="Franja lima">
+      <Section n={3} id="strip" title="Franja lima">
         <List
           items={c.strip}
           max={5}
@@ -145,7 +172,7 @@ export function LandingEditor({
         />
       </Section>
 
-      <Section n={4} title="Funciones">
+      <Section n={4} id="features" title="Funciones">
         <Text
           label="Título"
           value={c.features.title}
@@ -172,7 +199,7 @@ export function LandingEditor({
         />
       </Section>
 
-      <Section n={5} title="Bloque oscuro">
+      <Section n={5} id="dark" title="Bloque oscuro">
         <div className="grid gap-3 sm:grid-cols-2">
           <Text
             label="Título (blanco)"
@@ -197,7 +224,7 @@ export function LandingEditor({
         />
       </Section>
 
-      <Section n={6} title="Para el socio">
+      <Section n={6} id="member" title="Para el socio">
         <Text
           label="Etiqueta"
           value={c.member.eyebrow}
@@ -239,7 +266,7 @@ export function LandingEditor({
         </p>
       </Section>
 
-      <Section n={7} title="Pasos">
+      <Section n={7} id="steps" title="Pasos">
         <Text label="Título" value={c.steps.title} max={90} onChange={(v) => edit((d) => void (d.steps.title = v))} />
         <List
           items={c.steps.items}
@@ -268,7 +295,7 @@ export function LandingEditor({
         />
       </Section>
 
-      <Section n={8} title="Precios">
+      <Section n={8} id="pricing" title="Precios">
         <Text
           label="Título"
           value={c.pricing.title}
@@ -310,7 +337,7 @@ export function LandingEditor({
         )}
       </Section>
 
-      <Section n={9} title="Seguridad">
+      <Section n={9} id="security" title="Seguridad">
         <List
           items={c.security}
           max={6}
@@ -326,7 +353,7 @@ export function LandingEditor({
         />
       </Section>
 
-      <Section n={10} title="Cierre">
+      <Section n={10} id="closing" title="Cierre">
         <div className="grid gap-3 sm:grid-cols-2">
           <Text
             label="Título (blanco)"
@@ -370,7 +397,7 @@ export function LandingEditor({
         />
       </Section>
 
-      <Section n={11} title="Pie">
+      <Section n={11} id="footer" title="Pie">
         <Text
           label="Frase"
           value={c.footer.tagline}
@@ -379,7 +406,7 @@ export function LandingEditor({
         />
       </Section>
 
-      <Section n={12} title="WhatsApp flotante">
+      <Section n={12} id="whatsapp" title="WhatsApp flotante">
         <Text
           label="Número (con código de país, solo números; vacío = sin botón)"
           value={c.whatsapp.number}
@@ -397,18 +424,11 @@ export function LandingEditor({
         />
       </Section>
 
-      {/* Barra fija abajo: queda en el flujo al final del form, así al llegar al pie no tapa la última sección. */}
-      <div className="sticky bottom-3 z-10 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border bg-card/95 p-3 shadow-lg backdrop-blur md:bottom-4">
-        <button
-          type="submit"
-          disabled={pending}
-          className={`inline-flex h-10 items-center rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60 ${ring}`}
-        >
-          {pending ? 'Publicando…' : 'Publicar'}
-        </button>
+      <details className="min-w-0 px-2">
+        <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold">Restablecer contenido</summary>
         <button
           type="button"
-          className={cn(small, 'h-10 px-4')}
+          className={cn(small, 'min-h-11 px-4')}
           onClick={() =>
             confirm('¿Volver a los textos y fotos de fábrica? Se aplica cuando publicás.') &&
             setC(structuredClone(LANDING_DEFAULT))
@@ -416,19 +436,29 @@ export function LandingEditor({
         >
           Volver a los de fábrica
         </button>
+      </details>
+      <div className="sticky bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-10 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border bg-card/95 p-3 shadow-lg backdrop-blur md:bottom-4">
+        <button
+          type="submit"
+          disabled={pending}
+          className={`inline-flex h-11 items-center rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60 ${ring}`}
+        >
+          {pending ? 'Publicando…' : 'Publicar'}
+        </button>
+
         {publicUrl && (
-          <a href={`${publicUrl}/`} target="_blank" rel="noopener noreferrer" className={cn(small, 'h-10 px-4')}>
-            Ver la landing
+          <a href={`${publicUrl}/`} target="_blank" rel="noopener noreferrer" className={cn(small, 'min-h-11 px-3')}>
+            Ver publicada
             <span className="sr-only"> (se abre en otra pestaña)</span>
           </a>
         )}
         <p role="status" className="flex min-w-0 items-center gap-1.5 text-sm font-medium">
           {state.error ? (
             <DangerIcon className="size-4 text-destructive" />
-          ) : state.ok ? (
+          ) : state.ok && !dirty ? (
             <OkIcon className="size-4 text-success" />
           ) : null}
-          {state.error ?? state.ok}
+          {pending ? null : (state.error ?? (dirty ? 'Cambios sin publicar' : state.ok))}
         </p>
       </div>
     </form>
@@ -440,21 +470,38 @@ function move<T>(list: T[], from: number, to: number) {
   if (item !== undefined) list.splice(to, 0, item);
 }
 
-function Section({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
+function Section({
+  n,
+  id,
+  title,
+  children,
+}: {
+  n: number;
+  id: keyof LandingContent;
+  title: string;
+  children: React.ReactNode;
+}) {
   return (
-    <fieldset className="grid min-w-0 gap-4 rounded-3xl border bg-card p-5">
-      {/* float: así la legend deja de ir montada sobre el borde y queda como una fila más de la tarjeta. */}
-      <legend className="float-left flex w-full items-center gap-3 border-b pb-4">
-        <span
-          aria-hidden
-          className="grid size-8 shrink-0 place-items-center rounded-full bg-brand text-sm font-black tabular-nums text-brand-foreground"
-        >
-          {n}
+    <details className="min-w-0 rounded-2xl border bg-card px-4">
+      <summary className="cursor-pointer scroll-mt-20 scroll-mb-40 py-3">
+        <span className="inline-flex max-w-[90%] items-center gap-3 align-middle">
+          <span
+            aria-hidden
+            className="grid size-8 shrink-0 place-items-center rounded-full bg-brand text-sm font-black tabular-nums text-brand-foreground"
+          >
+            {n}
+          </span>
+          <span className="text-base font-bold">{title}</span>
         </span>
-        <span className="text-base font-bold">{title}</span>
-      </legend>
-      {children}
-    </fieldset>
+      </summary>
+      <fieldset
+        id={id}
+        aria-label={title}
+        className="grid min-w-0 scroll-mt-24 grid-cols-1 gap-4 border-t pt-4 pb-5 [&_:is(input,textarea,select,button)]:scroll-mb-40"
+      >
+        {children}
+      </fieldset>
+    </details>
   );
 }
 
@@ -651,7 +698,7 @@ function Photo({
       <label htmlFor={id} className="text-sm font-semibold">
         {label}
       </label>
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex min-w-0 flex-wrap items-center gap-3">
         {value ? (
           // eslint-disable-next-line @next/next/no-img-element -- vista previa de Storage
           <img src={base + value} alt="" className="h-20 w-32 rounded-xl border object-cover" />
@@ -665,7 +712,7 @@ function Photo({
           type="file"
           accept="image/jpeg,image/png,image/webp"
           disabled={uploading}
-          className="min-w-0 max-w-full text-sm file:mr-3 file:h-9 file:cursor-pointer file:rounded-full file:border-0 file:bg-primary file:px-4 file:text-sm file:font-semibold file:text-primary-foreground hover:file:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-full disabled:opacity-60"
+          className="min-w-0 max-w-full text-sm file:mr-3 file:h-11 file:cursor-pointer file:rounded-full file:border-0 file:bg-primary file:px-4 file:text-sm file:font-semibold file:text-primary-foreground hover:file:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-full disabled:opacity-60"
           onChange={(e) => {
             const file = e.target.files?.[0];
             e.target.value = '';

@@ -7,7 +7,7 @@ import { createClient } from '@/lib/supabase/server';
 import { requirePlatformStaff } from '@/server/guard';
 import { imagesOf, publishLanding } from '@/server/landing';
 
-export type LandingState = { error?: string; ok?: string };
+export type LandingState = { error?: string; ok?: string; section?: string };
 
 const SECTIONS: Record<string, string> = {
   meta: 'Buscadores',
@@ -35,6 +35,7 @@ export async function saveLandingAction(_prev: LandingState, formData: FormData)
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
     return {
+      section: String(issue?.path[0] ?? ''),
       error: `Revisá «${SECTIONS[String(issue?.path[0])] ?? 'la página'}»: ${issue?.message ?? 'hay un dato inválido.'}`,
     };
   }

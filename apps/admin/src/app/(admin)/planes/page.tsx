@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { formatMoney, pricingMatches } from '@gymbros/core';
 import { cn } from '@gymbros/ui';
 import { EmptyState, Notice, PageHeader, Panel, StatusPill } from '@/components/admin-ui';
@@ -60,7 +61,10 @@ export default async function PlansPage() {
       {!canEdit && <Notice tone="info">Solo un superadmin puede editar los planes.</Notice>}
       {inSync === false && (
         <Notice tone="warning">
-          La landing muestra precios o límites que no coinciden con estos planes. Publicala de nuevo desde «Landing».
+          La landing muestra precios o límites que no coinciden con estos planes.{' '}
+          <Link className="font-semibold underline" href="/landing#pricing">
+            Revisá los precios y volvé a publicar.
+          </Link>
         </Notice>
       )}
 
