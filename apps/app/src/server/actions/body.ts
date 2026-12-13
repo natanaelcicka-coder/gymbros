@@ -20,7 +20,7 @@ import { encryptField } from '@gymbros/crypto';
 import { bodySexError, toUserError } from '@/lib/errors';
 import { field } from '@/lib/form';
 import { createClient, getClaims } from '@/lib/supabase/server';
-import { sealBodyPayload } from '@/server/body';
+import { readBodySex, sealBodyPayload, setMyBodySex } from '@/server/body';
 
 export type BodyState = { error?: string; ok?: boolean };
 
@@ -39,8 +39,7 @@ export async function setBodySexAction(_prev: BodyState, formData: FormData): Pr
   const parsed = bodySexSchema.safeParse(field(formData, 'sex'));
   if (!parsed.success) return { error: 'Elegí tu figura: femenino o masculino.' };
 
-  const supabase = await createClient();
-  const { error } = await supabase.rpc('set_my_body_sex', { p_sex: parsed.data });
+  const error = await setMyBodySex(parsed.data);
   if (error) return { error: bodySexError(error) };
   return done();
 }
@@ -87,13 +86,14 @@ export async function saveBodyMeasurementAction(_prev: BodyState, formData: Form
 
   const supabase = await createClient();
   // La base acepta cualquier consentimiento no nulo: que sea el del texto vigente se controla acá (03 §5.14).
-  const profile = await supabase.from('body_profiles').select('consent_version, sex').maybeSingle();
+  const profile = await supabase.from('body_profiles').select('consent_version, sex, sex_encrypted').maybeSingle();
   if (profile.error) return { error: toUserError(profile.error).message };
   if (profile.data?.consent_version !== BODY_CONSENT_VERSION) {
     return { error: toUserError({ code: 'P0001', message: 'BODY_CONSENT_REQUIRED' }).message };
   }
   // En la figura masculina no hay busto: aunque llegue un valor, se guarda en 0.
-  const shape = profile.data.sex === 'female' ? parsed.data.shape : bodyShapeFor('male', parsed.data.shape);
+  const shape =
+    readBodySex(profile.data, claims.sub) === 'female' ? parsed.data.shape : bodyShapeFor('male', parsed.data.shape);
 
   const { error } = await supabase.rpc('log_my_body_measurement', {
     // En la base queda solo el cifrado. Sin claves lanza CryptoConfigError: es nuestro, no un dato mal cargado.

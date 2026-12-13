@@ -92,6 +92,16 @@ describe('crypto', () => {
     expect(() => decryptField(enc, 'support_note')).toThrow();
   });
 
+  it('el sexo de Mi progreso entra en el formato y el tope de set_my_body_sex, y no abre como medición', () => {
+    const plain = '11111111-1111-4111-8111-111111111111:female';
+    const enc = encryptField(plain, 'body_sex');
+    expect(decryptField(enc, 'body_sex')).toBe(plain);
+    expect(enc).toMatch(/^v1:[a-z0-9]{1,16}:[A-Za-z0-9_-]+:[A-Za-z0-9_-]*:[A-Za-z0-9_-]+$/);
+    expect(enc.length).toBeLessThanOrEqual(200);
+    expect(enc).not.toContain('female');
+    expect(() => decryptField(enc, 'body_measurement')).toThrow();
+  });
+
   it('rota: cifra con la activa y descifra con las viejas', () => {
     const old = encryptField('dato', 'email');
     setEnv('k2', { k1, k2 });

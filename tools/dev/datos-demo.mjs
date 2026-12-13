@@ -167,7 +167,8 @@ await rpc('add_own_gym_to_chain', { p_chain_id: chainId, p_gym_id: caballito });
 // y el cartel de "ya toca medirte". Mismo JSON y mismo propósito que la app (03 §5.14); la versión 1 del payload y
 // del consentimiento van a mano porque @gymbros/core no se puede importar desde un .mjs suelto.
 // Adelante del JSON va el id del dueño, como en sealBodyPayload (apps/app/src/server/body.ts): sin eso la app no la muestra.
-await rpc('set_my_body_sex', { p_sex: 'male' });
+// El sexo también va cifrado, con el dueño adelante (setMyBodySex en apps/app/src/server/body.ts).
+await rpc('set_my_body_sex', { p_sex_encrypted: encryptField(`${created.user.id}:male`, 'body_sex') });
 await rpc('give_my_body_consent', { p_version: 1 });
 // "shape" son los ajustes de forma del maniquí: las cuatro zonas con sus dos niveles enteros de -2 a 2, o nada
 // (si falta una zona o un nivel, la app la toma como neutra), y adentro "extras" ("Más partes": glúteos, cadera,

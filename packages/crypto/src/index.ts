@@ -15,7 +15,7 @@ import 'server-only';
 import { createCipheriv, createDecipheriv, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { parsePhoneNumberWithError } from 'libphonenumber-js/max';
 
-export type Purpose = 'phone' | 'email' | 'medical_file' | 'support_note' | 'body_measurement';
+export type Purpose = 'phone' | 'email' | 'medical_file' | 'support_note' | 'body_measurement' | 'body_sex';
 
 const KEY_ID_RE = /^[a-z0-9]{1,16}$/;
 const FILE_MAGIC = Buffer.from('GBF1');

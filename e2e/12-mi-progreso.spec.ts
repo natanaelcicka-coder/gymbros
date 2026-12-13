@@ -219,9 +219,16 @@ test('el socio carga sus medidas, ve su historial y nadie más las ve', async ({
 
   // Ni con su propia sesión, llamando a la RPC: la otra figura da error y la pantalla sigue igual
   // (las medidas de ejemplo de la figura masculina, con el consentimiento dado).
-  const swap = await other.client.rpc('set_my_body_sex', { p_sex: 'female' });
+  // En la base el sexo queda solo cifrado (14/12/2026): la columna en claro, vacía.
+  const saved = (await other.client.from('body_profiles').select('sex, sex_encrypted').single()).data!;
+  expect(saved.sex).toBeNull();
+  expect(saved.sex_encrypted).toMatch(/^v1:/);
+  expect(saved.sex_encrypted).not.toContain('male');
+  const swap = await other.client.rpc('set_my_body_sex', { p_sex_encrypted: 'v1:k1:otra:figura:tag' });
   expect(swap.error?.message).toBe('ALREADY_EXISTS');
-  expect((await other.client.from('body_profiles').select('sex')).data).toEqual([{ sex: 'male' }]);
+  expect((await other.client.from('body_profiles').select('sex_encrypted')).data).toEqual([
+    { sex_encrypted: saved.sex_encrypted },
+  ]);
   await otherPage.reload();
   await expect(otherPage.getByText('Todavía no guardaste ninguna medición')).toBeVisible();
   await expect(otherPage.getByRole('textbox', { name: 'Altura' })).toHaveValue('175');
@@ -263,13 +270,17 @@ test('el socio carga sus medidas, ve su historial y nadie más las ve', async ({
 
 test('en el celular, la figura sigue a la vista al cargar y el resultado de guardar se ve', async ({ browser }) => {
   const account = await createAccount('Celular Progreso', { mfa: false });
-  await rpc(account.client, 'set_my_body_sex', { p_sex: 'male' });
-  await rpc(account.client, 'give_my_body_consent', { p_version: 1 });
 
   const context = await browser.newContext({ viewport: { width: 375, height: 812 }, hasTouch: true });
   const page = await context.newPage();
   await signInApp(page, account, '/progreso');
   await page.goto(`${APP}/progreso`);
+  // La figura se elige en la pantalla: la cifra el servidor, así que la prueba no la puede mandar directo a la RPC.
+  await page.getByRole('button', { name: 'Masculino' }).click();
+  await page.getByRole('button', { name: 'Confirmar' }).click();
+  await expect(page.getByRole('heading', { name: 'Antes de empezar' })).toBeVisible();
+  await rpc(account.client, 'give_my_body_consent', { p_version: 1 });
+  await page.reload();
   await page.waitForLoadState('networkidle');
 
   // Figura masculina: "Más partes" trae glúteos, cadera y pantorrillas, sin busto.

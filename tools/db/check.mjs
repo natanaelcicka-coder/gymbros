@@ -1423,7 +1423,17 @@ const auditRows = (await as(U.admin, 'aal2', `select public.admin_audit_search(n
 ok(auditRows.some((row) => row.actor_kind !== 'platform') && auditRows.filter((row) => row.actor_kind !== 'platform').every((row) => row.reason === null && row.metadata === null), 'la auditoría de la Admin oculta motivos y datos de los gimnasios');
 ok(auditRows.some((row) => row.actor_kind === 'platform' && row.reason !== null), 'los motivos de la plataforma se siguen viendo');
 // Quién usa "Mi progreso" es dato de salud: el consentimiento queda auditado, pero la Admin no lo ve.
-await as(U.athlete, 'aal1', `select public.set_my_body_sex('female')`);
+// El sexo llega cifrado (14/12/2026): el texto en claro ya no entra y en la base no queda en ninguna columna.
+ok((await err(() => as(U.athlete, 'aal1', `select public.set_my_body_sex('female')`)))?.includes('INVALID_INPUT'), 'la figura en claro se rechaza');
+ok((await err(() => as(U.athlete, 'aal1', `select public.set_my_body_sex($1)`, ['v1:k1:n:' + 'a'.repeat(191) + ':t'])))?.includes('INVALID_INPUT'), 'la figura cifrada tiene tope de largo');
+await as(U.athlete, 'aal1', `select public.set_my_body_sex('v1:k1:nf:cf:tf')`);
+ok((await db.query(`select row(sex, sex_encrypted)::text r from public.body_profiles where user_id=$1`, [U.athlete])).rows[0].r === '(,v1:k1:nf:cf:tf)', 'la figura se guarda solo cifrada');
+ok((await err(() => as(U.athlete, 'aal1', `select public.set_my_body_sex('v1:k1:nf:cf:tf')`)))?.includes('ALREADY_EXISTS'), 'con figura guardada la base siempre dice ALREADY_EXISTS (compara el servidor)');
+ok((await db.query(`select count(*)::int n from pg_proc where proname='set_my_body_sex'`)).rows[0].n === 1, 'no queda la versión vieja que recibía el sexo en claro');
+ok((await err(() => db.query(`insert into public.body_profiles (user_id) values ($1)`, [U.stranger])))?.includes('body_profiles_sex_present'), 'una figura sin sexo ni cifrado no entra');
+await db.query(`insert into public.body_profiles (user_id, sex) values ($1, 'male')`, [U.stranger]);
+ok((await as(U.stranger, 'aal1', `select sex from public.body_profiles`)).rows[0]?.sex === 'male', 'las filas viejas con el sexo en claro siguen valiendo hasta el backfill');
+await db.query(`delete from public.body_profiles where user_id=$1`, [U.stranger]);
 await as(U.athlete, 'aal1', `select public.give_my_body_consent(1::smallint)`);
 const bodyAudited = (await db.query(`select count(*)::int n from public.audit_logs where action='body.consent_given'`)).rows[0].n;
 const bodySeen = (await as(U.admin, 'aal2', `select public.admin_audit_search('body.',null,100,0) r`)).rows[0].r;

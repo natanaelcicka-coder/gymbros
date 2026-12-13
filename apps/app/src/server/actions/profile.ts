@@ -17,6 +17,7 @@ import { field } from '@/lib/form';
 import { createClient, getClaims } from '@/lib/supabase/server';
 import { bodySexError, toUserError } from '@/lib/errors';
 import { PRIVACY_VERSION, TERMS_VERSION, acceptedAtSignup } from '@/lib/legal';
+import { setMyBodySex } from '@/server/body';
 import { getWorkspaces } from '@/server/workspaces';
 
 export type OnboardingState = { error?: string; field?: 'displayName' | 'phone' | 'sex' };
@@ -67,8 +68,8 @@ export async function completeOnboarding(_prev: OnboardingState, formData: FormD
 
   // Va al final y aparte de profiles (lo leen los gimnasios). Si falla, reintentar es seguro: las tres RPC son idempotentes.
   if (parsed.data.sex) {
-    const body = await supabase.rpc('set_my_body_sex', { p_sex: parsed.data.sex });
-    if (body.error) return { error: bodySexError(body.error), field: 'sex' };
+    const error = await setMyBodySex(parsed.data.sex);
+    if (error) return { error: bodySexError(error), field: 'sex' };
   }
 
   redirect(next || homeFor(await getWorkspaces()));

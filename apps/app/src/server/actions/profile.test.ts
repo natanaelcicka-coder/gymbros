@@ -10,8 +10,14 @@ vi.mock('next/navigation', () => ({ redirect: vi.fn() }));
 vi.mock('@/lib/errors', () => import('../../lib/errors'));
 vi.mock('@/lib/form', () => import('../../lib/form'));
 vi.mock('@/lib/legal', () => import('../../lib/legal'));
-vi.mock('@/lib/supabase/server', () => ({ createClient: async () => ({ rpc, auth: sessionAuth }), getClaims: vi.fn() }));
+vi.mock('@/lib/supabase/server', () => ({
+  createClient: async () => ({ rpc, auth: sessionAuth }),
+  getClaims: vi.fn(),
+}));
 vi.mock('@/server/workspaces', () => ({ getWorkspaces: vi.fn() }));
+// Cifrar y comparar la figura se prueba en body.test.ts; acá solo que el alta la manda y traduce su error.
+const setMyBodySex = vi.fn();
+vi.mock('@/server/body', () => ({ setMyBodySex }));
 vi.mock('@gymbros/crypto', () => ({
   protectPhone: vi.fn(() => ({ encrypted: 'e', hmac: 'h', hint: '6666' })),
   rethrowConfigError: vi.fn(),
@@ -31,6 +37,7 @@ describe('alta con figura', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     rpc.mockResolvedValue({ data: null, error: null });
+    setMyBodySex.mockResolvedValue(null);
   });
 
   it('al socio le exige la figura antes de ir a la base y la guarda aparte del perfil', async () => {
@@ -39,25 +46,23 @@ describe('alta con figura', () => {
       field: 'sex',
     });
     expect(rpc).not.toHaveBeenCalled();
+    expect(setMyBodySex).not.toHaveBeenCalled();
 
     await completeOnboarding({}, form({ ...base, next: '/j/abc', sex: 'female' }));
-    expect(rpc.mock.calls.map((call) => call[0])).toEqual(['upsert_my_profile', 'set_my_phone', 'set_my_body_sex']);
-    expect(rpc).toHaveBeenLastCalledWith('set_my_body_sex', { p_sex: 'female' });
+    expect(rpc.mock.calls.map((call) => call[0])).toEqual(['upsert_my_profile', 'set_my_phone']);
+    expect(setMyBodySex).toHaveBeenCalledWith('female');
     // El sexo no viaja a profiles.
-    expect(JSON.stringify(rpc.mock.calls[0])).not.toContain('female');
+    expect(JSON.stringify(rpc.mock.calls)).not.toContain('female');
   });
 
   it('al dueño que va a crear su gimnasio no se la pide', async () => {
     await completeOnboarding({}, form({ ...base, next: '/panel/nuevo?nombre=Iron' }));
     expect(rpc.mock.calls.map((call) => call[0])).toEqual(['upsert_my_profile', 'set_my_phone']);
+    expect(setMyBodySex).not.toHaveBeenCalled();
   });
 
   it('si guardar la figura falla devuelve el error traducido', async () => {
-    rpc.mockImplementation(async (name: string) =>
-      name === 'set_my_body_sex'
-        ? { data: null, error: { code: 'P0001', message: 'UNAUTHENTICATED' } }
-        : { data: null, error: null },
-    );
+    setMyBodySex.mockResolvedValue({ code: 'P0001', message: 'UNAUTHENTICATED' });
     expect(await completeOnboarding({}, form({ ...base, next: '/j/abc', sex: 'male' }))).toEqual({
       error: 'Tu sesión venció. Volvé a ingresar.',
       field: 'sex',
@@ -65,11 +70,7 @@ describe('alta con figura', () => {
   });
 
   it('si la figura ya estaba elegida, el error lo dice (no el genérico "Ya existe.")', async () => {
-    rpc.mockImplementation(async (name: string) =>
-      name === 'set_my_body_sex'
-        ? { data: null, error: { code: 'P0001', message: 'ALREADY_EXISTS' } }
-        : { data: null, error: null },
-    );
+    setMyBodySex.mockResolvedValue({ code: 'P0001', message: 'ALREADY_EXISTS' });
     expect(await completeOnboarding({}, form({ ...base, next: '/j/abc', sex: 'female' }))).toEqual({
       error: 'Tu figura ya quedó elegida y no se puede cambiar.',
       field: 'sex',
@@ -114,7 +115,9 @@ describe('cambiar el teléfono', () => {
 
   it('verifica la contraseña con un cliente sin cookies: la sesión con 2FA no se toca', async () => {
     verifierSignIn.mockResolvedValue({ error: { message: 'Invalid login credentials' } });
-    expect(await changePhoneAction({}, form({ phone: '1155556666', password: 'mala' }))).toEqual({ error: 'La contraseña no es correcta.' });
+    expect(await changePhoneAction({}, form({ phone: '1155556666', password: 'mala' }))).toEqual({
+      error: 'La contraseña no es correcta.',
+    });
     expect(rpc).not.toHaveBeenCalled();
 
     verifierSignIn.mockResolvedValue({ error: null });

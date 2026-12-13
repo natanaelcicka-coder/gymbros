@@ -45,7 +45,7 @@ vi.mock('@/lib/supabase/server', () => ({ createClient: async () => ({ rpc, from
 vi.mock('@/server/body', () => import('../body'));
 
 const actions = await import('./body');
-const { getMyBody } = await import('../body');
+const { getMyBody, readBodySex } = await import('../body');
 const { GET } = await import('../../app/(athlete)/progreso/recordatorio.ics/route');
 
 const MEASURES = { height: '175', weight: '78,5', neck: '38', chest: '100', arm: '33', waist: '88', back: '118' };
@@ -164,6 +164,13 @@ describe('guardar una medición', () => {
     expect(savedPayload().shape).toEqual({ ...BODY_SHAPE_NEUTRAL, extras: { glutes: 0, hips: 0, calves: 2, bust: 0 } });
   });
 
+  it('el busto se guarda si la figura cifrada es femenina', async () => {
+    profile({ ...consented, sex: null, sex_encrypted: encryptField(`${ME}:female`, 'body_sex') });
+    encryptField.mockClear();
+    expect(await actions.saveBodyMeasurementAction({}, form({ ...MEASURES, shape_bust: '2' }))).toEqual({ ok: true });
+    expect(savedPayload().shape.extras).toEqual({ glutes: 0, hips: 0, calves: 0, bust: 2 });
+  });
+
   it('en la figura masculina el busto se guarda en 0 aunque llegue en el formulario', async () => {
     const fields = { shape_glutes: '1', shape_bust: '2' };
     expect(await actions.saveBodyMeasurementAction({}, form({ ...MEASURES, ...fields }))).toEqual({ ok: true });
@@ -275,19 +282,44 @@ describe('guardar una medición', () => {
 });
 
 describe('figura, consentimiento, recordatorio y borrado', () => {
-  it('la figura: solo female o male', async () => {
+  it('la figura: solo female o male, y a la base va cifrada con su dueña adelante', async () => {
     expect((await actions.setBodySexAction({}, form({ sex: 'otro' }))).error).toBeTruthy();
     expect(rpc).not.toHaveBeenCalled();
     expect(await actions.setBodySexAction({}, form({ sex: 'female' }))).toEqual({ ok: true });
-    expect(rpc).toHaveBeenCalledWith('set_my_body_sex', { p_sex: 'female' });
+    expect(encryptField).toHaveBeenCalledWith(`${ME}:female`, 'body_sex');
+    expect(rpc).toHaveBeenCalledWith('set_my_body_sex', { p_sex_encrypted: encryptField.mock.results[0]!.value });
+    expect(JSON.stringify(rpc.mock.calls)).not.toContain('female');
+  });
+
+  it('sin sesión no cifra ni llama a la base', async () => {
+    getClaims.mockResolvedValue(null);
+    expect((await actions.setBodySexAction({}, form({ sex: 'female' }))).error).toBe(
+      'Tu sesión venció. Volvé a ingresar.',
+    );
+    expect(encryptField).not.toHaveBeenCalled();
+    expect(rpc).not.toHaveBeenCalled();
   });
 
   it('la figura ya elegida no se cambia: lo dice en vez del genérico "Ya existe."', async () => {
     rpc.mockResolvedValue({ data: null, error: { code: 'P0001', message: 'ALREADY_EXISTS' } });
+    profile({ sex: null, sex_encrypted: encryptField(`${ME}:female`, 'body_sex') });
     expect(await actions.setBodySexAction({}, form({ sex: 'male' }))).toEqual({
       error: 'Tu figura ya quedó elegida y no se puede cambiar.',
     });
     expect(revalidatePath).not.toHaveBeenCalled();
+    // La misma otra vez (reintentar el alta) no es error: la base no compara cifrados, se compara acá.
+    expect(await actions.setBodySexAction({}, form({ sex: 'female' }))).toEqual({ ok: true });
+    // Igual con una fila de antes del cifrado, que tiene el sexo en claro.
+    profile({ sex: 'male', sex_encrypted: null });
+    expect(await actions.setBodySexAction({}, form({ sex: 'male' }))).toEqual({ ok: true });
+    expect((await actions.setBodySexAction({}, form({ sex: 'female' }))).error).toBe(
+      'Tu figura ya quedó elegida y no se puede cambiar.',
+    );
+    // El cifrado de otra persona copiado en esta fila no cuenta como la misma figura.
+    profile({ sex: null, sex_encrypted: encryptField(`${OTHER}:female`, 'body_sex') });
+    expect((await actions.setBodySexAction({}, form({ sex: 'female' }))).error).toBe(
+      'Tu figura ya quedó elegida y no se puede cambiar.',
+    );
     // Los demás errores siguen con su traducción de siempre.
     rpc.mockResolvedValue({ data: null, error: { code: 'P0001', message: 'UNAUTHENTICATED' } });
     expect((await actions.setBodySexAction({}, form({ sex: 'male' }))).error).toBe(
@@ -327,7 +359,40 @@ describe('figura, consentimiento, recordatorio y borrado', () => {
   });
 });
 
+describe('readBodySex', () => {
+  const sealed = (text: string, purpose = 'body_sex') => encryptField(text, purpose);
+
+  it('descifra la suya; prefiere el cifrado y tolera la columna en claro mientras dure el backfill', () => {
+    expect(readBodySex({ sex: null, sex_encrypted: sealed(`${ME}:male`) }, ME)).toBe('male');
+    expect(readBodySex({ sex: 'female', sex_encrypted: null }, ME)).toBe('female');
+    expect(readBodySex({ sex: 'female', sex_encrypted: sealed(`${ME}:male`) }, ME)).toBe('male');
+    expect(readBodySex(null, ME)).toBeNull();
+  });
+
+  it('un cifrado ajeno, roto, de otro propósito o sin sesión no da figura', () => {
+    expect(readBodySex({ sex: null, sex_encrypted: sealed(`${OTHER}:male`) }, ME)).toBeNull();
+    expect(readBodySex({ sex: null, sex_encrypted: sealed(`${ME}:otro`) }, ME)).toBeNull();
+    expect(readBodySex({ sex: null, sex_encrypted: sealed(`${ME}:male`, 'phone') }, ME)).toBeNull();
+    expect(readBodySex({ sex: null, sex_encrypted: 'v1:t1:no:es:valido' }, ME)).toBeNull();
+    // Con un cifrado presente, la columna en claro no se usa de respaldo.
+    expect(readBodySex({ sex: 'male', sex_encrypted: sealed(`${OTHER}:male`) }, ME)).toBeNull();
+    expect(readBodySex({ sex: null, sex_encrypted: sealed(`${ME}:male`) }, undefined)).toBeNull();
+  });
+
+  it('sin claves no se disfraza de "sin figura": tira el error de configuración', () => {
+    decryptField.mockImplementationOnce(() => {
+      throw new CryptoConfigError('faltan claves');
+    });
+    expect(() => readBodySex({ sex: null, sex_encrypted: sealed(`${ME}:male`) }, ME)).toThrow(CryptoConfigError);
+  });
+});
+
 describe('getMyBody', () => {
+  it('la figura cifrada se devuelve descifrada', async () => {
+    profile({ sex: null, sex_encrypted: encryptField(`${ME}:female`, 'body_sex'), consent_version: null });
+    expect((await getMyBody()).sex).toBe('female');
+  });
+
   it('sin perfil: sin figura, sin consentimiento y recordatorio cada 1 mes', async () => {
     profile(null);
     expect(await getMyBody()).toEqual({

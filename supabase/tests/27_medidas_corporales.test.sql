@@ -52,7 +52,7 @@ set local role authenticated;
 
 -- Una sesión sin usuario (token sin sub) no pasa de la primera línea de ninguna RPC.
 select set_config('request.jwt.claims', '{"role":"authenticated"}', true);
-select throws_ok($$ select public.set_my_body_sex('female') $$, 'P0001', 'UNAUTHENTICATED', 'sin usuario: no elige figura');
+select throws_ok($$ select public.set_my_body_sex('v1:k1:nf:cf:tf') $$, 'P0001', 'UNAUTHENTICATED', 'sin usuario: no elige figura');
 select throws_ok($$ select public.give_my_body_consent(1::smallint) $$, 'P0001', 'UNAUTHENTICATED', 'sin usuario: no da el consentimiento');
 select throws_ok($$ select public.withdraw_my_body_consent() $$, 'P0001', 'UNAUTHENTICATED', 'sin usuario: no lo retira');
 select throws_ok($$ select public.set_my_body_reminder(1::smallint) $$, 'P0001', 'UNAUTHENTICATED', 'sin usuario: no cambia el recordatorio');
@@ -66,14 +66,14 @@ select throws_ok($$ insert into public.body_measurements (user_id, measured_on, 
 select throws_ok($$ update public.body_measurements set payload_encrypted = 'v1:k1:n:c:t' $$, '42501', null, 'el update directo falla');
 select throws_ok($$ delete from public.body_measurements $$, '42501', null, 'el delete directo falla');
 
--- 10. Figura y recordatorio.
-select throws_ok($$ select public.set_my_body_sex('otro') $$, 'P0001', 'INVALID_INPUT', 'la figura es female o male');
+-- 10. Figura y recordatorio. La figura llega cifrada (20261214000001): el texto en claro no entra.
+select throws_ok($$ select public.set_my_body_sex('female') $$, 'P0001', 'INVALID_INPUT', 'la figura en claro se rechaza');
 select throws_ok($$ select public.set_my_body_sex(null) $$, 'P0001', 'INVALID_INPUT', 'la figura no puede faltar');
 select throws_ok($$ select public.give_my_body_consent(1::smallint) $$, 'P0001', 'NOT_FOUND', 'sin figura elegida no hay consentimiento');
-select public.set_my_body_sex('female');
+select public.set_my_body_sex('v1:k1:nf:cf:tf');
 select throws_ok($$ select public.set_my_body_reminder(3::smallint) $$, 'P0001', 'INVALID_INPUT', 'el recordatorio es cada 1 o 2 meses');
 select public.set_my_body_reminder(2::smallint);
-select is((select row(sex, reminder_months, consent_version)::text from public.body_profiles), '(female,2,)',
+select is((select row(sex, sex_encrypted, reminder_months, consent_version)::text from public.body_profiles), '(,v1:k1:nf:cf:tf,2,)',
   'elegir figura y recordatorio no da el consentimiento');
 
 -- 5. Sin consentimiento no se carga nada.
@@ -117,15 +117,16 @@ select is((select array_agg(payload_encrypted) from public.body_measurements whe
   array['v1:k1:n2:c2:t2'], 'queda una sola fila ese día, con el último cifrado');
 select public.log_my_body_measurement('v1:k1:n3:c3:t3', current_date - 1);
 
--- La figura no se cambia: otra da ALREADY_EXISTS sin tocar nada, y repetir la misma (reintentar el alta) no falla.
-select throws_ok($$ select public.set_my_body_sex('male') $$, 'P0001', 'ALREADY_EXISTS', 'la figura elegida no se cambia');
-select lives_ok($$ select public.set_my_body_sex('female') $$, 'repetir la misma figura no falla');
-select is((select row(sex, consent_version, reminder_months)::text from public.body_profiles) || (select count(*) from public.body_measurements),
-  '(female,2,2)3', 'la figura, el consentimiento, el recordatorio y las tres mediciones siguen como estaban');
+-- La figura no se cambia: otra da ALREADY_EXISTS sin tocar nada. La base no compara cifrados: con figura guardada
+-- dice ALREADY_EXISTS siempre, y el servidor descifra la guardada para ver si era la misma (reintentar el alta).
+select throws_ok($$ select public.set_my_body_sex('v1:k1:nm:cm:tm') $$, 'P0001', 'ALREADY_EXISTS', 'la figura elegida no se cambia');
+select throws_ok($$ select public.set_my_body_sex('v1:k1:nf:cf:tf') $$, 'P0001', 'ALREADY_EXISTS', 'ni con el mismo cifrado: decide el servidor');
+select is((select row(sex_encrypted, consent_version, reminder_months)::text from public.body_profiles) || (select count(*) from public.body_measurements),
+  '(v1:k1:nf:cf:tf,2,2)3', 'la figura, el consentimiento, el recordatorio y las tres mediciones siguen como estaban');
 
 -- B carga la suya, el mismo día que A.
 select set_config('request.jwt.claims', :'b', true);
-select public.set_my_body_sex('male');
+select public.set_my_body_sex('v1:k1:nm:cm:tm');
 select public.give_my_body_consent(1::smallint);
 select public.log_my_body_measurement('v1:k1:nb:cb:tb') as id_b \gset
 
@@ -181,8 +182,8 @@ select is((select count(*)::int from public.body_measurements where user_id = 'e
   'retirar el consentimiento borra todas las mediciones de A');
 select is((select count(*)::int from public.body_measurements where user_id = 'e2700000-0000-4000-8000-000000000002'), 1,
   'y ninguna de B');
-select is((select row(sex, consent_version, consent_at)::text from public.body_profiles
-            where user_id = 'e2700000-0000-4000-8000-000000000001'), '(female,,)', 'la figura queda, el consentimiento no');
+select is((select row(sex_encrypted, consent_version, consent_at)::text from public.body_profiles
+            where user_id = 'e2700000-0000-4000-8000-000000000001'), '(v1:k1:nf:cf:tf,,)', 'la figura queda, el consentimiento no');
 
 -- Borrar lo propio anda aunque no haya consentimiento (una fila que hubiera quedado).
 insert into public.body_measurements (user_id, measured_on, payload_encrypted)
