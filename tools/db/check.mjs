@@ -45,11 +45,12 @@ for (const [k, id] of Object.entries(U))
     [id, k + "@x.com"],
   );
 
-// Ejecuta como un usuario (rol authenticated + claims)
-async function as(user, aal, sql, params = []) {
+// Ejecuta como un usuario (rol authenticated + claims). Con aal2 el TOTP se verificó recién (amr), como
+// pasa en la Admin después de pedir el código; `amr` cambia eso para probar private.assert_recent_totp.
+async function as(user, aal, sql, params = [], amr = aal === "aal2" ? [{ method: "totp", timestamp: Math.floor(Date.now() / 1000) }] : undefined) {
   return db.transaction(async (tx) => {
     await tx.query(`select set_config('request.jwt.claims', $1, true)`, [
-      JSON.stringify({ sub: user, aal, role: "authenticated" }),
+      JSON.stringify({ sub: user, aal, role: "authenticated", amr }),
     ]);
     await tx.query(`set local role authenticated`);
     return tx.query(sql, params);
@@ -2770,6 +2771,45 @@ const purgeRun = (await db.query(`select ok, processed from public.job_runs wher
 ok(purgeRun?.ok === true && purgeRun.processed >= 1, 'la tarea queda en job_runs con lo que borró');
 ok((await db.query(`select current_setting('gymbros.purge_audit_logs', true) v`)).rows[0].v !== 'on',
   'la marca no queda prendida después de la tarea');
+
+// P2-09 / DEC-08 (13/12/2026): las 8 admin_* que piden código en pantalla exigen en la base un TOTP de hace
+// menos de 5 minutos (claim amr). Las demás admin_* siguen pidiendo solo aal2.
+const now = Math.floor(Date.now() / 1000);
+const rtGym = gA;
+const rtStatus = `select public.admin_set_gym_status($1, 'active', 'prueba de código reciente')`;
+const rtCases = [
+  [null, 'amr null'],
+  [[], 'amr vacío'],
+  [[{ method: 'password', timestamp: now }], 'solo contraseña'],
+  [[{ method: 'totp', timestamp: now - 301 }], 'TOTP de hace más de 5 minutos'],
+  [[{ method: 'totp', timestamp: String(now) }], 'timestamp que no es número'],
+  [['totp'], 'amr en formato texto (sin hora)'],
+  [{ method: 'totp', timestamp: now }, 'amr que no es una lista'],
+];
+for (const [amr, label] of rtCases)
+  ok((await err(() => as(U.admin, 'aal2', rtStatus, [rtGym], amr)))?.includes('REAUTH_REQUIRED'), `admin_set_gym_status: ${label} da REAUTH_REQUIRED`);
+ok((await err(() => as(U.admin, 'aal1', rtStatus, [rtGym], [{ method: 'totp', timestamp: now }])))?.includes('MFA_REQUIRED'),
+  'aal1 con TOTP reciente sigue dando MFA_REQUIRED');
+ok((await err(() => as(U.athlete, 'aal2', rtStatus, [rtGym])))?.includes('FORBIDDEN'), 'sin rol de plataforma, FORBIDDEN antes que el código');
+ok(!(await err(() => as(U.admin, 'aal2', rtStatus, [rtGym], [{ method: 'password', timestamp: now - 3600 }, { method: 'totp', timestamp: now - 299 }]))),
+  'TOTP de hace 4:59 pasa');
+ok(!(await err(() => as(U.admin, 'aal2', rtStatus, [rtGym], [{ method: 'mfa/totp', timestamp: now }]))), 'el nombre mfa/totp también vale');
+const rtSensitive = ['admin_change_gym_plan', 'admin_extend_trial', 'admin_set_price_override', 'admin_set_early_access',
+  'admin_set_gym_courtesy', 'admin_set_gym_status', 'admin_set_platform_staff', 'admin_open_access_grant'];
+const rtSrc = (await db.query(`select p.proname, count(*) filter (where p.prosrc like '%assert_platform_role%') apr,
+  count(*) filter (where p.prosrc like '%assert_recent_totp%') rt
+  from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname like 'admin\\_%' group by 1`)).rows;
+ok(rtSrc.length > 30 && rtSrc.every((r) => Number(r.apr) > 0), 'todas las admin_* pasan por assert_platform_role (aal2)');
+ok(JSON.stringify(rtSrc.filter((r) => Number(r.rt) > 0).map((r) => r.proname).sort()) === JSON.stringify([...rtSensitive].sort()),
+  'exactamente las 8 acciones graves exigen el código reciente: ' + rtSrc.filter((r) => Number(r.rt) > 0).map((r) => r.proname));
+// Sin amr, una lectura y una acción no grave andan igual.
+ok(!(await err(() => as(U.admin, 'aal2', `select public.admin_overview()`, [], []))), 'admin_overview no pide código reciente');
+for (const fn of rtSensitive) {
+  const args = (await db.query(`select pg_get_function_identity_arguments(p.oid) a from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = $1`, [fn])).rows[0].a.split(',').map(() => 'null');
+  ok((await err(() => as(U.admin, 'aal2', `select public.${fn}(${args.join(',')})`, [], [])))?.includes('REAUTH_REQUIRED'),
+    `${fn} sin código reciente da REAUTH_REQUIRED antes de validar`);
+}
 
 console.log(`\n${pass} OK, ${fail} fallas`);
 process.exit(fail ? 1 : 0);

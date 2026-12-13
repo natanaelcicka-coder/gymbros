@@ -5,6 +5,7 @@ describe('toUserError', () => {
   it('traduce los códigos de private.fail y respeta el texto propio de la acción', () => {
     expect(toUserError({ code: 'P0001', message: 'MFA_REQUIRED' }, 'x')).toBe('Volvé a verificar el segundo factor.');
     expect(toUserError({ code: 'P0001', message: 'NOT_FOUND' }, 'x', { NOT_FOUND: 'No está.' })).toBe('No está.');
+    expect(toUserError({ code: 'P0001', message: 'REAUTH_REQUIRED' }, 'x')).toContain('código de tu autenticador');
   });
 
   it('traduce los dos códigos de la cortesía', () => {

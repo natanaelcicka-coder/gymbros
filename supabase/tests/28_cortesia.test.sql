@@ -14,14 +14,15 @@ insert into public.platform_staff (user_id, role) values
   ('d0000000-0000-4000-8000-000000000284', 'readonly'),
   ('d0000000-0000-4000-8000-000000000285', 'superadmin');
 
-\set owner  '{"sub":"d0000000-0000-4000-8000-000000000281","aal":"aal2","role":"authenticated"}'
-\set fin    '{"sub":"d0000000-0000-4000-8000-000000000282","aal":"aal2","role":"authenticated"}'
-\set sop    '{"sub":"d0000000-0000-4000-8000-000000000283","aal":"aal2","role":"authenticated"}'
-\set ro     '{"sub":"d0000000-0000-4000-8000-000000000284","aal":"aal2","role":"authenticated"}'
-\set sup    '{"sub":"d0000000-0000-4000-8000-000000000285","aal":"aal2","role":"authenticated"}'
+-- amr: TOTP recién verificado, como después de pedir el código en la Admin (20261213050003). La hora es de 2100 para que no venza en medio del test.
+\set owner  '{"sub":"d0000000-0000-4000-8000-000000000281","aal":"aal2","role":"authenticated","amr":[{"method":"totp","timestamp":4102444800}]}'
+\set fin    '{"sub":"d0000000-0000-4000-8000-000000000282","aal":"aal2","role":"authenticated","amr":[{"method":"totp","timestamp":4102444800}]}'
+\set sop    '{"sub":"d0000000-0000-4000-8000-000000000283","aal":"aal2","role":"authenticated","amr":[{"method":"totp","timestamp":4102444800}]}'
+\set ro     '{"sub":"d0000000-0000-4000-8000-000000000284","aal":"aal2","role":"authenticated","amr":[{"method":"totp","timestamp":4102444800}]}'
+\set sup    '{"sub":"d0000000-0000-4000-8000-000000000285","aal":"aal2","role":"authenticated","amr":[{"method":"totp","timestamp":4102444800}]}'
 \set sup1   '{"sub":"d0000000-0000-4000-8000-000000000285","aal":"aal1","role":"authenticated"}'
-\set owner2 '{"sub":"d0000000-0000-4000-8000-000000000286","aal":"aal2","role":"authenticated"}'
-\set owner3 '{"sub":"d0000000-0000-4000-8000-000000000287","aal":"aal2","role":"authenticated"}'
+\set owner2 '{"sub":"d0000000-0000-4000-8000-000000000286","aal":"aal2","role":"authenticated","amr":[{"method":"totp","timestamp":4102444800}]}'
+\set owner3 '{"sub":"d0000000-0000-4000-8000-000000000287","aal":"aal2","role":"authenticated","amr":[{"method":"totp","timestamp":4102444800}]}'
 
 -- Tres gimnasios: uno en Estándar (ya eligió plan), uno en prueba y uno que ya paga Max.
 set local role authenticated;

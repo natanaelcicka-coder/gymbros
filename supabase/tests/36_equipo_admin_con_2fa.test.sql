@@ -9,8 +9,9 @@ insert into auth.users (id, email, email_confirmed_at, aud, role) values
   ('f3600000-0000-4000-8000-000000000002', 'nuevo-2fa@tap.test', now(), 'authenticated', 'authenticated');
 insert into public.platform_staff (user_id, role) values ('f3600000-0000-4000-8000-000000000001', 'superadmin');
 
-\set sup   '{"sub":"f3600000-0000-4000-8000-000000000001","aal":"aal2","role":"authenticated"}'
-\set nuevo '{"sub":"f3600000-0000-4000-8000-000000000002","aal":"aal2","role":"authenticated"}'
+-- amr: TOTP recién verificado, como después de pedir el código en la Admin (20261213050003). La hora es de 2100 para que no venza en medio del test.
+\set sup   '{"sub":"f3600000-0000-4000-8000-000000000001","aal":"aal2","role":"authenticated","amr":[{"method":"totp","timestamp":4102444800}]}'
+\set nuevo '{"sub":"f3600000-0000-4000-8000-000000000002","aal":"aal2","role":"authenticated","amr":[{"method":"totp","timestamp":4102444800}]}'
 
 -- 1. Sin factor no se da acceso, y el rechazo no deja fila.
 set local role authenticated;

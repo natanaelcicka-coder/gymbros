@@ -15,12 +15,13 @@ insert into public.platform_staff (user_id, role) values
   ('f3700000-0000-4000-8000-000000000005', 'finance'),
   ('f3700000-0000-4000-8000-000000000006', 'superadmin');
 
-\set o_max  '{"sub":"f3700000-0000-4000-8000-000000000001","aal":"aal2","role":"authenticated"}'
-\set o_free '{"sub":"f3700000-0000-4000-8000-000000000002","aal":"aal2","role":"authenticated"}'
-\set o_cie  '{"sub":"f3700000-0000-4000-8000-000000000003","aal":"aal2","role":"authenticated"}'
-\set o_ct   '{"sub":"f3700000-0000-4000-8000-000000000004","aal":"aal2","role":"authenticated"}'
-\set fin    '{"sub":"f3700000-0000-4000-8000-000000000005","aal":"aal2","role":"authenticated"}'
-\set sup    '{"sub":"f3700000-0000-4000-8000-000000000006","aal":"aal2","role":"authenticated"}'
+-- amr: TOTP recién verificado, como después de pedir el código en la Admin (20261213050003). La hora es de 2100 para que no venza en medio del test.
+\set o_max  '{"sub":"f3700000-0000-4000-8000-000000000001","aal":"aal2","role":"authenticated","amr":[{"method":"totp","timestamp":4102444800}]}'
+\set o_free '{"sub":"f3700000-0000-4000-8000-000000000002","aal":"aal2","role":"authenticated","amr":[{"method":"totp","timestamp":4102444800}]}'
+\set o_cie  '{"sub":"f3700000-0000-4000-8000-000000000003","aal":"aal2","role":"authenticated","amr":[{"method":"totp","timestamp":4102444800}]}'
+\set o_ct   '{"sub":"f3700000-0000-4000-8000-000000000004","aal":"aal2","role":"authenticated","amr":[{"method":"totp","timestamp":4102444800}]}'
+\set fin    '{"sub":"f3700000-0000-4000-8000-000000000005","aal":"aal2","role":"authenticated","amr":[{"method":"totp","timestamp":4102444800}]}'
+\set sup    '{"sub":"f3700000-0000-4000-8000-000000000006","aal":"aal2","role":"authenticated","amr":[{"method":"totp","timestamp":4102444800}]}'
 
 set local role authenticated;
 select set_config('request.jwt.claims', :'o_max', true);

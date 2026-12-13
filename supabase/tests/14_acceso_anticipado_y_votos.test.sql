@@ -21,14 +21,15 @@ insert into public.platform_staff (user_id, role) values
   ('d0000000-0000-4000-8000-000000000156', 'support'),
   ('d0000000-0000-4000-8000-000000000157', 'readonly');
 
-\set duenoA  '{"sub":"d0000000-0000-4000-8000-000000000151","aal":"aal2","role":"authenticated"}'
-\set recA    '{"sub":"d0000000-0000-4000-8000-000000000152","aal":"aal2","role":"authenticated"}'
-\set duenoB  '{"sub":"d0000000-0000-4000-8000-000000000153","aal":"aal2","role":"authenticated"}'
-\set duenoC  '{"sub":"d0000000-0000-4000-8000-000000000154","aal":"aal2","role":"authenticated"}'
-\set admin   '{"sub":"d0000000-0000-4000-8000-000000000155","aal":"aal2","role":"authenticated"}'
+-- amr: TOTP recién verificado, como después de pedir el código en la Admin (20261213050003). La hora es de 2100 para que no venza en medio del test.
+\set duenoA  '{"sub":"d0000000-0000-4000-8000-000000000151","aal":"aal2","role":"authenticated","amr":[{"method":"totp","timestamp":4102444800}]}'
+\set recA    '{"sub":"d0000000-0000-4000-8000-000000000152","aal":"aal2","role":"authenticated","amr":[{"method":"totp","timestamp":4102444800}]}'
+\set duenoB  '{"sub":"d0000000-0000-4000-8000-000000000153","aal":"aal2","role":"authenticated","amr":[{"method":"totp","timestamp":4102444800}]}'
+\set duenoC  '{"sub":"d0000000-0000-4000-8000-000000000154","aal":"aal2","role":"authenticated","amr":[{"method":"totp","timestamp":4102444800}]}'
+\set admin   '{"sub":"d0000000-0000-4000-8000-000000000155","aal":"aal2","role":"authenticated","amr":[{"method":"totp","timestamp":4102444800}]}'
 \set admin1  '{"sub":"d0000000-0000-4000-8000-000000000155","aal":"aal1","role":"authenticated"}'
-\set soporte '{"sub":"d0000000-0000-4000-8000-000000000156","aal":"aal2","role":"authenticated"}'
-\set lectura '{"sub":"d0000000-0000-4000-8000-000000000157","aal":"aal2","role":"authenticated"}'
+\set soporte '{"sub":"d0000000-0000-4000-8000-000000000156","aal":"aal2","role":"authenticated","amr":[{"method":"totp","timestamp":4102444800}]}'
+\set lectura '{"sub":"d0000000-0000-4000-8000-000000000157","aal":"aal2","role":"authenticated","amr":[{"method":"totp","timestamp":4102444800}]}'
 
 set local role authenticated;
 select set_config('request.jwt.claims', :'duenoA', true);
