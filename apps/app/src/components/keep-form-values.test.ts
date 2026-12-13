@@ -10,7 +10,6 @@ const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PENDING = [
   'app/(business)/panel/[slug]/cadena/gym-chain-forms.tsx',
   'app/(business)/panel/[slug]/equipo/staff-forms.tsx',
-  'app/(business)/panel/[slug]/planes/plan-forms.tsx',
   'app/(business)/panel/[slug]/planes/plan-row-actions.tsx',
   'app/(business)/panel/[slug]/planes/[planId]/edit-forms.tsx',
   'app/(business)/panel/[slug]/socios/[id]/membership-forms.tsx',

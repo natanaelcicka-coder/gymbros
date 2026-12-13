@@ -3,6 +3,7 @@
 import { useActionState, useState } from 'react';
 import { Button, cn } from '@gymbros/ui';
 import { DangerIcon, OkIcon } from '@/components/status-icons';
+import { useFormAction } from '@/lib/use-form-action';
 import { invoiceAction, issueInvoiceAction, type BillingState } from '@/server/actions/billing';
 
 const initial: BillingState = {};
@@ -83,7 +84,8 @@ export function InvoiceActions({
   /** Con pagos registrados la base no la anula (INVOICE_HAS_PAYMENTS): no se ofrece. */
   hasPayments: boolean;
 }) {
-  const [payState, payAction, paying] = useActionState(invoiceAction, initial);
+  // Con error no se vacía: el reintento manda el medio y el monto que la persona eligió.
+  const [payState, payForm, paying] = useFormAction(invoiceAction, initial);
   const [voidState, voidAction, voiding] = useActionState(invoiceAction, initial);
   const [caeState, caeAction, caeing] = useActionState(invoiceAction, initial);
   // La clave se genera al abrir la fila: doble clic no duplica el pago.
@@ -98,7 +100,7 @@ export function InvoiceActions({
   return (
     <div className="grid w-[12.5rem] gap-2 whitespace-normal">
       {status !== 'void' && status !== 'paid' && (
-        <form action={payAction} className="grid grid-cols-[1fr_auto] items-center gap-1.5">
+        <form {...payForm} className="grid grid-cols-[1fr_auto] items-center gap-1.5">
           <input type="hidden" name="tipo" value="pago" />
           <input type="hidden" name="invoiceId" value={invoiceId} />
           <input type="hidden" name="clave" value={clave} />
