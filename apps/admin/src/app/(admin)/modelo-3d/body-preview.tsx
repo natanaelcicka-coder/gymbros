@@ -144,7 +144,7 @@ export function BodyPreview() {
   return (
     // En el celular es una columna flex y la tarjeta "Figura" se disuelve en ella (contents): la figura fija solo se
     // queda arriba mientras pasa su contenedor, y adentro de la tarjeta se iba con ella.
-    <div className="flex flex-col gap-6 [--fig:max(34vh,14rem)] lg:grid lg:grid-cols-2 lg:items-start">
+    <div className="flex flex-col gap-6 [--fig:max(29svh,11rem)] lg:grid lg:grid-cols-2 lg:items-start">
       <Panel title="Figura" className="max-lg:contents lg:sticky lg:top-8">
         <Segmented
           label="Tipo de figura"
@@ -160,7 +160,7 @@ export function BodyPreview() {
         {/* Debajo de la barra de arriba (y de la franja de ambiente, si está); el fondo tapa lo que pasa por detrás. */}
         <div
           className={cn(
-            'sticky z-10 -mx-4 bg-background px-4 py-2 lg:static lg:mx-0 lg:bg-transparent lg:p-0',
+            'sticky z-10 -mx-4 bg-background px-4 py-2 lg:static lg:mx-0 lg:bg-transparent lg:p-0 [@media(max-height:480px)]:static',
             envLabel()
               ? 'top-[calc(5.25rem+1px+env(safe-area-inset-top))]'
               : 'top-[calc(3.5rem+1px+env(safe-area-inset-top))]',
@@ -203,7 +203,7 @@ export function BodyPreview() {
         </p>
       </Panel>
 
-      <div className="grid min-w-0 gap-6">
+      <div className="grid min-w-0 gap-6 max-lg:[&_input]:scroll-mt-[calc(var(--fig)+10rem)]">
         <Panel title="Números">
           <BodyStats sex={sex} measures={measures} />
         </Panel>

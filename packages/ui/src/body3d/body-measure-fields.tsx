@@ -20,8 +20,8 @@ const KEYS = Object.keys(BODY_LABELS) as Key[];
 const list = new Intl.ListFormat('es-AR', { type: 'conjunction' });
 const toText = (value: number) => String(value).replace('.', ',');
 // Acepta la coma decimal; vacío o texto que no es número da NaN.
-const toNumber = (text: string) => (text.trim() === '' ? Number.NaN : Number(text.trim().replace(',', '.')));
-const round1 = (value: number) => Math.round(value * 10) / 10;
+export const parseMeasure = (text: string) => (text.trim() === '' ? Number.NaN : Number(text.trim().replace(',', '.')));
+export const roundMeasure = (value: number) => Math.round(value * 10) / 10;
 
 /**
  * Las siete medidas de "Mi progreso": por cada una, un deslizador y un campo numérico sincronizados.
@@ -59,7 +59,7 @@ export function BodyMeasureFields({
         const { label, unit, help } = BODY_LABELS[key];
         const { min, max, step } = BODY_LIMITS[key];
         const id = `${idPrefix}-${key}`;
-        const set = (next: number) => onChange({ ...value, [key]: round1(next) });
+        const set = (next: number) => onChange({ ...value, [key]: roundMeasure(next) });
         const own = notices.filter((n) => n.key === key);
         const warn = own.length > 0 ? `${id}-aviso` : undefined;
 
@@ -99,13 +99,13 @@ export function BodyMeasureFields({
                 onChange={(event) => {
                   const text = event.target.value;
                   setTyping({ key, text });
-                  const typed = toNumber(text);
+                  const typed = parseMeasure(text);
                   // El modelo sigue al número apenas es válido; un valor a medio escribir no lo mueve.
                   if (typed >= min && typed <= max) set(typed);
                 }}
                 onBlur={() => {
                   if (typing?.key !== key) return;
-                  const typed = toNumber(typing.text);
+                  const typed = parseMeasure(typing.text);
                   // Sin número vuelve al último valor bueno; fuera de rango queda en el borde.
                   if (Number.isFinite(typed)) set(Math.min(max, Math.max(min, typed)));
                   setTyping(null);

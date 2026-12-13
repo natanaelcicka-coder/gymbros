@@ -220,14 +220,14 @@ test('el socio carga sus medidas, ve su historial y nadie más las ve', async ({
   // Ni con su propia sesión, llamando a la RPC: la otra figura da error y la pantalla sigue igual
   // (las medidas de ejemplo de la figura masculina, con el consentimiento dado).
   // En la base el sexo queda solo cifrado (14/12/2026): la columna en claro, vacía.
-  const saved = (await other.client.from('body_profiles').select('sex, sex_encrypted').single()).data!;
-  expect(saved.sex).toBeNull();
-  expect(saved.sex_encrypted).toMatch(/^v1:/);
-  expect(saved.sex_encrypted).not.toContain('male');
+  const profile = (await other.client.from('body_profiles').select('sex, sex_encrypted').single()).data!;
+  expect(profile.sex).toBeNull();
+  expect(profile.sex_encrypted).toMatch(/^v1:/);
+  expect(profile.sex_encrypted).not.toContain('male');
   const swap = await other.client.rpc('set_my_body_sex', { p_sex_encrypted: 'v1:k1:otra:figura:tag' });
   expect(swap.error?.message).toBe('ALREADY_EXISTS');
   expect((await other.client.from('body_profiles').select('sex_encrypted')).data).toEqual([
-    { sex_encrypted: saved.sex_encrypted },
+    { sex_encrypted: profile.sex_encrypted },
   ]);
   await otherPage.reload();
   await expect(otherPage.getByText('Todavía no guardaste ninguna medición')).toBeVisible();
@@ -287,6 +287,23 @@ test('en el celular, la figura sigue a la vista al cargar y el resultado de guar
   await expect(page.getByRole('slider', { name: 'Ancho de la cadera', exact: true })).toBeVisible();
   await expect(page.getByRole('slider', { name: 'Tamaño de las pantorrillas', exact: true })).toBeVisible();
   await expect(page.getByRole('slider', { name: 'Tamaño del busto' })).toHaveCount(0);
+
+  // En navegadores con WebGL, el simulador trabaja sobre una copia y no deja campos para el guardado.
+  if (await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2'))) {
+    const launch = page.getByRole('button', { name: 'Simular peso y grasa' });
+    await launch.tap();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.locator('[data-status="ready"]')).toBeVisible();
+    await dialog.getByRole('slider', { name: 'Peso simulado' }).fill('110');
+    await dialog.getByRole('slider', { name: 'Grasa de abdomen' }).press('ArrowRight');
+    await dialog.getByRole('button', { name: 'Comparar' }).tap();
+    await expect(dialog.getByText('Simulación', { exact: true })).toBeVisible();
+    await expectAccessible(page, 'mi progreso: simulación en celular');
+    await page.keyboard.press('Escape');
+    await expect(launch).toBeFocused();
+    await expect(page.getByRole('textbox', { name: 'Peso' })).toHaveValue('78');
+    await expect(page.getByRole('slider', { name: 'Grasa de abdomen' })).toHaveAttribute('aria-valuetext', 'Normal');
+  }
 
   // Con un deslizador del medio en pantalla, la figura (con el IMC encima) sigue a la vista.
   const chest = page.getByRole('textbox', { name: 'Pecho' });

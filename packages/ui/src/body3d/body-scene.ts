@@ -26,7 +26,14 @@ import {
   type Texture,
 } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { BODY_SHAPE_NEUTRAL, sameBodyShape, type BodyMeasures, type BodySex, type BodyShape } from '@gymbros/core';
+import {
+  BODY_LIMITS,
+  BODY_SHAPE_NEUTRAL,
+  sameBodyShape,
+  type BodyMeasures,
+  type BodySex,
+  type BodyShape,
+} from '@gymbros/core';
 import {
   createMannequin,
   hasMannequinTemplate,
@@ -56,6 +63,7 @@ export type BodyScene = {
   update(props: BodySceneProps): void;
   /** Teclado: gira la cámara (radianes) y hace zoom (factor sobre la distancia). */
   nudge(dTheta: number, dPhi: number, zoomFactor: number): void;
+  resetView(): void;
   dispose(): void;
 };
 
@@ -515,7 +523,8 @@ export function createBodyScene(options: Options): BodyScene {
     const side = props.compare?.mode === 'side' && ib !== undefined;
     let minX = current.group.position.x - cb.xMax;
     let maxX = current.group.position.x + cb.xMax;
-    let top = Math.max(cb.yMax, MIN_FRAME);
+    // Con la altura en edición la cámara tiene una escala fija. Si sigue la coronilla, 160 y 215 cm se ven iguales.
+    let top = props.highlight === 'height' ? BODY_LIMITS.height.max / 100 : Math.max(cb.yMax, MIN_FRAME);
     let depth = cb.xMax;
     if (ib) {
       minX = Math.min(minX, initial.group.position.x - ib.xMax);
@@ -574,7 +583,7 @@ export function createBodyScene(options: Options): BodyScene {
     const focus = (props.highlight ? FOCUS[props.highlight] : FOCUS_DEFAULT) * top;
     const k = (1 - zoom) / (1 - MIN_ZOOM);
     const s = k * k * (3 - 2 * k);
-    const xz = zoneXZ();
+    const xz = props.compare?.mode === 'side' ? null : zoneXZ();
     const gx = current.group.position.x;
     const cx = xz ? gx + xz[0] * Math.cos(yaw) + xz[1] * Math.sin(yaw) : centerX;
     const cz = xz ? -xz[0] * Math.sin(yaw) + xz[1] * Math.cos(yaw) : 0;
@@ -606,6 +615,10 @@ export function createBodyScene(options: Options): BodyScene {
   // Ir a una vista: las figuras giran sobre su eje (así lado a lado se ven las dos también de perfil) y la cámara
   // vuelve al frente y al encuadre completo.
   function goToView(view: BodyView, animate: boolean) {
+    // Vacía la inercia del último arrastre antes de fijar el nuevo ángulo.
+    controls.enableDamping = false;
+    controls.update();
+    controls.enableDamping = !reducedMotion.matches;
     const target = (-VIEW_ANGLE[view] * Math.PI) / 180;
     const from = { yaw, ...cameraPose() };
     // Por el camino más corto.
@@ -620,7 +633,12 @@ export function createBodyScene(options: Options): BodyScene {
   // glúteos quedaba detrás del cuerpo y el cambio no se veía. Al soltarlas vuelve a la vista que eligió la persona.
   function zoomToZone(key: MannequinZoneKey | null, prevKey: MannequinZoneKey | null) {
     // Las piernas, menos: con el mismo acercamiento quedaban afuera las pantorrillas, que también cambian.
-    const zoom = !key || key === 'height' || key === 'weight' ? 1 : key === 'legs' ? 0.8 : ZONE_ZOOM;
+    const zoom =
+      !key || key === 'height' || key === 'weight' || props.compare?.mode === 'side'
+        ? 1
+        : key === 'legs'
+          ? 0.8
+          : ZONE_ZOOM;
     const from = { yaw, ...cameraPose() };
     // Si venía girando hacia una vista (tocó "Perfil" y enseguida un control), el giro llega igual a su destino: si
     // no, la figura quedaba de frente o a medio girar con "Perfil" marcado.
@@ -763,6 +781,12 @@ export function createBodyScene(options: Options): BodyScene {
       }
       const animating = stepAnimation(now);
       const moving = controls.update(); // true mientras el amortiguado todavía mueve la cámara
+      // Girar los cuerpos en su lugar mantiene la comparación de perfil sin que uno tape al otro.
+      const pose = cameraPose();
+      if (Math.abs(pose.theta) > 1e-7) {
+        setYaw(yaw - pose.theta);
+        placeCamera(0, pose.phi, pose.zoom);
+      }
       aim();
       renderer.render(scene, camera);
       placeTags();
@@ -881,8 +905,15 @@ export function createBodyScene(options: Options): BodyScene {
         layoutDirty = true; // aparece o se va la marca de estatura
         if (!firstFrame) zoomToZone(next.highlight, prev.highlight);
       }
-      if (next.view !== prev.view && !firstFrame) goToView(next.view, true);
+      if (
+        !firstFrame &&
+        (next.view !== prev.view || next.compare?.mode !== prev.compare?.mode || next.sex !== prev.sex)
+      )
+        goToView(next.view, true);
       if (bodyDirty || compareDirty || layoutDirty || paintDirty) invalidate();
+    },
+    resetView() {
+      goToView(props.view, true);
     },
     nudge(dTheta, dPhi, zoomFactor) {
       if (!current.body) return;

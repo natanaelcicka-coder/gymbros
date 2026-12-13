@@ -152,6 +152,26 @@ test('superadmin prueba el modelo 3D con datos de ejemplo', async ({ browser }) 
   await page.getByRole('textbox', { name: 'Peso' }).fill('80');
   await expect(bmi).toHaveText('30,5');
 
+  if (await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2'))) {
+    await page.getByRole('button', { name: 'Simular peso y grasa' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('button', { name: 'Sumar un kilo' }).click();
+    const weight = dialog.getByRole('slider', { name: 'Peso simulado' });
+    await expect(weight).toHaveValue('81');
+    const exactWeight = dialog.getByRole('textbox', { name: 'Peso simulado' });
+    await exactWeight.fill('65,7');
+    await exactWeight.press('Enter');
+    await expect(weight).toHaveValue('65.7');
+    await dialog.getByRole('slider', { name: 'Grasa de brazos' }).press('End');
+    await dialog.getByRole('button', { name: 'Perfil' }).click();
+    await expect(dialog.locator('[data-status="ready"]')).toHaveAttribute('data-view', 'side');
+    await dialog.getByRole('button', { name: 'Reiniciar simulación' }).click();
+    await expect(weight).toHaveValue('80');
+    await expect(dialog.getByRole('slider', { name: 'Grasa de brazos' })).toHaveAttribute('aria-valuetext', 'Normal');
+    await dialog.getByRole('button', { name: 'Cerrar' }).click();
+    await expect(bmi).toHaveText('30,5');
+  }
+
   const fat = page.getByRole('slider', { name: 'Grasa de abdomen', exact: true });
   const normal = page.getByRole('button', { name: 'Volver a normal' });
   await expect(normal).toBeDisabled();

@@ -123,8 +123,8 @@ function Segmented<T extends string>({
             variant={active ? 'brand' : 'ghost'}
             disabled={disabled}
             onClick={() => onChange(option.value)}
-            // La elegida se nota por la pastilla rellena y el peso, no solo por el color.
-            className={cn('rounded-full px-2', active ? 'font-semibold' : 'text-muted-foreground')}
+            // Al habilitar la comparación después de guardar, la opacidad tiene que volver de inmediato.
+            className={cn('rounded-full px-2 transition-colors', active ? 'font-semibold' : 'text-muted-foreground')}
           >
             {option.label}
           </Button>
@@ -223,7 +223,7 @@ export function BodyStudio({
   return (
     // En el celular es una columna flex y no una grilla: la figura fija (sticky) solo se queda arriba mientras
     // pasa todo su contenedor, y en una grilla ese contenedor sería su propia celda.
-    <div className="flex flex-col gap-5 [--fig:max(34vh,14rem)] lg:grid lg:grid-cols-2 lg:items-start lg:gap-8">
+    <div className="flex flex-col gap-5 [--fig:max(29svh,11rem)] lg:grid lg:grid-cols-2 lg:items-start lg:gap-8">
       <section aria-labelledby="figura-titulo" className="contents lg:sticky lg:top-20 lg:grid lg:gap-3">
         <h2 id="figura-titulo" className="sr-only">
           Tu figura
@@ -231,7 +231,7 @@ export function BodyStudio({
         {/* En el celular la figura queda a la vista mientras se mueven los controles; el fondo tapa lo que pasa por detrás. */}
         <div
           className={cn(
-            'sticky z-10 -mx-5 bg-background px-5 py-2 lg:static lg:mx-0 lg:bg-transparent lg:p-0',
+            'sticky z-10 -mx-5 bg-background px-5 py-2 lg:static lg:mx-0 lg:bg-transparent lg:p-0 [@media(max-height:480px)]:static',
             underBar ? 'top-14' : 'top-0',
           )}
         >
@@ -354,8 +354,8 @@ export function BodyStudio({
           action={action}
           aria-labelledby="medir-titulo"
           className={cn(
-            'grid scroll-mt-[calc(var(--fig)+5.5rem)] gap-5 rounded-3xl border bg-card p-5 text-card-foreground lg:scroll-mt-24',
-            'max-lg:[&_input]:scroll-mt-[calc(var(--fig)+5.5rem)] max-lg:[&_textarea]:scroll-mt-[calc(var(--fig)+5.5rem)]',
+            'grid scroll-mt-[calc(var(--fig)+9rem)] gap-5 rounded-3xl border bg-card p-5 text-card-foreground lg:scroll-mt-24',
+            'max-lg:[&_input]:scroll-mt-[calc(var(--fig)+9rem)] max-lg:[&_textarea]:scroll-mt-[calc(var(--fig)+9rem)]',
             'max-md:[&_input]:scroll-mb-44 max-md:[&_textarea]:scroll-mb-44',
           )}
         >
