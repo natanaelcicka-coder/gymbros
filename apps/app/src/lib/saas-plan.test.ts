@@ -141,6 +141,12 @@ describe('planTooSmallReason', () => {
       'Tenés 4 personas en el equipo: este plan permite 2.',
     );
   });
+  it('al salir de la prueba solo frenan los socios: el equipo y las sedes de más quedan', () => {
+    expect(planTooSmallReason({ max_active_members: 100, max_branches: 1, max_staff: 2 }, usage, true)).toBeNull();
+    expect(planTooSmallReason({ max_active_members: 10, max_branches: 1, max_staff: 2 }, usage, true)).toBe(
+      'Tenés 40 socios activos: este plan permite 10.',
+    );
+  });
   it('null es sin límite, y el límite justo alcanza', () => {
     expect(planTooSmallReason({ max_active_members: null, max_branches: null, max_staff: null }, usage)).toBeNull();
     expect(planTooSmallReason({ max_active_members: 40, max_branches: 2, max_staff: 4 }, usage)).toBeNull();

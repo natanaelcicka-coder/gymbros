@@ -147,7 +147,7 @@ export default async function GymPlanPage({
       price: Number(item.monthly_price) > 0 ? `${formatMoney(item.monthly_price)} por mes` : null,
       current,
       choosable: !current || trialing,
-      tooSmall: planTooSmallReason(item, usage),
+      tooSmall: planTooSmallReason(item, usage, trialing),
     };
   });
 

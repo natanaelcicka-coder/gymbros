@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { UsageBar } from '@/components/usage-bar';
-import { atLimit } from '@/lib/gym-plan';
+import { atLimit, overLimit } from '@/lib/gym-plan';
 import { createClient } from '@/lib/supabase/server';
 import { getGymPlan } from '@/server/gym-plan';
 import { getWorkspaces } from '@/server/workspaces';
@@ -30,6 +30,8 @@ export default async function StaffPage({ params }: { params: Promise<{ slug: st
   const seats = plan?.limits.staff;
   const planName = plan?.plan_name ?? '';
   const full = seats ? atLimit(seats.used, seats.max) : false;
+  // Bajó de plan (o terminó la prueba) con más equipo: quedan todos, pero no se suma a nadie (13/12/2026).
+  const over = seats ? overLimit(seats.used, seats.max) : false;
 
   const userIds = (staff.data ?? []).map((s) => s.user_id);
   const profiles = userIds.length
@@ -58,6 +60,7 @@ export default async function StaffPage({ params }: { params: Promise<{ slug: st
             max={seats.max}
             label="Personas del equipo contra el límite del plan"
             nearText={`Estás cerca del límite de ${seats.max} personas del plan ${planName}.`}
+            overText={`Tenés más personas en el equipo de las que permite el plan ${planName}.`}
           />
         </div>
       )}
@@ -103,9 +106,11 @@ export default async function StaffPage({ params }: { params: Promise<{ slug: st
           gymId={gym.gym_id}
           slug={slug}
           limitText={
-            full
-              ? `Llegaste al límite de ${seats?.max} personas del equipo del plan ${planName}. Elegí un plan más grande para sumar más.`
-              : null
+            over
+              ? `Tenés ${seats?.used} de ${seats?.max} lugares de tu plan. Para sumar a alguien más, sacá a alguien o subí de plan.`
+              : full
+                ? `Llegaste al límite de ${seats?.max} personas del equipo del plan ${planName}. Elegí un plan más grande para sumar más.`
+                : null
           }
         />
       </section>

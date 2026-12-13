@@ -37,3 +37,8 @@ export function nearLimit(used: number, max: number | null): boolean {
 export function atLimit(used: number, max: number | null): boolean {
   return max !== null && used >= max;
 }
+
+/** Por encima del tope (al bajar de plan o al terminar la prueba, lo que había queda): no se suma más. */
+export function overLimit(used: number, max: number | null): boolean {
+  return max !== null && used > max;
+}

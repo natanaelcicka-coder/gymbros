@@ -4,9 +4,10 @@ import { notFound } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { getWorkspaces } from '@/server/workspaces';
 import { getGymPlan } from '@/server/gym-plan';
-import { canUse } from '@/lib/gym-plan';
+import { canUse, overLimit } from '@/lib/gym-plan';
 import { PlanGate } from '@/components/plan-gate';
 import { formatDate } from '@gymbros/core';
+import { Button } from '@gymbros/ui';
 import { gymLogoUrl } from '@/lib/gym-logo';
 import { BranchForm, CreateBranchForm, GymDataForm, SettingsForm } from './forms';
 import { HandleForm, LogoForm, PublicProfileForm } from './public-profile-forms';
@@ -61,6 +62,9 @@ export default async function SettingsPage({
 
   // Sin la función no ofrecemos el alta de otra sede (la RPC igual la frena).
   const canAddBranch = canUse(plan, 'multi_branch');
+  // Bajó de plan (o terminó la prueba) con más sedes: quedan, pero no se suma otra (13/12/2026).
+  const branchSlots = plan?.limits.branches;
+  const overBranches = branchSlots ? overLimit(branchSlots.used, branchSlots.max) : false;
 
   return (
     <div className="grid gap-6">
@@ -126,7 +130,17 @@ export default async function SettingsPage({
               <BranchForm key={branch.id} branch={branch} slug={slug} />
             ))}
           </div>
-          {canAddBranch ? (
+          {overBranches ? (
+            <div className="grid max-w-md gap-2 rounded-lg border p-3 text-sm">
+              <p>
+                Tenés {branchSlots?.used} de {branchSlots?.max} {branchSlots?.max === 1 ? 'sede' : 'sedes'} de tu plan.
+                Para sumar otra, desactivá una o subí de plan.
+              </p>
+              <Button asChild variant="outline" size="sm" className="w-fit">
+                <Link href={`/panel/${slug}/plan-gymbros`}>Ver planes</Link>
+              </Button>
+            </div>
+          ) : canAddBranch ? (
             <CreateBranchForm gymId={gymRow.data.id} slug={slug} />
           ) : (
             <PlanGate plan={plan} feature="multi_branch" slug={slug} isOwner />
