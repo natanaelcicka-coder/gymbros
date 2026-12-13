@@ -103,6 +103,13 @@ async function recipientEmail(db: Db, d: Delivery): Promise<string | null> {
   return null;
 }
 
+// El permiso pudo cambiar desde que el worker tomó el lote.
+async function stillAllowed(db: Db, id: string) {
+  const { data, error } = await db.rpc('svc_delivery_allowed', { p_id: id });
+  if (error) throw new Error(`recipient: ${error.code}`);
+  return data === true;
+}
+
 async function deliverEmail(db: Db, d: Delivery): Promise<Result> {
   // En local y staging sin clave no se intenta (en producción el POST corta antes): el aviso queda skipped y en el log va solo el id.
   if (!process.env.RESEND_API_KEY || !process.env.EMAIL_FROM) {
@@ -111,7 +118,7 @@ async function deliverEmail(db: Db, d: Delivery): Promise<Result> {
   }
   if (!(await wantsChannel(db, d.user_id, 'email'))) return { status: 'skipped' };
   const to = await recipientEmail(db, d);
-  if (!to) return { status: 'skipped' };
+  if (!to || !(await stillAllowed(db, d.id))) return { status: 'skipped' };
   const msg = renderEmail(d.template, revealNoticePayload(d).payload); // { subject, text, html } — sin datos de salud
   const resend = new Resend(process.env.RESEND_API_KEY);
   // Corte a los 10 s: un Resend colgado no puede comerse el lote. La idempotencyKey cubre el reintento.
@@ -128,8 +135,7 @@ async function deliverEmail(db: Db, d: Delivery): Promise<Result> {
     ),
     new Promise<never>((_, reject) => setTimeout(() => reject(new Error('resend: timeout')), SEND_TIMEOUT_MS)),
   ]);
-  if (error)
-    throw new (isAccountError(error) ? EmailBlockedError : Error)(`resend: ${error.name}`);
+  if (error) throw new (isAccountError(error) ? EmailBlockedError : Error)(`resend: ${error.name}`);
   return { status: 'sent', providerId: data?.id };
 }
 
@@ -155,6 +161,7 @@ async function deliverPush(db: Db, d: Delivery): Promise<Result> {
   let sent = 0;
   let lastError: unknown;
   for (const s of subs) {
+    if (!(await stillAllowed(db, d.id))) break;
     try {
       await sendNotification(
         {

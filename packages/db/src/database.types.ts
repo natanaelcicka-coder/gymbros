@@ -3441,6 +3441,12 @@ export type Database = {
         };
         Returns: Json;
       };
+      svc_delivery_allowed: {
+        Args: {
+          p_id: string;
+        };
+        Returns: boolean;
+      };
       unarchive_gym_member: {
         Args: {
           p_gym_id: string;
@@ -3511,6 +3517,12 @@ export type Database = {
           p_late_fee_after_days: number;
           p_inactivity_alert_days: number;
           p_late_fee_percent_base?: string;
+        };
+        Returns: Json;
+      };
+      update_my_display_name: {
+        Args: {
+          p_display_name: string;
         };
         Returns: Json;
       };

@@ -28,13 +28,20 @@ vi.mock('@gymbros/crypto', () => ({
   rethrowConfigError: vi.fn(),
 }));
 
-const { changePhoneAction, completeOnboarding, savePreferencesAction } = await import('./profile');
+const { changePhoneAction, completeOnboarding, savePreferencesAction, updateNameAction } = await import('./profile');
 
 function form(fields: Record<string, string>) {
   const data = new FormData();
   for (const [key, value] of Object.entries(fields)) data.set(key, value);
   return data;
 }
+
+it('el cambio de nombre no vuelve a aceptar términos ni privacidad', async () => {
+  sessionAuth.getClaims.mockResolvedValueOnce({ data: { claims: { email: 'prueba@example.com' } } });
+  rpc.mockResolvedValueOnce({ error: null });
+  expect(await updateNameAction({}, form({ displayName: 'Nuevo' }))).toEqual({ ok: true });
+  expect(rpc).toHaveBeenCalledWith('update_my_display_name', { p_display_name: 'Nuevo' });
+});
 
 describe('preferencias de avisos', () => {
   beforeEach(() => {

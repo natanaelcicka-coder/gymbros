@@ -82,17 +82,7 @@ export async function updateNameAction(_prev: ProfileState, formData: FormData):
   const email = typeof claims?.claims?.email === 'string' ? claims.claims.email : null;
   if (!email) return { error: 'Volvé a entrar y probá de nuevo.' };
 
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('terms_version, privacy_version')
-    .eq('user_id', claims!.claims.sub)
-    .single();
-  const { error } = await supabase.rpc('upsert_my_profile', {
-    p_display_name: name,
-    p_adult_declared: true,
-    p_terms_version: profile?.terms_version ?? TERMS_VERSION,
-    p_privacy_version: profile?.privacy_version ?? PRIVACY_VERSION,
-  });
+  const { error } = await supabase.rpc('update_my_display_name', { p_display_name: name });
   if (error) return { error: toUserError(error).message };
 
   revalidatePath('/perfil');

@@ -189,7 +189,7 @@ describe('worker de avisos: push', () => {
     const rpc = vi.fn(async (name: string) =>
       name === 'svc_claim_deliveries'
         ? { data: [{ id: 'd1', channel: 'push', user_id: 'u1', gym_member_id: null }], error: null }
-        : { data: null, error: null },
+        : { data: name === 'svc_delivery_allowed', error: null },
     );
     const subs = [
       { id: 's1', endpoint: 'https://fcm.googleapis.com/a', p256dh: 'k', auth_secret: 'a' },
@@ -249,7 +249,7 @@ describe('worker de avisos: una lectura que falla', () => {
     const rpc = vi.fn(async (name: string) =>
       name === 'svc_claim_deliveries'
         ? { data: [{ id: 'd1', ...delivery }], error: null }
-        : { data: null, error: null },
+        : { data: name === 'svc_delivery_allowed', error: null },
     );
     const from = (table: string) => {
       const result = Promise.resolve(reads[table] ?? { data: null, error: null });
@@ -317,10 +317,12 @@ describe('worker de avisos: email con Resend', () => {
   });
 
   // Cada reclamo devuelve el lote que le toca; la cuenta existe y no apagó el email. `tables`: lo que devuelve cada tabla.
-  const worker = (batches: object[][], tables: Record<string, unknown> = {}) => {
+  const worker = (batches: object[][], tables: Record<string, unknown> = {}, allowed = true) => {
     let claims = 0;
     const rpc = vi.fn(async (...[name]: [string, { p_status?: string }?]) =>
-      name === 'svc_claim_deliveries' ? { data: batches[claims++] ?? [], error: null } : { data: null, error: null },
+      name === 'svc_claim_deliveries'
+        ? { data: batches[claims++] ?? [], error: null }
+        : { data: name === 'svc_delivery_allowed' && allowed, error: null },
     );
     const from = (table: string) => {
       const result = Promise.resolve({ data: tables[table] ?? null, error: null });
@@ -340,6 +342,13 @@ describe('worker de avisos: email con Resend', () => {
     payload: { gym_name: 'Gimnasio Norte', slug: 'gimnasio-norte', staff: 'Ana' },
   };
   const emails = (n: number) => Array.from({ length: n }, (_, i) => ({ ...email, id: `d${i}` }));
+
+  it('omite el informe si el dueño perdió el permiso después del reclamo', async () => {
+    const rpc = worker([emails(1)], {}, false);
+    await post('Bearer test-secret');
+    expect(resendSend).not.toHaveBeenCalled();
+    expect(completed(rpc, 'skipped')).toHaveLength(1);
+  });
   let clock = Date.now();
   const completed = (rpc: ReturnType<typeof worker>, status: string) =>
     rpc.mock.calls.filter(([n, args]) => n === 'svc_complete_delivery' && args?.p_status === status);
