@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useRef, useState } from 'react';
 import { Button } from '@gymbros/ui';
+import { keepFormValues } from '@/components/keep-form-values';
 import { movePlanMembersAction, planRowAction, type MoveState, type PlanState } from '@/server/actions/plans';
 
 type Plan = { id: string; name: string; description: string | null; active: boolean };
@@ -97,6 +98,7 @@ export function PlanRowActions({
       ) : moving ? (
         <form
           action={moveAction}
+          onSubmit={keepFormValues(moveAction)}
           aria-labelledby={`move-${plan.id}`}
           className="grid max-w-xs justify-items-end gap-2 text-right"
         >

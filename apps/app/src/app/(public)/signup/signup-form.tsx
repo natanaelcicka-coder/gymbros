@@ -4,6 +4,7 @@ import { useActionState } from 'react';
 import Link from 'next/link';
 import { Button, Input, Label } from '@gymbros/ui';
 import { EmailSentNotice } from '@/components/email-sent-notice';
+import { keepFormValues } from '@/components/keep-form-values';
 import { PasswordInput } from '@/components/password-input';
 import { signUp, type AuthState } from '@/server/actions/auth';
 
@@ -25,7 +26,7 @@ export function SignUpForm({ next }: { next: string }) {
   }
 
   return (
-    <form action={action} className="grid gap-3">
+    <form action={action} onSubmit={keepFormValues(action)} className="grid gap-3">
       <input type="hidden" name="next" value={next} />
       <div className="grid gap-1.5">
         <Label htmlFor="email">Email</Label>

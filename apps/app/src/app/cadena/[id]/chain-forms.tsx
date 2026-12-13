@@ -1,8 +1,9 @@
 'use client';
 
-import { useActionState, useState } from 'react';
+import { useActionState, useEffect, useRef, useState } from 'react';
 import { Button, Input, Label } from '@gymbros/ui';
 import { Feedback } from '@/app/(business)/panel/[slug]/cadena/gym-chain-forms';
+import { keepFormValues } from '@/components/keep-form-values';
 import {
   addOwnGymAction,
   cancelChainGymInviteAction,
@@ -26,7 +27,7 @@ type GymOption = { gym_id: string; name: string };
 export function AddOwnGymForm({ chainId, gyms }: { chainId: string; gyms: GymOption[] }) {
   const [state, action, pending] = useActionState(addOwnGymAction, initial);
   return (
-    <form action={action} className="grid max-w-md gap-3">
+    <form action={action} onSubmit={keepFormValues(action)} className="grid max-w-md gap-3">
       <input type="hidden" name="chainId" value={chainId} />
       <div className="grid gap-1.5">
         <Label htmlFor="own-gym">Gimnasio</Label>
@@ -195,14 +196,27 @@ function AccessFields({
 
 export function InviteChainStaffForm({ chainId, gyms }: { chainId: string; gyms: GymOption[] }) {
   const [state, action, pending] = useActionState(inviteChainStaffAction, initial);
+  const ref = useRef<HTMLFormElement>(null);
+  // reset() no toca el estado de AccessFields («Todos»/«Algunos»): se vuelve a montar con otra key.
+  const [resets, setResets] = useState(0);
+  // Se vacía solo si la invitación salió: con error queda lo elegido para corregir.
+  useEffect(() => {
+    if (state.ok) ref.current?.reset();
+  }, [state]);
   return (
-    <form action={action} className="grid max-w-md gap-3">
+    <form
+      ref={ref}
+      action={action}
+      onSubmit={keepFormValues(action)}
+      onReset={() => setResets((n) => n + 1)}
+      className="grid max-w-md gap-3"
+    >
       <input type="hidden" name="chainId" value={chainId} />
       <div className="grid gap-1.5">
         <Label htmlFor="chain-invite-email">Email de la persona</Label>
         <Input id="chain-invite-email" name="email" type="email" required autoComplete="off" inputMode="email" />
       </div>
-      <AccessFields idPrefix="invite" gyms={gyms} role="supervisor" allGyms gymIds={[]} />
+      <AccessFields key={resets} idPrefix="invite" gyms={gyms} role="supervisor" allGyms gymIds={[]} />
       <Feedback state={state} />
       {state.invitePath && (
         <div className="rounded-lg border p-3 text-sm">
@@ -243,7 +257,7 @@ export function ChainStaffRow({
   const [revokeState, revokeAction, revokePending] = useActionState(revokeChainStaffAction, initial);
   return (
     <div className="grid gap-3">
-      <form action={accessAction} className="grid max-w-md gap-3">
+      <form action={accessAction} onSubmit={keepFormValues(accessAction)} className="grid max-w-md gap-3">
         <input type="hidden" name="chainId" value={chainId} />
         <input type="hidden" name="userId" value={userId} />
         <AccessFields idPrefix={userId} gyms={gyms} role={role} allGyms={allGyms} gymIds={gymIds} />
@@ -284,7 +298,7 @@ export function RenameChainForm({ chainId, name }: { chainId: string; name: stri
 export function CloseChainForm({ chainId, name }: { chainId: string; name: string }) {
   const [state, action, pending] = useActionState(closeChainAction, initial);
   return (
-    <form action={action} className="grid max-w-md gap-3">
+    <form action={action} onSubmit={keepFormValues(action)} className="grid max-w-md gap-3">
       <input type="hidden" name="chainId" value={chainId} />
       <label className="flex items-start gap-2 text-sm">
         <input type="checkbox" name="confirm" className="mt-0.5 size-4 shrink-0 accent-primary" />
