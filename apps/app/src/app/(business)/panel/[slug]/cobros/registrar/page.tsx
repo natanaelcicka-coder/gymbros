@@ -60,15 +60,18 @@ export default async function RegisterPaymentPage({
   const member = data as unknown as Member;
 
   return (
-    <div className="grid gap-4">
-      <Link
-        className="inline-flex min-h-11 w-fit items-center text-sm underline md:min-h-0"
-        href={`/panel/${slug}/socios/${member.gym_member_id}`}
-      >
-        ← Ficha
-      </Link>
-      <h1 className="text-2xl font-semibold max-md:font-black max-md:tracking-tight">Registrar cobro</h1>
+    <div className="grid min-w-0 max-w-md grid-cols-1 gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-2xl font-semibold max-md:font-black max-md:tracking-tight">Registrar cobro</h1>
+        <Link
+          className="inline-flex min-h-11 items-center text-sm underline"
+          href={`/panel/${slug}/socios/${member.gym_member_id}`}
+        >
+          Ver ficha
+        </Link>
+      </div>
       <PaymentForm
+        key={member.gym_member_id}
         gymId={gym.gym_id}
         slug={slug}
         memberId={member.gym_member_id}

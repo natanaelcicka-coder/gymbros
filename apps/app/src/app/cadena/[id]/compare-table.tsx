@@ -81,7 +81,7 @@ export function CompareTable({ rows, myGyms }: { rows: CompareRow[]; myGyms: str
     <>
       {/* En el celular: el orden con un select y una tarjeta apilada por gimnasio. */}
       <div className="grid gap-3 md:hidden">
-        <label className="grid gap-1.5 text-sm">
+        <label className="grid min-w-0 gap-1.5 text-sm">
           Ordenar por
           <select
             value={`${sort.key}:${sort.desc ? 'desc' : 'asc'}`}
@@ -89,7 +89,7 @@ export function CompareTable({ rows, myGyms }: { rows: CompareRow[]; myGyms: str
               const [key, dir] = e.target.value.split(':') as [Key, string];
               setSort({ key, desc: dir === 'desc' });
             }}
-            className="h-11 rounded-md border border-input bg-transparent px-3 text-base"
+            className="h-11 w-full min-w-0 rounded-md border border-input bg-transparent px-3 text-base"
           >
             {/* Las dos direcciones: el orden es el mismo estado que el de la tabla del escritorio. */}
             {COLUMNS.flatMap((c) =>

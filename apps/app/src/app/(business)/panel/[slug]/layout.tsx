@@ -15,12 +15,15 @@ import {
   XCircle,
 } from 'lucide-react';
 import { gymToday, mfaDaysLeft } from '@gymbros/core';
+import { initials } from '@/components/avatar';
 import { NotificationBell } from '@/components/notification-bell';
 import { TabBar, type TabItem } from '@/components/tab-bar';
+import { formatDayMonth } from '@/lib/chain-labels';
 import { canExport } from '@/lib/gym-plan';
 import { planBanner } from '@/lib/saas-plan';
 import { createClient } from '@/lib/supabase/server';
 import { signOut } from '@/server/actions/auth';
+import { SignOutForm } from '@/components/sign-out-form';
 import { getGymPlan } from '@/server/gym-plan';
 import { getGymAccess, getWorkspaces } from '@/server/workspaces';
 import { MfaBanner } from './mfa-banner';
@@ -35,12 +38,6 @@ const BANNER = {
   trial: { Icon: Clock, className: 'border-border bg-secondary', iconClass: 'text-foreground' },
   courtesy: { Icon: Gift, className: 'border-border bg-secondary', iconClass: 'text-foreground' },
 } as const;
-
-const DAY_MONTH = new Intl.DateTimeFormat('es-AR', {
-  day: '2-digit',
-  month: '2-digit',
-  timeZone: 'America/Argentina/Buenos_Aires',
-});
 
 export default async function GymLayout({
   children,
@@ -90,13 +87,8 @@ export default async function GymLayout({
   }));
   const canCharge = current.role === 'owner' || current.role === 'reception';
   const roleLabel = ROLE_LABEL[current.role] ?? current.role;
-  // Iniciales para el cuadrito lima del gimnasio; Array.from para no partir un emoji en dos.
-  const initials = current.gym_name
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((word) => Array.from(word)[0] ?? '')
-    .join('')
-    .toUpperCase();
+  // Para el cuadrito lima del gimnasio.
+  const gymInitials = initials(current.gym_name);
   const banner = planBanner(access, gymToday(), current.role === 'owner', canExport(plan, access?.write_block));
   const bannerStyle = banner ? BANNER[banner.kind] : null;
 
@@ -129,7 +121,7 @@ export default async function GymLayout({
   }
 
   return (
-    <div className="flex min-h-dvh flex-col md:flex-row">
+    <div className="flex min-h-dvh flex-col md:flex-row max-md:has-[[data-kiosk]]:[&>a]:hidden max-md:has-[[data-kiosk]]:[&>div>:not(main)]:hidden">
       <a
         href="#contenido"
         className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded-md focus:bg-background focus:px-3 focus:py-2 focus:text-sm focus:shadow"
@@ -162,7 +154,7 @@ export default async function GymLayout({
           {gyms.length > 1 ? (
             <details className="group rounded-2xl border bg-card">
               <summary className="flex cursor-pointer list-none items-center gap-2.5 rounded-2xl p-2.5 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
-                <GymCard initials={initials} name={current.gym_name} role={roleLabel} />
+                <GymCard initials={gymInitials} name={current.gym_name} role={roleLabel} />
                 <span className="sr-only">Cambiar de gimnasio</span>
                 <ChevronDown
                   aria-hidden
@@ -187,7 +179,7 @@ export default async function GymLayout({
             </details>
           ) : (
             <div className="flex items-center gap-2.5 rounded-2xl border p-2.5">
-              <GymCard initials={initials} name={current.gym_name} role={roleLabel} />
+              <GymCard initials={gymInitials} name={current.gym_name} role={roleLabel} />
             </div>
           )}
         </div>
@@ -204,12 +196,12 @@ export default async function GymLayout({
             </Link>
           )}
           {/* El mismo cierre de sesión que "Más" en el celular. */}
-          <form action={signOut}>
+          <SignOutForm action={signOut}>
             <button type="submit" className={`${SIDE_ITEM} w-full text-left text-destructive`}>
               <LogOut aria-hidden className="size-[18px]" />
               Cerrar sesión
             </button>
-          </form>
+          </SignOutForm>
         </div>
       </aside>
 
@@ -217,7 +209,7 @@ export default async function GymLayout({
         {/* En el celular es la app bar: queda pegada arriba con el gimnasio, el rol y la campanita. */}
         <header className="sticky top-0 z-30 flex flex-wrap items-center gap-3 border-b bg-card px-4 pb-3 pt-[calc(0.75rem+env(safe-area-inset-top))] print:hidden md:static md:px-8 md:pt-3">
           <div className="flex min-w-0 flex-1 items-center gap-2.5 md:hidden">
-            <GymCard initials={initials} name={current.gym_name} role={roleLabel} />
+            <GymCard initials={gymInitials} name={current.gym_name} role={roleLabel} />
           </div>
           {/* Lupa del celular: el mismo destino que el buscador del escritorio. */}
           <Link
@@ -230,7 +222,7 @@ export default async function GymLayout({
           {/* Desde md: lleva a Socios, que abre con el buscador enfocado. Link y no input: lo buscado nunca va en la URL. */}
           <Link
             href={`${base}/socios`}
-            className="hidden h-10 items-center gap-2 rounded-xl border bg-muted px-3 text-sm text-muted-foreground hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:flex md:min-w-0 md:max-w-md md:flex-[1_1_16rem]"
+            className="hidden h-11 items-center gap-2 rounded-xl border bg-muted px-3 text-sm text-muted-foreground hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:flex md:min-w-0 md:max-w-md md:flex-[1_1_11rem] lg:basis-64"
           >
             <Search aria-hidden className="size-[18px] shrink-0" />
             <span className="truncate">Buscá un socio</span>
@@ -241,7 +233,7 @@ export default async function GymLayout({
           {canCharge && (
             <Link
               href={`${base}/cobros/registrar`}
-              className="hidden h-10 items-center gap-2 whitespace-nowrap rounded-full bg-brand px-4 text-sm font-bold text-brand-foreground hover:bg-brand/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background md:inline-flex"
+              className="hidden h-11 items-center gap-2 whitespace-nowrap rounded-full bg-brand px-4 text-sm font-bold text-brand-foreground hover:bg-brand/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background md:inline-flex"
             >
               <Plus aria-hidden className="size-[18px]" />
               Cobrar
@@ -267,7 +259,7 @@ export default async function GymLayout({
         )}
 
         {mfaDays !== null && (
-          <MfaBanner requiredFrom={DAY_MONTH.format(new Date(current.mfa_required_from))} daysLeft={mfaDays} />
+          <MfaBanner requiredFrom={formatDayMonth(current.mfa_required_from)} daysLeft={mfaDays} />
         )}
 
         {/* min-w-0: sin esto, una tabla ancha estira toda la página en el celular en vez de deslizarse. */}

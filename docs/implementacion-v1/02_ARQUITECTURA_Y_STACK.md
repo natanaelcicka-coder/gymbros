@@ -285,7 +285,7 @@ Las reglas viven en `packages/core/src/sentry.ts` y las usan las dos apps (`inst
 ### 5.6 Tareas programadas y avisos
 
 - **pg_cron** corre las funciones `private.job_*` (ver `sql/0009`), en hora UTC.
-- Cada minuto, pg_cron llama por **pg_net** a `POST /api/internal/deliveries` con `Authorization: Bearer <CRON_SECRET>`. El worker toma hasta 50 avisos (`svc_claim_deliveries`), los envía y marca el resultado (`svc_complete_delivery`). Si falla, reintenta con espera creciente (hasta 5 intentos).
+- Cada minuto, pg_cron llama por **pg_net** a `POST /api/internal/deliveries` con `Authorization: Bearer <CRON_SECRET>`. El worker toma hasta 50 avisos (`svc_claim_deliveries`), los envía y marca el resultado (`svc_complete_delivery`). Si falla, reintenta con espera creciente (hasta 5 intentos). Si Resend rechaza por un problema de la cuenta (clave inválida o suspendida, dominio sin verificar —status 401 o 403— o cupo del día o del mes agotado), el email no gasta intento: queda pendiente (`deferred`) y trabado un minuto, así la corrida sigue mandando los push sin volver a tomarlo; el worker avisa a Sentry una vez por hora y el email sale solo cuando se arregla la cuenta. Si ya tenía que haber salido hace más de 24 horas, queda fallido (no sale días después con datos viejos).
 - Las colas de Supabase (pgmq) **no se usan en la v1**: la tabla `notification_deliveries` con `for update skip locked` cumple la misma función. `// atajo: pasar a pgmq o a un worker en Railway si superamos ~50.000 avisos por día`.
 
 ### 5.7 Entornos y despliegue

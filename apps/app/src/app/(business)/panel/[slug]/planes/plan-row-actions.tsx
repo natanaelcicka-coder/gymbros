@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useRef, useState } from 'react';
 import { Button } from '@gymbros/ui';
+import { keepFormValues } from '@/components/keep-form-values';
 import { movePlanMembersAction, planRowAction, type MoveState, type PlanState } from '@/server/actions/plans';
 
 type Plan = { id: string; name: string; description: string | null; active: boolean };
@@ -64,13 +65,11 @@ export function PlanRowActions({
       <input type="hidden" name="gymId" value={gymId} />
       <input type="hidden" name="planId" value={plan.id} />
       <input type="hidden" name="slug" value={slug} />
-      <input type="hidden" name="name" value={plan.name} />
-      <input type="hidden" name="description" value={plan.description ?? ''} />
     </>
   );
 
   return (
-    <div className="grid justify-items-end gap-1">
+    <div className="grid min-w-0 grid-cols-1 gap-1 wrap-anywhere lg:justify-items-end">
       {confirming ? (
         <form
           action={action}
@@ -99,8 +98,9 @@ export function PlanRowActions({
       ) : moving ? (
         <form
           action={moveAction}
+          onSubmit={keepFormValues(moveAction)}
           aria-labelledby={`move-${plan.id}`}
-          className="grid max-w-xs justify-items-end gap-2 text-right"
+          className="grid min-w-0 max-w-xs grid-cols-1 justify-items-end gap-2 text-right"
         >
           {hidden}
           <label id={`move-${plan.id}`} htmlFor={`move-to-${plan.id}`} className="text-xs font-medium">
@@ -113,7 +113,7 @@ export function PlanRowActions({
             value={toPlanId}
             onChange={(e) => setToPlanId(e.target.value)}
             required
-            className="h-9 w-full rounded-md border bg-background px-3"
+            className="h-11 w-full min-w-0 rounded-md border bg-background px-3"
           >
             <option value="" disabled>
               Elegí el plan
@@ -151,8 +151,7 @@ export function PlanRowActions({
           </div>
         </form>
       ) : (
-        // En una sola línea: si se parten, cada fila cambia de alto según el ancho de la columna.
-        <div className="flex justify-end gap-2 whitespace-nowrap">
+        <div className="flex flex-wrap gap-2 lg:flex-nowrap lg:justify-end">
           {activeMembers > 0 && targets.length > 0 && (
             <Button
               ref={moveRef}

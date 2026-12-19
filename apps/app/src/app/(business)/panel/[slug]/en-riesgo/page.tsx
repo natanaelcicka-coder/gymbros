@@ -48,7 +48,7 @@ export default async function AtRiskPage({ params }: { params: Promise<{ slug: s
           No pudimos traer la lista. Probá de nuevo.
         </p>
       ) : members.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Nadie lleva {days} días sin venir.</p>
+        <p className="text-sm text-muted-foreground">Nadie con el plan al día lleva {days} días sin venir.</p>
       ) : (
         <>
           {/* En el celular, filas que llevan a la ficha; el teléfono queda ahí, detrás del "ver completo" auditado. */}

@@ -49,6 +49,7 @@ export const SCHEDULED_JOBS: { job: string; label: string; maxAgeMs: number }[] 
   { job: 'owner_reports', label: 'Informe al dueño', maxAgeMs: 26 * HOUR },
   { job: 'cash_alerts', label: 'Alertas de caja', maxAgeMs: 26 * HOUR },
   { job: 'auto_notices', label: 'Avisos automáticos', maxAgeMs: 26 * HOUR },
+  { job: 'purge_audit_logs', label: 'Borrar auditoría de más de un año', maxAgeMs: 26 * HOUR },
 ];
 
 /**
@@ -98,7 +99,7 @@ export function deliveriesCheck(stats: DeliveryStats | null): Check {
     return {
       ...base,
       state: 'fail',
-      detail: `La cola está trabada: ${plural(overdue, 'aviso atrasado', 'avisos atrasados')} más de 15 minutos. Revisá app_url y cron_secret en el Vault de Supabase, y en Vercel las variables de envío (RESEND_API_KEY, EMAIL_FROM y las VAPID). ${queue}`,
+      detail: `La cola está trabada: ${plural(overdue, 'aviso atrasado', 'avisos atrasados')} más de 15 minutos. Revisá app_url y cron_secret en el Vault de Supabase, y en Vercel las variables de envío (RESEND_API_KEY, EMAIL_FROM y las VAPID). Si lo atrasado son emails, mirá Sentry: Resend puede estar rechazando por la clave o por el cupo del día o del mes; salen solos al arreglarlo. ${queue}`,
     };
   }
   if (failed24h > 0) {

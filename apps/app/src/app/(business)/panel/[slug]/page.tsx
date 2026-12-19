@@ -49,13 +49,18 @@ export default async function GymHomePage({ params }: { params: Promise<{ slug: 
   const hour = Number(HOUR.format(new Date()));
   const greeting = hour < 13 ? 'Buen día' : hour < 20 ? 'Buenas tardes' : 'Buenas noches';
   const desk = gym.role === 'owner' || gym.role === 'reception';
-  const quick = QUICK.filter((item) => item.roles.includes(gym.role));
+  const hasActivity = Boolean(members.count || checkins.data?.length);
+  const quick = QUICK.filter(
+    (item) =>
+      item.roles.includes(gym.role) &&
+      !(hasActivity && desk && (item.href === '/socios' || item.href === '/cobros/registrar')),
+  );
 
   const steps = [
     { label: 'Crear tu primer plan (mensual, semanal o por días).', href: '/planes', done: (plans.count ?? 0) > 0 },
     { label: 'Cargar socios de a uno o con una planilla.', href: '/socios', done: (members.count ?? 0) > 0 },
     {
-      label: 'Invitá a tus socios con el QR o por WhatsApp.',
+      label: 'Invitá a tus socios con el QR del gimnasio.',
       href: '/sumar-socios',
       done: (joinRequests.data?.length ?? 0) > 0 || (linkedMembers.count ?? 0) > 0,
     },
@@ -72,27 +77,27 @@ export default async function GymHomePage({ params }: { params: Promise<{ slug: 
   ];
 
   return (
-    <div className="grid gap-6">
+    <div className="grid grid-cols-1 gap-4 md:gap-6">
       {/* Solo en el celular: saludo, check-in y accesos arriba del tablero (el tablero esconde los suyos debajo de md). */}
-      <section aria-label="Accesos rápidos" className="grid gap-4 md:hidden">
+      <section aria-label="Accesos rápidos" className="grid gap-3 md:hidden">
         <div>
           <h1 className="text-2xl font-black tracking-tight">
             {greeting}
             {firstName ? `, ${firstName}` : ''}
           </h1>
-          <p className="mt-1 text-sm text-muted-foreground">¿Qué hacemos hoy en {gym.gym_name}?</p>
+          {!hasActivity && <p className="mt-1 text-sm text-muted-foreground">¿Qué hacemos hoy en {gym.gym_name}?</p>}
         </div>
         {desk && (
           <Link
             href={`/panel/${slug}/checkin`}
-            className="flex min-h-24 items-center gap-4 rounded-3xl bg-brand p-5 text-brand-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            className="flex min-h-16 items-center gap-3 rounded-2xl bg-brand p-3 text-brand-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           >
-            <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-brand-foreground text-brand">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-foreground text-brand">
               <ScanLine aria-hidden className="size-6" />
             </span>
             <span className="grid flex-1">
               <span className="text-lg font-bold">Abrir el check-in</span>
-              <span className="text-sm opacity-80">El QR para que los socios registren su ingreso</span>
+              <span className="text-sm opacity-80">Mostrá el QR en recepción</span>
             </span>
             <ChevronRight aria-hidden className="size-5 shrink-0" />
           </Link>
@@ -102,7 +107,7 @@ export default async function GymHomePage({ params }: { params: Promise<{ slug: 
             <li key={item.href}>
               <Link
                 href={`/panel/${slug}${item.href}`}
-                className="flex h-full min-h-20 flex-col items-center justify-center gap-1.5 rounded-2xl border bg-card px-1 py-2 text-center text-xs font-semibold leading-tight hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className={`flex h-full items-center justify-center gap-1.5 rounded-2xl border bg-card px-1 py-2 text-center font-semibold leading-tight hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${hasActivity ? 'min-h-12 text-sm' : 'min-h-20 flex-col text-xs'}`}
               >
                 <span
                   className={`flex size-9 items-center justify-center rounded-xl ${item.href === '/cobros/registrar' ? 'bg-brand text-brand-foreground' : 'bg-accent text-accent-foreground'}`}
@@ -127,6 +132,7 @@ export default async function GymHomePage({ params }: { params: Promise<{ slug: 
           slug={slug}
           firstName={firstName}
           steps={steps}
+          hasActivity={hasActivity}
         />
       </Suspense>
     </div>

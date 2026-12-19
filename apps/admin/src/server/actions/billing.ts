@@ -1,13 +1,20 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { gymToday, toAmountString } from '@gymbros/core';
+import { formatDate, gymToday, toAmountString } from '@gymbros/core';
+import { encryptField } from '@gymbros/crypto';
 import { z } from 'zod';
 import { toUserError } from '@/lib/errors';
 import { paymentResult } from '@/lib/payment-result';
 import { createClient } from '@/lib/supabase/server';
 
-export type BillingState = { error?: string; ok?: string };
+type IssueValues = { periodStart: string; periodEnd: string; dueDate: string; amount?: string };
+
+/**
+ * overlap: hay otra factura vigente en esas fechas y falta confirmar. values: lo tipeado, para que el formulario
+ * no se vacíe al pedir la confirmación (React 19 lo resetea tras cada envío).
+ */
+export type BillingState = { error?: string; ok?: string; overlap?: boolean; values?: IssueValues };
 
 const NOT_FOUND = { NOT_FOUND: 'No encontramos esa factura o gimnasio.' };
 
@@ -21,9 +28,12 @@ export async function issueInvoiceAction(_prev: BillingState, formData: FormData
       periodEnd: z.string().min(1, 'Poné el fin del período.'),
       dueDate: z.string().min(1, 'Poné el vencimiento.'),
       amount: z.string().optional(),
+      // Las fechas que se avisaron como pisadas: confirmar unas no sirve para otras.
+      confirmOverlap: z.string().optional(),
     })
     .safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? 'Revisá los datos.' };
+  const { gymId, confirmOverlap, ...values } = parsed.data;
 
   // Vacío = precio del plan. El monto viaja como string y lo valida Postgres (AGENTS.md §3).
   let amount: string | null = null;
@@ -31,25 +41,50 @@ export async function issueInvoiceAction(_prev: BillingState, formData: FormData
     try {
       amount = toAmountString(parsed.data.amount);
     } catch {
-      return { error: AMOUNT_HELP };
+      return { error: AMOUNT_HELP, values };
     }
   }
 
   const supabase = await createClient();
-  const { error } = await supabase.rpc('admin_issue_saas_invoice', {
-    p_gym_id: parsed.data.gymId,
-    p_period_start: parsed.data.periodStart,
-    p_period_end: parsed.data.periodEnd,
-    p_due_date: parsed.data.dueDate,
-    p_amount: amount as unknown as number,
-  });
-  if (error) return { error: toUserError(error, 'No pudimos emitir la factura.', {
+  const failed = (error: { code?: string; message?: string }) => ({
+    error: toUserError(error, 'No pudimos emitir la factura.', {
       ...NOT_FOUND,
       ALREADY_EXISTS: 'Ya hay una factura para ese período.',
-    }) };
+    }),
+    values,
+  });
+
+  const { error } = await supabase.rpc('admin_issue_saas_invoice', {
+    p_gym_id: gymId,
+    p_period_start: values.periodStart,
+    p_period_end: values.periodEnd,
+    p_due_date: values.dueDate,
+    p_amount: amount as unknown as number,
+    p_confirm_overlap: confirmOverlap === `${values.periodStart}_${values.periodEnd}`,
+  });
+  // La emisión comprueba el cruce bajo bloqueo. Esta lectura solo explica qué fechas se pisan.
+  if (error?.message === 'INVOICE_OVERLAP') {
+    const { data, error } = await supabase.rpc('admin_saas_invoice_overlaps', {
+      p_gym_id: gymId,
+      p_period_start: values.periodStart,
+      p_period_end: values.periodEnd,
+    });
+    if (error) return failed(error);
+    const overlaps = (data as { period_start: string; period_end: string }[] | null) ?? [];
+    if (overlaps.length > 0) {
+      const dates = overlaps.map((i) => `${formatDate(i.period_start)} – ${formatDate(i.period_end)}`).join(', ');
+      return {
+        error: `Ya hay una factura de este gimnasio en esas fechas (${dates}). ¿Emitirla igual?`,
+        overlap: true,
+        values,
+      };
+    }
+  }
+
+  if (error) return failed(error);
 
   revalidatePath('/facturacion');
-  revalidatePath(`/gimnasios/${parsed.data.gymId}`);
+  revalidatePath(`/gimnasios/${gymId}`);
   return { ok: 'Factura emitida.' };
 }
 
@@ -71,7 +106,7 @@ export async function invoiceAction(_prev: BillingState, formData: FormData): Pr
   const { tipo, invoiceId } = parsed.data;
 
   const supabase = await createClient();
-  let error: { code?: string; message?: string } | null = null;
+  let error: { code?: string; message?: string } | null;
 
   if (tipo === 'pago') {
     let amount: string;
@@ -101,9 +136,14 @@ export async function invoiceAction(_prev: BillingState, formData: FormData): Pr
       return result;
     }
   } else if (tipo === 'anular') {
+    // La base recibe el cifrado y no puede medir el texto: el largo se valida acá.
+    const motivo = parsed.data.motivo?.trim() ?? '';
+    if (motivo.length < 5) return { error: 'El motivo necesita al menos 5 caracteres.' };
+    if (motivo.length > 300) return { error: 'El motivo tiene hasta 300 caracteres.' };
     ({ error } = await supabase.rpc('admin_void_saas_invoice', {
       p_invoice_id: invoiceId,
-      p_reason: parsed.data.motivo ?? '',
+      // Viaja y se guarda cifrado (D13).
+      p_reason: encryptField(motivo, 'staff_text'),
     }));
   } else {
     ({ error } = await supabase.rpc('admin_set_arca_cae', {

@@ -21,14 +21,15 @@ insert into public.platform_staff (user_id, role) values
   ('d0000000-0000-4000-8000-000000000156', 'support'),
   ('d0000000-0000-4000-8000-000000000157', 'readonly');
 
-\set duenoA  '{"sub":"d0000000-0000-4000-8000-000000000151","aal":"aal2","role":"authenticated"}'
-\set recA    '{"sub":"d0000000-0000-4000-8000-000000000152","aal":"aal2","role":"authenticated"}'
-\set duenoB  '{"sub":"d0000000-0000-4000-8000-000000000153","aal":"aal2","role":"authenticated"}'
-\set duenoC  '{"sub":"d0000000-0000-4000-8000-000000000154","aal":"aal2","role":"authenticated"}'
-\set admin   '{"sub":"d0000000-0000-4000-8000-000000000155","aal":"aal2","role":"authenticated"}'
+-- amr: TOTP recién verificado, como después de pedir el código en la Admin (20261213050003). La hora es de 2100 para que no venza en medio del test.
+\set duenoA  '{"sub":"d0000000-0000-4000-8000-000000000151","aal":"aal2","role":"authenticated","amr":[{"method":"totp","timestamp":4102444800}]}'
+\set recA    '{"sub":"d0000000-0000-4000-8000-000000000152","aal":"aal2","role":"authenticated","amr":[{"method":"totp","timestamp":4102444800}]}'
+\set duenoB  '{"sub":"d0000000-0000-4000-8000-000000000153","aal":"aal2","role":"authenticated","amr":[{"method":"totp","timestamp":4102444800}]}'
+\set duenoC  '{"sub":"d0000000-0000-4000-8000-000000000154","aal":"aal2","role":"authenticated","amr":[{"method":"totp","timestamp":4102444800}]}'
+\set admin   '{"sub":"d0000000-0000-4000-8000-000000000155","aal":"aal2","role":"authenticated","amr":[{"method":"totp","timestamp":4102444800}]}'
 \set admin1  '{"sub":"d0000000-0000-4000-8000-000000000155","aal":"aal1","role":"authenticated"}'
-\set soporte '{"sub":"d0000000-0000-4000-8000-000000000156","aal":"aal2","role":"authenticated"}'
-\set lectura '{"sub":"d0000000-0000-4000-8000-000000000157","aal":"aal2","role":"authenticated"}'
+\set soporte '{"sub":"d0000000-0000-4000-8000-000000000156","aal":"aal2","role":"authenticated","amr":[{"method":"totp","timestamp":4102444800}]}'
+\set lectura '{"sub":"d0000000-0000-4000-8000-000000000157","aal":"aal2","role":"authenticated","amr":[{"method":"totp","timestamp":4102444800}]}'
 
 set local role authenticated;
 select set_config('request.jwt.claims', :'duenoA', true);
@@ -55,18 +56,18 @@ select is((select count(*)::int from public.saas_features where beta), 0, 'ningu
 -- 2. Grupo beta: A y C (C es Estándar) entran; B (Max) no.
 set local role authenticated;
 select set_config('request.jwt.claims', :'admin1', true);
-select throws_ok(format($$ select public.admin_set_early_access(%L, true, 'grupo beta') $$, :'gym_a'),
+select throws_ok(format($$ select public.admin_set_early_access(%L, true, 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA') $$, :'gym_a'),
   'P0001', 'MFA_REQUIRED', 'admin_set_early_access sin aal2 da MFA_REQUIRED');
 select set_config('request.jwt.claims', :'lectura', true);
-select throws_ok(format($$ select public.admin_set_early_access(%L, true, 'grupo beta') $$, :'gym_a'),
+select throws_ok(format($$ select public.admin_set_early_access(%L, true, 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA') $$, :'gym_a'),
   'P0001', 'FORBIDDEN', 'el rol de solo lectura no marca el grupo beta');
 select set_config('request.jwt.claims', :'admin', true);
 select throws_ok(format($$ select public.admin_set_early_access(%L, true, 'abc') $$, :'gym_a'),
-  'P0001', 'INVALID_INPUT', 'el motivo necesita 5 caracteres');
-select lives_ok(format($$ select public.admin_set_early_access(%L, true, 'piloto de novedades') $$, :'gym_a'),
+  'P0001', 'INVALID_INPUT', 'el motivo en claro se rechaza (llega cifrado, D13)');
+select lives_ok(format($$ select public.admin_set_early_access(%L, true, 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA') $$, :'gym_a'),
   'el superadmin marca a A en el grupo beta');
 select set_config('request.jwt.claims', :'soporte', true);
-select lives_ok(format($$ select public.admin_set_early_access(%L, true, 'piloto de novedades') $$, :'gym_c'),
+select lives_ok(format($$ select public.admin_set_early_access(%L, true, 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA') $$, :'gym_c'),
   'soporte también marca el grupo beta');
 select set_config('request.jwt.claims', :'admin', true);
 select is(public.admin_gym_detail(:'gym_a') -> 'early_access', 'true'::jsonb, 'admin_gym_detail muestra el grupo beta');
@@ -109,15 +110,15 @@ select is(private.gym_has_feature(:'gym_c', 'tap_beta'), true, 'sin beta: Están
 -- 4. Opciones de la Admin.
 set local role authenticated;
 select set_config('request.jwt.claims', :'soporte', true);
-select throws_ok($$ select public.admin_save_roadmap_option(null, 'Idea', null, true, 'carga inicial') $$,
+select throws_ok($$ select public.admin_save_roadmap_option(null, 'Idea', null, true, 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA') $$,
   'P0001', 'FORBIDDEN', 'solo un superadmin carga opciones');
 select set_config('request.jwt.claims', :'admin', true);
-select public.admin_save_roadmap_option(null, 'Opción uno', 'Primera', true, 'carga inicial') as o1 \gset
-select public.admin_save_roadmap_option(null, 'Opción dos', null, true, 'carga inicial') as o2 \gset
-select public.admin_save_roadmap_option(null, 'Opción tres', null, true, 'carga inicial') as o3 \gset
-select public.admin_save_roadmap_option(null, 'Opción cuatro', null, true, 'carga inicial') as o4 \gset
-select public.admin_save_roadmap_option(null, 'Opción vieja', null, false, 'carga inicial') as o0 \gset
-select throws_ok($$ select public.admin_save_roadmap_option(null, 'ab', null, true, 'carga inicial') $$,
+select public.admin_save_roadmap_option(null, 'Opción uno', 'Primera', true, 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA') as o1 \gset
+select public.admin_save_roadmap_option(null, 'Opción dos', null, true, 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA') as o2 \gset
+select public.admin_save_roadmap_option(null, 'Opción tres', null, true, 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA') as o3 \gset
+select public.admin_save_roadmap_option(null, 'Opción cuatro', null, true, 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA') as o4 \gset
+select public.admin_save_roadmap_option(null, 'Opción vieja', null, false, 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA') as o0 \gset
+select throws_ok($$ select public.admin_save_roadmap_option(null, 'ab', null, true, 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA') $$,
   'P0001', 'INVALID_INPUT', 'un título de menos de 3 caracteres no entra');
 
 -- 5. Votos.
@@ -166,10 +167,10 @@ select throws_ok($$ select * from public.admin_roadmap_results() $$, 'P0001', 'F
 
 -- 7. Hasta 8 opciones activas.
 select set_config('request.jwt.claims', :'admin', true);
-select public.admin_save_roadmap_option(null, 'Opción ' || n, null, true, 'carga inicial') from generate_series(5, 8) n;
-select throws_ok($$ select public.admin_save_roadmap_option(null, 'Opción nueve', null, true, 'una más') $$,
+select public.admin_save_roadmap_option(null, 'Opción ' || n, null, true, 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA') from generate_series(5, 8) n;
+select throws_ok($$ select public.admin_save_roadmap_option(null, 'Opción nueve', null, true, 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA') $$,
   'P0001', 'ROADMAP_FULL', 'la 9.ª opción activa da ROADMAP_FULL');
-select throws_ok(format($$ select public.admin_save_roadmap_option(%L, 'Opción vieja', null, true, 'la reactivo') $$, :'o0'),
+select throws_ok(format($$ select public.admin_save_roadmap_option(%L, 'Opción vieja', null, true, 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA') $$, :'o0'),
   'P0001', 'ROADMAP_FULL', 'reactivar una 9.ª también da ROADMAP_FULL');
 reset role;
 

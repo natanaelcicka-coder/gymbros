@@ -67,6 +67,13 @@ const LOGO_REJECTED: Record<JpegRejected['reason'], string> = {
   dimensions: 'La imagen es muy grande. Volvé a elegirla desde acá.',
 };
 
+/** Si no borró, queda registrado (la ruta son solo UUIDs) y el guardado sigue: el logo nuevo ya está puesto. */
+async function removeLogoFile(supabase: Awaited<ReturnType<typeof createClient>>, path: string) {
+  const { data, error } = await supabase.storage.from('gym-logos').remove([path]);
+  // Storage no da error si la sesión no puede leer el archivo: devuelve 0 borrados (auditoría 4, A1).
+  if (error || !data?.length) console.error('gym-logos: no se pudo borrar el logo', path);
+}
+
 /** Logo del gimnasio: bucket público "gym-logos/{gym_id}/{uuid}.jpg". Misma validación que la foto de perfil. */
 export async function uploadLogoAction(_prev: PublicState, formData: FormData): Promise<PublicState> {
   const parsed = z.object({ gymId: z.uuid(), slug: z.string() }).safeParse({
@@ -94,10 +101,10 @@ export async function uploadLogoAction(_prev: PublicState, formData: FormData): 
 
   const { data: previous, error } = await supabase.rpc('set_gym_logo', { p_gym_id: parsed.data.gymId, p_path: path });
   if (error) {
-    await supabase.storage.from('gym-logos').remove([path]);
+    await removeLogoFile(supabase, path);
     return { error: toUserError(error).message };
   }
-  if (previous) await supabase.storage.from('gym-logos').remove([previous as unknown as string]);
+  if (previous) await removeLogoFile(supabase, previous as unknown as string);
 
   revalidatePath(`/panel/${parsed.data.slug}/configuracion`);
   return { ok: 'Logo guardado.' };
@@ -116,7 +123,7 @@ export async function removeLogoAction(_prev: PublicState, formData: FormData): 
     p_path: null as unknown as string,
   });
   if (error) return { error: toUserError(error).message };
-  if (previous) await supabase.storage.from('gym-logos').remove([previous as unknown as string]);
+  if (previous) await removeLogoFile(supabase, previous as unknown as string);
 
   revalidatePath(`/panel/${parsed.data.slug}/configuracion`);
   return { ok: 'Logo quitado.' };

@@ -350,7 +350,7 @@ export function SearchBar({
       action={action}
       method={typeof action === 'function' ? undefined : 'get'}
       className={cn(
-        'flex w-full max-w-xl items-center gap-2 rounded-full border bg-card py-1 pl-4 pr-1 focus-within:ring-2 focus-within:ring-ring',
+        'flex w-full min-w-0 max-w-xl items-center gap-2 rounded-full border bg-card py-1 pl-4 pr-1 focus-within:ring-2 focus-within:ring-ring',
         className,
       )}
     >
@@ -359,13 +359,13 @@ export function SearchBar({
       <input
         type="search"
         aria-label={label ?? input.placeholder}
-        className="h-9 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+        className="h-11 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
         {...input}
       />
       <button
         type="submit"
         disabled={pending}
-        className="h-9 shrink-0 rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-60"
+        className="h-11 shrink-0 rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-60"
       >
         {buttonLabel}
       </button>

@@ -5,17 +5,11 @@ import { z } from 'zod';
 import { mfaDaysLeft } from '@gymbros/core';
 import { MfaBanner } from '@/app/(business)/panel/[slug]/mfa-banner';
 import { NotificationBell } from '@/components/notification-bell';
-import { CHAIN_ROLE_LABEL } from '@/lib/chain-labels';
+import { CHAIN_ROLE_LABEL, formatDayMonth } from '@/lib/chain-labels';
 import { ERROR_MESSAGES } from '@/lib/errors';
 import { getMyChains } from '@/server/chains';
 import { requireProfile } from '@/server/workspaces';
 import { ChainTabs } from './chain-tabs';
-
-const DAY_MONTH = new Intl.DateTimeFormat('es-AR', {
-  day: '2-digit',
-  month: '2-digit',
-  timeZone: 'America/Argentina/Buenos_Aires',
-});
 
 // Fuera de (business): un supervisor de la cadena puede no ser del equipo de ningún gimnasio.
 export default async function ChainLayout({
@@ -93,7 +87,7 @@ export default async function ChainLayout({
       )}
 
       {mfaDays !== null && (
-        <MfaBanner requiredFrom={DAY_MONTH.format(new Date(chain.mfa_required_from))} daysLeft={mfaDays} />
+        <MfaBanner requiredFrom={formatDayMonth(chain.mfa_required_from)} daysLeft={mfaDays} />
       )}
 
       <main id="contenido" className="mx-auto w-full min-w-0 max-w-6xl flex-1 p-4 md:p-8">

@@ -19,7 +19,9 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         </div>
         {error && (
           <p role="alert" className="text-sm text-destructive">
-            Email o contraseña incorrectos.
+            {error === 'servicio'
+              ? 'No pudimos entrar ahora. Probá en unos minutos.'
+              : 'Email o contraseña incorrectos.'}
           </p>
         )}
         <Button type="submit" variant="brand" className="mt-1">

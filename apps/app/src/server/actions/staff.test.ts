@@ -31,4 +31,11 @@ describe('aceptar la invitación al equipo', () => {
     await acceptInviteAction({}, form(token));
     expect(rpc).toHaveBeenCalledWith('accept_staff_invite', { p_token: token });
   });
+
+  it('con el gimnasio suspendido o cerrado no promete que se pueden ver los datos', async () => {
+    rpc.mockResolvedValue({ data: null, error: { code: 'P0001', message: 'GYM_NOT_WRITABLE' } });
+    expect(await acceptInviteAction({}, form('a1'.repeat(32)))).toEqual({
+      error: 'Ese gimnasio no está tomando cambios en este momento. Consultá con quien te invitó.',
+    });
+  });
 });

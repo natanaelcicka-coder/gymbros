@@ -25,16 +25,16 @@
     "e2e": "playwright test"
   },
   "devDependencies": {
-    "@axe-core/playwright": "4.14.0",
-    "@electric-sql/pglite": "0.5.15",
+    "@axe-core/playwright": "4.14.1",
+    "@electric-sql/pglite": "0.4.6",
     "@gymbros/crypto": "workspace:*",
-    "@playwright/test": "1.65.0",
-    "@supabase/supabase-js": "^2.119.0",
-    "jose": "^6.2.15",
+    "@playwright/test": "1.65.2",
+    "@supabase/supabase-js": "^2.120.0",
+    "jose": "^6.3.0",
     "otpauth": "9.6.0",
-    "prettier": "^3.6.2",
-    "supabase": "^3.0.0",
-    "turbo": "^2.11.0",
+    "prettier": "^3.10.2",
+    "supabase": "^3.5.0",
+    "turbo": "^2.11.13",
     "typescript": "5.9.3"
   }
 }

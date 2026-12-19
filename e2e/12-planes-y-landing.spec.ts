@@ -36,6 +36,17 @@ test('el editor de la landing no pierde los íconos al publicar y lleva a ver la
   const admin = await signInAdmin(browser, staff);
   try {
     await admin.page.goto(`${ADMIN}/landing`);
+    const meta = admin.page.locator('details').filter({ has: admin.page.locator('#meta') });
+    await meta.locator('summary').click();
+    const title = meta.locator('input').first();
+    const savedTitle = await title.inputValue();
+    await title.fill('');
+    await meta.locator('summary').click();
+    await admin.page.getByRole('button', { name: 'Publicar', exact: true }).click();
+    await expect(title).toBeFocused();
+    await title.fill(savedTitle);
+    const features = admin.page.locator('summary').filter({ hasText: 'Funciones' });
+    await features.click();
     const icons = admin.page.getByLabel('Ícono');
     const before = await icons.evaluateAll((els) => els.map((el) => (el as HTMLSelectElement).value));
     expect(new Set(before).size, 'la landing trae íconos distintos').toBeGreaterThan(1);
@@ -47,12 +58,17 @@ test('el editor de la landing no pierde los íconos al publicar y lleva a ver la
     };
 
     await second.selectOption(original === 'clock' ? 'star' : 'clock');
+    await expect(admin.page.getByText('Cambios sin publicar')).toBeVisible();
+    await features.click();
+    await expect(second).toBeHidden();
+    await features.click();
+    await expect(second).not.toHaveValue(original);
     const edited = await icons.evaluateAll((els) => els.map((el) => (el as HTMLSelectElement).value));
     await publish();
     // Antes, React reseteaba el form al terminar y todos los <select> quedaban en "Billetera".
     expect(await icons.evaluateAll((els) => els.map((el) => (el as HTMLSelectElement).value))).toEqual(edited);
 
-    const link = admin.page.getByRole('link', { name: 'Ver la landing (se abre en otra pestaña)' });
+    const link = admin.page.getByRole('link', { name: 'Ver publicada (se abre en otra pestaña)' });
     await expect(link).toHaveAttribute('href', `${APP}/`);
     await expect(link).toHaveAttribute('target', '_blank');
 

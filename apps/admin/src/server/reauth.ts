@@ -7,7 +7,8 @@ export const totpCode = z.string().regex(/^\d{6}$/, 'El código son 6 números.'
 
 /**
  * Reautenticación: además de la sesión aal2, se pide un código TOTP nuevo.
- * La RPC no puede saber si el código se reingresó, así que se valida acá antes.
+ * Verificarlo renueva la hora del TOTP en el claim amr de la sesión: las RPC graves la exigen de menos
+ * de 5 minutos (private.assert_recent_totp), así que hay que llamarlas con este mismo cliente después.
  */
 export async function reauthenticate(supabase: Awaited<ReturnType<typeof createClient>>, code: string) {
   const { data, error } = await supabase.auth.mfa.listFactors();

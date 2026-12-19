@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { toAmountString } from '@gymbros/core';
+import { encryptField } from '@gymbros/crypto';
 import { createClient } from '@/lib/supabase/server';
 import { field } from '@/lib/form';
 import { toUserError } from '@/lib/errors';
@@ -63,7 +64,14 @@ export async function pauseMembershipAction(_prev: ActionState, formData: FormDa
     p_from: parsed.data.from,
     p_until: parsed.data.until,
   });
-  if (error) return { error: toUserError(error).message };
+  if (error) {
+    const userError = toUserError(error);
+    // "Ya existe." no dice qué hacer: una pausa en curso o programada se cambia reanudando primero.
+    if (userError.code === 'ALREADY_EXISTS') return { error: 'Ya tiene una pausa en curso o programada. Reanudá el plan y pausalo de nuevo.' };
+    // Solo frena un pago cargado a mano (el saldo a favor se devuelve solo): anularlo casi nunca es lo que va.
+    if (userError.code === 'INVOICE_HAS_PAYMENTS') return { error: 'Hay una cuota pagada dentro de esas fechas. Hacé que la pausa arranque después.' };
+    return { error: userError.message };
+  }
 
   revalidate(parsed.data.slug, parsed.data.memberId);
   return { ok: true };
@@ -176,9 +184,19 @@ export async function cancelMembershipAction(_prev: ActionState, formData: FormD
     p_gym_id: parsed.data.gymId,
     p_membership_id: parsed.data.membershipId,
     p_effective_date: parsed.data.effectiveDate,
-    p_reason: parsed.data.reason,
+    // Texto libre del staff: viaja y se guarda cifrado (D13).
+    p_reason: encryptField(parsed.data.reason, 'staff_text'),
   });
-  if (error) return { error: toUserError(error).message };
+  if (error) {
+    const userError = toUserError(error);
+    // El genérico ("Anulá los pagos primero") empuja a anular un pago que vale: casi siempre va una fecha posterior.
+    if (userError.code === 'INVOICE_HAS_PAYMENTS') {
+      return {
+        error: 'Hay una cuota con pagos desde esa fecha. Elegí una baja posterior a ese período o anulá esos pagos primero.',
+      };
+    }
+    return { error: userError.message };
+  }
 
   revalidate(parsed.data.slug, parsed.data.memberId);
   return { ok: true };
@@ -220,7 +238,8 @@ export async function adjustInvoiceAction(_prev: ActionState, formData: FormData
     p_invoice_id: parsed.data.invoiceId,
     p_kind: parsed.data.kind,
     p_amount: amount as unknown as number,
-    p_reason: parsed.data.reason,
+    // El socio ve solo el monto del ajuste; el motivo es interno: viaja y se guarda cifrado (D13).
+    p_reason: encryptField(parsed.data.reason, 'staff_text'),
   });
   if (error) return { error: toUserError(error).message };
 
@@ -250,7 +269,7 @@ export async function voidInvoiceAction(_prev: ActionState, formData: FormData):
   const { error } = await supabase.rpc('void_invoice', {
     p_gym_id: parsed.data.gymId,
     p_invoice_id: parsed.data.invoiceId,
-    p_reason: parsed.data.reason,
+    p_reason: encryptField(parsed.data.reason, 'staff_text'),
   });
   if (error) return { error: toUserError(error).message };
 

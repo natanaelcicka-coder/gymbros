@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   ChevronRight,
   ListChecks,
+  ReceiptText,
   ScanLine,
   Search,
   TriangleAlert,
@@ -12,6 +13,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { formatDate, formatMoney, gymToday } from '@gymbros/core';
+import { initials } from '@/components/avatar';
 import { createClient } from '@/lib/supabase/server';
 
 // Lo que usa el tablero de report_summary (el tipo completo está en reportes/page.tsx).
@@ -40,7 +42,13 @@ export type Step = { label: string; href: string; done: boolean };
 // Accesos del escritorio para quien no ve el tablero de plata; las páginas vuelven a chequear el rol.
 const DESK_QUICK = [
   { href: '/cobros/registrar', label: 'Cobrar', hint: 'Registrá un pago', icon: Banknote, roles: ['reception'] },
-  { href: '/socios', label: 'Buscar socio', hint: 'Por nombre o DNI', icon: Search, roles: ['reception', 'trainer'] },
+  {
+    href: '/socios',
+    label: 'Buscar socio',
+    hint: 'Por nombre o teléfono',
+    icon: Search,
+    roles: ['reception', 'trainer'],
+  },
   { href: '/checkin', label: 'Check-in', hint: 'El QR de la recepción', icon: ScanLine, roles: ['reception'] },
 ];
 
@@ -57,26 +65,14 @@ function lastSixMonths(today: string) {
     const y = Math.floor(index / 12);
     const m = (index % 12) + 1;
     const prefix = `${y}-${String(m).padStart(2, '0')}`;
-    // Día 0 del mes siguiente = último día de este mes.
-    const last = String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, '0');
     const mid = new Date(Date.UTC(y, m - 1, 15));
     const short = MONTH_SHORT.format(mid).replace('.', '');
     return {
       from: `${prefix}-01`,
-      to: i === 5 ? today : `${prefix}-${last}`,
       label: short.charAt(0).toUpperCase() + short.slice(1),
       name: MONTH_LONG.format(mid),
     };
   });
-}
-
-function initials(name: string) {
-  return name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part.charAt(0).toUpperCase())
-    .join('');
 }
 
 function Card({ className = '', children, ...rest }: React.ComponentProps<'section'>) {
@@ -87,38 +83,49 @@ function Card({ className = '', children, ...rest }: React.ComponentProps<'secti
   );
 }
 
-function StepsCard({ slug, steps, className }: { slug: string; steps: Step[]; className?: string }) {
+function StepsCard({
+  slug,
+  steps,
+  hasActivity,
+  className,
+}: {
+  slug: string;
+  steps: Step[];
+  hasActivity: boolean;
+  className?: string;
+}) {
   const pending = steps.filter((step) => !step.done);
   if (pending.length === 0) return null;
   // aria-label y no un id: el dueño la tiene dos veces en el DOM (una por tamaño de pantalla).
   return (
-    <Card aria-label="Primeros pasos" className={className}>
-      <div className="mb-3 flex items-center justify-between gap-3">
-        <h2 className="flex items-center gap-2 text-base font-bold">
+    <section aria-label="Primeros pasos" className={className}>
+      <details open={!hasActivity} className="group rounded-2xl border bg-card px-4">
+        <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 py-2">
           <ListChecks aria-hidden className="size-5 text-muted-foreground" />
-          Primeros pasos
-        </h2>
-        <span className="text-xs text-muted-foreground">
-          {steps.length - pending.length} de {steps.length} listos
-        </span>
-      </div>
-      <ol className="grid gap-1">
-        {pending.map((step) => (
-          <li key={step.label}>
-            <Link
-              href={`/panel/${slug}${step.href}`}
-              className={`flex items-center gap-3 rounded-xl px-2 py-2 text-sm hover:bg-muted ${focusRing}`}
-            >
-              <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-brand text-xs font-bold text-brand-foreground">
-                {steps.indexOf(step) + 1}
-              </span>
-              <span className="flex-1">{step.label}</span>
-              <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-            </Link>
-          </li>
-        ))}
-      </ol>
-    </Card>
+          <span className="flex-1 font-bold">Primeros pasos</span>
+          <span className="text-xs text-muted-foreground">
+            {steps.length - pending.length} de {steps.length} listos
+          </span>
+          <ChevronRight aria-hidden className="size-4 group-open:rotate-90" />
+        </summary>
+        <ol className="grid gap-1 pb-3">
+          {pending.map((step) => (
+            <li key={step.label}>
+              <Link
+                href={`/panel/${slug}${step.href}`}
+                className={`flex items-center gap-3 rounded-xl px-2 py-2 text-sm hover:bg-muted ${focusRing}`}
+              >
+                <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-brand text-xs font-bold text-brand-foreground">
+                  {steps.indexOf(step) + 1}
+                </span>
+                <span className="flex-1">{step.label}</span>
+                <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+              </Link>
+            </li>
+          ))}
+        </ol>
+      </details>
+    </section>
   );
 }
 
@@ -136,13 +143,15 @@ function Kpi({
   children: React.ReactNode;
 }) {
   return (
-    <Card className="h-full">
+    <Card className="flex h-full flex-wrap items-center justify-between gap-x-2 gap-y-1 p-3! md:flex-col md:items-stretch md:justify-start md:gap-y-2 md:p-4!">
       <h2 className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
         <Icon aria-hidden className="size-4" />
         {label}
       </h2>
-      <p className={`mt-3 text-2xl font-black 2xl:text-3xl tabular-nums tracking-tight ${valueClass}`}>{value}</p>
-      <div className="mt-3 flex items-center justify-between gap-2 border-t pt-3 text-xs text-muted-foreground">
+      <p className={`min-w-0 wrap-anywhere text-lg font-black md:text-2xl tabular-nums tracking-tight ${valueClass}`}>
+        {value}
+      </p>
+      <div className="flex w-full flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground md:mt-auto md:border-t md:pt-2">
         {children}
       </div>
     </Card>
@@ -155,6 +164,7 @@ export async function HomeDashboard({
   role,
   slug,
   firstName,
+  hasActivity,
   steps,
 }: {
   gymId: string;
@@ -162,6 +172,7 @@ export async function HomeDashboard({
   role: string;
   slug: string;
   firstName?: string;
+  hasActivity: boolean;
   steps: Step[];
 }) {
   const base = `/panel/${slug}`;
@@ -195,52 +206,58 @@ export async function HomeDashboard({
             </li>
           ))}
         </ul>
-        {role === 'reception' && <StepsCard slug={slug} steps={steps} />}
+        {role === 'reception' && <StepsCard slug={slug} steps={steps} hasActivity={hasActivity} />}
       </div>
     );
   }
 
-  const months = lastSixMonths(gymToday());
-  const supabase = await createClient();
-  const [reports, debtorsRes] = await Promise.all([
-    Promise.all(months.map((m) => supabase.rpc('report_summary', { p_gym_id: gymId, p_from: m.from, p_to: m.to }))),
-    supabase.rpc('list_debtors', { p_gym_id: gymId }),
-  ]);
-  const series = reports.map((res) => (res.error ? null : (res.data as unknown as Report | null)));
-  const current = series[5];
-  const previous = series[4];
-  const chartOk = series.every(Boolean);
-  const debtors = debtorsRes.error ? null : ((debtorsRes.data as unknown as Debtors | null) ?? null);
+  const today = gymToday();
+  const months = lastSixMonths(today);
   const thisMonth = months[5]!;
+  const supabase = await createClient();
+  const [report, history, debtorsRes] = await Promise.all([
+    supabase.rpc('report_summary', { p_gym_id: gymId, p_from: thisMonth.from, p_to: today }),
+    supabase.rpc('previous_month_collections', { p_gym_id: gymId }),
+    supabase.rpc('list_debtors', { p_gym_id: gymId, p_limit: 5 }),
+  ]);
+  const current = report.error ? null : (report.data as unknown as Report | null);
+  const totals = history.error ? null : (history.data as Record<string, string> | null);
+  const series = months.map((m) => (m === thisMonth ? current?.collected : totals ? (totals[m.from] ?? '0') : null));
+  const previous = series[4];
+  const chartOk = current && totals;
+  const debtors = debtorsRes.error ? null : ((debtorsRes.data as unknown as Debtors | null) ?? null);
+  // Con importes largos, dos columnas evitan partir la cifra entre renglones.
+  const wideAmounts =
+    current &&
+    [current.collected, current.pending_total, current.overdue_total].some((value) => formatMoney(value).length > 13);
 
   // atajo: el monto se pasa a número solo para la altura en px de la barra (presentación, no cuentas de plata).
-  const amounts = series.map((r) => Number(r?.collected ?? 0));
+  const amounts = series.map((amount) => Number(amount ?? 0));
   const max = Math.max(...amounts);
   const barHeight = (value: number) => (max > 0 ? Math.max(4, Math.round((value / max) * 180)) : 4);
 
   return (
-    <div className="grid gap-6">
+    <div className="grid min-w-0 grid-cols-1 gap-3 md:gap-6">
       <div className="hidden md:block">
-        <h1 className="text-3xl font-black tracking-tight">{hello}</h1>
+        <h1 className="text-3xl font-black tracking-tight">Resumen del mes</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Así viene {gymName} en {thisMonth.name}.
+          {gymName} · {thisMonth.name} de {thisMonth.from.slice(0, 4)}
         </p>
       </div>
 
       {/* En el celular, el onboarding va antes que los números (que con el gimnasio vacío están en cero). */}
-      <StepsCard slug={slug} steps={steps} className="md:hidden" />
+      <StepsCard slug={slug} steps={steps} hasActivity={hasActivity} className="md:hidden" />
 
       {!current ? (
         <p role="alert" className="rounded-2xl border bg-card p-5 text-sm text-destructive">
           No pudimos traer los números del mes. Probá de nuevo.
         </p>
       ) : (
-        // En el celular, carrusel con snap de borde a borde; desde md, la grilla de siempre.
         <ul
           aria-label="Números del mes"
-          className="-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:grid md:snap-none md:gap-4 md:overflow-visible md:px-0 xl:grid-cols-3"
+          className={`grid grid-cols-1 gap-2 md:gap-3 lg:grid-cols-2 ${wideAmounts ? '' : 'xl:grid-cols-4'}`}
         >
-          <li className="w-4/5 shrink-0 snap-start md:w-auto">
+          <li>
             <Kpi icon={Users} label="Socios activos" value={String(current.active_members)}>
               <span>En {thisMonth.name}</span>
               <span className="rounded-full bg-secondary px-2 py-0.5 font-bold text-foreground">
@@ -249,12 +266,17 @@ export async function HomeDashboard({
               </span>
             </Kpi>
           </li>
-          <li className="w-4/5 shrink-0 snap-start md:w-auto">
+          <li>
             <Kpi icon={Banknote} label={`Cobrado en ${thisMonth.name}`} value={formatMoney(current.collected)}>
-              <span>{previous ? `Mes pasado: ${formatMoney(previous.collected)}` : 'Sin datos del mes pasado'}</span>
+              <span>{previous ? `Mes pasado: ${formatMoney(previous)}` : 'Sin datos del mes pasado'}</span>
             </Kpi>
           </li>
-          <li className="w-4/5 shrink-0 snap-start md:w-auto">
+          <li className="max-md:order-last">
+            <Kpi icon={ReceiptText} label="Saldo pendiente" value={formatMoney(current.pending_total)}>
+              <span>Incluye lo vencido</span>
+            </Kpi>
+          </li>
+          <li>
             <Kpi
               icon={TriangleAlert}
               label="Cuotas vencidas"
@@ -278,31 +300,12 @@ export async function HomeDashboard({
         </ul>
       )}
 
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-        <Card aria-labelledby="home-chart" className="@container grid gap-5">
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+        <Card aria-labelledby="home-chart" className="grid gap-4">
           <h2 id="home-chart" className="flex items-center gap-2 text-base font-bold">
             <ChartColumn aria-hidden className="size-5 text-muted-foreground" />
-            Cobrado por mes
+            Cobros de los últimos 6 meses
           </h2>
-          {current && (
-            // Columnas según el ancho de la tarjeta: los montos no se cortan (formatMoney usa espacios duros).
-            <dl className="grid rounded-xl border @xl:grid-cols-3">
-              <div className="min-w-0 px-4 py-3">
-                <dt className="text-xs text-muted-foreground">Cobrado</dt>
-                <dd className="mt-1 text-lg font-black tabular-nums">{formatMoney(current.collected)}</dd>
-              </div>
-              <div className="min-w-0 border-t px-4 py-3 @xl:border-l @xl:border-t-0">
-                <dt className="text-xs text-muted-foreground">Pendiente</dt>
-                <dd className="mt-1 text-lg font-black tabular-nums">{formatMoney(current.pending_total)}</dd>
-              </div>
-              <div className="min-w-0 border-t px-4 py-3 @xl:border-l @xl:border-t-0">
-                <dt className="text-xs text-muted-foreground">Vencido</dt>
-                <dd className="mt-1 text-lg font-black tabular-nums text-destructive">
-                  {formatMoney(current.overdue_total)}
-                </dd>
-              </div>
-            </dl>
-          )}
           {!chartOk ? (
             <p role="alert" className="text-sm text-destructive">
               No pudimos armar el gráfico. Probá de nuevo.
@@ -324,11 +327,18 @@ export async function HomeDashboard({
                   <span className={`text-xs ${i === 5 ? 'font-bold text-foreground' : 'text-muted-foreground'}`}>
                     {m.label}
                   </span>
-                  <span className="sr-only">: {formatMoney(series[i]!.collected)}</span>
+                  <span className="sr-only">: {formatMoney(series[i]!)}</span>
                 </li>
               ))}
             </ol>
           )}
+          <Link
+            href={`${base}/reportes`}
+            className={`flex min-h-12 items-center justify-between gap-2 rounded-xl bg-accent px-4 text-sm font-bold text-accent-foreground hover:underline ${focusRing}`}
+          >
+            Ver reportes
+            <ChevronRight aria-hidden className="size-4" />
+          </Link>
         </Card>
 
         <div className="grid gap-6">
@@ -361,7 +371,7 @@ export async function HomeDashboard({
               </p>
             ) : (
               <ul>
-                {debtors.items.slice(0, 5).map((debtor) => (
+                {debtors.items.map((debtor) => (
                   <li
                     key={debtor.gym_member_id}
                     className="relative flex items-center gap-3 border-b py-3 last:border-b-0 max-md:-mx-5 max-md:bg-destructive/5 max-md:px-5"
@@ -394,7 +404,7 @@ export async function HomeDashboard({
               </ul>
             )}
           </Card>
-          <StepsCard slug={slug} steps={steps} className="max-md:hidden" />
+          <StepsCard slug={slug} steps={steps} hasActivity={hasActivity} className="max-md:hidden" />
         </div>
       </div>
     </div>

@@ -1,3 +1,4 @@
+// atajo: PGlite 0.4.6 es la última con Postgres 17 (0.5 = PG 18, 0.6 = PG 19), subir cuando Supabase cambie de versión mayor
 // Genera packages/db/src/database.types.ts aplicando las migraciones en PGlite (Postgres 17 en WASM).
 // Es el sustituto sin Docker de `supabase gen types typescript --local`, y de paso prueba
 // que las migraciones aplican desde cero. Uso: node tools/db/gen-types.mjs

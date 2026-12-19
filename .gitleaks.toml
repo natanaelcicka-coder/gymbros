@@ -41,9 +41,11 @@ description = "API key de Resend"
 regex = '''re_[A-Za-z0-9]{8,}_[A-Za-z0-9]{16,}'''
 
 [allowlist]
-description = "Los .env.example y las migraciones no tienen secretos reales."
+description = "Los .env.example y el código de referencia no tienen secretos reales."
+# Solo el código de referencia: los .md de docs/implementacion-v1 sí se revisan (P3-61).
 paths = [
   '''(^|/)\.env\.example$''',
-  '''(^|/)docs/implementacion-v1/''',
+  '''(^|/)docs/implementacion-v1/sql/''',
+  '''(^|/)docs/implementacion-v1/codigo-referencia/''',
   '''(^|/)node_modules/''',
 ]

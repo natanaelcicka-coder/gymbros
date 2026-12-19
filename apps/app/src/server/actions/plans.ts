@@ -140,9 +140,6 @@ const planRowSchema = z.object({
   planId: z.uuid({ error: 'Revisá los datos.' }),
   slug: z.string(),
   intent: z.enum(['activate', 'deactivate', 'delete']),
-  // update_gym_plan reescribe nombre y descripción: se reenvían los actuales para no borrarlos.
-  name: z.string().trim().min(1).max(80),
-  description: z.string().max(500),
 });
 
 /** Activar, desactivar o borrar un plan desde la fila de la tabla. */
@@ -152,24 +149,33 @@ export async function planRowAction(_prev: PlanState, formData: FormData): Promi
     planId: field(formData, 'planId'),
     slug: field(formData, 'slug'),
     intent: field(formData, 'intent'),
-    name: field(formData, 'name'),
-    description: field(formData, 'description'),
   });
   if (!parsed.success) return { error: 'Revisá los datos.' };
-  const { gymId, planId, slug, intent, name, description } = parsed.data;
+  const { gymId, planId, slug, intent } = parsed.data;
 
   const supabase = await createClient();
-  const { error } =
-    intent === 'delete'
-      ? await supabase.rpc('delete_gym_plan', { p_gym_id: gymId, p_plan_id: planId })
-      : await supabase.rpc('update_gym_plan', {
-          p_gym_id: gymId,
-          p_plan_id: planId,
-          p_name: name,
-          p_description: description,
-          p_active: intent === 'activate',
-        });
-  if (error) return { error: toUserError(error).message };
+  if (intent === 'delete') {
+    const { error } = await supabase.rpc('delete_gym_plan', { p_gym_id: gymId, p_plan_id: planId });
+    if (error) return { error: toUserError(error).message };
+  } else {
+    // update_gym_plan reescribe nombre y descripción. Se leen ahora: los de la pestaña pueden ser viejos y
+    // pisarían un cambio hecho en otra.
+    const { data: plan } = await supabase
+      .from('gym_plans')
+      .select('name, description')
+      .eq('gym_id', gymId)
+      .eq('id', planId)
+      .maybeSingle();
+    if (!plan) return { error: 'No encontramos ese plan. Recargá la página.' };
+    const { error } = await supabase.rpc('update_gym_plan', {
+      p_gym_id: gymId,
+      p_plan_id: planId,
+      p_name: plan.name,
+      p_description: plan.description ?? '',
+      p_active: intent === 'activate',
+    });
+    if (error) return { error: toUserError(error).message };
+  }
 
   revalidatePath(`/panel/${slug}/planes`);
   return { ok: true };

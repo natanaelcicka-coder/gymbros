@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { Plus, Upload } from 'lucide-react';
+import { ChevronDown, Plus, Upload } from 'lucide-react';
 import { Button } from '@gymbros/ui';
 import { AccessBadge } from '@/components/access-badge';
 import { MEMBER_FILTERS, PAGE_SIZE, searchMembers, type MemberFilter } from '@/server/member-search';
@@ -15,11 +15,9 @@ import { MemberTable } from './member-table';
 
 export const metadata: Metadata = { title: 'Socios' };
 
-// Pastilla con la activa en primary; en el celular más alta (44 px de toque), desde md más baja.
-// En el celular el anillo de foco es propio: el renglón que se desliza recorta el contorno nativo.
 // En la activa el semáforo toma el color del texto: verde o ámbar sobre negro/lima no pasa el contraste AA.
 const pill = (active: boolean) =>
-  `inline-flex shrink-0 items-center whitespace-nowrap rounded-full border px-3 max-md:min-h-11 max-md:outline-none max-md:focus-visible:ring-2 max-md:focus-visible:ring-ring max-md:focus-visible:ring-offset-2 max-md:focus-visible:ring-offset-background md:h-9 md:px-3.5 ${
+  `inline-flex shrink-0 items-center whitespace-nowrap rounded-full border px-3 min-h-11 max-md:outline-none max-md:focus-visible:ring-2 max-md:focus-visible:ring-ring max-md:focus-visible:ring-offset-2 max-md:focus-visible:ring-offset-background md:px-3.5 ${
     active
       ? 'border-primary bg-primary font-bold text-primary-foreground [&>span]:text-current'
       : 'hover:bg-accent max-md:bg-card md:bg-card md:font-medium'
@@ -73,6 +71,37 @@ export default async function MembersPage({
     return `${base}${params.size ? `?${params.toString()}` : ''}`;
   };
   const current = filter ?? '';
+  const extra = [
+    { id: 'green', label: <AccessBadge status="green" /> },
+    { id: 'yellow', label: <AccessBadge status="yellow" /> },
+    { id: 'red', label: <AccessBadge status="red" /> },
+    { id: 'apto', label: isOwner ? 'Apto vencido o por vencer' : 'Apto vencido' },
+  ];
+  const activeExtra = extra.find((item) => item.id === current);
+  const moreFilters = (
+    <>
+      {extra.map(({ id, label }) => (
+        <Link
+          key={id}
+          href={withParams({ filtro: id, page: '1' })}
+          aria-current={current === id || undefined}
+          className={pill(current === id)}
+        >
+          {label}
+        </Link>
+      ))}
+      {['active', 'archived'].map((id) => (
+        <Link
+          key={id}
+          href={withParams({ estado: id, page: '1' })}
+          aria-current={estado === id || undefined}
+          className={pill(estado === id)}
+        >
+          {id === 'active' ? 'Activos' : 'Archivados'}
+        </Link>
+      ))}
+    </>
+  );
 
   return (
     <div className="grid gap-4">
@@ -130,42 +159,41 @@ export default async function MembersPage({
         filter={filter}
         autoFocus
         filters={
-          // En el celular las pastillas se deslizan de costado en un renglón; desde md, se acomodan en varios.
-          <div className="flex gap-2 text-sm max-md:-mx-4 max-md:overflow-x-auto max-md:px-4 max-md:py-1 md:flex-wrap">
-            {[
-              { id: '', label: 'Todos' },
-              // El semáforo va con ícono y texto, nunca solo color (AGENTS §3).
-              { id: 'green', label: <AccessBadge status="green" /> },
-              { id: 'yellow', label: <AccessBadge status="yellow" /> },
-              { id: 'red', label: <AccessBadge status="red" /> },
-              ...(isTrainer ? [] : [{ id: 'deuda', label: 'Con deuda' }]),
-              { id: 'apto', label: isOwner ? 'Apto vencido o por vencer' : 'Apto vencido' },
-            ].map((item) => (
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <Link
+              className={pill(!current)}
+              aria-current={!current || undefined}
+              href={withParams({ filtro: '', page: '1' })}
+            >
+              Todos
+            </Link>
+            {!isTrainer && (
               <Link
-                key={item.id || 'todos'}
-                href={withParams({ filtro: item.id, page: '1' })}
-                aria-current={current === item.id ? 'true' : undefined}
-                className={pill(current === item.id)}
+                className={pill(current === 'deuda')}
+                aria-current={current === 'deuda' || undefined}
+                href={withParams({ filtro: 'deuda', page: '1' })}
               >
-                {item.label}
+                Con deuda
               </Link>
-            ))}
-            <span aria-hidden className="mx-1 self-center text-muted-foreground">
-              ·
-            </span>
-            {[
-              { id: 'active', label: 'Activos' },
-              { id: 'archived', label: 'Archivados' },
-            ].map((item) => (
-              <Link
-                key={item.id}
-                href={withParams({ estado: item.id, page: '1' })}
-                aria-current={estado === item.id ? 'true' : undefined}
-                className={pill(estado === item.id)}
-              >
-                {item.label}
-              </Link>
-            ))}
+            )}
+            <div className="hidden md:contents">{moreFilters}</div>
+            <details className="group contents md:hidden" key={current + estado}>
+              <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1 rounded-full border bg-card px-3 font-medium">
+                Filtros <ChevronDown aria-hidden className="size-4 group-open:rotate-180" />
+              </summary>
+              <div className="flex w-full flex-wrap gap-2">{moreFilters}</div>
+            </details>
+            {(current || estado === 'archived') && (
+              <div className="flex w-full flex-wrap items-center gap-x-3 md:w-auto">
+                <span className="flex flex-wrap gap-2 md:hidden">
+                  {activeExtra?.label}
+                  {estado === 'archived' && 'Archivados'}
+                </span>
+                <Link className="inline-flex min-h-11 items-center underline" href={base}>
+                  Limpiar filtros
+                </Link>
+              </div>
+            )}
           </div>
         }
       >

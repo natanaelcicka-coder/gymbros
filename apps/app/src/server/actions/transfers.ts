@@ -80,7 +80,12 @@ export async function resolveTransferAction(_prev: TransferState, formData: Form
     p_transfer_id: parsed.data.transferId,
     p_accept: parsed.data.accept,
   });
-  if (error) return { error: toUserError(error).message };
+  if (error) {
+    const userError = toUserError(error);
+    // Mismo caso que el link personal: el texto genérico le habla al staff.
+    if (userError.code === 'GYM_NOT_WRITABLE') return { error: 'Ese gimnasio no está tomando cambios en este momento. Consultá en recepción.' };
+    return { error: userError.message };
+  }
 
   revalidatePath('/inicio');
   const toSlug = slugSchema.safeParse((data as unknown as { to_slug?: unknown } | null)?.to_slug);

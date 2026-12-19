@@ -1,6 +1,7 @@
 'use client';
 
 import { useActionState, useState } from 'react';
+import { toFittedJpeg } from '@/lib/square-jpeg';
 import { recordMedicalAction, type MedicalState } from '@/server/actions/medical';
 
 const initial: MedicalState = {};
@@ -8,13 +9,35 @@ const initial: MedicalState = {};
 // El mismo tope que MAX_FILE_BYTES en server/actions/medical.ts: más grande, Vercel corta el envío con un 413.
 const MAX_FILE_BYTES = 4 * 1024 * 1024;
 
+const isImage = (file: File) => file.type.startsWith('image/');
+
+/** La foto de un celular pesa varios MB y el espacio de Storage es de todos los gimnasios: se sube achicada. */
+async function shrinkPhoto(file: File): Promise<File> {
+  if (!isImage(file)) return file;
+  try {
+    const blob = await toFittedJpeg(file);
+    return blob.size < file.size ? new File([blob], 'apto.jpg', { type: 'image/jpeg' }) : file;
+  } catch {
+    return file; // si el navegador no la pudo leer va como está: el servidor valida tipo y tamaño
+  }
+}
+
 /** Registro del apto físico (T36): vencimiento y, si hay, el archivo cifrado. */
 export function MedicalForm({ gymId, memberId }: { gymId: string; memberId: string }) {
   // Sin el catch, un corte de red tira la pantalla a error.tsx y se pierde lo cargado.
   const [state, action, pending] = useActionState(
-    (prev: MedicalState, formData: FormData) =>
+    async (prev: MedicalState, formData: FormData): Promise<MedicalState> => {
+      const file = formData.get('file');
+      if (file instanceof File && file.size > 0) {
+        const ready = await shrinkPhoto(file);
+        if (ready.size > MAX_FILE_BYTES) return { error: 'El archivo no puede pesar más de 4 MB.' };
+        formData.set('file', ready);
+      }
       // atajo: sin clave de idempotencia, un reintento tras una respuesta perdida puede duplicar el apto (solo historial, sin plata); sumarla si pasa seguido.
-      recordMedicalAction(prev, formData).catch((): MedicalState => ({ error: 'Sin conexión. Probá de nuevo.' })),
+      return recordMedicalAction(prev, formData).catch((): MedicalState => ({
+        error: 'Sin conexión. Probá de nuevo.',
+      }));
+    },
     initial,
   );
   const [tooBig, setTooBig] = useState(false);
@@ -40,7 +63,11 @@ export function MedicalForm({ gymId, memberId }: { gymId: string; memberId: stri
           accept="application/pdf,image/jpeg,image/png"
           aria-describedby={hintId}
           aria-invalid={tooBig || undefined}
-          onChange={(event) => setTooBig((event.currentTarget.files?.[0]?.size ?? 0) > MAX_FILE_BYTES)}
+          onChange={(event) => {
+            // Una foto se achica al guardar, así que su peso de ahora no dice nada: el tope se mira en los PDF.
+            const file = event.currentTarget.files?.[0];
+            setTooBig(!!file && !isImage(file) && file.size > MAX_FILE_BYTES);
+          }}
           className="h-8 max-w-56 text-sm"
         />
       </label>
@@ -48,7 +75,7 @@ export function MedicalForm({ gymId, memberId }: { gymId: string; memberId: stri
         {pending ? 'Guardando…' : 'Registrar apto'}
       </button>
       <p id={hintId} className="basis-full text-xs text-muted-foreground">
-        PDF, JPG o PNG hasta 4 MB. Se guarda cifrado.
+        PDF de hasta 4 MB, o una foto (JPG o PNG): la achicamos antes de subirla. Se guarda cifrado.
       </p>
       {tooBig && (
         <p role="alert" className="basis-full text-sm text-destructive">

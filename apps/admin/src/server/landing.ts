@@ -21,7 +21,7 @@ export async function readLanding(supabase: Supabase): Promise<LandingContent> {
   return landingSchema.parse(JSON.parse(await data.text()));
 }
 
-const imagesOf = (c: LandingContent) =>
+export const imagesOf = (c: LandingContent) =>
   [c.hero.image, c.dark.image, c.member.image, c.closing.image].filter((p): p is string => p !== null);
 
 /** Los planes SaaS como los muestra la landing (precio, socios y lo incluido), leídos de la base. */

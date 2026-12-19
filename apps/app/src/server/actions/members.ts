@@ -3,7 +3,15 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
-import { decryptField, normalizeEmail, protectEmail, protectPhone, rethrowConfigError } from '@gymbros/crypto';
+import {
+  decryptField,
+  encryptField,
+  encryptStaffText,
+  normalizeEmail,
+  protectEmail,
+  protectPhone,
+  rethrowConfigError,
+} from '@gymbros/crypto';
 import { createClient } from '@/lib/supabase/server';
 import { field } from '@/lib/form';
 import { toUserError } from '@/lib/errors';
@@ -113,7 +121,8 @@ export async function archiveMemberAction(_prev: MemberFormState, formData: Form
   const { error } = await supabase.rpc('archive_gym_member', {
     p_gym_id: parsed.data.gymId,
     p_member_id: parsed.data.memberId,
-    p_reason: parsed.data.reason,
+    // Opcional; si viene, viaja y se guarda cifrado (D13).
+    p_reason: encryptStaffText(parsed.data.reason) as unknown as string,
   });
   if (error) return { error: toUserError(error).message };
 
@@ -140,6 +149,32 @@ export async function unarchiveMemberAction(_prev: MemberFormState, formData: Fo
   return { ok: true };
 }
 
+/** El dueño le saca la cuenta de la app a la ficha (por ejemplo, si la vinculó alguien que no era el socio). */
+export async function unlinkMemberAction(_prev: MemberFormState, formData: FormData): Promise<MemberFormState> {
+  const parsed = z
+    .object({ gymId: z.uuid(), slug: z.string(), memberId: z.uuid(), reason: z.string().trim().max(300) })
+    .safeParse({
+      gymId: field(formData, 'gymId'),
+      slug: field(formData, 'slug'),
+      memberId: field(formData, 'memberId'),
+      reason: field(formData, 'reason'),
+    });
+  if (!parsed.success) return { error: 'Revisá los datos.' };
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc('unlink_gym_member', {
+    p_gym_id: parsed.data.gymId,
+    p_member_id: parsed.data.memberId,
+    // Opcional; si viene, viaja y se guarda cifrado (D13).
+    p_reason: encryptStaffText(parsed.data.reason) as unknown as string,
+  });
+  if (error) return { error: toUserError(error).message };
+
+  revalidatePath(`/panel/${parsed.data.slug}/socios`);
+  revalidatePath(`/panel/${parsed.data.slug}/socios/${parsed.data.memberId}`);
+  return { ok: true };
+}
+
 /** T19: la recepción verifica el teléfono con el socio presente. */
 export async function verifyPhoneAction(_prev: MemberFormState, formData: FormData): Promise<MemberFormState> {
   const parsed = z.object({ gymId: z.uuid(), memberId: z.uuid(), slug: z.string().optional() }).safeParse({
@@ -157,6 +192,29 @@ export async function verifyPhoneAction(_prev: MemberFormState, formData: FormDa
   if (error) return { error: toUserError(error).message };
 
   revalidatePath(`/panel/${parsed.data.slug ?? ''}/socios/${parsed.data.memberId}`);
+  return { ok: true };
+}
+
+/** 13/12: el dueño quita la verificación en persona que hizo su gimnasio (por ejemplo, en la cuenta equivocada). */
+export async function clearPhoneVerificationAction(
+  _prev: MemberFormState,
+  formData: FormData,
+): Promise<MemberFormState> {
+  const parsed = z.object({ gymId: z.uuid(), memberId: z.uuid(), slug: z.string() }).safeParse({
+    gymId: field(formData, 'gymId'),
+    memberId: field(formData, 'memberId'),
+    slug: field(formData, 'slug'),
+  });
+  if (!parsed.success) return { error: 'No pudimos identificar la ficha.' };
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc('clear_member_phone_verification', {
+    p_gym_id: parsed.data.gymId,
+    p_gym_member_id: parsed.data.memberId,
+  });
+  if (error) return { error: toUserError(error).message };
+
+  revalidatePath(`/panel/${parsed.data.slug}/socios/${parsed.data.memberId}`);
   return { ok: true };
 }
 
@@ -186,7 +244,8 @@ export async function setMemberNumberAction(_prev: MemberFormState, formData: Fo
     p_gym_id: parsed.data.gymId,
     p_member_id: parsed.data.memberId,
     p_number: number,
-    p_reason: parsed.data.reason,
+    // Texto libre del staff: viaja y se guarda cifrado (D13).
+    p_reason: encryptField(parsed.data.reason, 'staff_text'),
   });
   if (error) return { error: toUserError(error).message };
 

@@ -41,4 +41,26 @@ describe('Sentry sin datos personales', () => {
     }
     expect(scrubBreadcrumb({ category: 'navigation', data: { to: '/inicio' } })?.data).toEqual({ to: '/inicio' });
   });
+
+  it('tapa el token en la ruta que guarda el servidor y en la invitación a una cadena', () => {
+    const token = 'b'.repeat(64);
+    const event = scrubSentryEvent({
+      contexts: { nextjs: { request_path: `/i/${token}?x=1`, router_path: '/i/[token]' } },
+    });
+    expect(event.contexts).toEqual({ nextjs: { request_path: '/i/:token', router_path: '/i/[token]' } });
+    expect(scrubBreadcrumb({ category: 'navigation', data: { to: `/cadena/aceptar/${token}` } })?.data).toEqual({
+      to: '/cadena/aceptar/:token',
+    });
+  });
+
+  it('en los clics no quedan los textos de los atributos (alt con nombres)', () => {
+    const crumb = scrubBreadcrumb({
+      category: 'ui.click',
+      message: 'div.card > img.avatar[alt="Foto de "Juan" [Pérez]"] > span[title="Carnet de Juan en Gym"]',
+    });
+    expect(crumb?.message).toBe('div.card > img.avatar');
+    expect(scrubBreadcrumb({ category: 'ui.click', message: 'button#guardar.btn' })?.message).toBe(
+      'button#guardar.btn',
+    );
+  });
 });

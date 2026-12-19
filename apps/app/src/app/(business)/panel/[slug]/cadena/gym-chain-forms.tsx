@@ -3,6 +3,7 @@
 import { useActionState } from 'react';
 import { CheckCircle2 } from 'lucide-react';
 import { Button, Input, Label } from '@gymbros/ui';
+import { keepFormValues } from '@/components/keep-form-values';
 import { SHARE_LEVELS } from '@/lib/chain-labels';
 import {
   createChainAction,
@@ -88,7 +89,7 @@ export function GymInviteForm({
 }) {
   const [state, action, pending] = useActionState(resolveGymInviteAction, initial);
   return (
-    <form action={action} className="grid gap-3">
+    <form action={action} onSubmit={keepFormValues(action)} className="grid gap-3">
       <input type="hidden" name="inviteId" value={inviteId} />
       <ShareLevelFieldset
         name="shareLevel"
@@ -111,7 +112,7 @@ export function GymInviteForm({
 export function ShareLevelForm({ gymId, current }: { gymId: string; current: string }) {
   const [state, action, pending] = useActionState(setShareLevelAction, initial);
   return (
-    <form action={action} className="grid max-w-xl gap-3">
+    <form action={action} onSubmit={keepFormValues(action)} className="grid max-w-xl gap-3">
       <input type="hidden" name="gymId" value={gymId} />
       <ShareLevelFieldset name="shareLevel" defaultValue={current} legend="Qué le mostrás a la cadena" />
       <Feedback state={state} />
@@ -125,7 +126,7 @@ export function ShareLevelForm({ gymId, current }: { gymId: string; current: str
 export function LeaveChainForm({ gymId, chainName }: { gymId: string; chainName: string }) {
   const [state, action, pending] = useActionState(leaveChainAction, initial);
   return (
-    <form action={action} className="grid max-w-md gap-3">
+    <form action={action} onSubmit={keepFormValues(action)} className="grid max-w-md gap-3">
       <input type="hidden" name="gymId" value={gymId} />
       <label className="flex items-start gap-2 text-sm">
         <input type="checkbox" name="confirm" className="mt-0.5 size-4 shrink-0 accent-primary" />

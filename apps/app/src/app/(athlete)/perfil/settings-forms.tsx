@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from 'react';
 import { Button, Input, Label } from '@gymbros/ui';
+import { keepFormValues } from '@/components/keep-form-values';
 import { PasswordInput } from '@/components/password-input';
 import {
   changePhoneAction,
@@ -84,7 +85,7 @@ export function PreferencesForm({
 }) {
   const [state, action, pending] = useActionState(savePreferencesAction, initial);
   return (
-    <form action={action} className="grid gap-2">
+    <form action={action} onSubmit={keepFormValues(action)} className="grid gap-2">
       <label className="flex min-h-11 items-center gap-3 text-sm">
         <input type="checkbox" name="emailEnabled" defaultChecked={emailEnabled} className="size-5" />
         Avisos por email

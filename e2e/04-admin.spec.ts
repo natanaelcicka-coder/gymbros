@@ -46,6 +46,20 @@ test('sin el token de Cloudflare Access la Admin no existe', async ({ request })
   expect(forged.status()).toBe(404);
 });
 
+// Auditoría 4 · B5: entrar con contraseña y 2FA no alcanza; sin fila en platform_staff la Admin sigue sin existir.
+test('una cuenta con 2FA que no es del equipo recibe 404 en /gimnasios', async ({ browser }) => {
+  const outsider = await createAccount('Ajeno E2E');
+  const { context, page } = await signInAdmin(browser, outsider);
+
+  const response = await page.goto(`${ADMIN}/gimnasios`);
+  expect(response?.status()).toBe(404);
+  await expect(page.getByRole('heading', { name: 'No encontramos esa página' })).toBeVisible();
+  // Ni el menú ni la tabla: no se confirma que la Admin exista.
+  await expect(page.getByRole('navigation', { name: 'Secciones' })).toHaveCount(0);
+  await expect(page.getByRole('table')).toHaveCount(0);
+  await context.close();
+});
+
 test('superadmin busca un gimnasio y lo suspende', async ({ browser }) => {
   const staff = await createSuperadmin();
   const target = await createOwnerWithGym('Suspendible');

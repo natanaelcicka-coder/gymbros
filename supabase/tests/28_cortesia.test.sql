@@ -14,14 +14,15 @@ insert into public.platform_staff (user_id, role) values
   ('d0000000-0000-4000-8000-000000000284', 'readonly'),
   ('d0000000-0000-4000-8000-000000000285', 'superadmin');
 
-\set owner  '{"sub":"d0000000-0000-4000-8000-000000000281","aal":"aal2","role":"authenticated"}'
-\set fin    '{"sub":"d0000000-0000-4000-8000-000000000282","aal":"aal2","role":"authenticated"}'
-\set sop    '{"sub":"d0000000-0000-4000-8000-000000000283","aal":"aal2","role":"authenticated"}'
-\set ro     '{"sub":"d0000000-0000-4000-8000-000000000284","aal":"aal2","role":"authenticated"}'
-\set sup    '{"sub":"d0000000-0000-4000-8000-000000000285","aal":"aal2","role":"authenticated"}'
+-- amr: TOTP recién verificado, como después de pedir el código en la Admin (20261213050003). La hora es de 2100 para que no venza en medio del test.
+\set owner  '{"sub":"d0000000-0000-4000-8000-000000000281","aal":"aal2","role":"authenticated","amr":[{"method":"totp","timestamp":4102444800}]}'
+\set fin    '{"sub":"d0000000-0000-4000-8000-000000000282","aal":"aal2","role":"authenticated","amr":[{"method":"totp","timestamp":4102444800}]}'
+\set sop    '{"sub":"d0000000-0000-4000-8000-000000000283","aal":"aal2","role":"authenticated","amr":[{"method":"totp","timestamp":4102444800}]}'
+\set ro     '{"sub":"d0000000-0000-4000-8000-000000000284","aal":"aal2","role":"authenticated","amr":[{"method":"totp","timestamp":4102444800}]}'
+\set sup    '{"sub":"d0000000-0000-4000-8000-000000000285","aal":"aal2","role":"authenticated","amr":[{"method":"totp","timestamp":4102444800}]}'
 \set sup1   '{"sub":"d0000000-0000-4000-8000-000000000285","aal":"aal1","role":"authenticated"}'
-\set owner2 '{"sub":"d0000000-0000-4000-8000-000000000286","aal":"aal2","role":"authenticated"}'
-\set owner3 '{"sub":"d0000000-0000-4000-8000-000000000287","aal":"aal2","role":"authenticated"}'
+\set owner2 '{"sub":"d0000000-0000-4000-8000-000000000286","aal":"aal2","role":"authenticated","amr":[{"method":"totp","timestamp":4102444800}]}'
+\set owner3 '{"sub":"d0000000-0000-4000-8000-000000000287","aal":"aal2","role":"authenticated","amr":[{"method":"totp","timestamp":4102444800}]}'
 
 -- Tres gimnasios: uno en Estándar (ya eligió plan), uno en prueba y uno que ya paga Max.
 set local role authenticated;
@@ -36,7 +37,8 @@ select public.upsert_my_profile('Dueño Max', true, 't1', 'p1');
 select public.create_gym('Tap Cortesia Max', 'tap-cortesia-max', 'Central') as gym3 \gset
 reset role;
 select private.gym_today(:'gym') as today \gset
-update public.gym_saas_subscriptions set plan_code = 'estandar' where gym_id = :'gym';
+-- Eligió Estándar hace dos meses: las facturas de días anteriores a hoy salen con su precio (test 37).
+update public.gym_saas_subscriptions set plan_code = 'estandar', current_period_start = :'today'::date - 60 where gym_id = :'gym';
 update public.gym_saas_subscriptions set plan_code = 'max', status = 'trialing', trial_ends_on = :'today'::date + 10
  where gym_id = :'gym2';
 update public.gym_saas_subscriptions set plan_code = 'max' where gym_id = :'gym3';
@@ -71,9 +73,11 @@ select is(
   (select array_agg(n.nspname || '.' || p.proname order by n.nspname, p.proname) from pg_proc p
      join pg_namespace n on n.oid = p.pronamespace
     where n.nspname in ('public', 'private') and p.prosrc ~ '\.(code|plan_code)\s*=\s*\w+\.plan_code\M'),
+  -- choose_saas_plan compara el plan nuevo con el contratado para saber si achica equipo o sedes (20261213020003).
   array['private.job_saas_lifecycle', 'public.admin_gym_detail', 'public.admin_issue_saas_invoice',
         'public.admin_list_promo_codes', 'public.admin_overview', 'public.admin_set_gym_courtesy',
-        'public.admin_signup_funnel', 'public.check_promo_code', 'public.my_gym_access', 'public.redeem_promo_code'],
+        'public.admin_signup_funnel', 'public.check_promo_code', 'public.choose_saas_plan', 'public.my_gym_access',
+        'public.redeem_promo_code'],
   'solo la lista conocida lee el plan propio');
 select is(
   (select array_agg(f.name order by f.name)
@@ -227,8 +231,8 @@ select throws_ok(format('select public.admin_issue_saas_invoice(%L, %L, %L, %L)'
   'P0001', 'GYM_IN_COURTESY', 'un período que pisa el primer día tampoco');
 select throws_ok(format('select public.admin_issue_saas_invoice(%L, %L, %L, %L)', :'gym', :'today'::date + 30, :'today'::date + 50, :'today'::date + 40),
   'P0001', 'GYM_IN_COURTESY', 'ni uno que pisa el último día');
-select (public.admin_issue_saas_invoice(:'gym', :'today'::date - 40, :'today'::date - 1, :'today'::date + 5)) ->> 'invoice_id' as inv_before \gset
-select (public.admin_issue_saas_invoice(:'gym', :'today'::date + 6, :'today'::date + 20, :'today'::date + 15, 0)) ->> 'invoice_id' as inv_zero \gset
+select (public.admin_issue_saas_invoice(:'gym', :'today'::date - 40, :'today'::date - 1, :'today'::date + 5, null, true)) ->> 'invoice_id' as inv_before \gset
+select (public.admin_issue_saas_invoice(:'gym', :'today'::date + 6, :'today'::date + 20, :'today'::date + 15, 0, true)) ->> 'invoice_id' as inv_zero \gset
 reset role;
 select is((select plan_code || ':' || amount from public.saas_invoices where id = :'inv_before'),
           'estandar:' || :'p_estandar', 'el período anterior a la cortesía se emite con el plan y el precio propios');
@@ -257,7 +261,7 @@ select is((select to_jsonb(s) from public.gym_saas_subscriptions s where s.gym_i
 -- 11. Cambio de plan durante la cortesía: cambia solo el plan propio.
 set local role authenticated;
 select set_config('request.jwt.claims', :'fin', true);
-select is(public.admin_change_gym_plan(:'gym', 'free', 'baja de plan acordada') ->> 'plan_code', 'free',
+select is(public.admin_change_gym_plan(:'gym', 'free', 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA') ->> 'plan_code', 'free',
   'la Admin le cambia el plan durante la cortesía');
 reset role;
 select is((select plan_code || ':' || courtesy_until from public.gym_saas_subscriptions where gym_id = :'gym') || ':'
@@ -381,7 +385,7 @@ set local role authenticated;
 select set_config('request.jwt.claims', :'fin', true);
 select throws_ok(format('select public.admin_issue_saas_invoice(%L, %L, %L, %L)', :'gym', :'today'::date - 12, :'today'::date - 6, :'today'::date + 15),
   'P0001', 'GYM_IN_COURTESY', 'los días de una cortesía terminada siguen sin facturarse en automático');
-select lives_ok(format('select public.admin_issue_saas_invoice(%L, %L, %L, %L)', :'gym', :'today', :'today'::date + 30, :'today'::date + 15),
+select lives_ok(format('select public.admin_issue_saas_invoice(%L, %L, %L, %L, null, true)', :'gym', :'today', :'today'::date + 30, :'today'::date + 15),
   'el período posterior a la cortesía se factura sin escribir el monto');
 -- 12 (sigue). Terminada la cortesía, los códigos vuelven a funcionar.
 select set_config('request.jwt.claims', :'owner', true);

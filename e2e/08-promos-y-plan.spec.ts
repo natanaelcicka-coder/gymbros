@@ -211,7 +211,8 @@ test('Max vota qué construimos después y el tercer voto cierra el trimestre', 
       p_title: title,
       p_description: null,
       p_active: true,
-      p_reason: 'prueba E2E de votos',
+      // El motivo llega cifrado (D13): la base solo mira la forma del sobre.
+      p_reason: 'v1:k1:AAAAAAAAAAAAAAAA:ZTJl:AAAAAAAAAAAAAAAAAAAAAA',
     });
 
   const owner = await createOwnerWithGym(unique('Votos'), { plan: 'max' });

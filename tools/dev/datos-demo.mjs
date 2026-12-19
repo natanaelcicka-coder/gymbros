@@ -8,7 +8,7 @@ import { createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createClient } from '@supabase/supabase-js';
 // Necesita node --conditions=react-server (por 'server-only') y las claves FIELD_ENC_* en el entorno.
-import { protectPhone } from '@gymbros/crypto';
+import { encryptField, protectPhone } from '@gymbros/crypto';
 
 const FILE = new URL('../../.demo-local.json', import.meta.url);
 
@@ -129,7 +129,11 @@ async function seedGym(name, slug, people) {
 }
 // Un solo gimnasio Free por dueño: cada uno pasa a un plan pago antes de crear el siguiente.
 const setPlan = (gymId, planCode) =>
-  rpc('admin_change_gym_plan', { p_gym_id: gymId, p_plan_code: planCode, p_reason: 'Datos de prueba locales' });
+  rpc('admin_change_gym_plan', {
+    p_gym_id: gymId,
+    p_plan_code: planCode,
+    p_reason: encryptField('Datos de prueba locales', 'staff_text'),
+  });
 
 const people = [
   'Martina Gómez',

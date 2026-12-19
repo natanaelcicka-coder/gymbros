@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { createServerClient } from '@supabase/ssr';
 import { homeFor, onboardingSchema, preferencesSchema, safeNextPath } from '@gymbros/core';
 import { protectPhone, rethrowConfigError } from '@gymbros/crypto';
+import type { Database } from '@gymbros/db';
 import { field } from '@/lib/form';
 import { createClient, getClaims } from '@/lib/supabase/server';
 import { toUserError } from '@/lib/errors';
@@ -15,6 +16,11 @@ import { getWorkspaces } from '@/server/workspaces';
 export type OnboardingState = { error?: string; field?: 'displayName' | 'phone' };
 
 export async function completeOnboarding(_prev: OnboardingState, formData: FormData): Promise<OnboardingState> {
+  // Con la cuenta completa, el teléfono se cambia en /perfil, que pide la contraseña.
+  const workspace = await getWorkspaces();
+  if (workspace?.has_profile && workspace.has_phone)
+    redirect(safeNextPath(field(formData, 'next'), '') || homeFor(workspace));
+
   const parsed = onboardingSchema.safeParse({
     displayName: field(formData, 'displayName'),
     phone: field(formData, 'phone'),
@@ -76,17 +82,7 @@ export async function updateNameAction(_prev: ProfileState, formData: FormData):
   const email = typeof claims?.claims?.email === 'string' ? claims.claims.email : null;
   if (!email) return { error: 'Volvé a entrar y probá de nuevo.' };
 
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('terms_version, privacy_version')
-    .eq('user_id', claims!.claims.sub)
-    .single();
-  const { error } = await supabase.rpc('upsert_my_profile', {
-    p_display_name: name,
-    p_adult_declared: true,
-    p_terms_version: profile?.terms_version ?? TERMS_VERSION,
-    p_privacy_version: profile?.privacy_version ?? PRIVACY_VERSION,
-  });
+  const { error } = await supabase.rpc('update_my_display_name', { p_display_name: name });
   if (error) return { error: toUserError(error).message };
 
   revalidatePath('/perfil');
@@ -111,7 +107,7 @@ export async function changePhoneAction(_prev: ProfileState, formData: FormData)
   if (!email) return { error: 'Volvé a entrar y probá de nuevo.' };
 
   // Cliente aparte sin cookies: entrar con el de la sesión la reemplaza por una sin 2FA (aal1) y el panel te saca.
-  const verifier = createServerClient(
+  const verifier = createServerClient<Database>(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
     { cookies: { getAll: () => [], setAll: () => {} } },
@@ -120,7 +116,8 @@ export async function changePhoneAction(_prev: ProfileState, formData: FormData)
   if (reauth.error) return { error: 'La contraseña no es correcta.' };
 
   // Al cambiarlo se pierde la verificación: la hace la recepción en persona.
-  const { error } = await supabase.rpc('set_my_phone', {
+  // Va con la sesión que acaba de poner la contraseña: la base no deja cambiarlo con una sesión cualquiera (20261209050005).
+  const { error } = await verifier.rpc('set_my_phone', {
     p_encrypted: phone.encrypted,
     p_hmac: phone.hmac,
     p_hint: phone.hint,

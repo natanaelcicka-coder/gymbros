@@ -14,9 +14,15 @@ const PAGE = 50;
 export default async function GymsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; p?: string; vista?: string }>;
+  searchParams: Promise<{ q?: string; p?: string; vista?: string; alerta?: string }>;
 }) {
-  const { q = '', p = '', vista } = await searchParams;
+  const { q = '', p = '', vista, alerta } = await searchParams;
+  const alerts = [
+    { value: 'at_limit', label: 'Al 90% del límite de socios' },
+    { value: 'read_only', label: 'Solo lectura por límite' },
+    { value: 'inactive', label: 'Sin check-ins en 7 días' },
+  ];
+  const alert = alerts.find((item) => item.value === alerta);
   const page = Math.max(0, Number.parseInt(p, 10) || 0);
   // La tabla es la vista por defecto; cualquier otro valor de ?vista= también cae en la tabla.
   const board = vista === 'tablero';
@@ -27,6 +33,7 @@ export default async function GymsPage({
       p_search: q || (null as unknown as string),
       p_limit: PAGE,
       p_offset: page * PAGE,
+      p_alert: alert?.value,
     }),
     // La lista trae solo el código ("estandar"); el nombre con tilde sale del catálogo.
     supabase.from('saas_plans').select('code, name'),
@@ -34,9 +41,10 @@ export default async function GymsPage({
   const planName = new Map((planRows.data ?? []).map((plan) => [plan.code, plan.name]));
 
   const rows = (data as unknown as Row[] | null) ?? [];
-  const href = (n: number, tablero = board) => {
+  const href = (n: number, tablero = board, filtered = true) => {
     const params = new URLSearchParams({
       ...(q ? { q } : {}),
+      ...(filtered && alert ? { alerta: alert.value } : {}),
       ...(n ? { p: String(n) } : {}),
       ...(tablero ? { vista: 'tablero' } : {}),
     });
@@ -51,7 +59,15 @@ export default async function GymsPage({
         description="Todos los gimnasios que usan GymBrOS, con su plan y cuántos socios activos tienen."
       />
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      {alert && (
+        <div className="flex flex-wrap items-center gap-x-4 rounded-xl bg-muted px-4 text-sm">
+          <strong>{alert.label}</strong>
+          <Link href={href(0, board, false)} className="inline-flex min-h-11 items-center underline">
+            Limpiar filtro
+          </Link>
+        </div>
+      )}
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
         <SearchBar
           action="/gimnasios"
           name="q"
@@ -59,6 +75,7 @@ export default async function GymsPage({
           label="Buscar por nombre o @usuario del gimnasio"
           placeholder="Nombre o @usuario"
         >
+          {alert && <input type="hidden" name="alerta" value={alert.value} />}
           {board && <input type="hidden" name="vista" value="tablero" />}
         </SearchBar>
         {/* Links, así la vista queda en la URL. */}
@@ -108,12 +125,16 @@ export default async function GymsPage({
           <EmptyState
             title="No hay más gimnasios"
             action={
-              <ActionLink href="/gimnasios" variant="outline">
+              <ActionLink href={href(0)} variant="outline">
                 Volver a la primera página
               </ActionLink>
             }
           >
             Esta página quedó vacía: ya viste toda la lista.
+          </EmptyState>
+        ) : alert ? (
+          <EmptyState icon={<BuildingIcon />} title="Sin coincidencias">
+            No hay gimnasios con esta alerta.
           </EmptyState>
         ) : (
           <EmptyState icon={<BuildingIcon />} title="Todavía no hay gimnasios">

@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { beforeEach, test } from 'node:test';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { _resetKeyRing, decryptFile, encryptFile } from '@gymbros/crypto';
-import { rotateMedicalFiles } from './rotate.mts';
+import { _resetKeyRing, decryptField, decryptFile, encryptField, encryptFile } from '@gymbros/crypto';
+import { isLegacyPlain, nextValue, rotateFields, rotateMedicalFiles } from './rotate.mts';
 
 const KEYS = { vieja: randomBytes(32).toString('base64'), nueva: randomBytes(32).toString('base64') };
 const PLAIN = Buffer.from('%PDF-1.7 apto de prueba');
@@ -111,4 +111,93 @@ test('--verify avisa lo pendiente sin escribir, y falla si la clave del archivo 
   const retired = await rotateMedicalFiles(db, { dryRun: false, verify: true });
   assert.deepEqual(retired.failed, ['medical_clearances:a-rota (no se pudo bajar)', 'medical_clearances:b-vieja']);
   assert.equal(retired.checked, 1);
+});
+
+test('textos del staff: cifra lo viejo en claro, deja las marcas del sistema y lo ya cifrado con la clave activa', () => {
+  useKeys('nueva');
+  const plain = nextValue('Se muda de barrio', 'staff_text');
+  assert.ok(plain);
+  assert.equal(decryptField(plain, 'staff_text'), 'Se muda de barrio');
+  // Idempotente: lo que ya está cifrado con la activa no se toca.
+  assert.equal(nextValue(plain, 'staff_text'), null);
+  assert.equal(nextValue('Pausa del plan', 'staff_text'), null);
+  assert.equal(isLegacyPlain('Pausa del plan', 'staff_text'), false);
+  // El recargo automático y el pase entre sedes de una cadena también los escribe el sistema.
+  assert.equal(isLegacyPlain('Recargo automático por mora', 'staff_text'), false);
+  assert.equal(isLegacyPlain('Transferencia a otro gimnasio de la cadena', 'staff_text'), false);
+  assert.equal(isLegacyPlain('Se muda', 'staff_text'), true);
+  // Un teléfono no es texto del staff: nunca se cifra "por estar en claro".
+  assert.equal(isLegacyPlain('+5491112345678', 'phone'), false);
+});
+
+test('textos del staff: lo cifrado con una clave vieja se recifra con la activa', () => {
+  useKeys('vieja');
+  const old = encryptField('Error de carga', 'staff_text');
+  useKeys('nueva');
+  const next = nextValue(old, 'staff_text');
+  assert.ok(next?.startsWith('v1:nueva:'));
+  assert.equal(decryptField(next!, 'staff_text'), 'Error de carga');
+});
+
+test('textos del staff: recorre y actualiza una tabla cuya clave no es id (payment_voids)', async () => {
+  useKeys('nueva');
+  const voids = [
+    { payment_id: 'p1', reason: 'Sobraba' },
+    { payment_id: 'p2', reason: encryptField('Duplicado', 'staff_text') },
+  ];
+  // Como PostgREST: pedir una columna que la tabla no tiene es un error.
+  const pick = (row: Record<string, string>, columns: string) => {
+    const out: Record<string, string> = {};
+    for (const column of columns.split(',').map((c) => c.trim())) {
+      if (!(column in row)) throw new Error(`column "${column}" does not exist`);
+      out[column] = row[column]!;
+    }
+    return out;
+  };
+  const fake = {
+    from() {
+      const filters: [string, string][] = [];
+      let after = '';
+      let patch: Record<string, string> | null = null;
+      let columns = '';
+      const run = () => {
+        try {
+          const hit = voids.filter((r) => r.payment_id > after && filters.every(([c, v]) => r[c as 'reason'] === v));
+          if (patch) for (const r of hit) Object.assign(r, patch);
+          return { data: hit.map((r) => pick(r, columns)), error: null };
+        } catch (error) {
+          return { data: null, error };
+        }
+      };
+      const query = {
+        select(cols: string) {
+          columns = cols;
+          return query;
+        },
+        update(values: Record<string, string>) {
+          patch = values;
+          return query;
+        },
+        eq(column: string, value: string) {
+          filters.push([column, value]);
+          return query;
+        },
+        gt(_column: string, id: string) {
+          after = id;
+          return query;
+        },
+        not: () => query,
+        order: () => query,
+        limit: () => query,
+        then: (resolve: (result: unknown) => void) => resolve(run()),
+      };
+      return query;
+    },
+  } as unknown as SupabaseClient;
+
+  const result = await rotateFields(fake, { dryRun: false, verify: false }, [
+    { table: 'payment_voids', column: 'reason', purpose: 'staff_text', pk: 'payment_id' },
+  ]);
+  assert.deepEqual(result, { rotated: 1, checked: 0, pending: 0, changed: 0, failed: [] });
+  assert.equal(decryptField(voids[0]!.reason, 'staff_text'), 'Sobraba');
 });

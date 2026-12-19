@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { atLimit, betaOnly, canExport, canUse, nearLimit, type GymPlan } from './gym-plan';
+import { atLimit, betaOnly, canExport, canUse, nearLimit, overLimit, type GymPlan } from './gym-plan';
 
 describe('nearLimit / atLimit', () => {
   it.each([
@@ -32,6 +32,15 @@ describe('nearLimit / atLimit', () => {
     expect(atLimit(max - 1, max)).toBe(false);
     expect(atLimit(max, max)).toBe(true);
     expect(atLimit(max + 1, max)).toBe(true);
+  });
+});
+
+describe('overLimit', () => {
+  it('solo por encima del tope (Max con 7 de equipo que pasa a Estándar, tope 5)', () => {
+    expect(overLimit(7, 5)).toBe(true);
+    expect(overLimit(5, 5)).toBe(false);
+    expect(overLimit(4, 5)).toBe(false);
+    expect(overLimit(1_000, null)).toBe(false);
   });
 });
 

@@ -33,7 +33,7 @@ export function AdminTabBar({ items, hideOn = [], label }: { items: Tab[]; hideO
                 <Link
                   href={item.href}
                   aria-current={active ? 'page' : undefined}
-                  className={`flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[0.7rem] leading-tight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${
+                  className={`flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-0.5 text-xs leading-tight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${
                     active ? 'font-bold text-foreground' : 'text-muted-foreground hover:text-foreground'
                   }`}
                 >

@@ -6,6 +6,9 @@ vi.mock('@/lib/supabase/server', () => ({ createClient: async () => client }));
 // Sin config de vitest el alias @/ no resuelve: se apunta a los módulos reales.
 vi.mock('@/lib/errors', () => import('../../lib/errors'));
 vi.mock('@/lib/saas', () => import('../../lib/saas'));
+vi.mock('@gymbros/crypto', () => ({
+  encryptStaffText: (text: string | null) => (text?.trim() ? `cifrado:${text.trim()}` : null),
+}));
 
 const { createPromoAction, setPromoActiveAction } = await import('./promos');
 
@@ -48,8 +51,11 @@ describe('createPromoAction', () => {
     });
   });
 
-  it('descuento: manda porcentaje y meses, sin plan', async () => {
-    await createPromoAction({}, form({ ...percentOff, planCode: 'max', maxRedemptions: '10' }));
+  it('descuento: manda porcentaje y meses, sin plan; la nota viaja cifrada', async () => {
+    await createPromoAction(
+      {},
+      form({ ...percentOff, planCode: 'max', maxRedemptions: '10', note: ' Feria de marzo ' }),
+    );
     expect(client.rpc).toHaveBeenCalledWith(
       'admin_create_promo_code',
       expect.objectContaining({
@@ -58,6 +64,7 @@ describe('createPromoAction', () => {
         p_percent_off: 20,
         p_discount_months: 3,
         p_max_redemptions: 10,
+        p_note: 'cifrado:Feria de marzo',
       }),
     );
   });

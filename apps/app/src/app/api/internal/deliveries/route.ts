@@ -7,8 +7,9 @@ import { NextResponse } from 'next/server';
 import * as Sentry from '@sentry/nextjs';
 import { Resend } from 'resend';
 import { sendNotification, WebPushError } from 'web-push';
-import { decryptField } from '@gymbros/crypto';
+import { assertKeyRing, CryptoConfigError, decryptField } from '@gymbros/crypto';
 import { renderEmail } from '@gymbros/core/notifications';
+import { revealNoticePayload } from '@/server/notice-payload';
 import { createSecretClient } from '@/server/privileged/supabase-secret';
 
 export const runtime = 'nodejs';
@@ -21,8 +22,9 @@ const BATCH_SIZE = 50; // svc_claim_deliveries acepta hasta 200
 // 5 envíos por tanda de al menos 1 s: ≤5/s, la mitad del límite de Resend (10/s por equipo).
 const CHUNK_SIZE = 5;
 const SEND_ENV = ['RESEND_API_KEY', 'EMAIL_FROM', 'VAPID_PRIVATE_KEY', 'NEXT_PUBLIC_VAPID_PUBLIC_KEY', 'VAPID_SUBJECT'];
-// El worker corre cada minuto: un aviso a Sentry por hora y por instancia alcanza y no se come la cuota.
-let misconfigReportedAt = 0;
+// El worker corre cada minuto: un aviso a Sentry por hora, por instancia y por tipo alcanza y no se come la cuota.
+// Clave fija por tipo: una lista de variables o un código de Resend distinto no dispara un aviso nuevo cada minuto.
+const reportedAt = new Map<'config' | 'resend', number>();
 
 type Db = ReturnType<typeof createSecretClient>;
 type Delivery = {
@@ -35,6 +37,32 @@ type Delivery = {
   payload: unknown;
 };
 type Result = { status: 'sent' | 'skipped'; providerId?: string };
+// Resend rechaza por la cuenta (clave o cupo), no por el aviso: reintentar no sirve hasta que alguien la arregle.
+const RESEND_ACCOUNT_ERRORS = [
+  'invalid_api_key',
+  'missing_api_key',
+  'restricted_api_key',
+  'suspended_api_key',
+  'daily_quota_exceeded',
+  'monthly_quota_exceeded',
+];
+// Resend manda la clave inválida como validation_error 400/401 y la suspendida o el dominio sin verificar como 403:
+// el nombre solo no alcanza, y un validation_error 400 de un campo es un fallo normal (por eso se mira el mensaje).
+const isAccountError = (e: { name: string; statusCode?: number | null; message?: string }) =>
+  e.statusCode === 401 ||
+  e.statusCode === 403 ||
+  RESEND_ACCOUNT_ERRORS.includes(e.name) ||
+  (e.name === 'validation_error' && /api key is invalid/i.test(e.message ?? ''));
+class EmailBlockedError extends Error {}
+// Estado de una corrida: el primer rechazo por la cuenta posterga el resto de los emails sin volver a llamar a Resend.
+type Run = { emailBlocked?: string };
+
+async function reportOncePerHour(key: 'config' | 'resend', message: string) {
+  if (Date.now() - (reportedAt.get(key) ?? 0) <= 60 * 60 * 1000) return;
+  reportedAt.set(key, Date.now());
+  Sentry.captureMessage(message, 'error');
+  await Sentry.flush(2000); // la función termina al responder: sin esto el aviso puede no salir
+}
 
 function authorized(req: Request) {
   const expected = Buffer.from(`Bearer ${process.env.CRON_SECRET ?? ''}`);
@@ -75,6 +103,13 @@ async function recipientEmail(db: Db, d: Delivery): Promise<string | null> {
   return null;
 }
 
+// El permiso pudo cambiar desde que el worker tomó el lote.
+async function stillAllowed(db: Db, id: string) {
+  const { data, error } = await db.rpc('svc_delivery_allowed', { p_id: id });
+  if (error) throw new Error(`recipient: ${error.code}`);
+  return data === true;
+}
+
 async function deliverEmail(db: Db, d: Delivery): Promise<Result> {
   // En local y staging sin clave no se intenta (en producción el POST corta antes): el aviso queda skipped y en el log va solo el id.
   if (!process.env.RESEND_API_KEY || !process.env.EMAIL_FROM) {
@@ -83,8 +118,8 @@ async function deliverEmail(db: Db, d: Delivery): Promise<Result> {
   }
   if (!(await wantsChannel(db, d.user_id, 'email'))) return { status: 'skipped' };
   const to = await recipientEmail(db, d);
-  if (!to) return { status: 'skipped' };
-  const msg = renderEmail(d.template, d.payload); // { subject, text, html } — sin datos de salud
+  if (!to || !(await stillAllowed(db, d.id))) return { status: 'skipped' };
+  const msg = renderEmail(d.template, revealNoticePayload(d).payload); // { subject, text, html } — sin datos de salud
   const resend = new Resend(process.env.RESEND_API_KEY);
   // Corte a los 10 s: un Resend colgado no puede comerse el lote. La idempotencyKey cubre el reintento.
   const { data, error } = await Promise.race([
@@ -100,7 +135,7 @@ async function deliverEmail(db: Db, d: Delivery): Promise<Result> {
     ),
     new Promise<never>((_, reject) => setTimeout(() => reject(new Error('resend: timeout')), SEND_TIMEOUT_MS)),
   ]);
-  if (error) throw new Error(`resend: ${error.name}`);
+  if (error) throw new (isAccountError(error) ? EmailBlockedError : Error)(`resend: ${error.name}`);
   return { status: 'sent', providerId: data?.id };
 }
 
@@ -126,6 +161,7 @@ async function deliverPush(db: Db, d: Delivery): Promise<Result> {
   let sent = 0;
   let lastError: unknown;
   for (const s of subs) {
+    if (!(await stillAllowed(db, d.id))) break;
     try {
       await sendNotification(
         {
@@ -158,8 +194,9 @@ async function deliverPush(db: Db, d: Delivery): Promise<Result> {
   return { status: sent > 0 ? 'sent' : 'skipped' };
 }
 
-async function processDelivery(db: Db, d: Delivery): Promise<boolean> {
+async function processDelivery(db: Db, d: Delivery, run: Run): Promise<boolean> {
   try {
+    if (d.channel === 'email' && run.emailBlocked) throw new EmailBlockedError(run.emailBlocked);
     const r = d.channel === 'email' ? await deliverEmail(db, d) : await deliverPush(db, d);
     const { error: completeError } = await db.rpc('svc_complete_delivery', {
       p_id: d.id,
@@ -172,9 +209,11 @@ async function processDelivery(db: Db, d: Delivery): Promise<boolean> {
   } catch (e) {
     // Sin datos personales en el error guardado
     const msg = e instanceof Error ? e.message.slice(0, 200) : 'error';
+    if (e instanceof EmailBlockedError) run.emailBlocked = msg;
     const { error: completeError } = await db.rpc('svc_complete_delivery', {
       p_id: d.id,
-      p_status: 'failed',
+      // deferred: vuelve a pendiente sin gastar un intento, trabado 1 min para que no lo traiga otro lote de esta corrida.
+      p_status: e instanceof EmailBlockedError ? 'deferred' : 'failed',
       p_error: msg,
     });
     if (completeError) console.error('deliveries: complete failed', d.id, completeError.code);
@@ -189,18 +228,25 @@ export async function POST(req: Request) {
   // Quedan pendientes, Estado los muestra atrasados y salen solos al corregir la variable.
   const missing = process.env.VERCEL_ENV === 'production' ? SEND_ENV.filter((name) => !process.env[name]) : [];
   if (missing.length) {
-    if (Date.now() - misconfigReportedAt > 60 * 60 * 1000) {
-      misconfigReportedAt = Date.now();
-      // Solo los nombres de las variables, nunca sus valores.
-      Sentry.captureMessage(`deliveries: falta configuración (${missing.join(', ')})`, 'error');
-      await Sentry.flush(2000); // la función termina al responder: sin esto el aviso puede no salir
-    }
+    // Solo los nombres de las variables, nunca sus valores.
+    await reportOncePerHour('config', `deliveries: falta configuración (${missing.join(', ')})`);
     return NextResponse.json({ error: 'misconfigured' }, { status: 500 });
+  }
+  // Sin llaves no se descifra el email de un socio sin cuenta: cada aviso gastaría sus intentos y quedaría failed.
+  if (process.env.VERCEL_ENV === 'production') {
+    try {
+      assertKeyRing();
+    } catch (e) {
+      if (!(e instanceof CryptoConfigError)) throw e;
+      await reportOncePerHour('config', 'deliveries: llaves de cifrado mal configuradas');
+      return NextResponse.json({ error: 'misconfigured' }, { status: 500 });
+    }
   }
 
   const db = createSecretClient();
   let claimed = 0;
   let ok = 0;
+  const run: Run = {};
   const started = Date.now();
   const elapsed = () => Date.now() - started;
   // No se reclama un lote que no llega a mandarse entero antes del corte (cada tanda dura al menos 1 s).
@@ -216,11 +262,14 @@ export async function POST(req: Request) {
       // atajo: lo que no entra antes de maxDuration gasta un intento y se reclama al vencer el lock; bajar BATCH_SIZE si pasa seguido.
       if (elapsed() > BUDGET_MS) break;
       const [results] = await Promise.all([
-        Promise.allSettled(batch.slice(i, i + CHUNK_SIZE).map((d) => processDelivery(db, d))),
+        Promise.allSettled(batch.slice(i, i + CHUNK_SIZE).map((d) => processDelivery(db, d, run))),
         new Promise((resolve) => setTimeout(resolve, 1000)),
       ]);
       ok += results.filter((r) => r.status === 'fulfilled' && r.value).length;
     }
+    // No se corta la corrida: los postergados quedan trabados un minuto y los push siguen saliendo.
+    if (run.emailBlocked)
+      await reportOncePerHour('resend', `deliveries: Resend rechaza los emails por la cuenta (${run.emailBlocked})`);
     if (batch.length < BATCH_SIZE) break; // la cola quedó vacía
   }
   return NextResponse.json({ claimed, ok });

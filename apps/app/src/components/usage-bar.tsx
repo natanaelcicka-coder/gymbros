@@ -1,8 +1,8 @@
-import { nearLimit } from '@/lib/gym-plan';
+import { atLimit, nearLimit, overLimit } from '@/lib/gym-plan';
 
 /**
  * Uso contra el límite del plan. Sin tope (max null) no hay barra. Desde el 90 % va en color de aviso
- * y muestra nearText (o overText si se pasó del tope), siempre con texto.
+ * y muestra nearText («Llegaste al límite…» en el tope, overText si se pasó), siempre con texto.
  */
 export function UsageBar({
   used,
@@ -18,7 +18,9 @@ export function UsageBar({
   overText?: string;
 }) {
   const near = nearLimit(used, max);
-  const text = max !== null && used > max ? (overText ?? nearText) : nearText;
+  // En el tope ya no está «cerca»: el mismo aviso con otro arranque.
+  const atText = nearText?.replace('Estás cerca del límite', 'Llegaste al límite');
+  const text = overLimit(used, max) ? (overText ?? atText) : atLimit(used, max) ? atText : nearText;
   return (
     <>
       {max !== null && (

@@ -1,9 +1,10 @@
 'use client';
 
-import { useActionState, type ComponentType, type ReactNode } from 'react';
+import { useActionState, useEffect, useRef, type ComponentType, type ReactNode } from 'react';
 import { ChevronDown, CirclePause, CirclePlay, Gift, UserX } from 'lucide-react';
 import { monthsBefore } from '@gymbros/core';
 import { Button, Input, Label } from '@gymbros/ui';
+import { keepFormValues } from '@/components/keep-form-values';
 import {
   adjustInvoiceAction,
   assignPlanAction,
@@ -111,14 +112,23 @@ function QuickRow({
     <form action={action} className="grid gap-2 rounded-xl border bg-card px-3 py-2">
       <Hidden fields={hidden} />
       <div className="flex min-h-10 flex-wrap items-center gap-3">
-        <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-lg bg-accent text-accent-foreground">
+        <span
+          aria-hidden
+          className="grid size-9 shrink-0 place-items-center rounded-lg bg-accent text-accent-foreground"
+        >
           <Icon className="size-4" />
         </span>
         <span className="grid min-w-0 flex-1">
           <span className="font-medium">{title}</span>
           <span className="text-xs text-muted-foreground">{hint}</span>
         </span>
-        <Button type="submit" variant="outline" size="sm" className="max-md:w-full max-md:rounded-full" disabled={pending}>
+        <Button
+          type="submit"
+          variant="outline"
+          size="sm"
+          className="max-md:w-full max-md:rounded-full"
+          disabled={pending}
+        >
           {pending ? pendingLabel : label}
         </Button>
       </div>
@@ -141,8 +151,13 @@ export function AssignPlanForm({
   today: string;
 }) {
   const [state, action, pending] = useActionState(assignPlanAction, initial);
+  const ref = useRef<HTMLFormElement>(null);
+  // keepFormValues evita que React lo vacíe con un error; se vacía solo si se asignó, para no asignarlo dos veces.
+  useEffect(() => {
+    if (state.ok) ref.current?.reset();
+  }, [state]);
   return (
-    <form action={action} className="grid gap-3">
+    <form ref={ref} action={action} onSubmit={keepFormValues(action)} className="grid gap-3">
       <Hidden fields={{ gymId, slug, memberId }} />
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="grid gap-1.5">
@@ -202,7 +217,6 @@ export function MembershipActions({
   const [grantState, grantAction, granting] = useActionState(grantFreePassAction, initial);
   const [endState, endAction, ending] = useActionState(endFreePassAction, initial);
   const [cancelState, cancelAction, cancelling] = useActionState(cancelMembershipAction, initial);
-
   const hidden = { gymId, slug, memberId, membershipId };
   // Ids únicos por membresía: un socio puede tener más de un plan en la ficha.
   const id = (name: string) => `${name}-${membershipId}`;
@@ -222,7 +236,11 @@ export function MembershipActions({
           state={clearState}
         />
       ) : (
-        <ActionRow icon={CirclePause} title="Pausar el plan" hint="No entra y no se le cobra durante esas fechas.">
+        <ActionRow
+          icon={CirclePause}
+          title="Pausar el plan"
+          hint="No entra esos días. No se cobra la cuota que empiece en la pausa."
+        >
           <form action={pauseAction} className="grid gap-3">
             <Hidden fields={hidden} />
             <div className="grid gap-3 sm:grid-cols-2">
@@ -231,10 +249,15 @@ export function MembershipActions({
                 <Input id={id('pause-from')} type="date" name="from" defaultValue={today} min={today} required />
               </div>
               <div className="grid gap-1.5">
-                <Label htmlFor={id('pause-until')}>Hasta</Label>
+                {/* El fin es exclusivo: ese día el socio ya entra. */}
+                <Label htmlFor={id('pause-until')}>Vuelve el</Label>
                 <Input id={id('pause-until')} type="date" name="until" min={today} required />
               </div>
             </div>
+            <p className="text-xs text-muted-foreground">
+              Las cuotas que ya empezaron se cobran igual. Si adentro cae una renovación, esa cuota no se cobra y la
+              pausa tiene que durar al menos la mitad del período del plan.
+            </p>
             <Button type="submit" variant="outline" className={SUBMIT} disabled={pausing}>
               {pausing ? 'Pausando…' : 'Pausar'}
             </Button>
@@ -257,7 +280,8 @@ export function MembershipActions({
         />
       ) : (
         <ActionRow icon={Gift} title="Dar pase libre" hint="Para un sorteo o un canje: entra sin pagar.">
-          <form action={grantAction} className="grid gap-3">
+          {/* Sin reset al salir bien: con el pase dado (free_until > hoy) la página muestra «Tiene un pase libre» en su lugar. */}
+          <form action={grantAction} onSubmit={keepFormValues(grantAction)} className="grid gap-3">
             <Hidden fields={hidden} />
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="grid gap-1.5">
@@ -289,16 +313,23 @@ export function MembershipActions({
       <ActionRow icon={UserX} title="Dar de baja" hint="Deja de cobrarse desde la fecha que elijas." danger>
         <form
           action={cancelAction}
-        onSubmit={(event) => {
-          if (!window.confirm('¿Dar de baja este plan? No se puede deshacer.')) event.preventDefault();
-        }}
+          onSubmit={(event) => {
+            if (!window.confirm('¿Dar de baja este plan? No se puede deshacer.')) event.preventDefault();
+          }}
           className="grid gap-3"
         >
           <Hidden fields={hidden} />
           <div className="grid gap-3 sm:grid-cols-[auto_1fr]">
             <div className="grid gap-1.5">
               <Label htmlFor={id('cancel-date')}>Desde</Label>
-              <Input id={id('cancel-date')} type="date" name="effectiveDate" defaultValue={today} min={today} required />
+              <Input
+                id={id('cancel-date')}
+                type="date"
+                name="effectiveDate"
+                defaultValue={today}
+                min={today}
+                required
+              />
             </div>
             <div className="grid gap-1.5">
               <Label htmlFor={id('cancel-reason')}>Motivo</Label>
@@ -306,7 +337,8 @@ export function MembershipActions({
             </div>
           </div>
           <p className="text-xs text-muted-foreground">
-            La cuota del período en curso queda; las siguientes que ya salieron y no tienen pagos se anulan.
+            La cuota del período en curso queda; las siguientes que ya salieron y no tienen pagos se anulan. Si alguna
+            se había pagado sola con saldo a favor, esa plata vuelve a saldo a favor.
           </p>
           <Button type="submit" variant="destructive" className={SUBMIT} disabled={cancelling}>
             {cancelling ? 'Dando de baja…' : 'Dar de baja'}
@@ -331,6 +363,11 @@ export function InvoiceActions({
 }) {
   const [adjustState, adjustAction, adjusting] = useActionState(adjustInvoiceAction, initial);
   const [voidState, voidAction, voiding] = useActionState(voidInvoiceAction, initial);
+  const adjustRef = useRef<HTMLFormElement>(null);
+  // Con error conserva el tipo de ajuste; si se aplicó se vacía, para que un segundo clic no lo aplique dos veces.
+  useEffect(() => {
+    if (adjustState.ok) adjustRef.current?.reset();
+  }, [adjustState]);
 
   const hidden = { gymId, slug, memberId, invoiceId };
   const id = (name: string) => `${name}-${invoiceId}`;
@@ -345,12 +382,12 @@ export function InvoiceActions({
         />
       </summary>
       <div className="mt-2 grid w-72 max-w-full gap-4 whitespace-normal">
-        <form action={adjustAction} className="grid gap-2">
+        <form ref={adjustRef} action={adjustAction} onSubmit={keepFormValues(adjustAction)} className="grid gap-2">
           <Hidden fields={hidden} />
           <div className="grid grid-cols-2 gap-2">
             <div className="grid gap-1.5">
               <Label htmlFor={id('kind')}>Ajuste</Label>
-              <select id={id('kind')} name="kind" className={SELECT}>
+              <select id={id('kind')} name="kind" aria-describedby={id('kind-hint')} className={SELECT}>
                 <option value="discount">Descuento</option>
                 <option value="correction">Corrección</option>
               </select>
@@ -360,6 +397,10 @@ export function InvoiceActions({
               <Input id={id('amount')} name="amount" required inputMode="decimal" placeholder="1.000" />
             </div>
           </div>
+          {/* El monto se escribe sin signo: el tipo de ajuste decide si resta o suma. */}
+          <p id={id('kind-hint')} className="text-xs text-muted-foreground">
+            El descuento le resta a la cuota. La corrección le suma (por ejemplo, un extra que faltó cobrar).
+          </p>
           <div className="grid gap-1.5">
             <Label htmlFor={id('reason')}>Motivo</Label>
             <Input id={id('reason')} name="reason" required minLength={3} maxLength={300} />
@@ -372,9 +413,9 @@ export function InvoiceActions({
 
         <form
           action={voidAction}
-        onSubmit={(event) => {
-          if (!window.confirm('¿Anular esta cuota? No se puede deshacer.')) event.preventDefault();
-        }}
+          onSubmit={(event) => {
+            if (!window.confirm('¿Anular esta cuota? No se puede deshacer.')) event.preventDefault();
+          }}
           className="grid gap-2 border-t pt-3"
         >
           <Hidden fields={hidden} />

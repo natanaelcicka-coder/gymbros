@@ -2,6 +2,7 @@
 
 import { useActionState } from 'react';
 import { Button, Input, Label } from '@gymbros/ui';
+import { keepFormValues } from '@/components/keep-form-values';
 import {
   createBranchAction,
   updateBranchAction,
@@ -104,13 +105,14 @@ export function SettingsForm({
     invoice_lead_days: number;
     late_fee_type: string;
     late_fee_value: string;
+    late_fee_percent_base: string;
     late_fee_after_days: number;
     inactivity_alert_days: number;
   };
 }) {
   const [state, action, pending] = useActionState(updateGymSettingsAction, initial);
   return (
-    <form action={action} className="grid max-w-md gap-3">
+    <form action={action} onSubmit={keepFormValues(action)} className="grid max-w-md gap-3">
       <input type="hidden" name="gymId" value={gymId} />
       <input type="hidden" name="slug" value={slug} />
 
@@ -186,6 +188,28 @@ export function SettingsForm({
             />
           </div>
         </div>
+        <fieldset className="grid gap-2" aria-describedby="lateFeePercentBase-help">
+          <legend className="mb-1 text-sm font-medium">Si es porcentaje, se calcula sobre</legend>
+          {[
+            { value: 'invoice', label: 'La cuota completa' },
+            { value: 'balance', label: 'Lo que el socio todavía debe' },
+          ].map((option) => (
+            <label key={option.value} className="flex min-h-11 items-center gap-2 text-sm md:min-h-0">
+              <input
+                type="radio"
+                name="lateFeePercentBase"
+                value={option.value}
+                defaultChecked={settings.late_fee_percent_base === option.value}
+                className="size-5 shrink-0 accent-primary"
+              />
+              {option.label}
+            </label>
+          ))}
+          <p id="lateFeePercentBase-help" className="text-xs text-muted-foreground">
+            Ejemplo: cuota de $30.000, pagó $20.000 y el recargo es del 10 %. Sobre la cuota completa son $3.000; sobre
+            lo que todavía debe, $1.000.
+          </p>
+        </fieldset>
         <p className="text-xs text-muted-foreground">
           Se suma una sola vez por cuota. Al activarlo también alcanza a las cuotas que ya están vencidas hace más de
           esos días.
@@ -231,7 +255,7 @@ export function BranchForm({
 }) {
   const [state, action, pending] = useActionState(updateBranchAction, initial);
   return (
-    <form action={action} className="grid gap-2 rounded-lg border p-3">
+    <form action={action} onSubmit={keepFormValues(action)} className="grid gap-2 rounded-lg border p-3">
       <input type="hidden" name="branchId" value={branch.id} />
       <input type="hidden" name="slug" value={slug} />
       <div className="grid gap-2 sm:grid-cols-2">

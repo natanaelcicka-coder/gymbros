@@ -108,5 +108,6 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   // brand/ son los logos públicos (los mismos de la app): el login los muestra antes de que haya sesión.
-  matcher: ['/((?!_next/static|_next/image|favicon.ico|icon\\.svg$|apple-icon\\.png$|robots.txt|brand/).*)'],
+  // Puntos escapados y `$`: sin eso /robots.txt-lo-que-sea o /faviconXico salteaban el proxy (y la puerta de Access).
+  matcher: ['/((?!_next/static|_next/image|favicon\\.ico$|icon\\.svg$|apple-icon\\.png$|robots\\.txt$|brand/).*)'],
 };

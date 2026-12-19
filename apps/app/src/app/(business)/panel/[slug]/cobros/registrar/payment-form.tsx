@@ -2,7 +2,7 @@
 
 import { startTransition, useActionState, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
-import { formatMoney } from '@gymbros/core';
+import { formatDate, formatMoney, gymToday, toAmountString } from '@gymbros/core';
 import { registerPaymentAction, type PaymentState } from '@/server/actions/payments';
 
 const initial: PaymentState = {};
@@ -15,8 +15,17 @@ const METHODS = [
   { value: 'other', label: 'Otro' },
 ] as const;
 
-// Links con forma de botón: 44 px en el celular, el tamaño de siempre desde md.
-const linkButton = 'inline-flex h-11 items-center rounded-md px-4 text-sm md:h-9';
+const linkButton = 'inline-flex min-h-11 items-center rounded-md px-4 text-sm';
+
+function confirmationLabel(value: string) {
+  try {
+    const amount = toAmountString(value);
+    if (amount !== '0.00') return 'Confirmar cobro · ' + formatMoney(amount);
+  } catch {
+    // El monto puede estar incompleto mientras se escribe.
+  }
+  return 'Confirmar cobro';
+}
 
 export function PaymentForm({
   gymId,
@@ -51,13 +60,27 @@ export function PaymentForm({
   const [idempotencyKey] = useState(() => crypto.randomUUID());
   const hasDebt = Number(debt) > 0;
 
+  const [amount, setAmount] = useState(hasDebt ? debt.replace('.', ',') : '');
+  const { receipt } = state;
+
   if (state.ok) {
     return (
-      <div className="grid gap-3 rounded-lg border p-4">
+      <div role="status" className="grid min-w-0 gap-3 rounded-lg border p-4 wrap-anywhere">
         {/* El formulario desaparece con el foco adentro: se lo pasa al aviso, que así el lector de pantalla lee. */}
         <p ref={(el) => el?.focus()} tabIndex={-1} className="text-lg font-medium outline-none">
           Listo. Cobro registrado.
         </p>
+        {receipt ? (
+          <div className="grid gap-1">
+            <p className="text-3xl font-bold tabular-nums">{formatMoney(receipt.amount)}</p>
+            <p>
+              {METHODS.find((method) => method.value === receipt.method)?.label ?? 'Otro'} ·{' '}
+              {formatDate(gymToday(new Date(receipt.paid_at)))}
+            </p>
+          </div>
+        ) : (
+          <p>Consultá los detalles en la ficha del socio.</p>
+        )}
         <p className="text-sm text-muted-foreground">
           Comprobante interno de {memberName}. No es un comprobante fiscal.
         </p>
@@ -83,7 +106,8 @@ export function PaymentForm({
         const formData = new FormData(event.currentTarget);
         startTransition(() => action(formData));
       }}
-      className="grid max-w-md gap-4"
+      data-payment-form
+      className="grid min-w-0 max-w-md gap-3.5"
     >
       <input type="hidden" name="gymId" value={gymId} />
       <input type="hidden" name="slug" value={slug} />
@@ -92,9 +116,9 @@ export function PaymentForm({
 
       <div className="flex items-center gap-3 rounded-2xl border bg-card p-3 text-card-foreground md:rounded-lg">
         <div className="grid min-w-0 flex-1 gap-1">
-          <span className="truncate font-medium">{memberName}</span>
+          <span className="wrap-anywhere font-medium">{memberName}</span>
           <span className="text-sm text-muted-foreground">
-            Deuda total: <span className="whitespace-nowrap">{hasDebt ? formatMoney(debt) : 'sin deuda'}</span>
+            Saldo pendiente: <span className="wrap-anywhere">{hasDebt ? formatMoney(debt) : 'nada pendiente'}</span>
           </span>
         </div>
         <Link
@@ -112,20 +136,21 @@ export function PaymentForm({
           name="amount"
           required
           inputMode="decimal"
-          defaultValue={hasDebt ? debt.replace('.', ',') : ''}
-          className="h-16 rounded-2xl border bg-card px-4 text-3xl! font-semibold tabular-nums md:h-11 md:rounded-md md:bg-transparent md:px-3 md:text-lg! md:font-normal"
+          value={amount}
+          onChange={(event) => setAmount(event.target.value)}
+          className="h-16 w-full min-w-0 rounded-2xl border bg-card px-4 text-3xl! font-semibold tabular-nums md:h-11 md:rounded-md md:bg-transparent md:px-3 md:text-lg! md:font-normal"
         />
-        <span className="text-xs text-muted-foreground">Sugerido: la deuda total. Podés cambiarlo.</span>
+        <span className="text-xs text-muted-foreground">Incluye todo el saldo pendiente. Podés editarlo.</span>
       </label>
 
-      <fieldset className="grid gap-2">
+      <fieldset className="grid min-w-0 gap-2">
         <legend className="mb-2 text-sm font-medium">Medio de pago</legend>
         {/* El radio nativo queda visible: el elegido se ve por el punto y el peso, no solo por el color del borde. */}
         <div className="grid grid-cols-2 gap-2">
           {METHODS.map((method) => (
             <label
               key={method.value}
-              className="flex min-h-12 cursor-pointer items-center gap-2 rounded-xl border bg-card px-3 py-2 text-sm text-card-foreground has-[:checked]:border-primary has-[:checked]:font-semibold has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring"
+              className="flex min-h-12 min-w-0 cursor-pointer items-center gap-2 rounded-xl border bg-card px-2 py-2 wrap-anywhere text-sm text-card-foreground has-[:checked]:border-primary has-[:checked]:font-semibold has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring"
             >
               <input
                 type="radio"
@@ -146,8 +171,9 @@ export function PaymentForm({
           type="date"
           name="paidAt"
           defaultValue={today}
+          max={today}
           required
-          className="h-11 rounded-md border px-3 text-base md:h-9"
+          className="h-11 w-full min-w-0 rounded-md border px-3 text-base"
         />
       </label>
 
@@ -158,13 +184,13 @@ export function PaymentForm({
       )}
 
       {/* En el celular queda pegado arriba de la barra de pestañas: con el teclado abierto, Confirmar no se pierde. */}
-      <div className="sticky bottom-[var(--tab-bar-h)] z-20 -mx-4 border-t bg-background px-4 py-3 md:static md:mx-0 md:border-0 md:bg-transparent md:p-0">
+      <div className="sticky bottom-[var(--tab-bar-h)] z-20 -mx-4 border-t bg-background px-4 pt-2 pb-5 md:static md:mx-0 md:border-0 md:bg-transparent md:p-0">
         <button
           type="submit"
           disabled={pending || !hydrated}
-          className="h-12 w-full rounded-full bg-brand px-4 text-base font-semibold text-brand-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring disabled:opacity-50 md:h-11 md:rounded-md md:bg-primary md:font-normal md:text-primary-foreground"
+          className="min-h-12 w-full rounded-full bg-brand px-2 py-2 text-sm font-semibold text-brand-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring disabled:opacity-50 md:h-11 md:rounded-md md:bg-primary md:font-normal md:text-primary-foreground"
         >
-          {pending ? 'Registrando…' : 'Confirmar cobro'}
+          {pending ? 'Registrando…' : confirmationLabel(amount)}
         </button>
       </div>
     </form>

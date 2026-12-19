@@ -2,6 +2,7 @@
 
 import { useActionState } from 'react';
 import { Button, Label } from '@gymbros/ui';
+import { keepFormValues } from '@/components/keep-form-values';
 import { requestJoinByHandleAction, type PublicState } from '@/server/actions/gym-public';
 
 const initial: PublicState = {};
@@ -18,7 +19,7 @@ export function JoinFromSearch({ slug, gymName }: { slug: string; gymName: strin
   }
 
   return (
-    <form action={action} className="grid gap-3 border-t pt-4">
+    <form action={action} onSubmit={keepFormValues(action)} className="grid gap-3 border-t pt-4">
       <input type="hidden" name="slug" value={slug} />
       <Label className="items-start gap-3 text-sm font-normal leading-relaxed">
         <input name="sharePhone" type="checkbox" defaultChecked className="mt-0.5 size-4 shrink-0" />

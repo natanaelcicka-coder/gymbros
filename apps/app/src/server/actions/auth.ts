@@ -1,6 +1,7 @@
 'use server';
 
 import { redirect } from 'next/navigation';
+import { z } from 'zod';
 import {
   forgotPasswordSchema,
   homeFor,
@@ -153,14 +154,36 @@ export async function resetPassword(_prev: AuthState, formData: FormData): Promi
   redirect(safeNextPath(field(formData, 'next'), '') || homeFor(await getWorkspaces()));
 }
 
-export async function signOut(): Promise<void> {
+const pushEndpointSchema = z.string().startsWith('https://').max(1000);
+
+// El navegador ya se desuscribió (SignOutForm): acá se borra su fila para que la cuenta no le mande más avisos.
+// Va antes de cerrar la sesión porque la RPC necesita saber quién es; si falla, la sesión se cierra igual.
+// everywhere: sin sesión en ningún dispositivo, se borran todas las suscripciones de la cuenta, no solo la de este.
+async function forgetPushSubscription(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  formData?: FormData,
+  everywhere = false,
+) {
+  const endpoint = pushEndpointSchema.safeParse(formData?.get('pushEndpoint'));
+  try {
+    if (everywhere) await supabase.rpc('delete_my_push_subscriptions');
+    else if (endpoint.success) await supabase.rpc('delete_my_push_subscription', { p_endpoint: endpoint.data });
+  } catch {
+    // Sin red con la base: cerrar la sesión importa más que borrar la suscripción.
+  }
+}
+
+export async function signOut(formData?: FormData): Promise<void> {
   const supabase = await createClient();
-  await supabase.auth.signOut();
+  await forgetPushSubscription(supabase, formData);
+  // local: borra la cookie antes de llamar a Auth (si Auth falla igual se cierra) y no corta los otros dispositivos.
+  await supabase.auth.signOut({ scope: 'local' });
   redirect('/login');
 }
 
-export async function signOutEverywhere(): Promise<void> {
+export async function signOutEverywhere(formData?: FormData): Promise<void> {
   const supabase = await createClient();
+  await forgetPushSubscription(supabase, formData, true);
   await supabase.auth.signOut({ scope: 'global' });
   redirect('/login');
 }

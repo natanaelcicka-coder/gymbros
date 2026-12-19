@@ -1,6 +1,7 @@
 // CSV para el contador (T42): facturas SaaS del filtro actual, con BOM y punto y coma.
 import 'server-only';
 import Papa from 'papaparse';
+import { z } from 'zod';
 import { formatDate } from '@gymbros/core';
 import { createClient } from '@/lib/supabase/server';
 
@@ -23,11 +24,17 @@ const STATUS: Record<string, string> = { open: 'Abierta', partial: 'Parcial', pa
 const decimal = (value: string) => value.replace('.', ',');
 const PAGE = 200; // el máximo que acepta admin_list_saas_invoices
 const MAX_PAGES = 50; // 10.000 facturas: de sobra para el contador y acota el trabajo de una descarga
+// Los mismos filtros que la página de facturación ('' = sin filtro).
+const Query = z.object({
+  estado: z.enum(['', 'open', 'partial', 'paid', 'void']).default(''),
+  vencidas: z.enum(['', '0', '1']).default(''),
+});
 
 export async function GET(request: Request) {
-  const url = new URL(request.url);
-  const estado = url.searchParams.get('estado') ?? '';
-  const vencidas = url.searchParams.get('vencidas') === '1';
+  const query = Query.safeParse(Object.fromEntries(new URL(request.url).searchParams));
+  if (!query.success) return new Response('Filtro inválido.', { status: 400 });
+  const estado = query.data.estado;
+  const vencidas = query.data.vencidas === '1';
 
   const supabase = await createClient();
   // Antes cortaba en 200 sin avisar: se recorren todas las páginas.
@@ -59,7 +66,8 @@ export async function GET(request: Request) {
 
   const fields = ['Gimnasio', 'Período desde', 'Período hasta', 'Vence', 'Monto', 'Pagado', 'Saldo', 'Estado', 'CAE'];
   // escapeFormulae: el nombre del gimnasio lo escribe su dueño; "=HYPERLINK(...)" no se ejecuta en Excel.
-  const csv = `\uFEFF${Papa.unparse({ fields, data: rows }, { delimiter: ';', escapeFormulae: true })}`;
+  // Regex propia: la de `true` no ve la fórmula si el nombre tiene un salto de línea.
+  const csv = `\uFEFF${Papa.unparse({ fields, data: rows }, { delimiter: ';', escapeFormulae: /^[=+\-@\t\r]/ })}`;
 
   return new Response(csv, {
     headers: {

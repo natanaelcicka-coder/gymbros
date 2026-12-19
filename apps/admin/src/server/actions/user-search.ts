@@ -16,7 +16,14 @@ export type FoundUser = {
 
 export type SupportNote = { id: string; body: string; created_at: string; author_name: string | null };
 
-export type UserSearchState = { error?: string; found?: FoundUser; notes?: SupportNote[]; searchedAt?: number };
+export type UserSearchState = {
+  error?: string;
+  found?: FoundUser;
+  notes?: SupportNote[];
+  /** Las notas no se pudieron leer: no es lo mismo que «no hay notas». */
+  notesFailed?: boolean;
+  searchedAt?: number;
+};
 
 type NoteRow = { id: string; body_encrypted: string; created_at: string; author_name: string | null };
 
@@ -46,11 +53,15 @@ export async function searchUserAction(_prev: UserSearchState, formData: FormDat
   const { data, error } = await supabase.rpc('admin_search_user', args);
   if (error) {
     if (error.message !== 'NOT_FOUND') return { error: 'No pudimos buscar.' };
-    return { error: args.p_email ? 'No encontramos a nadie con ese email.' : 'No encontramos a nadie con ese teléfono.' };
+    return {
+      error: args.p_email ? 'No encontramos a nadie con ese email.' : 'No encontramos a nadie con ese teléfono.',
+    };
   }
   const found = data as unknown as FoundUser;
 
-  const { data: noteRows } = await supabase.rpc('admin_list_support_notes', { p_user_id: found.user_id });
+  const { data: noteRows, error: notesError } = await supabase.rpc('admin_list_support_notes', {
+    p_user_id: found.user_id,
+  });
   const notes = ((noteRows as unknown as NoteRow[] | null) ?? []).map((note) => {
     let body: string;
     try {
@@ -61,5 +72,5 @@ export async function searchUserAction(_prev: UserSearchState, formData: FormDat
     return { id: note.id, body, created_at: note.created_at, author_name: note.author_name };
   });
 
-  return { found, notes, searchedAt: Date.now() };
+  return { found, notes, notesFailed: !!notesError, searchedAt: Date.now() };
 }

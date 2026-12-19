@@ -621,6 +621,7 @@ export type Database = {
         created_at: string;
         updated_at: string;
         member_number: number;
+        phone_from_account: boolean;
         };
         Insert: {
         id?: string;
@@ -639,6 +640,7 @@ export type Database = {
         created_at?: string;
         updated_at?: string;
         member_number?: number;
+        phone_from_account?: boolean;
         };
         Update: {
         id?: string;
@@ -657,6 +659,7 @@ export type Database = {
         created_at?: string;
         updated_at?: string;
         member_number?: number;
+        phone_from_account?: boolean;
         };
         Relationships: [];
       };
@@ -806,6 +809,8 @@ export type Database = {
         late_fee_after_days: number;
         inactivity_alert_days: number;
         updated_at: string;
+        late_fees_from: string | null;
+        late_fee_percent_base: string;
         };
         Insert: {
         gym_id?: string;
@@ -817,6 +822,8 @@ export type Database = {
         late_fee_after_days?: number;
         inactivity_alert_days?: number;
         updated_at?: string;
+        late_fees_from?: string | null;
+        late_fee_percent_base?: string;
         };
         Update: {
         gym_id?: string;
@@ -828,6 +835,8 @@ export type Database = {
         late_fee_after_days?: number;
         inactivity_alert_days?: number;
         updated_at?: string;
+        late_fees_from?: string | null;
+        late_fee_percent_base?: string;
         };
         Relationships: [];
       };
@@ -1302,6 +1311,8 @@ export type Database = {
         updated_at: string;
         free_from: string | null;
         free_until: string | null;
+        pause_resumed_on: string | null;
+        pause_resumed_from: string | null;
         };
         Insert: {
         id?: string;
@@ -1323,6 +1334,8 @@ export type Database = {
         updated_at?: string;
         free_from?: string | null;
         free_until?: string | null;
+        pause_resumed_on?: string | null;
+        pause_resumed_from?: string | null;
         };
         Update: {
         id?: string;
@@ -1344,6 +1357,8 @@ export type Database = {
         updated_at?: string;
         free_from?: string | null;
         free_until?: string | null;
+        pause_resumed_on?: string | null;
+        pause_resumed_from?: string | null;
         };
         Relationships: [];
       };
@@ -2040,6 +2055,7 @@ export type Database = {
         active: boolean;
         sort_order: number;
         max_csv_exports_per_day: number | null;
+        price_since: string | null;
         };
         Insert: {
         code?: string;
@@ -2052,6 +2068,7 @@ export type Database = {
         active?: boolean;
         sort_order?: number;
         max_csv_exports_per_day?: number | null;
+        price_since?: string | null;
         };
         Update: {
         code?: string;
@@ -2064,6 +2081,7 @@ export type Database = {
         active?: boolean;
         sort_order?: number;
         max_csv_exports_per_day?: number | null;
+        price_since?: string | null;
         };
         Relationships: [];
       };
@@ -2404,6 +2422,7 @@ export type Database = {
           p_period_end: string;
           p_due_date: string;
           p_amount?: number;
+          p_confirm_overlap?: boolean;
         };
         Returns: Json;
       };
@@ -2436,6 +2455,7 @@ export type Database = {
           p_search?: string;
           p_limit?: number;
           p_offset?: number;
+          p_alert?: string;
         };
         Returns: (Json)[];
       };
@@ -2506,6 +2526,14 @@ export type Database = {
           p_quarter?: string;
         };
         Returns: (Json)[];
+      };
+      admin_saas_invoice_overlaps: {
+        Args: {
+          p_gym_id: string;
+          p_period_start: string;
+          p_period_end: string;
+        };
+        Returns: Json;
       };
       admin_save_roadmap_option: {
         Args: {
@@ -2685,6 +2713,13 @@ export type Database = {
         };
         Returns: Json;
       };
+      check_medical_upload: {
+        Args: {
+          p_gym_id: string;
+          p_member_id: string;
+        };
+        Returns: Json;
+      };
       check_promo_code: {
         Args: {
           p_code: string;
@@ -2709,6 +2744,13 @@ export type Database = {
         Args: {
           p_gym_id: string;
           p_plan_code: string;
+        };
+        Returns: Json;
+      };
+      clear_member_phone_verification: {
+        Args: {
+          p_gym_id: string;
+          p_gym_member_id: string;
         };
         Returns: Json;
       };
@@ -2808,6 +2850,16 @@ export type Database = {
           p_gym_id: string;
           p_plan_id: string;
         };
+        Returns: Json;
+      };
+      delete_my_push_subscription: {
+        Args: {
+          p_endpoint: string;
+        };
+        Returns: Json;
+      };
+      delete_my_push_subscriptions: {
+        Args: never;
         Returns: Json;
       };
       edit_gym_plan: {
@@ -2954,6 +3006,7 @@ export type Database = {
       list_debtors: {
         Args: {
           p_gym_id: string;
+          p_limit?: number;
         };
         Returns: Json;
       };
@@ -3055,6 +3108,12 @@ export type Database = {
           p_percent: number;
           p_valid_from: string;
           p_round_to?: number;
+        };
+        Returns: Json;
+      };
+      previous_month_collections: {
+        Args: {
+          p_gym_id: string;
         };
         Returns: Json;
       };
@@ -3390,10 +3449,24 @@ export type Database = {
         };
         Returns: Json;
       };
+      svc_delivery_allowed: {
+        Args: {
+          p_id: string;
+        };
+        Returns: boolean;
+      };
       unarchive_gym_member: {
         Args: {
           p_gym_id: string;
           p_member_id: string;
+        };
+        Returns: Json;
+      };
+      unlink_gym_member: {
+        Args: {
+          p_gym_id: string;
+          p_member_id: string;
+          p_reason: string;
         };
         Returns: Json;
       };
@@ -3451,6 +3524,13 @@ export type Database = {
           p_late_fee_value: number;
           p_late_fee_after_days: number;
           p_inactivity_alert_days: number;
+          p_late_fee_percent_base?: string;
+        };
+        Returns: Json;
+      };
+      update_my_display_name: {
+        Args: {
+          p_display_name: string;
         };
         Returns: Json;
       };

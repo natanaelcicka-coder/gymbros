@@ -2,6 +2,7 @@ import {
   Banknote,
   BellRing,
   ChartColumn,
+  Dumbbell,
   House,
   Inbox,
   Layers,
@@ -64,6 +65,13 @@ export const NAV: NavItem[] = [
     tab: ['reception'],
   },
   { href: '/sumar-socios', label: 'Sumar socios', group: 'General', roles: ['owner', 'reception'], icon: UserPlus },
+  {
+    href: '/ejercicios',
+    label: 'Ejercicios',
+    group: 'General',
+    roles: ['owner', 'reception', 'trainer'],
+    icon: Dumbbell,
+  },
   {
     href: '/cobros/registrar',
     label: 'Cobrar',

@@ -31,11 +31,13 @@ import { memberAvatarUrls } from '@/server/avatars';
 import { getGymPlan } from '@/server/gym-plan';
 import { getWorkspaces } from '@/server/workspaces';
 import { ArchiveMember } from './archive-member';
+import { ClearPhoneVerification } from './clear-phone-verification';
 import { MemberInvite } from './member-invite';
 import { ManualCheckin } from './manual-checkin';
 import { MedicalForm } from './medical-form';
 import { MemberNumber } from './member-number';
 import { TransferMember } from './transfer-member';
+import { UnlinkMember } from './unlink-member';
 import { pendingTransferOf, transferTargets } from './transfer-targets';
 import { AssignPlanForm, InvoiceActions, MembershipActions, PaymentVoidForm } from './membership-forms';
 import { VerifyPhone } from './verify-phone';
@@ -71,6 +73,7 @@ type Member = {
     period_start: string;
     due_date: string;
     amount: string;
+    adjustments?: string;
     balance: string;
     status: string;
   }[];
@@ -82,7 +85,7 @@ type Member = {
 const isPaused = (ms: { paused_from?: string | null; paused_until?: string | null }, today: string) =>
   !!ms.paused_from && !!ms.paused_until && ms.paused_until > today;
 
-// Vigente o programado: free_until es el primer día que se vuelve a cobrar.
+// free_until es el primer día fuera del pase.
 const hasFreePass = (ms: { free_until?: string | null }, today: string) => !!ms.free_until && ms.free_until > today;
 
 const METHOD: Record<string, string> = {
@@ -338,6 +341,9 @@ export default async function MemberPage({ params }: { params: Promise<{ slug: s
                   {member.linked && member.phone_hint && (
                     <VerifyPhone gymId={gym.gym_id} memberId={member.gym_member_id} />
                   )}
+                  {isOwner && member.linked && member.phone_hint && (
+                    <ClearPhoneVerification gymId={gym.gym_id} slug={slug} memberId={member.gym_member_id} />
+                  )}
                 </div>
                 <div className="flex min-w-0 flex-wrap items-center gap-2 rounded-2xl bg-muted p-3">
                   <Mail aria-hidden className="size-4 text-muted-foreground" />
@@ -428,13 +434,13 @@ export default async function MemberPage({ params }: { params: Promise<{ slug: s
                       {isPaused(ms, today) && (
                         <span className="inline-flex items-center gap-1.5 rounded-full bg-accent px-2.5 py-1 text-xs font-semibold text-accent-foreground">
                           <CirclePause aria-hidden className="size-3.5" />
-                          Pausado del {formatDate(ms.paused_from!)} al {formatDate(ms.paused_until!)}
+                          Pausado desde el {formatDate(ms.paused_from!)} · vuelve el {formatDate(ms.paused_until!)}
                         </span>
                       )}
                       {hasFreePass(ms, today) && (
                         <span className="inline-flex items-center gap-1.5 rounded-full bg-brand px-2.5 py-1 text-xs font-semibold text-brand-foreground">
                           <Gift aria-hidden className="size-3.5" />
-                          Pase libre del {formatDate(ms.free_from!)} al {formatDate(ms.free_until!)}
+                          Pase libre desde el {formatDate(ms.free_from!)} · termina el {formatDate(ms.free_until!)}
                         </span>
                       )}
                     </div>
@@ -493,6 +499,16 @@ export default async function MemberPage({ params }: { params: Promise<{ slug: s
                         <dt className="text-xs text-muted-foreground">Monto</dt>
                         <dd className="font-semibold tabular-nums">{formatMoney(invoice.amount)}</dd>
                       </div>
+                      {/* Recargos y descuentos: sin esto Monto y Saldo no cierran. */}
+                      {invoice.adjustments != null && Number(invoice.adjustments) !== 0 && (
+                        <div className="rounded-xl bg-muted px-3 py-1.5">
+                          <dt className="text-xs text-muted-foreground">Ajustes</dt>
+                          <dd className="font-semibold tabular-nums">
+                            {Number(invoice.adjustments) > 0 && '+'}
+                            {formatMoney(invoice.adjustments)}
+                          </dd>
+                        </div>
+                      )}
                       <div className="rounded-xl bg-muted px-3 py-1.5">
                         <dt className="text-xs text-muted-foreground">Saldo</dt>
                         <dd className="font-semibold tabular-nums">{formatMoney(invoice.balance)}</dd>
@@ -600,13 +616,17 @@ export default async function MemberPage({ params }: { params: Promise<{ slug: s
           <CardHeader>
             <CardTitle>Ficha</CardTitle>
           </CardHeader>
-          <CardContent>
+          <CardContent className="grid gap-4">
             <ArchiveMember
               gymId={gym.gym_id}
               slug={slug}
               memberId={member.gym_member_id}
               archived={member.status === 'archived'}
             />
+            {/* Deshace un vínculo que no era del socio: solo el dueño, también con la ficha archivada. */}
+            {isOwner && (
+              <UnlinkMember gymId={gym.gym_id} slug={slug} memberId={member.gym_member_id} linked={member.linked} />
+            )}
           </CardContent>
         </Card>
       )}

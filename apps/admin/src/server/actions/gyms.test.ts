@@ -10,6 +10,7 @@ vi.mock('@/lib/supabase/server', () => ({ createClient: async () => client }));
 vi.mock('@/lib/errors', () => import('../../lib/errors'));
 vi.mock('server-only', () => ({}));
 vi.mock('@/server/reauth', () => import('../reauth'));
+vi.mock('@gymbros/crypto', () => ({ encryptField: (text: string, purpose: string) => `cifrado:${purpose}:${text}` }));
 
 const { gymAction } = await import('./gyms');
 
@@ -49,8 +50,35 @@ describe('gymAction: reautenticación con TOTP', () => {
     client.auth.mfa.challengeAndVerify.mockResolvedValue({ error: null });
     client.rpc.mockResolvedValue({ data: null, error: { code: 'P0001', message: 'FORBIDDEN', details: '' } });
     const state = await gymAction({}, form());
-    expect(client.rpc).toHaveBeenCalledWith('admin_set_gym_status', expect.objectContaining({ p_status: 'suspended' }));
+    expect(client.rpc).toHaveBeenCalledWith(
+      'admin_set_gym_status',
+      expect.objectContaining({ p_status: 'suspended', p_reason: 'cifrado:staff_text:Pidió la baja' }),
+    );
     expect(state.error).toBe('Tu rol no puede hacer esta acción.');
+  });
+});
+
+describe('gymAction: cambio de plan', () => {
+  const planForm = () => {
+    const data = form();
+    data.set('tipo', 'plan');
+    data.delete('estado');
+    data.set('plan', 'estandar');
+    return data;
+  };
+
+  it('avisa si se quitó el precio especial y si quedó pasado del límite', async () => {
+    client.auth.mfa.challengeAndVerify.mockResolvedValue({ error: null });
+    client.rpc.mockResolvedValue({ data: { over_limit: false, price_override_cleared: false }, error: null });
+    expect((await gymAction({}, planForm())).ok).toBe('Listo.');
+    client.rpc.mockResolvedValue({ data: { over_limit: false, price_override_cleared: true }, error: null });
+    expect((await gymAction({}, planForm())).ok).toBe(
+      'Plan cambiado. Se quitó el precio especial: ahora rige el precio de lista del plan nuevo.',
+    );
+    client.rpc.mockResolvedValue({ data: { over_limit: true, price_override_cleared: true }, error: null });
+    expect((await gymAction({}, planForm())).ok).toBe(
+      'Plan cambiado. Se quitó el precio especial: ahora rige el precio de lista del plan nuevo. Ojo: el gimnasio tiene más socios activos que el límite nuevo.',
+    );
   });
 });
 
@@ -69,10 +97,13 @@ describe('gymAction: grupo beta', () => {
     expect(client.rpc).toHaveBeenLastCalledWith('admin_set_early_access', {
       p_gym_id: '11111111-1111-4111-8111-111111111111',
       p_enabled: true,
-      p_reason: 'Pidió la baja',
+      p_reason: 'cifrado:staff_text:Pidió la baja',
     });
     expect((await gymAction({}, betaForm(false))).ok).toMatch(/salió del grupo beta/);
-    expect(client.rpc).toHaveBeenLastCalledWith('admin_set_early_access', expect.objectContaining({ p_enabled: false }));
+    expect(client.rpc).toHaveBeenLastCalledWith(
+      'admin_set_early_access',
+      expect.objectContaining({ p_enabled: false }),
+    );
   });
 });
 

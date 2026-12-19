@@ -45,4 +45,12 @@ describe('setPlatformStaffAction: reautenticación con TOTP', () => {
       p_active: true,
     });
   });
+
+  it('a una cuenta sin segundo factor, o un UUID que no existe, le explica qué revisar', async () => {
+    client.auth.mfa.challengeAndVerify.mockResolvedValue({ error: null });
+    client.rpc.mockResolvedValue({ data: null, error: { code: 'P0001', message: 'INVALID_INPUT', details: 'no_mfa' } });
+    expect((await setPlatformStaffAction({}, form())).error).toMatch(/No encontramos una cuenta con ese UUID/);
+    client.rpc.mockResolvedValue({ data: null, error: { code: '23503', message: 'fk', details: '' } });
+    expect((await setPlatformStaffAction({}, form())).error).toBe('No encontramos esa cuenta. Revisá el UUID.');
+  });
 });

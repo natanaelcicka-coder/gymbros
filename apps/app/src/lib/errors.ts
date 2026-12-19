@@ -34,8 +34,15 @@ export const ERROR_MESSAGES: Record<string, string> = {
     'Las cuotas de esos días ya salieron con el precio actual. Elegí una fecha posterior a los días de anticipación de Configuración.',
   IMMUTABLE_ROW: 'Este registro no se puede modificar.',
   INVOICE_HAS_PAYMENTS: 'La cuota tiene pagos. Anulá los pagos primero.',
+  PAUSE_TOO_SHORT:
+    'La pausa es muy corta para este plan: adentro cae una renovación y esa cuota no se cobraría. Hacela durar al menos la mitad del período del plan, o movela para que no toque la renovación.',
   DISCOUNT_EXCEEDS_BALANCE: 'El descuento supera el saldo de la cuota.',
-  PHONE_TAKEN: 'Ese teléfono ya está verificado en otra cuenta.',
+  // Lo ven el dueño y la recepción: si lo verificó este gimnasio, el dueño lo destraba desde la misma ficha.
+  PHONE_TAKEN:
+    'Ese teléfono ya está verificado en otra cuenta. Si lo verificaron acá por error, el dueño puede quitar esa verificación desde esta ficha.',
+  PHONE_NOT_VERIFIED_HERE:
+    'Este teléfono no tiene una verificación en persona hecha en este gimnasio, así que no hay nada para quitar.',
+  REAUTH_REQUIRED: 'Para cambiar tu teléfono tenés que confirmar tu contraseña. Hacelo desde tu perfil.',
   HAS_ACTIVE_MEMBERSHIP: 'El socio tiene planes activos. Dalos de baja antes de archivarlo.',
   LAST_OWNER: 'El gimnasio tiene que tener al menos un dueño.',
   STAFF_LIMIT_REACHED: 'Llegaste al límite de personas del equipo de tu plan. Elegí un plan más grande para sumar más.',
@@ -69,8 +76,11 @@ export const ERROR_MESSAGES: Record<string, string> = {
   // Cadenas y franquicias.
   GYM_IN_OTHER_CHAIN: 'Ese gimnasio ya está en una cadena. Tiene que salir de esa antes de sumarse a otra.',
   CHAIN_PLAN_FREE: 'Un gimnasio en el plan Gratis no puede estar en una cadena. Tiene que elegir un plan pago.',
+  // Invitar a la cadena no cuenta si el gimnasio no existe, está en Gratis o en otra cadena (13/12/2026).
+  INVITE_NOT_POSSIBLE:
+    'No se pudo invitar a ese gimnasio. Pedile a su dueño que revise su plan y que no esté en otra cadena.',
   CHAIN_NOT_IN_PLAN:
-    'La cadena está en solo lectura: el gimnasio del titular no tiene el plan Max. Podés ver los números, pero no hacer cambios.',
+    'La cadena está en solo lectura: el gimnasio del titular no tiene el plan Max, está suspendido o el titular ya no es su dueño. Podés ver los números, pero no hacer cambios.',
   CHAIN_HOME_GYM:
     'El gimnasio del titular no puede salir solo: hay que cerrar la cadena (en Cadena, en el panel de ese gimnasio).',
   NOT_SAME_CHAIN: 'Los dos gimnasios tienen que estar en la misma cadena.',

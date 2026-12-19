@@ -1,17 +1,17 @@
 'use client';
 
-import { useActionState } from 'react';
 import { Button, Input } from '@gymbros/ui';
 import { Notice } from '@/components/admin-ui';
 import { OkIcon } from '@/components/status-icons';
+import { useFormAction } from '@/lib/use-form-action';
 import { setPlatformStaffAction, type StaffState } from '@/server/actions/team';
 
 const initial: StaffState = {};
 
 export function PlatformStaffForm() {
-  const [state, action, pending] = useActionState(setPlatformStaffAction, initial);
+  const [state, form, pending] = useFormAction(setPlatformStaffAction, initial);
   return (
-    <form action={action} className="grid gap-4">
+    <form {...form} className="grid gap-4">
       <label className="grid gap-1.5 text-sm font-semibold">
         UUID del usuario
         <Input

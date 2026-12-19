@@ -382,7 +382,7 @@ Cada ficha de P1 y P2 trae: módulo, descripción, evidencia, impacto, riesgo y 
 - **Complejidad:** media.
 - **Dependencias y efectos secundarios:** cambia los formularios de `/equipo` y `/emergencia` y sus E2E.
 - **Criterio de aceptación:** nombrar staff de plataforma y abrir un acceso de emergencia sin código TOTP válido devuelve error y no deja fila.
-- **Estado:** **Pendiente.**
+- **Estado:** **Corregido (13/12/2026, DEC-08).** La Admin ya pedía el código en las acciones de gimnasio, en nombrar staff de plataforma y en abrir un acceso de emergencia. Ahora la base lo exige también: esas 8 RPC llaman `private.assert_recent_totp()` (TOTP de hace menos de 5 minutos en el claim `amr`, si no `REAUTH_REQUIRED`), en `supabase/migrations/20261213050003_admin_codigo_reciente_en_la_base.sql`, con `supabase/tests/76_admin_codigo_reciente.test.sql` y escenarios en `tools/db/check.mjs`. Revelar un teléfono y anular facturas siguen sin pedir código (no lo piden en pantalla).
 
 #### P2-10 · La Admin no tenía forma de cerrar sesión
 

@@ -4,26 +4,11 @@ import { Ban, CheckCircle2, CircleDashed, Clock, Receipt, XCircle } from 'lucide
 import { formatDate, formatMoney, gymToday } from '@gymbros/core';
 import { cn } from '@gymbros/ui';
 import { GymBar } from '@/components/gym-bar';
+import { adjustmentNote, invoiceTitle } from '@/lib/invoice-text';
 import { getActiveGym } from '@/server/active-gym';
 import type { AthleteInvoice } from '@/server/athlete';
 
 export const metadata: Metadata = { title: 'Mis cuotas' };
-
-const MONTHS = [
-  'enero',
-  'febrero',
-  'marzo',
-  'abril',
-  'mayo',
-  'junio',
-  'julio',
-  'agosto',
-  'septiembre',
-  'octubre',
-  'noviembre',
-  'diciembre',
-];
-const monthOf = (iso: string) => `${MONTHS[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`;
 
 // Nunca solo color: ícono + texto (AGENTS.md §3).
 const STATE = {
@@ -65,14 +50,16 @@ export default async function InvoicesPage() {
             <span aria-hidden className="grid size-12 place-items-center rounded-2xl bg-muted">
               <Receipt className="size-6 text-muted-foreground" />
             </span>
-            <p className="font-semibold">Todavía no tenés cuotas</p>
+            <p className="font-semibold">No tenés cuotas por pagar ni del último año</p>
             <p className="text-sm text-muted-foreground">
-              Cuando tu gimnasio te asigne un plan, acá vas a ver cada cuota con su vencimiento.
+              Cuando tengas una cuota nueva, acá vas a ver su vencimiento.
             </p>
           </div>
         ) : (
           ordered.map((gym) => {
             const invoices = [...gym.invoices].sort((a, b) => (a.due_date < b.due_date ? 1 : -1));
+            // Las anuladas no cuentan: una cuota rehecha en el mes no cambia el título de la que vale.
+            const periods = invoices.filter((i) => i.status !== 'void').map((i) => i.period_start);
             const states = invoices.map((invoice) => stateOf(invoice, today));
             const pending = states.filter((s) => s === 'overdue' || s === 'open' || s === 'partial').length;
             const overdue = states.filter((s) => s === 'overdue').length;
@@ -95,7 +82,7 @@ export default async function InvoicesPage() {
                 )}
 
                 {invoices.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">Todavía no tenés cuotas en este gimnasio.</p>
+                  <p className="text-sm text-muted-foreground">No tenés cuotas por pagar ni del último año en este gimnasio.</p>
                 ) : (
                   <div className="grid gap-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:items-start lg:gap-6">
                     {/* Resumen: lo que importa primero. La plata la suma la base; acá solo se cuentan cuotas. */}
@@ -166,6 +153,7 @@ export default async function InvoicesPage() {
                           // Misma regla que /g/[slug]: el saldo solo cuando no es ni cero ni el monto entero.
                           const showBalance =
                             Number(invoice.balance) > 0 && Number(invoice.balance) !== Number(invoice.amount);
+                          const note = adjustmentNote(invoice.adjustments);
                           return (
                             <li
                               key={invoice.invoice_id}
@@ -175,7 +163,7 @@ export default async function InvoicesPage() {
                               <div className="flex items-start justify-between gap-3">
                                 <div className="grid min-w-0 gap-0.5">
                                   <p className="font-semibold first-letter:uppercase">
-                                    Cuota de {monthOf(invoice.period_start)}
+                                    {invoiceTitle(invoice.period_start, periods)}
                                   </p>
                                   <p className="text-sm text-muted-foreground">
                                     {states[i] === 'overdue'
@@ -206,10 +194,15 @@ export default async function InvoicesPage() {
                                   Te falta pagar <span className="font-semibold">{formatMoney(invoice.balance)}</span>
                                 </p>
                               )}
+                              {/* Sin esto, un descuento o un recargo se ven como un número que no cierra. */}
+                              {note && <p className="mt-2 text-sm text-muted-foreground">{note}</p>}
                             </li>
                           );
                         })}
                       </ul>
+                      <p className="text-xs text-muted-foreground">
+                        Ves las cuotas del último año y las que tengas por pagar.
+                      </p>
                     </div>
                   </div>
                 )}

@@ -6,6 +6,10 @@ updates:
       interval: weekly
       day: monday
     open-pull-requests-limit: 5
+    ignore:
+      # PGlite 0.5+ trae Postgres 18+; Supabase corre 17 (ver tools/db/gen-types.mjs)
+      - dependency-name: "@electric-sql/pglite"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
     groups:
       desarrollo:
         dependency-type: development

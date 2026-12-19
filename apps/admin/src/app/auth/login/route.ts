@@ -11,5 +11,8 @@ export async function POST(request: NextRequest) {
 
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword(parsed.data);
-  return to(error ? '/login?error=1' : '/gimnasios');
+  if (!error) return to('/gimnasios');
+  // Demasiados intentos (429), sin red (0 o sin estado) o Auth caído (5xx) no son una contraseña mal escrita.
+  const status = error.status ?? 0;
+  return to(status === 429 || status === 0 || status >= 500 ? '/login?error=servicio' : '/login?error=1');
 }

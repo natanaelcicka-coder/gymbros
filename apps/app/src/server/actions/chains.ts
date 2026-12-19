@@ -116,14 +116,13 @@ export async function inviteGymAction(_prev: ChainState, formData: FormData): Pr
     p_chain_id: parsed.data.chainId,
     p_slug: parsed.data.slug,
   });
-  if (error) {
-    // Un @usuario que no existe no es "Algo salió mal": se dice qué pasó.
-    if (toUserError(error).code === 'NOT_FOUND') return { error: 'No encontramos un gimnasio con ese @usuario.' };
-    return { error: already(error, 'Ese gimnasio ya está en tu cadena.') };
-  }
+  if (error) return { error: already(error, 'Ese gimnasio ya está en tu cadena.') };
+  const result = data as { gym_name?: string; error?: string } | null;
+  // Lo del invitado vuelve como {error} (no como excepción) para que el intento cuente en el tope por hora.
+  if (result?.error) return { error: toUserError({ code: 'P0001', message: result.error }).message };
 
   refresh();
-  const gymName = (data as { gym_name?: string } | null)?.gym_name ?? 'el gimnasio';
+  const gymName = result?.gym_name ?? 'el gimnasio';
   return {
     ok: true,
     message: `Invitamos a ${gymName}. Su dueño la ve en "Cadena", en el panel de su gimnasio, y elige qué comparte.`,
@@ -248,7 +247,12 @@ export async function acceptChainStaffInviteAction(_prev: ChainState, formData: 
 
   const supabase = await createClient();
   const { data, error } = await supabase.rpc('accept_chain_staff_invite', { p_token: token.data });
-  if (error) return { error: toUserError(error).message };
+  if (error) {
+    const userError = toUserError(error);
+    // La RPC frena por el gimnasio titular de la cadena, y quien acepta todavía no ve ningún dato.
+    if (userError.code === 'GYM_NOT_WRITABLE') return { error: 'El gimnasio titular de esa cadena no está tomando cambios en este momento. Consultá con quien te invitó.' };
+    return { error: userError.message };
+  }
 
   const chainId = (data as { chain_id?: string } | null)?.chain_id;
   redirect(chainId ? `/cadena/${chainId}` : '/panel');

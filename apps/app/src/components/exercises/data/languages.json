@@ -1,0 +1,54 @@
+[
+  {
+    "locale": "en",
+    "nativeName": "English"
+  },
+  {
+    "locale": "pt-BR",
+    "nativeName": "Português (Brasil)"
+  },
+  {
+    "locale": "es",
+    "nativeName": "Español"
+  },
+  {
+    "locale": "de",
+    "nativeName": "Deutsch"
+  },
+  {
+    "locale": "fr",
+    "nativeName": "Français"
+  },
+  {
+    "locale": "it",
+    "nativeName": "Italiano"
+  },
+  {
+    "locale": "tr",
+    "nativeName": "Türkçe"
+  },
+  {
+    "locale": "pl",
+    "nativeName": "Polski"
+  },
+  {
+    "locale": "ko",
+    "nativeName": "한국어"
+  },
+  {
+    "locale": "ja",
+    "nativeName": "日本語"
+  },
+  {
+    "locale": "hi",
+    "nativeName": "हिन्दी"
+  },
+  {
+    "locale": "ar",
+    "nativeName": "العربية"
+  },
+  {
+    "locale": "zh-CN",
+    "nativeName": "简体中文"
+  }
+]

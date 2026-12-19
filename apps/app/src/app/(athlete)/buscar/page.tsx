@@ -4,7 +4,7 @@ import { Button, Input, Label } from '@gymbros/ui';
 import { gymLogoUrl } from '@/lib/gym-logo';
 import { toUserError } from '@/lib/errors';
 import { createClient } from '@/lib/supabase/server';
-import { getMyGyms } from '@/server/athlete';
+import { getWorkspaces } from '@/server/workspaces';
 import { JoinFromSearch } from './join-form';
 
 export const metadata: Metadata = { title: 'Buscar gimnasio' };
@@ -24,7 +24,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
     if (error) problem = toUserError(error).message;
     else results = (data as unknown as Result[] | null) ?? [];
   }
-  const mine = new Set((await getMyGyms()).map((gym) => gym.slug));
+  const mine = new Set(((await getWorkspaces())?.memberships ?? []).map((gym) => gym.slug));
 
   return (
     <main className="mx-auto flex w-full max-w-md flex-col gap-6 px-5 py-8 md:max-w-2xl">

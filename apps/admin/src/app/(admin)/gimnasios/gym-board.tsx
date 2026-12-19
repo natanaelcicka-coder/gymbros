@@ -1,4 +1,4 @@
-// Tablero de gimnasios por estado de la suscripción a GymBrOS (columnas en escritorio, apiladas en el celular). Sin plata: regla §2.7.
+// Tablero de gimnasios por estado del gimnasio y de su suscripción a GymBrOS (columnas en escritorio, apiladas en el celular). Sin plata: regla §2.7.
 import Link from 'next/link';
 import { cn } from '@gymbros/ui';
 import { AlertIcon } from '@/components/status-icons';
@@ -77,8 +77,8 @@ export function GymRows({
           key={row.gym_id}
           className={cn(
             'relative flex min-h-16 items-center gap-3 px-4 py-3 transition-colors focus-within:ring-2 focus-within:ring-inset focus-within:ring-ring hover:bg-muted',
-            // Suscripción con deuda o suspendida: la fila se tiñe (el estado va escrito en la píldora).
-            ['past_due', 'suspended'].includes(row.saas_status) && 'bg-destructive/5',
+            // Misma regla que la columna "Con problemas de pago": la fila se tiñe (el estado va escrito en la píldora).
+            columnOf(row) === PROBLEMS && 'bg-destructive/5',
           )}
         >
           <span
@@ -117,6 +117,7 @@ export function GymRows({
 }
 
 // Los cinco valores del check de gym_saas_subscriptions.status, en cuatro columnas.
+// past_due no lo guarda nadie: admin_list_gyms lo calcula cuando un gimnasio activo tiene una factura de GymBrOS vencida.
 const COLUMNS = [
   {
     title: 'En prueba',
@@ -127,24 +128,34 @@ const COLUMNS = [
   { title: 'Pagando', hint: 'Suscripción al día', statuses: ['active'], dot: 'bg-success' },
   {
     title: 'Con problemas de pago',
-    hint: 'Con deuda o suspendidos: conviene llamar',
+    hint: 'Con una factura vencida o suspendidos: conviene llamar',
     statuses: ['past_due', 'suspended'],
     dot: 'bg-warning',
   },
-  { title: 'Se fueron', hint: 'Cancelaron la suscripción', statuses: ['cancelled'], dot: 'bg-muted-foreground' },
+  {
+    title: 'Se fueron',
+    hint: 'Cancelaron la suscripción o cerraron el gimnasio',
+    statuses: ['cancelled'],
+    dot: 'bg-muted-foreground',
+  },
 ];
+const PROBLEMS = 2;
+const GONE = 3;
+
+// Cerrar o suspender cambia solo el estado del gimnasio (la suscripción queda igual): ese manda primero.
+// Un estado desconocido cae en "Con problemas de pago" para que nunca desaparezca del tablero.
+export function columnOf(row: Row) {
+  if (row.status === 'closed') return GONE;
+  if (row.status === 'suspended') return PROBLEMS;
+  const i = COLUMNS.findIndex((column) => column.statuses.includes(row.saas_status));
+  return i === -1 ? PROBLEMS : i;
+}
 
 export function GymBoard({ rows, planName }: { rows: Row[]; planName: Map<string, string> }) {
-  // Un estado desconocido cae en "Con problemas de pago" para que nunca desaparezca del tablero.
-  const columnOf = (status: string) => {
-    const i = COLUMNS.findIndex((column) => column.statuses.includes(status));
-    return i === -1 ? 2 : i;
-  };
-
   return (
     <div className="grid items-start gap-6 md:grid-cols-2 md:gap-4 xl:grid-cols-4">
       {COLUMNS.map((column, i) => {
-        const items = rows.filter((row) => columnOf(row.saas_status) === i);
+        const items = rows.filter((row) => columnOf(row) === i);
         return (
           <section
             key={column.title}
@@ -193,7 +204,7 @@ export function GymBoard({ rows, planName }: { rows: Row[]; planName: Map<string
                       <div className="flex flex-wrap items-center gap-1.5">
                         <PlanChip>{planName.get(row.plan_code) ?? row.plan_code}</PlanChip>
                         <SubscriptionPill status={row.saas_status} />
-                        {/* Solo si no está activo: un gimnasio suspendido o cerrado puede seguir en "Pagando". */}
+                        {/* Solo si no está activo: explica por qué está en "Con problemas de pago" o "Se fueron". */}
                         {row.status !== 'active' && <GymStatusPill status={row.status} />}
                         <ChainLink row={row} />
                       </div>

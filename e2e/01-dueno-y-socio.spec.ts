@@ -103,7 +103,7 @@ test('dueño de punta a punta y socio con check-in por QR', async ({ browser }: 
   await expect(tablet.getByText(/activo · desde/i)).toBeVisible();
   await expect(tablet.getByRole('list', { name: 'Cuotas' }).getByText('abierta', { exact: true })).toBeVisible();
   await tablet.goto(`${APP}/panel/${slug}/cobros/registrar?socio=${memberId}`);
-  await expect(tablet.getByText(/Deuda total: \$\s?30\.000/)).toBeVisible();
+  await expect(tablet.getByText(/Saldo pendiente: \$\s?30\.000/)).toBeVisible();
   await expectAccessible(tablet, 'registrar cobro');
   // Un error no resetea el formulario: monto, medio y fecha quedan como los dejó la recepción.
   const suggestedDate = await tablet.getByLabel('Fecha').inputValue();
@@ -117,13 +117,46 @@ test('dueño de punta a punta y socio con check-in por QR', async ({ browser }: 
   await expect(tablet.getByLabel('Transferencia')).toBeChecked();
   await expect(tablet.getByLabel('Fecha')).toHaveValue(otherDate);
   await tablet.getByLabel('Monto').fill('30.000');
+  await expect(tablet.getByRole('button', { name: /Confirmar cobro .*30\.000,00/ })).toBeVisible();
   await tablet.getByLabel('Fecha').fill(suggestedDate);
   await tablet.getByRole('button', { name: 'Confirmar cobro' }).click();
   await expect(tablet.getByText(/Comprobante interno de Martina Gómez/)).toBeVisible();
 
+  await expect(tablet.getByRole('status').filter({ hasText: 'Cobro registrado' })).toContainText(
+    /30\.000.*Transferencia · /,
+  );
+
+  // Hermanos con el mismo teléfono: el aviso de duplicado no borra lo cargado y «Crear igual» abre la ficha nueva.
+  await tablet.goto(`${APP}/panel/${slug}/socios/nuevo`);
+  await tablet.getByLabel('Nombre y apellido').fill('Lucía Gómez');
+  await tablet.getByLabel('Teléfono').fill('11 4444 0001');
+  await tablet.getByRole('button', { name: 'Cargar socio' }).click();
+  await expect(tablet.getByText('Ya hay una ficha con ese contacto:')).toBeVisible();
+  await expect(tablet.getByLabel('Nombre y apellido')).toHaveValue('Lucía Gómez');
+  await expect(tablet.getByLabel('Teléfono')).toHaveValue('11 4444 0001');
+  // Enter usa el primer botón: tiene que volver a avisar, no crear la ficha salteando el aviso.
+  await Promise.all([
+    tablet.waitForResponse((res) => res.request().method() === 'POST'),
+    tablet.getByLabel('Nombre y apellido').press('Enter'),
+  ]);
+  await expect(tablet).toHaveURL(/\/socios\/nuevo$/);
+  await expect(tablet.getByText('Ya hay una ficha con ese contacto:')).toBeVisible();
+  await tablet.getByRole('button', { name: 'Crear igual' }).click();
+  await tablet.waitForURL((url) => /\/socios\/[0-9a-f-]{36}$/.test(url.pathname) && url.href !== memberUrl);
+  await expect(tablet.getByRole('heading', { level: 1, name: 'Lucía Gómez' })).toBeVisible();
+
   // Primeros pasos: plan y socio ya tildados.
   await tablet.goto(`${APP}/panel/${slug}`);
   await expect(steps.getByText('2 de 5 listos')).toBeVisible();
+  const summary = tablet.getByRole('list', { name: 'Números del mes' });
+  await expect(summary.getByRole('listitem')).toHaveCount(4);
+  await expect(summary).toContainText('Incluye lo vencido');
+  await expect(tablet.getByRole('link', { name: 'Ver reportes' })).toHaveAttribute(
+    'href',
+    '/panel/' + slug + '/reportes',
+  );
+  await expect(steps.getByRole('listitem')).toHaveCount(0);
+  await steps.locator('summary').click();
   await expect(steps.getByRole('listitem')).toHaveCount(3);
 
   // Invitación personal.
@@ -172,18 +205,20 @@ test('dueño de punta a punta y socio con check-in por QR', async ({ browser }: 
   const issued = await rpc<{ token: string }>(ownerApi, 'issue_checkin_token', { p_branch_id: branch.data!.id });
 
   await phone.goto(`${APP}/c/${issued.token}`);
-  // Primer entrenamiento: festeja su primera insignia encima del semáforo; al cerrarla queda vista.
-  const festejo = phone.getByRole('dialog', { name: '¡Entrenamientos!' });
-  await expect(festejo).toBeVisible();
-  await expect(festejo).toContainText('1 entrenamiento');
-  await expectAccessible(phone, 'festejo de insignia');
-  await festejo.getByRole('button', { name: '¡Vamos!' }).click();
-  await expect(festejo).toBeHidden();
   await expect(phone.getByRole('heading', { name: '¡Bienvenido!' })).toBeVisible();
+  await expect(phone.getByText(/Nueva insignia · 1 entrenamiento/)).toBeVisible();
+  await expect(phone.getByRole('dialog')).toHaveCount(0);
   await expectAccessible(phone, 'check-in del socio');
   // La tablet muestra el ingreso (consulta cada 2 s).
   await expect(tablet.getByText('Martina Gómez')).toBeVisible({ timeout: 15_000 });
   await expect(tablet.getByText('Al día')).toBeVisible();
+
+  await phone.getByRole('link', { name: 'Ir a mi inicio' }).click();
+  const festejo = phone.getByRole('dialog', { name: '¡Entrenamientos!' });
+  await expect(festejo).toContainText('1 entrenamiento');
+  await expectAccessible(phone, 'festejo de insignia');
+  await festejo.getByRole('button', { name: '¡Vamos!' }).click();
+  await expect(festejo).toBeHidden();
 
   await phoneContext.close();
   await tabletContext.close();
@@ -234,6 +269,26 @@ test('el dueño pausa y reanuda el plan y anula un pago desde la ficha', async (
   await page.getByRole('button', { name: 'Asignar plan' }).click();
   await expect(page.getByText(/activo · desde/i)).toBeVisible();
   await page.goto(`${APP}/panel/${owner.slug}/cobros/registrar?socio=${member.gym_member_id}`);
+  for (const width of [320, 375, 1280]) {
+    await page.setViewportSize({ width, height: 667 });
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    await page.getByLabel('Efectivo').check();
+    await page.getByLabel('Monto').focus();
+    for (const key of ['Tab', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'Tab']) {
+      await page.keyboard.press(key);
+      await expect
+        .poll(() =>
+          page.evaluate(() => {
+            const field = document.activeElement!;
+            const rect = field.getBoundingClientRect();
+            return field.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+          }),
+        )
+        .toBe(true);
+    }
+    await expect(page.locator('input[name=paidAt]')).toBeFocused();
+  }
+  await page.getByLabel('Efectivo').check();
   await page.getByRole('button', { name: 'Confirmar cobro' }).click();
   await expect(page.getByText(/Comprobante interno de Lucas Pereyra/)).toBeVisible();
   await page.goto(memberUrl);
@@ -243,18 +298,21 @@ test('el dueño pausa y reanuda el plan y anula un pago desde la ficha', async (
   // Las acciones del plan están plegadas: se abre la fila y se completa dentro de ella.
   const pause = page.locator('details', { hasText: 'Pausar el plan' });
   await pause.locator('summary').click();
-  const until = new Date(Date.now() + 10 * 864e5).toISOString().slice(0, 10);
-  await pause.getByLabel('Hasta', { exact: true }).fill(until);
+  // 20 días: una pausa sobre la renovación más corta que medio período se rechaza antes (PAUSE_TOO_SHORT).
+  const until = new Date(Date.now() + 20 * 864e5).toISOString().slice(0, 10);
+  await pause.getByLabel('Vuelve el', { exact: true }).fill(until);
   await pause.getByRole('button', { name: 'Pausar', exact: true }).click();
-  await expect(page.getByText('La cuota tiene pagos. Anulá los pagos primero.')).toBeVisible();
+  await expect(
+    page.getByText('Hay una cuota pagada dentro de esas fechas. Hacé que la pausa arranque después.'),
+  ).toBeVisible();
   // Una pausa que empieza mañana no toca esa cuota: queda programada y se quita con "Reanudar".
   await pause.getByLabel('Desde', { exact: true }).fill(new Date(Date.now() + 864e5).toISOString().slice(0, 10));
-  await pause.getByLabel('Hasta', { exact: true }).fill(until);
+  await pause.getByLabel('Vuelve el', { exact: true }).fill(until);
   await pause.getByRole('button', { name: 'Pausar', exact: true }).click();
-  await expect(page.getByText(/Pausado del \d{2}\/\d{2}\/\d{4} al \d{2}\/\d{2}\/\d{4}/)).toBeVisible();
+  await expect(page.getByText(/Pausado desde el \d{2}\/\d{2}\/\d{4} · vuelve el \d{2}\/\d{2}\/\d{4}/)).toBeVisible();
   await page.getByRole('button', { name: 'Reanudar' }).click();
   await expect(page.getByText('Pausar el plan')).toBeVisible();
-  await expect(page.getByText(/Pausado del/)).toHaveCount(0);
+  await expect(page.getByText(/Pausado desde/)).toHaveCount(0);
 
   // Anular el pago: pide confirmación y motivo; la cuota vuelve a quedar abierta.
   page.on('dialog', (dialog) => dialog.accept());

@@ -12,7 +12,7 @@ import {
   UserPlus,
   Users,
 } from 'lucide-react';
-import { formatMoney, gymToday } from '@gymbros/core';
+import { formatDate, formatMoney, gymToday } from '@gymbros/core';
 import { chainPeriod } from '@/lib/chain-period';
 import { createClient } from '@/lib/supabase/server';
 import { getChain, type ChainReport } from '@/server/chains';
@@ -20,8 +20,7 @@ import { CompareTable } from './compare-table';
 
 export const metadata: Metadata = { title: 'Cadena' };
 
-const asText = (date: string) => date.split('-').reverse().join('/');
-const pill = 'inline-flex min-h-9 items-center rounded-full border px-3 text-sm';
+const pill = 'inline-flex min-h-11 items-center rounded-full border px-3 text-sm';
 
 function Kpi({
   icon: Icon,
@@ -110,12 +109,12 @@ export default async function ChainSummaryPage({
     );
 
   return (
-    <div className="grid gap-6">
+    <div className="grid grid-cols-1 gap-6">
       <div className="grid gap-1">
         <h1 className="text-2xl font-black tracking-tight md:text-3xl">Resumen</h1>
         <p className="text-sm text-muted-foreground">
-          Del {asText(period.from)} al {asText(period.to)}, comparado con el {asText(period.previous.from)} al{' '}
-          {asText(period.previous.to)}.
+          Del {formatDate(period.from)} al {formatDate(period.to)}, comparado con el {formatDate(period.previous.from)}{' '}
+          al {formatDate(period.previous.to)}.
         </p>
       </div>
 
@@ -141,17 +140,33 @@ export default async function ChainSummaryPage({
         >
           Mes anterior
         </Link>
-        <form method="get" className="flex flex-wrap items-end gap-2 text-sm">
-          <label className="grid gap-1">
+        <form
+          method="get"
+          className="grid w-full min-w-0 items-end gap-2 text-sm min-[360px]:grid-cols-2 lg:w-auto lg:grid-cols-[1fr_1fr_auto]"
+        >
+          <label className="grid min-w-0 gap-1">
             Desde
-            <input name="desde" type="date" defaultValue={period.from} className="h-9 rounded-md border px-2" />
+            <input
+              name="desde"
+              type="date"
+              defaultValue={period.from}
+              className="h-11 w-full min-w-0 rounded-md border px-2"
+            />
           </label>
-          <label className="grid gap-1">
+          <label className="grid min-w-0 gap-1">
             Hasta
-            <input name="hasta" type="date" defaultValue={period.to} className="h-9 rounded-md border px-2" />
+            <input
+              name="hasta"
+              type="date"
+              defaultValue={period.to}
+              className="h-11 w-full min-w-0 rounded-md border px-2"
+            />
           </label>
-          <button type="submit" className={`${pill} h-9 hover:bg-muted`}>
-            Ver rango
+          <button
+            type="submit"
+            className="col-span-full min-h-11 rounded-md border px-3 font-semibold hover:bg-muted lg:col-auto"
+          >
+            Ver período
           </button>
         </form>
         <span className="text-xs text-muted-foreground">Hasta 366 días.</span>
@@ -204,7 +219,7 @@ export default async function ChainSummaryPage({
             </Kpi>
           </div>
 
-          <section aria-labelledby="compare" className="grid gap-3">
+          <section aria-labelledby="compare" className="grid min-w-0 grid-cols-1 gap-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 id="compare" className="text-lg font-bold">
                 Comparar gimnasios

@@ -49,7 +49,8 @@ export default async function PlatformTeamPage() {
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         {error ? null : rows.length === 0 ? (
           <EmptyState icon={<UsersIcon />} title="Todavía no hay nadie en el equipo">
-            Creá el usuario en Supabase Auth y después dale un rol con el formulario.
+            Creá el usuario en Supabase Auth, pedile que active el segundo factor en la app GymBrOS (Seguridad) y recién
+            después dale un rol con el formulario.
           </EmptyState>
         ) : (
           <TableCard title="Personas con acceso" description={`${rows.length} en total`}>
@@ -93,7 +94,7 @@ export default async function PlatformTeamPage() {
         {platformRole === 'superadmin' ? (
           <Panel
             title="Dar o cambiar acceso"
-            description="Pegá el UUID que figura en Supabase Auth. Si la persona ya está, se actualiza su rol."
+            description="Pegá el UUID que figura en Supabase Auth. La persona ya tiene que tener el segundo factor activo. Si ya está en el equipo, se actualiza su rol."
           >
             <PlatformStaffForm />
           </Panel>

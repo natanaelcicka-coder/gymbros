@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { formatDate, formatDateTime } from '@gymbros/core';
+import { readStaffText } from '@gymbros/crypto';
 import { TableBody, TableCell, TableHead, TableHeader, TableRow, cn } from '@gymbros/ui';
 import { BackLink, EmptyState, Notice, PageHeader, StatTile, TableCard } from '@/components/admin-ui';
 import { BuildingIcon } from '@/components/status-icons';
@@ -24,8 +25,9 @@ export default async function PromoDetailPage({ params }: { params: Promise<{ id
     // atajo: no hay RPC de un solo código; la lista completa alcanza mientras sean decenas.
     supabase.rpc('admin_list_promo_codes'),
   ]);
-  const promo = ((promosResult.data as unknown as Promo[] | null) ?? []).find((row) => row.id === id);
-  if (redemptionsResult.error || !promo) notFound();
+  const found = ((promosResult.data as unknown as Promo[] | null) ?? []).find((row) => row.id === id);
+  if (redemptionsResult.error || !found) notFound();
+  const promo = { ...found, note: readStaffText(found.note) };
   const redemptions = (redemptionsResult.data as unknown as Redemption[] | null) ?? [];
 
   return (

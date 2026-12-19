@@ -1,6 +1,7 @@
 'use client';
 
-import { useActionState } from 'react';
+import { useActionState, useEffect, useRef } from 'react';
+import { keepFormValues } from '@/components/keep-form-values';
 import {
   createPlanAction,
   previewIncreaseAction,
@@ -12,8 +13,13 @@ const initial: PlanState = {};
 
 export function CreatePlanForm({ gymId, slug }: { gymId: string; slug: string }) {
   const [state, action, pending] = useActionState(createPlanAction, initial);
+  const ref = useRef<HTMLFormElement>(null);
+  // keepFormValues evita que React lo vacíe; se vacía solo si el plan se creó, para no crearlo dos veces.
+  useEffect(() => {
+    if (state.ok) ref.current?.reset();
+  }, [state]);
   return (
-    <form action={action} className="grid max-w-md gap-3">
+    <form ref={ref} action={action} onSubmit={keepFormValues(action)} className="grid max-w-md gap-3">
       <input type="hidden" name="gymId" value={gymId} />
       <input type="hidden" name="slug" value={slug} />
       <label className="grid gap-1.5 text-sm">
@@ -89,7 +95,7 @@ export function IncreaseForm({
 
   return (
     <div className="grid gap-4">
-      <form action={previewAction} className="grid max-w-md gap-3">
+      <form action={previewAction} onSubmit={keepFormValues(previewAction)} className="grid max-w-md gap-3">
         <input type="hidden" name="gymId" value={gymId} />
         <fieldset className="grid gap-1">
           <legend className="text-sm font-medium">Planes</legend>
@@ -143,7 +149,7 @@ export function IncreaseForm({
       </form>
 
       {previewState.preview && previewState.preview.length > 0 && (
-        <form action={saveAction} className="grid gap-2">
+        <form action={saveAction} onSubmit={keepFormValues(saveAction)} className="grid gap-2">
           <input type="hidden" name="gymId" value={gymId} />
           <input type="hidden" name="slug" value={slug} />
           {/* Se confirma lo mismo que se previsualizó, aunque después cambien los campos de arriba. */}

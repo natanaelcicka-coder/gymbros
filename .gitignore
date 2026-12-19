@@ -16,11 +16,18 @@ next-env.d.ts
 # Acceso de la cuenta de prueba local (tools/dev/datos-demo.mjs)
 .demo-local.json
 
+# Archivos de claves: nunca en git (AGENTS.md §2.9)
+*.pem
+*.key
+*.p12
+
 # Herramientas
 .vercel/
 supabase/.temp/
 supabase/.branches/
 vendor/
+.claude/settings.local.json
+.claude/worktrees/
 
 # SO y editores
 .DS_Store

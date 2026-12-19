@@ -59,7 +59,10 @@ function Leer($archivo) {
 function Escribir($archivo, $vars, $titulo) {
   $texto = "# $titulo`n# Lo genera tools/dev/probar-local.ps1. Solo para tu máquina: nunca se sube a git.`n"
   foreach ($k in $vars.Keys) { $texto += "$k=$($vars[$k])`n" }
-  [IO.File]::WriteAllText((Join-Path $root $archivo), $texto, (New-Object Text.UTF8Encoding $false))
+  $ruta = Join-Path $root $archivo
+  [IO.File]::WriteAllText($ruta, $texto, (New-Object Text.UTF8Encoding $false))
+  # Cifrado de Windows (EFS): solo tu usuario puede leer las claves del disco. Si el disco no es NTFS, sigue igual.
+  cipher /e /a "$ruta" *> $null
 }
 function Clave() { $b = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); [Convert]::ToBase64String($b) }
 

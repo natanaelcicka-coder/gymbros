@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { formatDateTime } from '@gymbros/core';
+import { readStaffText } from '@gymbros/crypto';
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@gymbros/ui';
 import { ActionLink, EmptyState, FilterChips, Notice, PageHeader, SearchBar, TableCard } from '@/components/admin-ui';
 import { AlertIcon, ClockIcon } from '@/components/status-icons';
@@ -13,6 +14,9 @@ type Row = {
   action: string;
   gym_id: string | null;
   actor_kind: string;
+  actor_user_id: string | null;
+  // La RPC solo manda el motivo de las acciones del equipo de GymBrOS (actor_kind = platform).
+  reason: string | null;
   target_type: string | null;
   target_id: string | null;
   created_at: string;
@@ -31,7 +35,7 @@ const SHORTCUTS = [
 const ACTOR: Record<string, string> = { user: 'Usuario', platform: 'Equipo GymBrOS', system: 'Sistema' };
 
 // Acciones que exponen o borran datos: se marcan para que salten a la vista al revisar.
-const SENSITIVE = /contact_revealed|medical|\.void|revoke|member\.view/;
+const SENSITIVE = /contact_revealed|reveal_phone|access_grant|export\.|medical|\.void|revoke|member\.view/;
 
 export default async function AuditPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const { q = '' } = await searchParams;
@@ -44,14 +48,15 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
     p_offset: 0,
   });
 
-  const rows = (data as unknown as Row[] | null) ?? [];
+  // Los motivos del equipo llegan cifrados (D13); lo viejo y las marcas del sistema, en claro.
+  const rows = ((data as unknown as Row[] | null) ?? []).map((row) => ({ ...row, reason: readStaffText(row.reason) }));
 
   return (
     <div className="grid gap-6">
       <PageHeader
         eyebrow="Personas"
         title="Auditoría"
-        description="Cada acción que toca datos queda registrada. Ves las últimas 100."
+        description="Cada acción que toca datos queda registrada durante un año; lo más viejo se borra solo. Ves las últimas 100."
       />
 
       <div className="grid gap-3">
@@ -125,9 +130,18 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
                         {row.target_type && (
                           <span className="text-xs text-muted-foreground">sobre {row.target_type}</span>
                         )}
+                        {row.reason && <span className="max-w-prose text-xs break-words">Motivo: {row.reason}</span>}
                       </span>
                     </TableCell>
-                    <TableCell className="whitespace-nowrap">{ACTOR[row.actor_kind] ?? row.actor_kind}</TableCell>
+                    <TableCell className="whitespace-nowrap">
+                      {ACTOR[row.actor_kind] ?? row.actor_kind}
+                      {row.actor_user_id && (
+                        <span title={row.actor_user_id} className="block font-mono text-xs text-muted-foreground">
+                          <span className="sr-only">cuenta </span>
+                          {row.actor_user_id.slice(0, 8)}…
+                        </span>
+                      )}
+                    </TableCell>
                     <TableCell>
                       {row.gym_id ? (
                         <Link

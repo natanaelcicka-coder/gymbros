@@ -1,7 +1,7 @@
 -- Fase 2 (20261122000001): códigos de promoción, "Elegí tu plan", fin de la prueba y solo lectura por exceso.
 begin;
 set timezone = 'America/Argentina/Buenos_Aires';
-select plan(80);
+select plan(83);
 
 insert into auth.users (id, email, email_confirmed_at, aud, role) values
   ('d0000000-0000-4000-8000-000000000081', 'promo-dueno@tap.test', now(), 'authenticated', 'authenticated'),
@@ -14,11 +14,12 @@ insert into public.platform_staff (user_id, role) values
   ('d0000000-0000-4000-8000-000000000083', 'support'),
   ('d0000000-0000-4000-8000-000000000084', 'superadmin');
 
-\set owner '{"sub":"d0000000-0000-4000-8000-000000000081","aal":"aal2","role":"authenticated"}'
-\set fin   '{"sub":"d0000000-0000-4000-8000-000000000082","aal":"aal2","role":"authenticated"}'
-\set sop   '{"sub":"d0000000-0000-4000-8000-000000000083","aal":"aal2","role":"authenticated"}'
-\set sup   '{"sub":"d0000000-0000-4000-8000-000000000084","aal":"aal2","role":"authenticated"}'
-\set other '{"sub":"d0000000-0000-4000-8000-000000000085","aal":"aal2","role":"authenticated"}'
+-- amr: TOTP recién verificado, como después de pedir el código en la Admin (20261213050003). La hora es de 2100 para que no venza en medio del test.
+\set owner '{"sub":"d0000000-0000-4000-8000-000000000081","aal":"aal2","role":"authenticated","amr":[{"method":"totp","timestamp":4102444800}]}'
+\set fin   '{"sub":"d0000000-0000-4000-8000-000000000082","aal":"aal2","role":"authenticated","amr":[{"method":"totp","timestamp":4102444800}]}'
+\set sop   '{"sub":"d0000000-0000-4000-8000-000000000083","aal":"aal2","role":"authenticated","amr":[{"method":"totp","timestamp":4102444800}]}'
+\set sup   '{"sub":"d0000000-0000-4000-8000-000000000084","aal":"aal2","role":"authenticated","amr":[{"method":"totp","timestamp":4102444800}]}'
+\set other '{"sub":"d0000000-0000-4000-8000-000000000085","aal":"aal2","role":"authenticated","amr":[{"method":"totp","timestamp":4102444800}]}'
 
 set local role authenticated;
 select set_config('request.jwt.claims', :'owner', true);
@@ -40,7 +41,7 @@ select ok(not has_function_privilege('authenticated', 'private.job_saas_lifecycl
 -- Alta de códigos: superadmin y finanzas sí; soporte no.
 set local role authenticated;
 select set_config('request.jwt.claims', :'sup', true);
-select public.admin_create_promo_code(' tap-max30 ', 'free_days', 'max', 30, 50, 6, null, 1, 'Piloto') ->> 'id' as max30 \gset
+select public.admin_create_promo_code(' tap-max30 ', 'free_days', 'max', 30, 50, 6, null, 1, 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA') ->> 'id' as max30 \gset
 select set_config('request.jwt.claims', :'fin', true);
 select lives_ok($$ select public.admin_create_promo_code('TAP-20OFF', 'percent_off', null, null, 20, 3, null, null, null) $$,
   'finanzas crea un código de descuento');
@@ -138,20 +139,27 @@ select is((select count(*)::int from public.promo_redemptions where gym_id = :'g
 select is((select count(*)::int from public.promo_codes), 0, 'los códigos no se leen desde la app');
 
 -- Facturación con descuento: el monto por defecto descuenta el % mientras dure.
+-- En prueba la factura sin monto frena (PLAN_CHANGED_IN_PERIOD, test 37): por un rato es un Max pago de hace un mes.
+reset role;
+update public.gym_saas_subscriptions set status = 'active', current_period_start = :'today'::date - 30 where gym_id = :'gym';
+set local role authenticated;
 select set_config('request.jwt.claims', :'fin', true);
 select (public.admin_issue_saas_invoice(:'gym', :'today', :'today'::date + 30, :'today'::date + 10)) ->> 'invoice_id' as inv1 \gset
 select (public.admin_issue_saas_invoice(:'gym', :'today'::date + 200, :'today'::date + 230, :'today'::date + 210)) ->> 'invoice_id' as inv2 \gset
--- 3 meses son 3 facturas mensuales: la del aniversario y una de antes del canje van a precio de lista.
+-- 3 meses son 3 facturas mensuales: la del aniversario va a precio de lista.
 select (public.admin_issue_saas_invoice(:'gym', (:'today'::date + interval '2 months')::date,
-          (:'today'::date + interval '3 months')::date, :'today'::date + 70)) ->> 'invoice_id' as inv_last \gset
+          (:'today'::date + interval '3 months')::date - 1, :'today'::date + 70)) ->> 'invoice_id' as inv_last \gset
 select (public.admin_issue_saas_invoice(:'gym', (:'today'::date + interval '3 months')::date,
           (:'today'::date + interval '4 months')::date, :'today'::date + 100)) ->> 'invoice_id' as inv_after \gset
-select (public.admin_issue_saas_invoice(:'gym', :'today'::date - 30, :'today'::date, :'today'::date + 5)) ->> 'invoice_id' as inv_before \gset
+-- Un período de antes del canje pide el monto (20261209040011): un código nuevo pisa las fechas del anterior.
+select throws_ok(format('select public.admin_issue_saas_invoice(%L, %L, %L, %L)', :'gym', :'today'::date - 30, :'today', :'today'::date + 5),
+  'P0001', 'PLAN_CHANGED_IN_PERIOD', 'un período de antes del canje no sale solo');
 reset role;
+update public.gym_saas_subscriptions set status = 'trialing', current_period_start = :'today' where gym_id = :'gym';
 select is((select array_agg(i.amount = round(p.monthly_price * 0.8, 2) order by i.period_start)
              from public.saas_invoices i join public.saas_plans p on p.code = 'max'
-            where i.id in (:'inv_before', :'inv_last', :'inv_after')),
-          array[false, true, false], 'descuenta el 3.er mes, no el período previo al canje ni el 4.º');
+            where i.id in (:'inv_last', :'inv_after')),
+          array[true, false], 'descuenta el 3.er mes y no el 4.º');
 select is((select amount from public.saas_invoices where id = :'inv1'),
           (select round(monthly_price * 0.8, 2) from public.saas_plans where code = 'max'),
           'la factura dentro del descuento sale con 20 % menos');
@@ -162,9 +170,9 @@ select is((select amount from public.saas_invoices where id = :'inv2'),
 -- admin_extend_trial solo con la prueba corriendo.
 set local role authenticated;
 select set_config('request.jwt.claims', :'sop', true);
-select lives_ok(format('select public.admin_extend_trial(%L, current_date + 40, ''extiende la prueba'')', :'gym'),
+select lives_ok(format('select public.admin_extend_trial(%L, current_date + 40, ''v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA'')', :'gym'),
   'soporte extiende una prueba en curso');
-select throws_ok(format('select public.admin_extend_trial(%L, current_date + 40, ''extiende la prueba'')', :'gym2'),
+select throws_ok(format('select public.admin_extend_trial(%L, current_date + 40, ''v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA'')', :'gym2'),
   'P0001', 'NOT_IN_TRIAL', 'no se extiende la prueba de un gimnasio que no está en prueba');
 reset role;
 
@@ -211,6 +219,10 @@ update public.gym_saas_subscriptions set over_limit_since = :'today'::date - 7 w
 insert into public.gym_branches (gym_id, name) values (:'gym', 'Anexo') returning id as anexo \gset
 insert into public.gym_members (gym_id, display_name, source) values (:'gym', 'Para archivar', 'manual')
 returning id as archivar \gset
+insert into auth.users (id, email, email_confirmed_at, aud, role) values
+  ('d0000000-0000-4000-8000-000000000086', 'promo-equipo@tap.test', now(), 'authenticated', 'authenticated');
+insert into public.gym_staff (gym_id, user_id, role) values (:'gym', 'd0000000-0000-4000-8000-000000000086', 'reception')
+returning id as equipo \gset
 set local role authenticated;
 select set_config('request.jwt.claims', :'owner', true);
 select is(public.my_gym_access(:'gym') - 'status' - 'subscription_status' - 'plan_code' - 'period_end' - 'trial_ends_on'
@@ -227,7 +239,12 @@ select lives_ok(format($$ select public.update_branch(%L, 'Anexo', null, false) 
   'en solo lectura se puede desactivar una sede (baja el uso)');
 select lives_ok(format($$ select public.archive_gym_member(%L, %L, null) $$, :'gym', :'archivar'),
   'en solo lectura se puede archivar una ficha');
-select lives_ok(format($$ select public.cancel_membership(%L, %L, %L, 'Baja para bajar al límite') $$, :'gym',
+-- Auditoría 4 (A3): sacar gente del equipo baja el uso (si no, no entra en un plan más chico); cambiar un rol, no.
+select throws_ok(format($$ select public.change_staff_role(%L, %L, 'trainer') $$, :'gym', :'equipo'),
+  'P0001', 'GYM_OVER_LIMIT', 'en solo lectura no se cambia un rol');
+select lives_ok(format($$ select public.revoke_staff(%L, %L) $$, :'gym', :'equipo'),
+  'en solo lectura se puede sacar a alguien del equipo');
+select lives_ok(format($$ select public.cancel_membership(%L, %L, %L, 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA') $$, :'gym',
                        (select ms.id from public.memberships ms where ms.gym_id = :'gym' and ms.status = 'active' limit 1), :'today'),
   'en solo lectura se pueden dar de baja planes');
 select is(public.my_gym_access(:'gym') ->> 'write_block', null, 'al bajar al límite se destraba al instante');
@@ -278,7 +295,7 @@ select is(public.redeem_promo_code(:'gym2', 'TAP-PLUS15') ->> 'plan_code', 'plus
 select throws_ok($$ select public.create_gym('Tap Promos Otro B', 'tap-promos-otro-b', 'Central') $$,
   'P0001', 'FREE_PLAN_ALREADY_USED', 'con un gimnasio en prueba no crea otro en Free');
 select set_config('request.jwt.claims', :'fin', true);
-select lives_ok(format('select public.admin_change_gym_plan(%L, ''plus'', ''acordó pagar el plan'')', :'gym2'),
+select lives_ok(format('select public.admin_change_gym_plan(%L, ''plus'', ''v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA'')', :'gym2'),
   'finanzas le pone un plan pago al gimnasio en prueba');
 reset role;
 select is((select plan_code || ':' || status || ':' || coalesce(trial_ends_on::text, '-')

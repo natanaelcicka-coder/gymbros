@@ -21,25 +21,33 @@ export default async function PlansPage({ params }: { params: Promise<{ slug: st
   if (!gym || gym.role !== 'owner') notFound();
 
   const supabase = await createClient();
-  const [plans, prices, used, gymPlan] = await Promise.all([
+  const [plans, prices, gymPlan] = await Promise.all([
     supabase
       .from('gym_plans')
       .select('id, name, description, period_unit, period_count, active')
       .eq('gym_id', gym.gym_id)
       .order('name'),
     supabase.from('gym_plan_prices').select('plan_id, amount, valid_from').eq('gym_id', gym.gym_id).order('valid_from'),
-    // Solo para mostrar "Borrar" y cuántos socios se pasarían de plan; la base lo vuelve a controlar.
-    // atajo: PostgREST trae hasta 1000 filas; con más, los números de la pantalla pueden quedar cortos y la base decide.
-    supabase.from('memberships').select('plan_id, status, cancel_effective_date').eq('gym_id', gym.gym_id),
     getGymPlan(gym.gym_id),
   ]);
-  const usedPlans = new Set((used.data ?? []).map((m) => m.plan_id));
-  // Las que ya tienen baja programada (incluidas las que se pasaron de plan) no se vuelven a mover.
-  const activeByPlan = new Map<string, number>();
-  for (const m of used.data ?? []) {
-    if (m.status === 'active' && !m.cancel_effective_date)
-      activeByPlan.set(m.plan_id, (activeByPlan.get(m.plan_id) ?? 0) + 1);
-  }
+  // Solo para mostrar "Borrar" y cuántos socios se pasarían de plan; la base lo vuelve a controlar.
+  // Se cuenta en la base: traer las filas corta en 1000 y el número quedaba mal en los gimnasios grandes.
+  const counted = await Promise.all(
+    (plans.data ?? []).map(async (plan) => {
+      const count = () =>
+        supabase
+          .from('memberships')
+          .select('id', { count: 'exact', head: true })
+          .eq('gym_id', gym.gym_id)
+          .eq('plan_id', plan.id);
+      const [used, active] = await Promise.all([
+        count(),
+        // Las que ya tienen baja programada (incluidas las que se pasaron de plan) no se vuelven a mover.
+        count().eq('status', 'active').is('cancel_effective_date', null),
+      ]);
+      return { ...plan, inUse: (used.count ?? 0) > 0, activeMembers: active.count ?? 0 };
+    }),
+  );
 
   const today = gymToday();
   const byPlan = new Map<string, Price[]>();
@@ -49,7 +57,7 @@ export default async function PlansPage({ params }: { params: Promise<{ slug: st
     byPlan.set(price.plan_id, list);
   }
 
-  const rows = (plans.data ?? []).map((plan) => {
+  const rows = counted.map((plan) => {
     const list = byPlan.get(plan.id) ?? [];
     const current = [...list].reverse().find((p) => p.valid_from <= today);
     const next = list.find((p) => p.valid_from > today);
@@ -86,8 +94,8 @@ export default async function PlansPage({ params }: { params: Promise<{ slug: st
         ) : (
           // relative: el sr-only de la cabecera es absoluto; sin esto estira la página en el celular.
           <div className="relative overflow-x-auto rounded-xl border bg-card">
-            <table className="w-full min-w-[640px] text-sm">
-              <thead>
+            <table className="w-full text-sm max-lg:block lg:min-w-[640px]">
+              <thead className="max-lg:sr-only">
                 <tr className="border-b bg-muted text-left">
                   <th className="p-3">Plan</th>
                   <th className="whitespace-nowrap p-3 text-right">Precio vigente</th>
@@ -98,11 +106,13 @@ export default async function PlansPage({ params }: { params: Promise<{ slug: st
                   </th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="max-lg:block">
                 {rows.map((plan) => (
-                  <tr key={plan.id} className="border-b last:border-0">
-                    <td className="min-w-36 p-3">
-                      {/* En el celular la tabla se desliza y el botón Editar queda a la derecha: el nombre también lleva. */}
+                  <tr
+                    key={plan.id}
+                    className="border-b last:border-0 max-lg:grid max-lg:grid-cols-2 max-lg:gap-3 max-lg:p-4 max-lg:[&>td]:p-0"
+                  >
+                    <td className="min-w-0 p-3 wrap-anywhere lg:min-w-36">
                       <Link
                         href={`/panel/${slug}/planes/${plan.id}`}
                         className="font-medium underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -113,10 +123,16 @@ export default async function PlansPage({ params }: { params: Promise<{ slug: st
                         {periodLabel(plan.period_unit, plan.period_count)}
                       </span>
                     </td>
-                    <td className="p-3 text-right tabular-nums">
+                    <td className="min-w-0 p-3 wrap-anywhere tabular-nums max-lg:row-start-2 lg:text-right">
+                      <span aria-hidden className="block text-xs text-muted-foreground lg:hidden">
+                        Precio vigente
+                      </span>
                       {plan.current ? formatMoney(plan.current.amount) : '—'}
                     </td>
-                    <td className="p-3">
+                    <td className="min-w-0 p-3 wrap-anywhere max-lg:row-start-2">
+                      <span aria-hidden className="block text-xs text-muted-foreground lg:hidden">
+                        Próximo precio
+                      </span>
                       {plan.next ? (
                         <>
                           <span className="block tabular-nums">{formatMoney(plan.next.amount)}</span>
@@ -128,7 +144,7 @@ export default async function PlansPage({ params }: { params: Promise<{ slug: st
                         '—'
                       )}
                     </td>
-                    <td className="p-3">
+                    <td className="p-3 max-lg:col-start-2 max-lg:row-start-1 max-lg:text-right">
                       <span
                         className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium ${plan.active ? 'bg-accent' : 'bg-muted text-muted-foreground'}`}
                       >
@@ -136,12 +152,12 @@ export default async function PlansPage({ params }: { params: Promise<{ slug: st
                         {plan.active ? 'Activo' : 'Inactivo'}
                       </span>
                     </td>
-                    <td className="p-3">
-                      <div className="flex flex-wrap items-start justify-end gap-2">
+                    <td className="min-w-0 p-3 max-lg:col-span-full">
+                      <div className="flex flex-wrap items-start gap-2 lg:justify-end max-lg:[&_button]:min-h-11">
                         <Link
                           href={`/panel/${slug}/planes/${plan.id}`}
                           aria-label={`Editar ${plan.name}`}
-                          className="inline-flex h-9 items-center rounded-md border bg-background px-3 text-sm font-medium hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          className="inline-flex min-h-11 items-center rounded-md border bg-background px-3 text-sm font-medium hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
                           Editar
                         </Link>
@@ -149,8 +165,8 @@ export default async function PlansPage({ params }: { params: Promise<{ slug: st
                           gymId={gym.gym_id}
                           slug={slug}
                           plan={{ id: plan.id, name: plan.name, description: plan.description, active: plan.active }}
-                          inUse={usedPlans.has(plan.id)}
-                          activeMembers={activeByPlan.get(plan.id) ?? 0}
+                          inUse={plan.inUse}
+                          activeMembers={plan.activeMembers}
                           targets={targets.filter((t) => t.id !== plan.id)}
                         />
                       </div>

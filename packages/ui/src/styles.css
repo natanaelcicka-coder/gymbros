@@ -84,6 +84,17 @@
   color-scheme: light;
 }
 
+@media (width < 48rem) {
+  /* El foco debe quedar entre la cabecera y las acciones fijas, incluso con área segura. */
+  html:has(:where(nav.fixed.bottom-0)) {
+    scroll-padding-block: calc(5.375rem + env(safe-area-inset-top)) calc(var(--tab-bar-h) + 1.5rem);
+  }
+
+  html:has([data-payment-form]) {
+    scroll-padding-bottom: calc(var(--tab-bar-h) + 6rem);
+  }
+}
+
 .dark {
   --background: #0b0b0b;
   --foreground: #f4f4f1;

@@ -41,15 +41,19 @@ select is((select coalesce(sum(hits), 0)::int from public.rate_limits
           1, 'solo la búsqueda por texto suma al tope');
 
 -- #18: alta hace 20 días (semanal, 7 días de anticipo): cuotas de -20, -13, -6 y +1.
--- Paga las tres primeras y parte de la de +1; la baja con fecha de hoy no puede anular esa última.
+-- Paga las tres primeras y parte de la de +1. Desde 20261208000001 la baja desde hoy se frena; las bajas
+-- de antes sí dejaron viva esa cuota, y esa cuota no puede generar recargo ni mora.
 set local role authenticated;
 select public.create_membership(:'gym', :'mc', :'weekly', :'today'::date - 20) as ms_c \gset
 select public.create_membership(:'gym', :'md', :'weekly', :'today'::date - 10);
 select public.register_payment(:'gym', :'mc', 100000, 'cash', now(), gen_random_uuid());
-select public.cancel_membership(:'gym', :'ms_c', :'today'::date, 'Se muda de barrio');
+select throws_ok(format($$ select public.cancel_membership(%L, %L, %L, 'v1:k1:AAAAAAAAAAAAAAAA:bW90aXZv:AAAAAAAAAAAAAAAAAAAAAA') $$, :'gym', :'ms_c', :'today'),
+  'P0001', 'INVOICE_HAS_PAYMENTS', 'la baja ya no deja viva la cuota posterior con pago parcial');
 reset role;
-select is((select status from public.invoice_balances where membership_id = :'ms_c' and period_start > :'today'::date),
-          'partial', 'la cuota posterior a la baja con pago parcial queda viva (el pago no se pierde)');
+-- Lo que escribía cancel_membership antes de 20261208000001 (la cuota de +1 no se anulaba por el pago).
+update public.memberships
+   set cancel_effective_date = :'today', cancel_reason = 'Se muda de barrio', status = 'ended', ended_at = now()
+ where id = :'ms_c';
 
 -- Simula que pasó el vencimiento de esa cuota y que el gimnasio cobra recargo desde el primer día.
 alter table public.invoices disable trigger invoices_guard;

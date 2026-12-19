@@ -4,6 +4,7 @@ export * from './schemas/cash-alerts';
 export * from './schemas/chains';
 export * from './schemas/gym';
 export * from './schemas/profile';
+export * from './schemas/workout';
 export * from './schemas/owner-report';
 export * from './schemas/roadmap';
 export { homeFor, mfaDaysLeft, needsMfa, type Workspace } from './workspaces';
