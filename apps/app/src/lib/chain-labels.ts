@@ -36,5 +36,8 @@ const DAY = new Intl.DateTimeFormat('es-AR', {
 /** Un timestamptz como dd/mm/aaaa en la hora de Argentina (formatDate corta la fecha en UTC). */
 export const formatDay = (timestamp: string) => DAY.format(new Date(timestamp));
 
+// es-AR ignora '2-digit' cuando no hay año (da "2/1"): se corta el dd/mm de dd/mm/aaaa.
+export const formatDayMonth = (timestamp: string) => formatDay(timestamp).slice(0, 5);
+
 // Mismos nombres que saas_plans (seed.sql); un código nuevo se muestra tal cual.
 export const PLAN_LABEL: Record<string, string> = { free: 'Free', estandar: 'Estándar', plus: 'Plus', max: 'Max' };

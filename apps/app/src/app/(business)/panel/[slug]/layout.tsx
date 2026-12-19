@@ -18,6 +18,7 @@ import { gymToday, mfaDaysLeft } from '@gymbros/core';
 import { initials } from '@/components/avatar';
 import { NotificationBell } from '@/components/notification-bell';
 import { TabBar, type TabItem } from '@/components/tab-bar';
+import { formatDayMonth } from '@/lib/chain-labels';
 import { canExport } from '@/lib/gym-plan';
 import { planBanner } from '@/lib/saas-plan';
 import { createClient } from '@/lib/supabase/server';
@@ -37,12 +38,6 @@ const BANNER = {
   trial: { Icon: Clock, className: 'border-border bg-secondary', iconClass: 'text-foreground' },
   courtesy: { Icon: Gift, className: 'border-border bg-secondary', iconClass: 'text-foreground' },
 } as const;
-
-const DAY_MONTH = new Intl.DateTimeFormat('es-AR', {
-  day: '2-digit',
-  month: '2-digit',
-  timeZone: 'America/Argentina/Buenos_Aires',
-});
 
 export default async function GymLayout({
   children,
@@ -264,7 +259,7 @@ export default async function GymLayout({
         )}
 
         {mfaDays !== null && (
-          <MfaBanner requiredFrom={DAY_MONTH.format(new Date(current.mfa_required_from))} daysLeft={mfaDays} />
+          <MfaBanner requiredFrom={formatDayMonth(current.mfa_required_from)} daysLeft={mfaDays} />
         )}
 
         {/* min-w-0: sin esto, una tabla ancha estira toda la página en el celular en vez de deslizarse. */}
