@@ -5,6 +5,7 @@ import {
   Camera,
   CalendarCheck,
   ChevronRight,
+  Dumbbell,
   Flame,
   Gift,
   History,
@@ -42,6 +43,7 @@ const ACTION = `flex min-h-16 items-center gap-4 rounded-2xl border bg-card px-4
 const ICON_BOX = 'grid size-10 shrink-0 place-items-center rounded-xl bg-accent text-accent-foreground';
 
 const QUICK = [
+  { href: '/ejercicios', label: 'Ejercicios', Icon: Dumbbell },
   { href: '/cuotas', label: 'Mis cuotas', Icon: Receipt },
   { href: '#renovar', label: 'Cómo renovar', Icon: Wallet },
   { href: '/buscar', label: 'Otro gimnasio', Icon: Search },
@@ -67,6 +69,11 @@ export default async function InicioPage() {
           href="/buscar"
         >
           Buscar mi gimnasio
+        </Link>
+        <Link className={ACTION} href="/ejercicios">
+          <Dumbbell aria-hidden className="size-5 text-highlight" />
+          <span className="flex-1 font-semibold">Ejercicios</span>
+          <ChevronRight aria-hidden className="size-5" />
         </Link>
       </main>
     );
@@ -312,7 +319,7 @@ export default async function InicioPage() {
 
           {badges && badges.badges.length > 0 && <MedalsCard badges={badges.badges} />}
 
-          <nav aria-label="Accesos rápidos" className="grid grid-cols-3 gap-3">
+          <nav aria-label="Accesos rápidos" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {QUICK.map(({ href, label, Icon }) => (
               <Link
                 key={href}
