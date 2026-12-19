@@ -64,6 +64,12 @@ for (const width of [375, 1280]) {
     await expect(bench).toBeVisible();
     await page.getByRole('button', { name: 'Limpiar todo' }).click();
     await page.getByRole('button', { name: 'Mapa muscular', exact: true }).press('Enter');
+    const trap = dialog.locator('path[data-muscle="Trapezius"]').first();
+    if (width === 375) await trap.tap();
+    else await trap.click();
+    await expect(dialog.getByRole('button', { name: 'Trapecio', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(dialog.getByRole('button', { name: 'Espalda', exact: true })).toHaveAttribute('aria-pressed', 'false');
+    await dialog.getByRole('button', { name: 'Borrar zonas' }).click();
     const chest = dialog.locator('path[data-muscle="Chest"]').first();
     if (width === 375) await chest.tap();
     else await chest.click();

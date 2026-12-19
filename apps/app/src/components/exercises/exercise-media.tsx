@@ -12,7 +12,7 @@ const modes = {
 };
 type Mode = keyof typeof modes;
 const link = 'font-semibold underline underline-offset-2';
-const background = 'bg-[radial-gradient(ellipse_at_center,#242d36,#101419)]';
+const background = 'bg-[radial-gradient(ellipse_at_center,#252525,#0b0b0b_75%)]';
 
 function frameUrl(slug: string, step: number) {
   const art = demos[slug]?.gymMane;
@@ -40,7 +40,9 @@ export function Thumbnail({ exercise, eager }: { exercise: Exercise; eager: bool
           className="object-contain [mask-image:radial-gradient(ellipse,#000_58%,transparent_93%)] motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:scale-105"
         />
       ) : (
-        <MuscleMap exercise={exercise} />
+        <span className="absolute inset-2">
+          <MuscleMap exercise={exercise} />
+        </span>
       )}
       <span className="absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-full bg-black/80 px-2 py-1 text-xs font-medium text-white">
         {demo?.video ? (
@@ -108,10 +110,14 @@ export function ExerciseMedia({ exercise, pack }: { exercise: Exercise; pack: Pa
         </div>
       )}
       <div
-        className={cn('relative grid aspect-[16/11] w-full place-items-center overflow-hidden rounded-2xl', background)}
+        className={cn(
+          'relative grid w-full place-items-center overflow-hidden rounded-2xl',
+          failed || mode === 'muscles' ? 'aspect-square' : 'aspect-[16/11]',
+          background,
+        )}
       >
         {failed || mode === 'muscles' ? (
-          <div className="absolute inset-0">
+          <div className="absolute inset-3">
             <MuscleMap exercise={exercise} />
           </div>
         ) : mode === 'video' ? (
@@ -269,10 +275,10 @@ export function ExerciseMedia({ exercise, pack }: { exercise: Exercise; pack: Pa
           )}
         </p>
       )}
-      <dl className="grid gap-2 rounded-2xl bg-[#14191f] px-4 py-3 text-sm text-white">
+      <dl className="grid gap-2 rounded-2xl bg-[#0b0b0b] px-4 py-3 text-sm text-white">
         {[
-          { label: 'Principales', keys: exercise.primaryMuscles, color: 'bg-[#c8f032]' },
-          { label: 'Secundarios', keys: exercise.secondaryMuscles, color: 'bg-[#74d6f7]' },
+          { label: 'Principales', keys: exercise.primaryMuscles, color: 'bg-brand' },
+          { label: 'Secundarios', keys: exercise.secondaryMuscles, color: 'bg-[#ff5c34]' },
         ].map(
           ({ label, keys, color }) =>
             keys.length > 0 && (

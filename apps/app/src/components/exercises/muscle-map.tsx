@@ -1,121 +1,145 @@
 import { Check } from 'lucide-react';
+import { useState } from 'react';
 import { es, type Exercise } from './catalog';
 
-// Cada trazado describe media figura desde la línea central. Las dos vistas comparten piernas y brazos.
-const outline =
-  'M0 5 Q12 5 12 18 L11 25 8 30 9 37 25 44 Q38 45 38 66 L44 85 Q50 94 54 116 L60 126 59 139 55 141 49 130 47 121 37 103 31 91 24 74 21 93 24 110 Q31 142 23 166 L23 181 Q28 191 21 218 L20 229 27 240 26 244 12 244 11 235 12 226 8 204 Q5 195 9 180 L6 164 0 130Z';
-const shared = {
-  Neck: 'M1 36 7 30 9 39 5 46 1 45Z',
-  Shoulders: 'M23 45 Q37 41 37 65 L29 61Z',
-  Forearms: 'M33 90 43 87 Q50 99 53 117 L47 119 Q35 102 33 90Z',
-};
+// Contornos en los píxeles del original. El eje central de cada figura permite reflejar la misma zona al otro lado.
 const front = {
-  ...shared,
-  Chest: 'M1 50 Q9 44 22 46 L28 62 Q23 75 2 69Z',
-  Biceps: 'M29 62 37 66 42 85 Q33 91 29 80 L26 71Z',
-  Core: 'M1 71 12 73 10 105 1 117Z M14 74 24 69 20 96 23 103 12 109Z',
-  Adductors: 'M1 123 12 110 8 139 6 151 1 131Z',
-  Quadriceps: 'M14 109 23 105 Q30 134 23 158 L19 170 10 169 7 158Z',
-  Calves: 'M10 182 Q4 190 11 209 L13 216 14 185Z',
-  Tibialis: 'M16 183 22 181 Q26 191 19 220 L15 225Z',
+  Neck: 'M296 128 Q309 149 333 155 L332 215 Q319 193 278 175 Q298 169 296 128Z',
+  Shoulders: 'M239 211 Q205 204 177 223 Q145 249 151 308 Q166 303 187 299 Q202 290 220 252 Q231 230 253 218Z',
+  Chest: 'M328 224 Q302 210 262 216 Q237 227 217 277 Q211 307 251 326 Q276 339 313 322 Q333 316 332 288Z',
+  Biceps: 'M211 295 Q187 298 161 314 Q133 344 134 391 Q135 413 156 425 Q181 418 199 381 Q217 346 211 295Z',
+  Forearms:
+    'M128 394 Q100 423 94 449 Q87 499 66 565 Q85 559 110 577 Q125 544 158 495 Q177 462 180 422 Q144 442 128 394Z',
+  Core: 'M219 315 Q251 348 316 325 L333 319 L333 515 Q308 516 278 509 Q265 486 244 476 C232 456 251 434 238 396 Q216 352 219 315Z',
+  Adductors: 'M251 559 Q280 597 322 624 L332 641 Q326 678 303 747 Q278 683 253 631Z',
+  Quadriceps:
+    'M224 556 Q188 643 204 729 Q211 781 227 805 Q243 776 257 797 Q271 832 291 823 Q305 784 301 751 Q280 679 253 638 Q243 589 243 560Z',
+  Calves: 'M277 870 C255 918 247 977 260 1031 L269 1001 Q292 974 288 930Z',
+  Tibialis: 'M220 856 Q190 897 195 966 L210 1097 L230 1094 Q254 989 247 907 Q236 869 220 856Z',
 };
 const rear = {
-  ...shared,
-  Trapezius: 'M1 36 8 38 24 45 12 57 1 75Z',
-  Back: 'M2 78 12 59 23 48 28 64 21 87 12 98Z',
-  'Lower Back': 'M1 80 12 99 20 91 23 106 Q10 105 1 114Z',
-  Triceps: 'M28 62 37 67 42 85 33 88 26 73Z',
-  Glutes: 'M1 116 Q11 105 23 108 L26 127 Q18 138 1 131Z',
-  Hamstrings: 'M2 133 Q14 139 26 130 L21 170 14 165 10 174Z',
-  Calves: 'M10 179 21 173 Q28 194 18 216 L13 210 Q5 199 10 179Z',
+  Neck: 'M878 111 Q891 128 916 128 L916 166 Q893 165 875 161Z',
+  Trapezius: 'M874 165 Q856 181 815 204 Q837 213 844 233 C850 278 886 321 917 344 L917 170 Q893 166 874 165Z',
+  Shoulders: 'M814 210 C770 207 733 244 739 301 Q762 284 788 276 L819 249 L839 231 Q833 219 814 210Z',
+  Triceps: 'M783 280 Q747 285 729 331 Q718 365 719 400 L751 434 Q767 418 791 374 C805 340 791 308 783 280Z',
+  Forearms:
+    'M715 404 Q684 438 679 489 L659 578 Q681 572 702 586 Q717 535 744 500 Q763 464 764 427 L751 441 Q730 423 715 404Z',
+  Back: 'M786 279 Q811 255 839 237 C848 282 879 324 915 353 L910 379 Q875 397 842 435 L825 421 Q829 409 803 363 Q798 319 786 279Z',
+  'Lower Back': 'M916 387 Q871 410 845 442 L826 430 Q817 458 830 493 Q874 487 916 496Z',
+  Glutes: 'M816 526 Q854 510 900 517 Q916 542 917 604 Q909 644 855 640 Q802 641 789 612 Q799 566 816 526Z',
+  Hamstrings:
+    'M790 623 Q826 657 911 643 C889 712 903 810 868 862 Q852 836 834 834 L807 845 Q796 791 787 726 Q780 669 790 623Z',
+  Calves:
+    'M803 858 Q820 837 849 849 Q863 853 869 895 C886 955 871 966 856 991 Q839 1003 825 975 Q813 998 789 983 C771 958 784 902 803 858Z',
 };
+const views = [
+  { center: 335, paths: front },
+  { center: 920, paths: rear },
+];
 
 export function MuscleMap({
   exercise,
   onSelect,
+  onPreview,
+  preview,
 }: {
   exercise: Pick<Exercise, 'primaryMuscles' | 'secondaryMuscles'>;
   onSelect?: (name: string) => void;
+  preview?: string;
+  onPreview?: (name?: string) => void;
 }) {
   return (
-    <svg
-      aria-hidden
-      viewBox="0 0 316 252"
-      className="h-full w-full p-2"
-      stroke="#14191f"
-      strokeWidth="1.5"
-      strokeLinejoin="round"
-    >
-      {[front, rear].map((anatomy, i) => (
-        <g key={i} transform={`translate(${i === 0 ? 81 : 235} 0)`}>
-          {[-1, 1].map((side) => (
-            <g key={side} transform={`scale(${side} 1)`}>
-              <path d={outline} fill="#46515e" stroke="none" />
-              <path d="M0 5 Q14 5 11 23 L8 30 2 34 0 34Z" stroke="none" fill="#7a8694" />
-              {Object.entries(anatomy).map(([name, path]) => (
+    <svg aria-hidden viewBox="0 0 1254 1254" className="isolate h-full w-full" strokeLinejoin="round">
+      <image href="/brand/muscle-map.webp" width="1254" height="1254" pointerEvents="none" />
+      {views.map(({ center, paths }) =>
+        Object.entries(paths).map(([name, path]) => {
+          const primary = exercise.primaryMuscles.includes(name);
+          const secondary = exercise.secondaryMuscles.includes(name);
+          if (!onSelect && !primary && !secondary) return null;
+          const color = primary ? 'var(--brand)' : secondary ? '#ff5c34' : preview === name ? '#fff' : 'transparent';
+          return (
+            <g
+              key={center + name}
+              onClick={onSelect ? () => onSelect(name) : undefined}
+              onPointerEnter={
+                onPreview &&
+                ((e) => {
+                  if (e.pointerType === 'mouse') onPreview(name);
+                })
+              }
+              onPointerLeave={onPreview && (() => onPreview())}
+              className={onSelect ? 'cursor-pointer touch-manipulation' : ''}
+            >
+              {[false, true].map((mirror) => (
                 <path
-                  key={name}
+                  key={Number(mirror)}
                   d={path}
+                  transform={mirror ? `translate(${2 * center} 0) scale(-1 1)` : undefined}
                   data-muscle={onSelect ? name : undefined}
-                  className={onSelect ? 'cursor-pointer transition-colors hover:stroke-white' : undefined}
-                  onClick={onSelect ? () => onSelect(name) : undefined}
-                  fill={
-                    exercise.primaryMuscles.includes(name)
-                      ? '#c8f032'
-                      : exercise.secondaryMuscles.includes(name)
-                        ? '#74d6f7'
-                        : '#737f8e'
-                  }
+                  fill={color}
+                  fillOpacity={primary || secondary ? 0.84 : 0.28}
+                  stroke={color}
+                  strokeWidth={4}
+                  className="mix-blend-hard-light motion-safe:transition-colors"
                 />
               ))}
-              {i === 0 && (
-                <path
-                  d="M1 80 12 81 M1 89 11 89 M1 98 10 97 M12 50 22 46"
-                  fill="none"
-                  opacity=".6"
-                  pointerEvents="none"
-                />
-              )}
             </g>
-          ))}
-        </g>
-      ))}
+          );
+        }),
+      )}
     </svg>
   );
 }
 
 export function MusclePicker({ selected, toggle }: { selected: string[]; toggle: (value: string) => void }) {
+  const [preview, setPreview] = useState<string>();
+  const selection =
+    selected.length > 3 ? `${selected.length} zonas elegidas` : selected.map((key) => es.muscles[key]).join(' · ');
   return (
     <div className="grid items-start gap-4 md:grid-cols-2">
-      <div className="grid gap-2">
-        <p className="text-sm text-muted-foreground">
-          Tocá una o varias zonas para buscar ejercicios que las trabajen como músculo principal.
-        </p>
-        <div className="rounded-2xl bg-[#14191f] p-2 text-white">
-          <div className="grid grid-cols-2 pt-1 text-center text-xs font-bold uppercase tracking-wider text-white/75">
-            <span>Frente</span>
-            <span>Dorso</span>
-          </div>
-          <div className="aspect-[316/252]">
-            <MuscleMap exercise={{ primaryMuscles: selected, secondaryMuscles: [] }} onSelect={toggle} />
-          </div>
-          <p role="status" className="bg-[#14191f] px-2 pb-2 text-center text-sm font-semibold text-brand">
-            {selected.length ? selected.map((key) => es.muscles[key]).join(' · ') : 'Elegí un músculo'}
-          </p>
+      <div className="rounded-3xl bg-[#0b0b0b] px-2 text-white">
+        <div className="grid grid-cols-2 py-3 text-center text-[11px] font-bold uppercase tracking-widest text-white/80">
+          <span>Frente</span>
+          <span>Dorso</span>
         </div>
+        <div className="aspect-square bg-[radial-gradient(ellipse_at_center,#272727,transparent_70%)]">
+          <MuscleMap
+            exercise={{ primaryMuscles: selected, secondaryMuscles: [] }}
+            onSelect={toggle}
+            onPreview={setPreview}
+            preview={preview}
+          />
+        </div>
+        <p role="status" className="mx-3 border-t border-white/15 py-3 text-center text-sm font-semibold text-brand">
+          {selection || (preview ? es.muscles[preview] : 'Tocá una zona del cuerpo')}
+        </p>
       </div>
-      <div className="grid grid-cols-2 gap-2" role="group" aria-label="Músculos principales">
-        {Object.entries(es.muscles).map(([key, label]) => (
-          <button
-            key={key}
-            aria-pressed={selected.includes(key)}
-            onClick={() => toggle(key)}
-            className="flex min-h-11 items-center justify-between gap-1 rounded-xl border px-2 text-left text-sm font-semibold hover:bg-muted aria-pressed:border-transparent aria-pressed:bg-brand aria-pressed:text-brand-foreground"
-          >
-            {label}
-            {selected.includes(key) && <Check aria-hidden className="size-4 shrink-0" />}
-          </button>
-        ))}
+      <div className="grid gap-3">
+        <p className="text-sm leading-relaxed text-muted-foreground">
+          Elegí uno o varios músculos para ver los ejercicios que los trabajan como zona principal.
+        </p>
+        <div className="grid grid-cols-2 gap-2" role="group" aria-label="Músculos principales">
+          {Object.entries(es.muscles).map(([key, label]) => (
+            <button
+              key={key}
+              aria-pressed={selected.includes(key)}
+              data-previewed={preview === key || undefined}
+              onClick={() => toggle(key)}
+              onPointerEnter={(e) => {
+                if (e.pointerType === 'mouse') setPreview(key);
+              }}
+              onPointerLeave={() => setPreview(undefined)}
+              onFocus={(e) => {
+                if (e.currentTarget.matches(':focus-visible')) setPreview(key);
+              }}
+              onBlur={() => setPreview(undefined)}
+              className="flex min-h-11 items-center justify-between gap-1 rounded-xl border px-2 text-left text-sm font-semibold data-previewed:border-current aria-pressed:border-transparent aria-pressed:bg-brand aria-pressed:text-brand-foreground md:px-3"
+            >
+              {label}
+              {selected.includes(key) && <Check aria-hidden className="size-4 shrink-0" />}
+            </button>
+          ))}
+        </div>
       </div>
     </div>
   );
