@@ -1,3 +1,7 @@
 packages:
   - "apps/*"
   - "packages/*"
+
+overrides:
+  # GHSA-p4f5-76q4-ffq7 (crítico): vite <8.3.7 llega por @sentry/nextjs y vitest, que ya aceptan la 8.4.
+  vite: ^8.3.7
