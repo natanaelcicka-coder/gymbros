@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   ArrowDownUp,
   Check,
@@ -8,6 +8,8 @@ import {
   Dumbbell,
   Images,
   Languages,
+  Plus,
+  PersonStanding,
   Play,
   Search,
   SlidersHorizontal,
@@ -33,6 +35,9 @@ import {
 } from './catalog';
 import { CatalogCredit, ExerciseDetails } from './details';
 import { Thumbnail } from './exercise-media';
+import { MusclePicker } from './muscle-map';
+import { Modal } from './modal';
+import { Workout } from './workout';
 
 const batch = 24;
 const chip =
@@ -41,65 +46,6 @@ const count = (n: number) => (n === 1 ? '1 ejercicio' : n + ' ejercicios');
 const optionName = (key: Group, value: string) => (groups[key].options as Record<string, string>)[value];
 const videoCount = Object.values(demos).filter((d) => d.video).length;
 const frameCount = Object.values(demos).filter((d) => d.frames).length;
-
-function Modal({
-  title,
-  close,
-  children,
-  footer,
-}: {
-  title: ReactNode;
-  close: () => void;
-  children: ReactNode;
-  footer?: ReactNode;
-}) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const dialog = ref.current!;
-    dialog.showModal();
-    const overflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      dialog.close();
-      document.body.style.overflow = overflow;
-    };
-  }, []);
-  return (
-    <dialog
-      ref={ref}
-      aria-labelledby="library-title"
-      onClose={(event) => {
-        if (!event.currentTarget.open) close();
-      }}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) e.currentTarget.close();
-      }}
-      className="m-auto max-h-[92dvh] w-[calc(100%-1rem)] max-w-4xl overflow-hidden rounded-3xl border bg-card text-foreground shadow-xl backdrop:bg-black/70"
-    >
-      <div className="flex max-h-[92dvh] flex-col">
-        <header className="flex items-center justify-between gap-3 border-b px-4 py-3 md:px-6">
-          <h2
-            id="library-title"
-            className="min-w-0 text-lg font-bold leading-tight [overflow-wrap:anywhere] md:text-2xl"
-          >
-            {title}
-          </h2>
-          <Button
-            size="icon"
-            variant="secondary"
-            aria-label="Cerrar"
-            className="rounded-full"
-            onClick={() => ref.current?.close()}
-          >
-            <X aria-hidden />
-          </Button>
-        </header>
-        <div className="min-h-0 overflow-y-auto overscroll-contain p-4 md:p-6">{children}</div>
-        {footer && <div className="flex flex-wrap justify-end gap-2 border-t p-3">{footer}</div>}
-      </div>
-    </dialog>
-  );
-}
 
 export function ExerciseLibrary() {
   const [pack, setPack] = useState(es);
@@ -110,6 +56,9 @@ export function ExerciseLibrary() {
   const [filters, setFilters] = useState<Filters>({});
   const [limit, setLimit] = useState(batch);
   const [active, setActive] = useState<Exercise | null>(null);
+  const [session, setSession] = useState<Exercise[]>([]);
+  const [sessionOpen, setSessionOpen] = useState(false);
+  const [mapOpen, setMapOpen] = useState(false);
   const [filterOpen, setFilterOpen] = useState(false);
   const search = useRef<HTMLInputElement>(null);
   const indexed = useMemo(() => indexCatalog(pack), [pack]);
@@ -134,6 +83,10 @@ export function ExerciseLibrary() {
   function toggle(key: Group, value: string) {
     setFilters((current) => toggleFilter(current, key, value));
     setLimit(batch);
+  }
+  function choose(exercise: Exercise) {
+    if (session.includes(exercise)) setSessionOpen(true);
+    else setSession([...session, exercise]);
   }
   function clear() {
     setFilters({});
@@ -167,6 +120,18 @@ export function ExerciseLibrary() {
           <ChevronDown aria-hidden className="pointer-events-none absolute right-2 size-4" />
         </label>
       </header>
+      <div className="sticky top-0 z-10 -my-2 flex flex-wrap items-center gap-2 bg-background py-2 lg:max-w-lg">
+        <Button
+          variant={filters.primaryMuscles?.length ? 'secondary' : 'outline'}
+          className="flex-1 rounded-xl"
+          onClick={() => setMapOpen(true)}
+          aria-haspopup="dialog"
+        >
+          <PersonStanding aria-hidden />
+          Mapa muscular
+        </Button>
+        <Workout selected={session} update={setSession} pack={pack} open={sessionOpen} onOpen={setSessionOpen} />
+      </div>
       {loading && <p role="status">Cargando idioma…</p>}
       {error && <p role="alert">No se pudo cambiar el idioma. Probá de nuevo.</p>}
       <div className="grid gap-3">
@@ -273,17 +238,17 @@ export function ExerciseLibrary() {
       </div>
       {results.length > 0 ? (
         <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-4">
-          {results.slice(0, limit).map(({ e, text }) => {
+          {results.slice(0, limit).map(({ e, text }, i) => {
             const media = demos[e.slug];
             const kind = media?.video ? 'Video' : media?.frames ? 'Ilustración' : 'Mapa muscular';
             return (
-              <li key={e.slug} className="min-w-0">
+              <li key={e.slug} className="relative min-w-0">
                 <button
                   onClick={() => setActive(e)}
                   aria-haspopup="dialog"
                   className="group flex size-full flex-col overflow-hidden rounded-2xl border bg-card text-left shadow-xs transition-colors hover:border-highlight focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >
-                  <Thumbnail exercise={e} />
+                  <Thumbnail exercise={e} eager={i < 3} />
                   <span className="sr-only">{kind} · </span>
                   <span className="flex w-full flex-1 flex-col gap-2 p-4">
                     <span className="flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -306,6 +271,17 @@ export function ExerciseLibrary() {
                     </span>
                   </span>
                 </button>
+                <Button
+                  variant={session.includes(e) ? 'brand' : 'secondary'}
+                  size="icon"
+                  className="absolute right-2 top-2 rounded-full shadow-md"
+                  aria-label={
+                    session.includes(e) ? `Ver en mi sesión · ${text.name}` : `Sumar a mi sesión · ${text.name}`
+                  }
+                  onClick={() => choose(e)}
+                >
+                  {session.includes(e) ? <Check aria-hidden /> : <Plus aria-hidden />}
+                </Button>
               </li>
             );
           })}
@@ -343,7 +319,16 @@ export function ExerciseLibrary() {
           >
             CC0
           </a>
-          ). Videos y portadas de Goulart en wger adaptados bajo{' '}
+          ). Secuencias de{' '}
+          <a
+            className="underline"
+            href="https://github.com/InlitX/GymMane/blob/782a9960eac14ac7009f43ea1987556c5fada6d7/CREDITS.md"
+            target="_blank"
+            rel="noreferrer"
+          >
+            GymMane de InlitX
+          </a>
+          , videos y portadas de Goulart en wger adaptados bajo{' '}
           <a
             className="underline"
             href="https://creativecommons.org/licenses/by-sa/4.0/"
@@ -355,6 +340,30 @@ export function ExerciseLibrary() {
           . Consultá la fuente en cada ficha.
         </p>
       </footer>
+      {mapOpen && (
+        <Modal
+          title="Mapa muscular"
+          close={() => setMapOpen(false)}
+          footer={
+            <>
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  setFilters({ ...filters, primaryMuscles: [] });
+                  setLimit(batch);
+                }}
+              >
+                Borrar zonas
+              </Button>
+              <Button variant="brand" onClick={() => setMapOpen(false)}>
+                Ver {count(results.length)}
+              </Button>
+            </>
+          }
+        >
+          <MusclePicker selected={filters.primaryMuscles ?? []} toggle={(value) => toggle('primaryMuscles', value)} />
+        </Modal>
+      )}
       {filterOpen && (
         <Modal
           title="Filtros"
@@ -400,7 +409,32 @@ export function ExerciseLibrary() {
         </Modal>
       )}
       {active && (
-        <Modal title={<bdi lang={pack.locale}>{pack.exercises[active.slug]!.name}</bdi>} close={() => setActive(null)}>
+        <Modal
+          title={<bdi lang={pack.locale}>{pack.exercises[active.slug]!.name}</bdi>}
+          close={() => setActive(null)}
+          footer={
+            <Button
+              variant="brand"
+              className="w-full rounded-xl sm:w-auto"
+              onClick={() => {
+                setActive(null);
+                choose(active);
+              }}
+            >
+              {session.includes(active) ? (
+                <>
+                  <Check aria-hidden />
+                  Ver mi sesión
+                </>
+              ) : (
+                <>
+                  <Plus aria-hidden />
+                  Sumar a mi sesión
+                </>
+              )}
+            </Button>
+          }
+        >
           <ExerciseDetails exercise={active} pack={pack} />
         </Modal>
       )}

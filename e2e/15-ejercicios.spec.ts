@@ -1,6 +1,8 @@
 import { test, expect } from '@playwright/test';
 import { APP, createAccount, createOwnerWithGym, expectAccessible, rpc, signInApp } from './ayuda';
 
+test.use({ hasTouch: true });
+
 for (const width of [375, 1280]) {
   test(`Biblioteca de ejercicios · ${width === 375 ? 'socio' : 'panel Free'} · ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: width === 375 ? 812 : 910 });
@@ -61,8 +63,79 @@ for (const width of [375, 1280]) {
     await dialog.getByRole('button', { name: /Ver \d+ ejercicios/ }).click();
     await expect(bench).toBeVisible();
     await page.getByRole('button', { name: 'Limpiar todo' }).click();
+    await page.getByRole('button', { name: 'Mapa muscular', exact: true }).press('Enter');
+    const chest = dialog.locator('path[data-muscle="Chest"]').first();
+    if (width === 375) await chest.tap();
+    else await chest.click();
+    await expect(dialog.getByRole('button', { name: 'Pecho', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await dialog.getByRole('button', { name: 'Bíceps', exact: true }).press('Space');
+    await expectAccessible(page, 'mapa táctil');
+    await dialog.getByRole('button', { name: /Ver \d+ ejercicios/ }).click();
+    await expect(bench).toBeVisible();
+    await page.getByRole('button', { name: 'Limpiar todo' }).click();
+    await search.fill('#427');
+    await page.getByRole('button', { name: /^Ilustración .*Almeja/ }).click();
+    await expect(dialog.getByRole('link', { name: 'Based on GymMane by InlitX' })).toBeVisible();
+    const posture = dialog.getByRole('img');
+    await expect.poll(() => posture.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+    await dialog.getByRole('button', { name: 'Reproducir secuencia' }).click();
+    await expect(posture).not.toHaveAttribute('src', /\/0\.svg$/);
+    await dialog.getByRole('button', { name: 'Pausar secuencia' }).click();
+    await dialog.getByRole('button', { name: 'Sumar a mi sesión' }).click();
+    await page.getByRole('button', { name: 'Mi sesión (1)', exact: true }).click();
+    const kg = dialog.getByLabel('Kilos de la serie 1').first();
+    const reps = dialog.getByLabel('Repeticiones de la serie 1').first();
+    await kg.fill('0');
+    await reps.fill('0');
+    await dialog.getByRole('button', { name: 'Completar serie 1' }).click();
+    await expect(dialog.getByRole('alert')).toContainText('al menos una repetición');
+    await reps.fill('12');
+    await reps.press('Enter');
+    await expect(dialog.getByRole('timer')).toBeVisible();
+    await dialog.getByRole('button', { name: '+15 s' }).click();
+    await expect(dialog.getByRole('timer')).toHaveText(/1:4\d/);
+    await dialog.getByRole('button', { name: 'Saltar descanso' }).click();
+    await expect(dialog.getByRole('timer')).toHaveCount(0);
+    await dialog.getByRole('button', { name: 'Agregar serie' }).click();
+    await expect(dialog.getByLabel('Repeticiones de la serie 2')).toHaveValue('12');
+    await dialog.getByLabel('Repeticiones de la serie 2').fill('10');
+    await dialog.getByRole('button', { name: 'Sumar ejercicios' }).click();
+    await search.fill('#19');
+    await page.getByRole('button', { name: /^Sumar a mi sesión .*Press de banca/ }).click();
+    await page.getByRole('button', { name: 'Mi sesión (2)', exact: true }).press('Enter');
+    await expect(dialog.getByLabel('Repeticiones de la serie 2')).toHaveValue('10');
+    await kg.fill('22,5');
+    await reps.fill('8');
+    await dialog.getByRole('button', { name: 'Completar serie 1' }).click();
+    await expect(dialog.getByText('22,5', { exact: true })).toBeVisible();
+    await expect(dialog.getByRole('timer')).toBeVisible();
+    await expectAccessible(page, 'sesión en curso');
+    await dialog.getByRole('button', { name: 'Editar serie 1' }).last().click();
+    await expect(kg).toHaveValue('22,5');
+    await kg.fill('25');
+    await reps.press('Enter');
+    await expect(dialog.getByText('25', { exact: true })).toBeVisible();
+    await dialog.getByRole('button', { name: 'Borrar serie 2' }).click();
+    await dialog.getByRole('button', { name: 'Borrar', exact: true }).click();
+    await expect(dialog.getByLabel('Repeticiones de la serie 2')).toHaveCount(0);
+    expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await dialog.getByRole('button', { name: 'Terminar sesión' }).click();
+    await dialog.getByRole('button', { name: 'Seguir' }).click();
+    await expect(dialog.getByText('25', { exact: true })).toBeVisible();
+    await dialog.getByRole('button', { name: 'Terminar sesión' }).click();
+    await dialog.getByRole('button', { name: 'Terminar y borrar' }).click();
+    await expect(page.getByRole('button', { name: 'Mi sesión', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: /^Sumar a mi sesión .*Press de banca/ }).click();
+    await page.reload();
+    await page.getByRole('button', { name: 'Mi sesión', exact: true }).click();
+    await expect(dialog.getByText('Elegí el primer ejercicio')).toBeVisible();
+    await page.keyboard.press('Escape');
+
     await search.fill('#589');
-    await page.getByRole('button', { name: /Mapa muscular/ }).click();
+    await page
+      .locator('main li')
+      .getByRole('button', { name: /Mapa muscular/ })
+      .click();
     await expect(dialog.getByText('Principales')).toBeVisible();
     await expect(dialog.locator('video')).toHaveCount(0);
     await expectAccessible(page, 'mapa muscular sin video');

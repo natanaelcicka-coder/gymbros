@@ -18,6 +18,7 @@ export type Media = {
   video?: { source: string; seconds: number };
   frames?: number;
   illustration?: string;
+  gymMane?: string;
 };
 export const demos: Record<string, Media> = media;
 export const es: Pack = spanish;

@@ -1,4 +1,5 @@
-import type { Exercise } from './catalog';
+import { Check } from 'lucide-react';
+import { es, type Exercise } from './catalog';
 
 // Cada trazado describe media figura desde la línea central. Las dos vistas comparten piernas y brazos.
 const outline =
@@ -29,7 +30,13 @@ const rear = {
   Calves: 'M10 179 21 173 Q28 194 18 216 L13 210 Q5 199 10 179Z',
 };
 
-export function MuscleMap({ exercise }: { exercise: Exercise }) {
+export function MuscleMap({
+  exercise,
+  onSelect,
+}: {
+  exercise: Pick<Exercise, 'primaryMuscles' | 'secondaryMuscles'>;
+  onSelect?: (name: string) => void;
+}) {
   return (
     <svg
       aria-hidden
@@ -49,6 +56,9 @@ export function MuscleMap({ exercise }: { exercise: Exercise }) {
                 <path
                   key={name}
                   d={path}
+                  data-muscle={onSelect ? name : undefined}
+                  className={onSelect ? 'cursor-pointer transition-colors hover:stroke-white' : undefined}
+                  onClick={onSelect ? () => onSelect(name) : undefined}
                   fill={
                     exercise.primaryMuscles.includes(name)
                       ? '#c8f032'
@@ -58,11 +68,55 @@ export function MuscleMap({ exercise }: { exercise: Exercise }) {
                   }
                 />
               ))}
-              {i === 0 && <path d="M1 80 12 81 M1 89 11 89 M1 98 10 97 M12 50 22 46" fill="none" opacity=".6" />}
+              {i === 0 && (
+                <path
+                  d="M1 80 12 81 M1 89 11 89 M1 98 10 97 M12 50 22 46"
+                  fill="none"
+                  opacity=".6"
+                  pointerEvents="none"
+                />
+              )}
             </g>
           ))}
         </g>
       ))}
     </svg>
+  );
+}
+
+export function MusclePicker({ selected, toggle }: { selected: string[]; toggle: (value: string) => void }) {
+  return (
+    <div className="grid items-start gap-4 md:grid-cols-2">
+      <div className="grid gap-2">
+        <p className="text-sm text-muted-foreground">
+          Tocá una o varias zonas para buscar ejercicios que las trabajen como músculo principal.
+        </p>
+        <div className="rounded-2xl bg-[#14191f] p-2 text-white">
+          <div className="grid grid-cols-2 pt-1 text-center text-xs font-bold uppercase tracking-wider text-white/75">
+            <span>Frente</span>
+            <span>Dorso</span>
+          </div>
+          <div className="aspect-[316/252]">
+            <MuscleMap exercise={{ primaryMuscles: selected, secondaryMuscles: [] }} onSelect={toggle} />
+          </div>
+          <p role="status" className="bg-[#14191f] px-2 pb-2 text-center text-sm font-semibold text-brand">
+            {selected.length ? selected.map((key) => es.muscles[key]).join(' · ') : 'Elegí un músculo'}
+          </p>
+        </div>
+      </div>
+      <div className="grid grid-cols-2 gap-2" role="group" aria-label="Músculos principales">
+        {Object.entries(es.muscles).map(([key, label]) => (
+          <button
+            key={key}
+            aria-pressed={selected.includes(key)}
+            onClick={() => toggle(key)}
+            className="flex min-h-11 items-center justify-between gap-1 rounded-xl border px-2 text-left text-sm font-semibold hover:bg-muted aria-pressed:border-transparent aria-pressed:bg-brand aria-pressed:text-brand-foreground"
+          >
+            {label}
+            {selected.includes(key) && <Check aria-hidden className="size-4 shrink-0" />}
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }

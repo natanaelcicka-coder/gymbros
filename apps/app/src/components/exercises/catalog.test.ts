@@ -47,8 +47,8 @@ describe('Biblioteca de ejercicios', () => {
     expect(find('', { primaryMuscles: ['Triceps'] })).not.toContain(bench);
     expect(find('', { side: ['one'] }).every((e) => e.isUnilateral)).toBe(true);
     expect(find('', { media: ['video'] })).toHaveLength(118);
-    expect(find('', { media: ['frames'] })).toHaveLength(269);
-    expect(find('', { media: ['video', 'frames'] })).toHaveLength(293);
+    expect(find('', { media: ['frames'] })).toHaveLength(326);
+    expect(find('', { media: ['video', 'frames'] })).toHaveLength(350);
   });
   it('ordena sin cambiar los datos originales', () => {
     const durations = find('', {}, 'duration').map((r) => r.durationSeconds);
@@ -93,9 +93,16 @@ describe('Biblioteca de ejercicios', () => {
         expect(file('cover.webp')).toBeGreaterThan(0);
       }
       if (demo.frames) {
-        expect(demo.illustration).toBeTruthy();
+        expect(demo.illustration ?? demo.gymMane).toBeTruthy();
         expect([1, 2, 3]).toContain(demo.frames);
-        for (let i = 0; i < demo.frames; i++) expect(file(i + '.webp')).toBeGreaterThan(0);
+        for (let i = 0; i < demo.frames; i++) {
+          if (demo.gymMane) {
+            expect(demo.gymMane).toMatch(/^[a-z0-9-]+$/);
+            expect(
+              statSync(join('public', 'exercise-media', 'gymmane', demo.gymMane, i + '.svg')).size,
+            ).toBeGreaterThan(0);
+          } else expect(file(i + '.webp')).toBeGreaterThan(0);
+        }
       }
     }
   });

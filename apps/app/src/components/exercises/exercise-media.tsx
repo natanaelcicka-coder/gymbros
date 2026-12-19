@@ -1,6 +1,6 @@
 import Image from 'next/image';
-import { useState } from 'react';
-import { Images, PersonStanding, Play, Video } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Images, Pause, PersonStanding, Play, Video } from 'lucide-react';
 import { Button, cn } from '@gymbros/ui';
 import { demos, type Exercise, type Pack } from './catalog';
 import { MuscleMap } from './muscle-map';
@@ -14,10 +14,16 @@ type Mode = keyof typeof modes;
 const link = 'font-semibold underline underline-offset-2';
 const background = 'bg-[radial-gradient(ellipse_at_center,#242d36,#101419)]';
 
-export function Thumbnail({ exercise }: { exercise: Exercise }) {
+function frameUrl(slug: string, step: number) {
+  const art = demos[slug]?.gymMane;
+  return art ? `/exercise-media/gymmane/${art}/${step}.svg` : `/exercise-media/${slug}/${step}.webp`;
+}
+
+export function Thumbnail({ exercise, eager }: { exercise: Exercise; eager: boolean }) {
   const demo = demos[exercise.slug];
   const [failed, setFailed] = useState(false);
-  const preview = !failed && demo && (demo.frames ? '0.webp' : 'cover.webp');
+  const preview =
+    !failed && demo && (demo.frames ? frameUrl(exercise.slug, 0) : `/exercise-media/${exercise.slug}/cover.webp`);
   return (
     <span
       aria-hidden
@@ -27,7 +33,8 @@ export function Thumbnail({ exercise }: { exercise: Exercise }) {
         <Image
           unoptimized
           fill
-          src={`/exercise-media/${exercise.slug}/${preview}`}
+          loading={eager ? 'eager' : 'lazy'}
+          src={preview}
           alt=""
           onError={() => setFailed(true)}
           className="object-contain [mask-image:radial-gradient(ellipse,#000_58%,transparent_93%)] motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:scale-105"
@@ -66,6 +73,12 @@ export function ExerciseMedia({ exercise, pack }: { exercise: Exercise; pack: Pa
   const [mode, setMode] = useState(views[0]!);
   const [step, setStep] = useState(0);
   const [failed, setFailed] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  useEffect(() => {
+    if (!playing || mode !== 'frames' || failed || !count) return;
+    const timer = window.setInterval(() => setStep((i) => (i + 1) % count), 950);
+    return () => window.clearInterval(timer);
+  }, [playing, mode, failed, count]);
   const name = pack.exercises[exercise.slug]!.name;
   const base = '/exercise-media/' + exercise.slug;
   const labels = count === 3 ? ['Inicio', 'Medio', 'Final'] : count === 2 ? ['Inicio', 'Final'] : ['Postura'];
@@ -81,6 +94,7 @@ export function ExerciseMedia({ exercise, pack }: { exercise: Exercise; pack: Pa
                 key={view}
                 aria-pressed={view === mode}
                 onClick={() => {
+                  setPlaying(false);
                   setMode(view);
                   setFailed(false);
                 }}
@@ -118,7 +132,7 @@ export function ExerciseMedia({ exercise, pack }: { exercise: Exercise; pack: Pa
           <Image
             unoptimized
             fill
-            src={base + '/' + step + '.webp'}
+            src={frameUrl(exercise.slug, step)}
             alt={`${name} · ${labels[step]}`}
             className="object-contain"
             onError={() => setFailed(true)}
@@ -144,25 +158,80 @@ export function ExerciseMedia({ exercise, pack }: { exercise: Exercise; pack: Pa
                   variant={step === i ? 'brand' : 'outline'}
                   className="flex-1 rounded-xl"
                   aria-pressed={step === i}
-                  onClick={() => setStep(i)}
+                  onClick={() => {
+                    setPlaying(false);
+                    setStep(i);
+                  }}
                 >
                   {label}
                 </Button>
               ))}
+              <Button
+                size="icon"
+                variant="secondary"
+                aria-label={playing ? 'Pausar secuencia' : 'Reproducir secuencia'}
+                onClick={() => setPlaying(!playing)}
+              >
+                {playing ? <Pause aria-hidden /> : <Play aria-hidden />}
+              </Button>
             </div>
           )}
-          <p className="text-xs leading-relaxed text-muted-foreground">
-            Ilustración orientativa generada con IA por{' '}
-            <a
-              className={link}
-              href={`https://github.com/hitmanrepo/open-exercise-illustrations/tree/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/${demo?.illustration}`}
-              rel="noreferrer"
-              target="_blank"
-            >
-              Open Exercise Illustrations
-            </a>{' '}
-            (CC0). Consultá la técnica con tu entrenador.
-          </p>
+          {demo?.gymMane ? (
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              <a
+                className={link}
+                href={`https://github.com/InlitX/GymMane/blob/782a9960eac14ac7009f43ea1987556c5fada6d7/assets/art/${demo.gymMane}.txt`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Based on GymMane by InlitX
+              </a>
+              .{' '}
+              {demo.gymMane === 'bayesian-cable-curl' ? (
+                <a
+                  className={link}
+                  target="_blank"
+                  rel="noreferrer"
+                  href="https://github.com/AlexMollard/Open-Exercise-Art"
+                >
+                  Open Exercise Art de Alex Mollard
+                </a>
+              ) : (
+                <>
+                  <a className={link} target="_blank" rel="noreferrer" href="https://github.com/bryllim/workout-guide">
+                    Workout Guide de Bryl Lim
+                  </a>{' '}
+                  y{' '}
+                  <a className={link} target="_blank" rel="noreferrer" href="https://github.com/everkinetic/data">
+                    Everkinetic
+                  </a>
+                </>
+              )}
+              . Adaptación en SVG y color de GymBrOS bajo{' '}
+              <a
+                className={link}
+                target="_blank"
+                rel="noreferrer"
+                href="https://creativecommons.org/licenses/by-sa/4.0/"
+              >
+                CC BY-SA 4.0
+              </a>
+              .
+            </p>
+          ) : (
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              Ilustración orientativa generada con IA por{' '}
+              <a
+                className={link}
+                href={`https://github.com/hitmanrepo/open-exercise-illustrations/tree/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/${demo?.illustration}`}
+                rel="noreferrer"
+                target="_blank"
+              >
+                Open Exercise Illustrations
+              </a>{' '}
+              (CC0). Consultá la técnica con tu entrenador.
+            </p>
+          )}
         </>
       )}
       {mode === 'video' && video && (
